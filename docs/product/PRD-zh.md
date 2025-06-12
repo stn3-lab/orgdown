@@ -183,11 +183,11 @@ OrgDown 将采用高度模块化和可扩展的插件式架构。工具本体将
 ###### F-OE-003
 
 * **功能ID**: `F-OE-003`
-* **功能名称**: **富文本与 Markdown 支持 (Rich Text & Markdown Support)**
-* **描述**: 提供所见即所得的富文本编辑体验，同时原生支持 Markdown 语法，并能在两者间良好转换。优先兼容 Org Mode 语法特性。
+* **功能名称**: **Org Mode 编辑与 Markdown 导入导出 (Org Mode Editing & Markdown Import/Export)**
+* **描述**: 核心编辑功能将基于 Org Mode，以支持块属性并保持数据为纯文本。实现“所思即所得”(WYTIWYG) 的编辑体验。
 * **用户故事与详情**: [详见 ./features-zh/F-OE-003.md](./features-zh/F-OE-003.md)
 * **优先级**: `[待定]`
-* **状态**: `[待办]`
+* **状态**: `需求已定义`
 
 ###### F-OE-004
 
