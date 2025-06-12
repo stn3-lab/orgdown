@@ -1,22 +1,28 @@
-# Product Requirement Document (PRD) - `[Your Project Name]`
+# Product Requirement Document (PRD) - OrgDown
 
 ## 1. Introduction
 
-* **Project**: `[Your Project Name]`
-* **Date**: `[YYYY-MM-DD]`
-* **Version**: `[e.g., 0.1.0 or 1.0]`
-* **Author(s)**: `[Your Name/Team Name]`
-* **Stakeholders**: `[List key stakeholders, e.g., Product Owner, Lead Developer, Designer]`
+* **Project**: OrgDown
+* **Date**: 2025-06-12
+* **Version**: 0.1.0
+* **Author(s)**: san (<san-shangren.yi@outlook.com>)
+* **Stakeholders**: N/A
 
-This document outlines the product requirements for `[Your Project Name]`. It details the project's purpose, target audience, user stories, feature specifications, and success criteria to guide the development process.
+This document outlines the product requirements for OrgDown. It details the project's purpose, target audience, user stories, feature specifications, and success criteria to guide the development process.
 
 ## 2. Goals and Objectives
 
-* **Primary Goal**: `[Clearly state the main goal of the project. What problem does it solve?]`
+* **Primary Goal**: OrgDown aims to function as a 'second brain' for its users. It will achieve this by seamlessly capturing a wide array of information (what users read, hear, and see) and employing intelligent methods for deep organization. The ultimate objective is to make all stored knowledge instantly accessible and readily available, as if an extension of the user's own mind (inspired by the sentiment: "Everything I had ever read, heard, seen, was now organized and available. Here it is. Here you go."), thereby empowering users to unlock their thinking potential and foster creativity.
 * **Secondary Objectives**:
-  * `[Objective 1, e.g., Improve user efficiency by X%]`
-  * `[Objective 2, e.g., Increase user engagement by Y%]`
-  * `[Objective 3, e.g., Achieve Z specific outcome]`
+  * **Human-Computer Interaction (HCI) Exploration**:
+    * To explore and implement intuitive, low-friction interaction models for information capture and organization, minimizing cognitive load on the user.
+    * To design flexible organization mechanisms that empower users through a combination of customizable rules, AI-driven assistance, and direct manual control.
+  * **Core Functionality Enablement**:
+    * **Effortless Collection**: To enable convenient input of information from multiple sources and in various formats, ensuring users can capture ideas and materials whenever and wherever they arise.
+    * **Intelligent Organization**: To provide robust automated and manual tools for users to distill themes, establish connections, and build personalized knowledge networks from their scattered inputs.
+    * **Structured Output**: To support the export of organized knowledge into structured, plain-text formats (with a primary focus on Org Mode compatibility), facilitating its use and archival across different contexts.
+  * **Philosophical & Technical Foundation**:
+    * To ensure all core user data is stored in an open, durable, plain-text format (prioritizing Org Mode), guaranteeing data sovereignty and long-term accessibility for the user.
 
 ## 3. Target Audience
 
