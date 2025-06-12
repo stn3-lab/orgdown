@@ -1,10 +1,14 @@
 # 产品需求文档 (PRD) - OrgDown
 
-> "My Brain was just pouring the stuff out,
+> My Brain was just pouring the stuff out,
+>
 > Everything I had ever read, heard, seen,
+>
 > was now organized and available,
+>
 > Here it is
-> Here you go”
+>
+> Here you go
 
 ## 1. 引言
 
