@@ -1,0 +1,138 @@
+site_name: OrgDown - 产品文档
+site_url: https://doc.orgdown.com 替换为您的实际部署URL
+repo_url: https://github.com # 替换为您的仓库URL
+repo_name: idears-org/OrgDown # 替换为您的仓库名称
+edit_uri: edit/main/docs/ # 或者您的默认分支和文档路径
+
+theme:
+  name: material
+  language: zh # 设置语言为中文
+  palette:
+    # Light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    # Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: blue
+      accent: blue
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs # 使用顶部标签页导航
+    - navigation.sections # 在左侧导航栏中展开分区
+    - navigation.expand # 自动展开当前激活的导航项
+    - navigation.top # 返回顶部按钮
+    - navigation.indexes # 允许目录索引页 (README.md in subdirectories)
+    - search.suggest # 搜索建议
+    - search.highlight # 搜索结果高亮
+    - content.tabs.link # 选项卡式内容区域
+    - content.code.annotate # 代码块注释
+    - content.code.copy # 代码块复制按钮
+  icon:
+    repo: fontawesome/brands/github
+
+# 扩展
+markdown_extensions:
+  - pymdownx.highlight: # 代码高亮
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets # 引入外部文件片段
+  - pymdownx.superfences # 嵌套代码块和自定义Fences
+  - admonition # 提示块，如 Note, Warning
+  - toc:
+      permalink: true # 为标题添加永久链接
+  - attr_list # 为 Markdown 元素添加 HTML 属性
+  - md_in_html # 允许在 HTML 块中使用 Markdown
+
+# 导航结构 (我们会根据您的 docs 目录来完善这部分)
+nav:
+  - 简介: README.md
+  - 产品需求文档 (PRD):
+    - PRD 总览: product/PRD-zh.md
+    - 产品特性:
+      - 信息收集与输入:
+        - F-CI-001 Inbox: product/features-zh/F-CI-001.md
+        - F-CI-002 多格式导入与剪藏: product/features-zh/F-CI-002.md
+        - F-CI-003 网页端剪藏器: product/features-zh/F-CI-003.md
+        - F-CI-004 移动端快速记录: product/features-zh/F-CI-004.md
+        - F-CI-005 API 开放与集成: product/features-zh/F-CI-005.md
+        - F-CI-006 导入导出选项: product/features-zh/F-CI-006.md
+        - F-CI-007 模板系统: product/features-zh/F-CI-007.md
+      - 智能组织与处理:
+        - F-IA-001 AI 自动标签与分类: product/features-zh/F-IA-001.md
+        - F-IA-002 双向链接与关系图谱: product/features-zh/F-IA-002.md
+        - F-IA-003 自然语言智能搜索: product/features-zh/F-IA-003.md
+        # - F-IA-004 AI 驱动的知识发现: product/features-zh/F-IA-004.md # (假设这个文件存在或您会创建)
+        - F-IA-005 智能任务提取与管理: product/features-zh/F-IA-005.md
+        - F-IA-006 上下文感知与推荐: product/features-zh/F-IA-006.md
+        - F-IA-007 AI 知识问答: product/features-zh/F-IA-007.md
+        - F-IA-008 AI 辅助内容创作与重组: product/features-zh/F-IA-008.md
+      - 大纲与编辑体验:
+        - F-OE-001 强大的大纲视图: product/features-zh/F-OE-001.md
+        - F-OE-002 块级操作与引用: product/features-zh/F-OE-002.md
+        - F-OE-003 多种视图模式: product/features-zh/F-OE-003.md
+        - F-OE-004 无干扰写作模式: product/features-zh/F-OE-004.md
+        - F-OE-005 快捷键与命令面板: product/features-zh/F-OE-005.md
+        - F-OE-006 实时预览与同步滚动: product/features-zh/F-OE-006.md
+        - F-OE-007 标签与元数据管理: product/features-zh/F-OE-007.md
+        - F-OE-008 嵌入与预览外部内容: product/features-zh/F-OE-008.md
+        - F-OE-009 拼写检查与语法辅助: product/features-zh/F-OE-009.md
+        - F-OE-010 专注模式与内容高亮: product/features-zh/F-OE-010.md
+        - F-OE-011 文本片段的快速链接与引用: product/features-zh/F-OE-011.md
+        - F-OE-012 多光标与高级编辑: product/features-zh/F-OE-012.md
+        - F-OE-013 AI 辅助编辑: product/features-zh/F-OE-013.md
+        - F-OE-014 国际化与本地化支持: product/features-zh/F-OE-014.md
+        - F-OE-015 丰富的导出格式: product/features-zh/F-OE-015.md
+        - F-OE-016 跨平台同步与备份: product/features-zh/F-OE-016.md
+      - 数据持久化与可移植性:
+        - F-DP-001 本地优先与纯文本存储: product/features-zh/F-DP-001.md
+        - F-DP-002 Git 原生集成: product/features-zh/F-DP-002.md
+        - F-DP-003 端到端加密选项: product/features-zh/F-DP-003.md
+        - F-DP-004 自托管与云同步选项: product/features-zh/F-DP-004.md
+        - F-DP-005 开放数据格式与 API: product/features-zh/F-DP-005.md
+        - F-DP-006 数据备份与恢复: product/features-zh/F-DP-006.md
+        - F-DP-007 跨设备数据一致性: product/features-zh/F-DP-007.md
+        - F-DP-008 细粒度权限控制: product/features-zh/F-DP-008.md
+      - 学习与回顾:
+        - F-LR-001 AI 智能回顾与间隔重复: product/features-zh/F-LR-001.md
+        - F-LR-002 学习路径与知识点串联: product/features-zh/F-LR-002.md
+        - F-LR-003 闪卡与自测系统: product/features-zh/F-LR-003.md
+      - 协作与分享:
+        - F-CS-001 版本控制与历史记录: product/features-zh/F-CS-001.md
+        - F-CS-002 评论与讨论: product/features-zh/F-CS-002.md
+        - F-CS-003 共享工作空间/文件夹: product/features-zh/F-CS-003.md
+      - 主题与个性化管理:
+        - F-TPM-001 主题市场与自定义: product/features-zh/F-TPM-001.md
+        - F-TPM-002 自定义 CSS 与 JS: product/features-zh/F-TPM-002.md
+        - F-TPM-003 插件管理系统: product/features-zh/F-TPM-003.md
+        - F-TPM-004 工作区布局自定义: product/features-zh/F-TPM-004.md
+        - F-TPM-005 多语言界面支持: product/features-zh/F-TPM-005.md
+        - F-TPM-006 快捷键自定义: product/features-zh/F-TPM-006.md
+        - F-TPM-007 AI 助手个性化: product/features-zh/F-TPM-007.md
+    - 设计文档:
+      - 设计文档 README: design/README.md
+    - UI/UX 文档:
+      - UI/UX README: uiux/README.md
+  - 贡献指南: CONTRIBUTING.md
+  # 您可以根据 docs/ 目录下的其他 Markdown 文件继续添加导航项
+  # 例如：
+  # - 架构设计:
+  #   - ADRs:
+  #     - 001-some-decision.md
+  # - 指南:
+  #   - how-to-add-new-feature.md
+
+plugins:
+  - search # 内置搜索插件
+  # 如果您使用了 mkdocs-material 的 insiders 版本，可以启用更多插件
+  # - material/social #社交链接
+  # - material/tags #标签
+
+# copyright: Copyright &copy; 2024 Your Name # 页脚版权信息
