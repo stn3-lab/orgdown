@@ -55,67 +55,67 @@ markdown_extensions:
 nav:
   - 简介: README.md
   - 产品需求文档 (PRD):
-    - PRD 总览: product/PRD-zh.md
+    - PRD 总览: product/zh-cn/PRD.md
     - 产品特性:
       - 信息收集与输入:
-        - F-CI-001 Inbox: product/features-zh/F-CI-001.md
-        - F-CI-002 多格式导入与剪藏: product/features-zh/F-CI-002.md
-        - F-CI-003 网页端剪藏器: product/features-zh/F-CI-003.md
-        - F-CI-004 移动端快速记录: product/features-zh/F-CI-004.md
-        - F-CI-005 API 开放与集成: product/features-zh/F-CI-005.md
-        - F-CI-006 导入导出选项: product/features-zh/F-CI-006.md
-        - F-CI-007 模板系统: product/features-zh/F-CI-007.md
+        - F-CI-001 Inbox: product/zh-cn/features/F-CI-001.md
+        - F-CI-002 多格式导入与剪藏: product/zh-cn/features/F-CI-002.md
+        - F-CI-003 网页端剪藏器: product/zh-cn/features/F-CI-003.md
+        - F-CI-004 移动端快速记录: product/zh-cn/features/F-CI-004.md
+        - F-CI-005 API 开放与集成: product/zh-cn/features/F-CI-005.md
+        - F-CI-006 导入导出选项: product/zh-cn/features/F-CI-006.md
+        - F-CI-007 模板系统: product/zh-cn/features/F-CI-007.md
       - 智能组织与处理:
-        - F-IA-001 AI 自动标签与分类: product/features-zh/F-IA-001.md
-        - F-IA-002 双向链接与关系图谱: product/features-zh/F-IA-002.md
-        - F-IA-003 自然语言智能搜索: product/features-zh/F-IA-003.md
-        # - F-IA-004 AI 驱动的知识发现: product/features-zh/F-IA-004.md # (假设这个文件存在或您会创建)
-        - F-IA-005 智能任务提取与管理: product/features-zh/F-IA-005.md
-        - F-IA-006 上下文感知与推荐: product/features-zh/F-IA-006.md
-        - F-IA-007 AI 知识问答: product/features-zh/F-IA-007.md
-        - F-IA-008 AI 辅助内容创作与重组: product/features-zh/F-IA-008.md
+        - F-IA-001 AI 自动标签与分类: product/zh-cn/features/F-IA-001.md
+        - F-IA-002 双向链接与关系图谱: product/zh-cn/features/F-IA-002.md
+        - F-IA-003 自然语言智能搜索: product/zh-cn/features/F-IA-003.md
+        # - F-IA-004 AI 驱动的知识发现: product/zh-cn/features/F-IA-004.md # (假设这个文件存在或您会创建)
+        - F-IA-005 智能任务提取与管理: product/zh-cn/features/F-IA-005.md
+        - F-IA-006 上下文感知与推荐: product/zh-cn/features/F-IA-006.md
+        - F-IA-007 AI 知识问答: product/zh-cn/features/F-IA-007.md
+        - F-IA-008 AI 辅助内容创作与重组: product/zh-cn/features/F-IA-008.md
       - 大纲与编辑体验:
-        - F-OE-001 强大的大纲视图: product/features-zh/F-OE-001.md
-        - F-OE-002 块级操作与引用: product/features-zh/F-OE-002.md
-        - F-OE-003 多种视图模式: product/features-zh/F-OE-003.md
-        - F-OE-004 无干扰写作模式: product/features-zh/F-OE-004.md
-        - F-OE-005 快捷键与命令面板: product/features-zh/F-OE-005.md
-        - F-OE-006 实时预览与同步滚动: product/features-zh/F-OE-006.md
-        - F-OE-007 标签与元数据管理: product/features-zh/F-OE-007.md
-        - F-OE-008 嵌入与预览外部内容: product/features-zh/F-OE-008.md
-        - F-OE-009 拼写检查与语法辅助: product/features-zh/F-OE-009.md
-        - F-OE-010 专注模式与内容高亮: product/features-zh/F-OE-010.md
-        - F-OE-011 文本片段的快速链接与引用: product/features-zh/F-OE-011.md
-        - F-OE-012 多光标与高级编辑: product/features-zh/F-OE-012.md
-        - F-OE-013 AI 辅助编辑: product/features-zh/F-OE-013.md
-        - F-OE-014 国际化与本地化支持: product/features-zh/F-OE-014.md
-        - F-OE-015 丰富的导出格式: product/features-zh/F-OE-015.md
-        - F-OE-016 跨平台同步与备份: product/features-zh/F-OE-016.md
+        - F-OE-001 强大的大纲视图: product/zh-cn/features/F-OE-001.md
+        - F-OE-002 块级操作与引用: product/zh-cn/features/F-OE-002.md
+        - F-OE-003 多种视图模式: product/zh-cn/features/F-OE-003.md
+        - F-OE-004 无干扰写作模式: product/zh-cn/features/F-OE-004.md
+        - F-OE-005 快捷键与命令面板: product/zh-cn/features/F-OE-005.md
+        - F-OE-006 实时预览与同步滚动: product/zh-cn/features/F-OE-006.md
+        - F-OE-007 标签与元数据管理: product/zh-cn/features/F-OE-007.md
+        - F-OE-008 嵌入与预览外部内容: product/zh-cn/features/F-OE-008.md
+        - F-OE-009 拼写检查与语法辅助: product/zh-cn/features/F-OE-009.md
+        - F-OE-010 专注模式与内容高亮: product/zh-cn/features/F-OE-010.md
+        - F-OE-011 文本片段的快速链接与引用: product/zh-cn/features/F-OE-011.md
+        - F-OE-012 多光标与高级编辑: product/zh-cn/features/F-OE-012.md
+        - F-OE-013 AI 辅助编辑: product/zh-cn/features/F-OE-013.md
+        - F-OE-014 国际化与本地化支持: product/zh-cn/features/F-OE-014.md
+        - F-OE-015 丰富的导出格式: product/zh-cn/features/F-OE-015.md
+        - F-OE-016 跨平台同步与备份: product/zh-cn/features/F-OE-016.md
       - 数据持久化与可移植性:
-        - F-DP-001 本地优先与纯文本存储: product/features-zh/F-DP-001.md
-        - F-DP-002 Git 原生集成: product/features-zh/F-DP-002.md
-        - F-DP-003 端到端加密选项: product/features-zh/F-DP-003.md
-        - F-DP-004 自托管与云同步选项: product/features-zh/F-DP-004.md
-        - F-DP-005 开放数据格式与 API: product/features-zh/F-DP-005.md
-        - F-DP-006 数据备份与恢复: product/features-zh/F-DP-006.md
-        - F-DP-007 跨设备数据一致性: product/features-zh/F-DP-007.md
-        - F-DP-008 细粒度权限控制: product/features-zh/F-DP-008.md
+        - F-DP-001 本地优先与纯文本存储: product/zh-cn/features/F-DP-001.md
+        - F-DP-002 Git 原生集成: product/zh-cn/features/F-DP-002.md
+        - F-DP-003 端到端加密选项: product/zh-cn/features/F-DP-003.md
+        - F-DP-004 自托管与云同步选项: product/zh-cn/features/F-DP-004.md
+        - F-DP-005 开放数据格式与 API: product/zh-cn/features/F-DP-005.md
+        - F-DP-006 数据备份与恢复: product/zh-cn/features/F-DP-006.md
+        - F-DP-007 跨设备数据一致性: product/zh-cn/features/F-DP-007.md
+        - F-DP-008 细粒度权限控制: product/zh-cn/features/F-DP-008.md
       - 学习与回顾:
-        - F-LR-001 AI 智能回顾与间隔重复: product/features-zh/F-LR-001.md
-        - F-LR-002 学习路径与知识点串联: product/features-zh/F-LR-002.md
-        - F-LR-003 闪卡与自测系统: product/features-zh/F-LR-003.md
+        - F-LR-001 AI 智能回顾与间隔重复: product/zh-cn/features/F-LR-001.md
+        - F-LR-002 学习路径与知识点串联: product/zh-cn/features/F-LR-002.md
+        - F-LR-003 闪卡与自测系统: product/zh-cn/features/F-LR-003.md
       - 协作与分享:
-        - F-CS-001 版本控制与历史记录: product/features-zh/F-CS-001.md
-        - F-CS-002 评论与讨论: product/features-zh/F-CS-002.md
-        - F-CS-003 共享工作空间/文件夹: product/features-zh/F-CS-003.md
+        - F-CS-001 版本控制与历史记录: product/zh-cn/features/F-CS-001.md
+        - F-CS-002 评论与讨论: product/zh-cn/features/F-CS-002.md
+        - F-CS-003 共享工作空间/文件夹: product/zh-cn/features/F-CS-003.md
       - 主题与个性化管理:
-        - F-TPM-001 主题市场与自定义: product/features-zh/F-TPM-001.md
-        - F-TPM-002 自定义 CSS 与 JS: product/features-zh/F-TPM-002.md
-        - F-TPM-003 插件管理系统: product/features-zh/F-TPM-003.md
-        - F-TPM-004 工作区布局自定义: product/features-zh/F-TPM-004.md
-        - F-TPM-005 多语言界面支持: product/features-zh/F-TPM-005.md
-        - F-TPM-006 快捷键自定义: product/features-zh/F-TPM-006.md
-        - F-TPM-007 AI 助手个性化: product/features-zh/F-TPM-007.md
+        - F-TPM-001 主题市场与自定义: product/zh-cn/features/F-TPM-001.md
+        - F-TPM-002 自定义 CSS 与 JS: product/zh-cn/features/F-TPM-002.md
+        - F-TPM-003 插件管理系统: product/zh-cn/features/F-TPM-003.md
+        - F-TPM-004 工作区布局自定义: product/zh-cn/features/F-TPM-004.md
+        - F-TPM-005 多语言界面支持: product/zh-cn/features/F-TPM-005.md
+        - F-TPM-006 快捷键自定义: product/zh-cn/features/F-TPM-006.md
+        - F-TPM-007 AI 助手个性化: product/zh-cn/features/F-TPM-007.md
     - 设计文档:
       - 设计文档 README: design/README.md
     - UI/UX 文档:
