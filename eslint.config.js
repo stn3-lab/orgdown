@@ -36,4 +36,4 @@ export default tseslint.config({ ignores: ['dist'] }, {
     // You can fine-tune jsx-a11y rules here if needed, e.g.:
     // 'jsx-a11y/anchor-is-valid': 'off',
   },
-}, storybook.configs["flat/recommended"]);
+}, storybook.configs["flat/recommended"], storybook.configs["flat/recommended"]);
