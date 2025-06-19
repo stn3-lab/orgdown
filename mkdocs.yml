@@ -116,10 +116,11 @@ nav:
         - F-TPM-005 多语言界面支持: product/zh-cn/features/F-TPM-005.md
         - F-TPM-006 快捷键自定义: product/zh-cn/features/F-TPM-006.md
         - F-TPM-007 AI 助手个性化: product/zh-cn/features/F-TPM-007.md
-    - 设计文档:
-      - 设计文档 README: design/README.md
-    - UI/UX 文档:
-      - UI/UX README: uiux/README.md
+  - 设计文档:
+    - 设计文档 README: design/README.md
+  - UI/UX:
+    - README: uiux/README.md
+    - Guidelines: uiux/guidelines.md
   - 贡献指南: CONTRIBUTING.md
   # 您可以根据 docs/ 目录下的其他 Markdown 文件继续添加导航项
   # 例如：
