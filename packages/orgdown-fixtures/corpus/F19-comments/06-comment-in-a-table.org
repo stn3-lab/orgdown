@@ -1,0 +1,4 @@
+| Col1 | Col2 |
+|------|------|
+# This is a comment in a table
+|  A   |  B   |

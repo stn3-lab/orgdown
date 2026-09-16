@@ -1,0 +1,3 @@
+:PROPERTIES:
+:Author: {{{greet(John)}}}
+:END:

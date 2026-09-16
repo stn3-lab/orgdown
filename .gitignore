@@ -7,13 +7,31 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Local environment variables
-.env.local
-.env.*.local
+# ---------------------------------------------------------------------------
+# Environment variables — secrets must never be committed.
+# Every `.env*` file is ignored by default; only the checked-in templates are
+# allowed. See docs/guides/secrets-management.md for the full policy.
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# Secrets, certificates and key material
+*.pem
+*.key
+*.p12
+!*.pub
+secrets/
+
+# Python virtual environments (docs tooling)
+.venv/
+__pycache__/
 
 # Build output
 dist
 dist-ssr
+# The desktop shell compiles itself (and its bundled service) into `out/`
+apps/desktop/out
 
 # Dependencies
 node_modules

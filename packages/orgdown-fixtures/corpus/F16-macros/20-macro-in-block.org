@@ -1,0 +1,3 @@
+#+BEGIN_QUOTE
+{{{greet(John)}}}
+#+END_QUOTE

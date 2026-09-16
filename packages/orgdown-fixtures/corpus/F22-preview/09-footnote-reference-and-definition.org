@@ -1,0 +1,3 @@
+Text[fn:1] with footnote.
+
+[fn:1] The footnote body.

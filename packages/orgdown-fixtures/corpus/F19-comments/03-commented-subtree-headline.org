@@ -1,0 +1,2 @@
+** COMMENT This subtree is commented
+Some content in a commented subtree.

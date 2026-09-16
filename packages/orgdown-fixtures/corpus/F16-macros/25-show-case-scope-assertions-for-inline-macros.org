@@ -1,0 +1,1 @@
+Text {{{format-date("2025-08-22","%Y")}}} and {{{author}}}.

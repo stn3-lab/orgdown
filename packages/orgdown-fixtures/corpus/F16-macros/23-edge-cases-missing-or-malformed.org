@@ -1,0 +1,5 @@
+{{{greet()}}}         # missing argument
+{{{info(Alice)}}}     # missing second argument
+{{{unknown}}}         # undefined macro
+{{{greet(John, Bob)}}} # extra argument
+{{{greet(John)}}      # missing closing braces

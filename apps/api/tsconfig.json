@@ -1,0 +1,24 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    /*
+     * Type-checked, not compiled: Node runs the TypeScript directly, so there
+     * is no build artefact to keep in step with the source.
+     */
+    "rootDir": "src",
+    "lib": ["ES2022"],
+    /*
+     * Node's type declarations are not bundled with TypeScript, and this
+     * package is linked by pnpm, so the lookup depends on whether the
+     * dependency has been installed here yet. Listing the three places pnpm
+     * can put it keeps `pnpm --filter @orgdown/api type-check` working in a
+     * fresh clone and after `pnpm install` alike.
+     */
+    "typeRoots": [
+      "./node_modules/@types",
+      "../../node_modules/@types",
+      "../../node_modules/.pnpm/node_modules/@types"
+    ]
+  },
+  "include": ["src"]
+}

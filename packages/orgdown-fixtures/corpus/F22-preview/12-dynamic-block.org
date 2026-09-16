@@ -1,0 +1,3 @@
+#+BEGIN: clocktable :scope file
+| 1 |
+#+END:

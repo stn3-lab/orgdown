@@ -1,0 +1,7 @@
+| Header | H2 |
+|-------+----|
+| *bold* | plain |
+|*nopad*| *b* |
+| *a* /b/ =c= | mixed |
+| =*not-bold*= | conflict |
+|      | *x* |

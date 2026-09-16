@@ -1,0 +1,3 @@
+:CUSTOM:
+This is a custom drawer.
+:END:

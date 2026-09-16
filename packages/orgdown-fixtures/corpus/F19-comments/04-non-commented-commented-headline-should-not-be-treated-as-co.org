@@ -1,0 +1,3 @@
+* Headline with COMMENTED (should not be treated as comment)
+** COMMENTED This is not a valid comment subtree
+Some content that should not be ignored.

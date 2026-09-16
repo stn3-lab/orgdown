@@ -1,0 +1,5 @@
+[fn:multi-line] This is the first line.
+  This is the second line, indented.
+This is the third line, not indented but still part of it.
+
+This line is no longer part of the footnote.

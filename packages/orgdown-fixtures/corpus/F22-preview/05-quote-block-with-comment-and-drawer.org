@@ -1,0 +1,7 @@
+#+BEGIN_QUOTE
+Quote text
+#+END_QUOTE
+:LOGBOOK:
+skip me
+:END:
+# comment line

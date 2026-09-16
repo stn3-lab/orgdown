@@ -1,0 +1,298 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { withSnapshots } from '@/shared/lib/workspace/snapshot-storage';
+import {
+  createDirectoryStorage,
+  createIndexedDbStorage,
+  createMemoryStorage,
+  createShellStorage,
+  hasWritePermission,
+  isDirectoryStorageSupported,
+  isIndexedDbAvailable,
+  isShellStorageAvailable,
+  pickWorkspaceDirectory,
+  shellWorkspace,
+  type StoragePort,
+} from '@/shared/lib/storage';
+import {
+  readStoredDirectoryHandle,
+  storeDirectoryHandle,
+} from '@/shared/lib/storage/workspace-handle-store';
+import {
+  DEFAULT_WORKSPACE_SETTINGS,
+  readWorkspaceSettings,
+  writeWorkspaceSettings,
+  type WorkspaceSettings,
+} from '@/shared/lib/settings/workspace-settings';
+import {
+  applyAppearance,
+  cacheAppearancePreference,
+  resolveAppearance,
+} from '@/shared/lib/settings/appearance';
+import { applyReadingWidth } from '@/shared/lib/settings/reading-width';
+import { applyTextSize } from '@/shared/lib/settings/text-size';
+import { clientEnv } from '@/shared/config/env';
+import { seedWorkspace } from '@/dev/workspace-seed/seed';
+import { markWorkspaceChanged } from './use-workspace-repositories';
+import { WorkspaceContext, type Workspace, type WorkspaceStatus } from './workspace-context';
+import { useExternalChangeWatch } from './use-external-change-watch';
+
+/**
+ * Resolves the workspace carrier and exposes it to the tree.
+ *
+ * Resolution order follows ADR-0002: prefer a directory the user granted in a
+ * previous session, fall back to browser storage as a cache, and use memory only
+ * when nothing else exists. The initial value is memory so the first paint never
+ * waits on asynchronous storage probing.
+ *
+ * @param props - Component props.
+ * @returns The provider element.
+ */
+export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }) => {
+  const [storage, setStorage] = useState<StoragePort>(() =>
+    // The first carrier is wrapped like every other one: a document edited
+    // before the real workspace is resolved still gets a version (`F-OE-012`).
+    withSnapshots(createMemoryStorage()),
+  );
+  const [status, setStatus] = useState<WorkspaceStatus>('resolving');
+  const [settings, setSettings] = useState<WorkspaceSettings>(DEFAULT_WORKSPACE_SETTINGS);
+  /**
+   * The development dataset this session is a copy of, if any.
+   *
+   * Read once, and only in a dev build: a production bundle must not be able to
+   * open somebody's workspace as a demo (`docs/guides/dev-datasets.md`).
+   */
+  const [seed, setSeed] = useState<string | null>(null);
+  const seedName = import.meta.env.DEV ? clientEnv.workspaceSeed : '';
+  const settingsRef = useRef(settings);
+  /**
+   * The carrier whose configuration has been read.
+   *
+   * Settings live beside the content (`ADR-0002`) and are read asynchronously,
+   * so a carrier being chosen is not the same moment as the workspace being
+   * readable. Keeping `status` at `resolving` until both halves are in is what
+   * makes that field mean "the workspace is readable" — and it is the field a
+   * consumer has to be able to trust, because the alternative is a window that
+   * draws the *defaults* and then writes them back over the file's own list.
+   */
+  const [settingsOf, setSettingsOf] = useState<StoragePort | null>(null);
+
+  /*
+   * Plain text is written by other programs too, and this is where the app
+   * notices (`F-DP-005`): the carrier that can be changed from outside reports
+   * a fingerprint, and the watcher turns a difference into the same change
+   * counter an in-app write would have moved.
+   */
+  useExternalChangeWatch(storage);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  // Settings live with the content, so they are re-read whenever the carrier
+  // changes — including after the user connects a directory.
+  useEffect(() => {
+    let cancelled = false;
+    setSettingsOf(null);
+    /*
+     * A carrier that cannot be read has no settings, which is the defaults: the
+     * alternative is a workspace that never becomes readable because one read
+     * failed.
+     */
+    void readWorkspaceSettings(storage)
+      .catch(() => DEFAULT_WORKSPACE_SETTINGS)
+      .then((loaded) => {
+        if (!cancelled) {
+          setSettings(loaded);
+          setSettingsOf(storage);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [storage]);
+
+  /*
+   * Appearance is applied here rather than in a component of its own so that it
+   * is correct on every route: the setting lives in the workspace, and the
+   * resolution depends on the device, which is listening below.
+   */
+  useEffect(() => {
+    const preference = settings.appearance ?? DEFAULT_WORKSPACE_SETTINGS.appearance;
+    const query = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+
+    const apply = () => {
+      applyAppearance(document.documentElement, resolveAppearance(preference, query?.matches ?? false));
+    };
+    apply();
+    cacheAppearancePreference(preference);
+
+    // A system preference can change while the app is open; 'system' means now,
+    // not the value it had at launch.
+    if (preference !== 'system' || query === undefined) {
+      return;
+    }
+    query.addEventListener('change', apply);
+    return () => query.removeEventListener('change', apply);
+  }, [settings.appearance]);
+
+  /*
+   * The document's own type, applied in the same place and for the same reason:
+   * the settings live in the workspace and belong to every route, so no surface
+   * has to subscribe in order to be the right size (`ADR-0059`).
+   */
+  useEffect(() => {
+    applyReadingWidth(
+      document.documentElement,
+      settings.readingWidth ?? DEFAULT_WORKSPACE_SETTINGS.readingWidth,
+    );
+    applyTextSize(document.documentElement, settings.textSize ?? DEFAULT_WORKSPACE_SETTINGS.textSize);
+  }, [settings.readingWidth, settings.textSize]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const resolve = async () => {
+      /*
+       * A dataset wins over everything else, including a granted folder: its
+       * whole purpose is to be pokeable, and the workspace the user actually has
+       * must not be the thing that gets poked.
+       */
+      if (seedName !== '') {
+        const { datasetFor } = await import('@/dev/workspace-seed/dataset');
+        const dataset = datasetFor(seedName);
+        const bare = isIndexedDbAvailable()
+          ? createIndexedDbStorage(`orgdown-workspace-${seedName}`)
+          : createMemoryStorage();
+        const carrier = withSnapshots(bare);
+        await seedWorkspace(carrier, dataset);
+
+        if (!cancelled) {
+          setStorage(carrier);
+          setSeed(dataset.name);
+          setStatus(carrier.kind === 'indexeddb' ? 'indexeddb' : 'memory');
+        }
+        return;
+      }
+
+      /*
+       * The desktop shell first, when it is there: it has already asked the user
+       * for a folder, the service beside it is reading the same one, and the two
+       * halves of the product agreeing is the whole point of the shell owning the
+       * choice (`ADR-0039`). A shell with nothing chosen falls through to the
+       * carriers below, so the window still opens on something.
+       */
+      const shell = shellWorkspace();
+      if (shell !== null) {
+        const opened = await shell.read();
+        if (opened !== null) {
+          if (!cancelled) {
+            setStorage(withSnapshots(createShellStorage(shell, opened)));
+            setStatus('directory');
+          }
+          return;
+        }
+      }
+
+      if (isDirectoryStorageSupported()) {
+        const handle = await readStoredDirectoryHandle();
+        if (handle !== null && (await hasWritePermission(handle))) {
+          if (!cancelled) {
+            setStorage(withSnapshots(createDirectoryStorage(handle)));
+            setStatus('directory');
+          }
+          return;
+        }
+      }
+
+      if (!cancelled) {
+        if (isIndexedDbAvailable()) {
+          setStorage(withSnapshots(createIndexedDbStorage()));
+          setStatus('indexeddb');
+        } else {
+          setStatus('memory');
+        }
+      }
+    };
+
+    void resolve();
+    return () => {
+      cancelled = true;
+    };
+  }, [seedName]);
+
+  const connectDirectory = useCallback(async () => {
+    /*
+     * One button, two shapes. In the shell the folder is chosen by the shell —
+     * the only half that can hand the same path to the service — and in a browser
+     * it is the File System Access picker, whose handle never leaves the page.
+     */
+    const shell = shellWorkspace();
+    if (shell !== null) {
+      const chosen = await shell.choose();
+      if (chosen === null) {
+        return false;
+      }
+      setStorage(withSnapshots(createShellStorage(shell, chosen)));
+      setStatus('directory');
+      return true;
+    }
+
+    const handle = await pickWorkspaceDirectory();
+    if (handle === null) {
+      return false;
+    }
+    await storeDirectoryHandle(handle);
+    setStorage(withSnapshots(createDirectoryStorage(handle)));
+    setStatus('directory');
+    return true;
+  }, []);
+
+  /**
+   * Puts the dataset back.
+   *
+   * The only path that discards anything in a seeded session, and it is always
+   * the user asking: a reset that happened on its own would throw away the work
+   * of poking at the demo.
+   */
+  const resetSeed = useCallback(async () => {
+    if (seed === null) {
+      return;
+    }
+    const { datasetFor } = await import('@/dev/workspace-seed/dataset');
+    await seedWorkspace(storage, datasetFor(seed), { force: true });
+    // Every view reads the workspace through this counter.
+    markWorkspaceChanged(storage);
+  }, [seed, storage]);
+
+  const updateSettings = useCallback(
+    async (patch: Partial<WorkspaceSettings>) => {
+      const next = { ...settingsRef.current, ...patch };
+      await writeWorkspaceSettings(storage, next);
+      setSettings(next);
+    },
+    [storage],
+  );
+
+  const value = useMemo<Workspace>(
+    () => ({
+      storage,
+      /*
+       * `resolving` until the configuration is in as well as the carrier: a
+       * consumer that acted on the status alone used to be acting on defaults.
+       */
+      status: status !== 'resolving' && settingsOf === storage ? status : 'resolving',
+      isSovereign: storage.isSovereign,
+      // The shell can always be asked for a folder; a browser only when it has
+      // the File System Access API.
+      canConnectDirectory: isShellStorageAvailable() || isDirectoryStorageSupported(),
+      settings,
+      connectDirectory,
+      updateSettings,
+      seed,
+      resetSeed,
+    }),
+    [storage, status, settingsOf, settings, connectDirectory, updateSettings, seed, resetSeed],
+  );
+
+  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+};

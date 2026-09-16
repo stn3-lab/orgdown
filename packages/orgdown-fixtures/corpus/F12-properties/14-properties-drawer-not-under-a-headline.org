@@ -1,0 +1,4 @@
+Some text
+:PROPERTIES:
+:KEY: value
+:END:

@@ -1,0 +1,63 @@
+import { WidgetType } from '@codemirror/view';
+import type { WidgetHost } from '../model/widget-host';
+
+/**
+ * A link to an attachment, drawn as the attachment (`F-CI-002`).
+ *
+ * The widget itself draws nothing: it hands its element to the editor, which
+ * portals the application's own media component into it. That is what keeps a
+ * screenshot a screenshot in the editor and in the reading surface, rather than
+ * two renderers that drift.
+ */
+export class MediaWidget extends WidgetType {
+  private readonly path: string;
+  private readonly label: string | null;
+  private readonly host: WidgetHost;
+
+  /**
+   * @param path - Workspace-relative attachment path.
+   * @param label - Written description, or `null`.
+   * @param host - Where the editor picks the element up.
+   */
+  constructor(path: string, label: string | null, host: WidgetHost) {
+    super();
+    this.path = path;
+    this.label = label;
+    this.host = host;
+  }
+
+  /**
+   * @param other - The widget to compare with.
+   * @returns Whether the two stand for the same attachment.
+   */
+  override eq(other: MediaWidget): boolean {
+    return other.path === this.path && other.label === this.label;
+  }
+
+  /**
+   * @returns The element the editor draws into.
+   */
+  override toDOM(): HTMLElement {
+    const node = document.createElement('span');
+    node.className = 'inline-block max-w-full align-middle';
+    this.host.attach(node, { kind: 'media', path: this.path, label: this.label });
+    return node;
+  }
+
+  /**
+   * @param node - The element handed over in {@link toDOM}.
+   */
+  override destroy(node: HTMLElement): void {
+    this.host.detach(node);
+  }
+
+  /**
+   * Whether CodeMirror should ignore events aimed at this element.
+   *
+   * @returns `false`: a click on a picture is a click in the text, so the caret
+   *   lands where the link is and the source comes back.
+   */
+  override ignoreEvent(): boolean {
+    return false;
+  }
+}

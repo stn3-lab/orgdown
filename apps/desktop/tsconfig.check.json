@@ -1,0 +1,22 @@
+{
+  /*
+   * Type-checks the shell's decisions without Electron.
+   *
+   * `tsconfig.json` compiles the whole package for Electron to run, which needs
+   * the `electron` package installed — a 90 MB dependency that not every
+   * environment has. The modules listed here import nothing from it: they are
+   * the parts that decide what may be read, where a chord goes and how a capture
+   * window's question is answered. Those are exactly the parts where being wrong
+   * is silent, so they are checked by `pnpm type-check` everywhere.
+   *
+   * `allowImportingTsExtensions` is on because the workspace packages this one
+   * imports (orgdown-core) are source-only and spell their relative imports with
+   * `.ts`, which NodeNext would otherwise refuse inside one program.
+   */
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src/capture/**/*.ts"]
+}

@@ -1,0 +1,2 @@
+* Example :macro:
+	{{{greet(John)}}}

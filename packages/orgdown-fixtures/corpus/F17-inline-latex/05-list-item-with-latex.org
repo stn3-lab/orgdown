@@ -1,0 +1,1 @@
+- List item with LaTeX: $\frac{a}{b}$ and $\sqrt{x}$

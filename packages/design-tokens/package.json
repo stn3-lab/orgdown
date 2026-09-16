@@ -1,0 +1,13 @@
+{
+  "name": "@orgdown/design-tokens",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Single source of truth for OrgDown design tokens, exposed as a Tailwind CSS v4 @theme layer.",
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./src/tokens.css"
+  },
+  "files": [
+    "src"
+  ]
+}

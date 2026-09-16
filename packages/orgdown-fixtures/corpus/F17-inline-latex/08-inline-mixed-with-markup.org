@@ -1,0 +1,1 @@
+*bold* /italic/ $a^2$ in mixed inline markup

@@ -252,7 +252,7 @@ src/
   * **`docs/guides/`**: Practical how-to guides for developers, such as setting up specific development environments, using complex features, or common troubleshooting steps (e.g., `how-to-add-a-new-ai-provider.md`, `debugging-vite-issues.md`).
   * **`docs/design/` (`prototype.md`)**: `UI/UX` prototypes, mockups, user flow diagrams, and visual design specifications.
   * **`docs/product/` (`PRD.md`)**: Product Requirement Documents, including user stories, feature specifications, business rules, and acceptance criteria.
-  * **`docs/uiux/` (`uiux.md`)**: Detailed `UI/UX` guidelines, principles, component library style guide (if not fully covered by `Storybook`), and accessibility (`a11y`) considerations.
+  * **`docs/design-system.md`**: The rules the interface follows — materials, colour, type, spacing, interaction, accessibility. Values live in `packages/design-tokens/src/tokens.css`; component states live in `Storybook`. There is deliberately no separate design-system application.
   * **Synchronization**: When code changes impact design, product requirements, or `UI/UX`, you **must** also suggest updates to the relevant `Markdown` files in `docs/`.
   * **New Features**: For significant new features or refactors, a design document should be proposed for `docs/design/` or a new `ADR` in `docs/architecture/ADRs/` first.
 * **Storybook**:
@@ -321,4 +321,3 @@ src/
 * **Ignoring Errors**: Implement proper error handling.
 * **Outdated Documentation**: Always strive to keep code and docs in sync.
 * **Suggesting overly broad refactors without specific instructions or a clear plan**.
-

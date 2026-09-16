@@ -1,0 +1,24 @@
+{
+  "name": "@orgdown/orgdown-index",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Rebuildable derived indexes over the plain-text workspace. Deleting the whole package's output must lose nothing (ADR-0002).",
+  "type": "module",
+  "dependencies": {
+    "@orgdown/orgdown-core": "workspace:*"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.3",
+    "vitest": "^3.2.3"
+  }
+}

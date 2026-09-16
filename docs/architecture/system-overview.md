@@ -73,8 +73,8 @@ Each domain exposes APIs/events to the others via shared platform services descr
 
 ### Content Graph & Storage
 
-- Canonical format: Org Mode stored as plain-text with block-level metadata in SQLite/Postgres.
-- Block graph service surfaces APIs for traversal, backlinks, block properties, and derived views.
+- Source of truth: the plain-text workspace (`Org Mode` documents). See [`ADR-0002`](./ADRs/0002-data-source-of-truth-and-storage-layering.md).
+- Derived indexes (SQLite/Postgres block graph, backlinks, full-text search, embeddings) are disposable and rebuildable from the workspace; they never hold content that the text lacks.
 - Attachments and media stored in object storage (local FS, S3-compatible) with metadata references in the content graph.
 - History & versioning captured via append-only change logs; diff engines enable block-level conflict resolution.
 
@@ -90,10 +90,14 @@ Each domain exposes APIs/events to the others via shared platform services descr
 
 ### AI & Intelligence Fabric
 
-- Provider abstraction layer supports OpenAI, DeepSeek, local models, and future fine-tuned variants.
+- Intelligence is delegated to the user's own local agents (Codex CLI, Claude
+  Code, …) through the local agent bridge, which holds no credentials
+  (`ADR-0008`). OrgDown owns the prompts and the surrounding workflow, not the
+  model or the bill.
 - Retrieval infrastructure maintains embeddings and semantic caches (Faiss/pgvector/Redis Stack).
 - Insight engine listens to user actions and workflow outputs to surface recommendations via event bus.
-- Cost control module tracks usage per workspace, triggers throttling, and surfaces billing analytics.
+- Cost visibility comes from the agent the user chose; OrgDown never meters a
+  provider account of its own.
 
 ### Sync, Security & Compliance
 
@@ -142,7 +146,8 @@ Architecture decisions must keep the lowest mode as the baseline while allowing 
 2. **Platform Hardening (Post-MVP)**
    - Launch sync engine alpha (local ↔ cloud), add encryption + key management.
    - Introduce task/project service integrated with content graph.
-   - Expand AI abstraction to multi-provider routing and caching.
+   - Broaden local-agent routing (choose among the agents installed on this
+     machine) and cache agent answers.
    - Document and enforce plugin security model; open plugin API to trusted partners.
 
 3. **Collaboration & Ecosystem**
@@ -154,13 +159,22 @@ Architecture decisions must keep the lowest mode as the baseline while allowing 
 
 ## Documentation & ADR Backlog
 
-Recommended new records referencing this overview:
+**This section was written before `docs/architecture/ADRs/` existed, and its list
+had gone stale** — of the records it recommended, `ADR-0002`–`0007` are all
+accepted, and the one it put first (an orchestrator runtime, "Node + BullMQ") was
+**never written up as a record at all**: the orchestrator is not what this product
+turned out to need. The live indexes are:
 
-- `ADR-0001`: Orchestrator runtime (Node + BullMQ) vs alternate stacks.
-- `ADR-0002`: Block graph storage strategy (Org text + relational metadata).
-- `ADR-0003`: Plugin capability model and permission scopes.
-- `ADR-0004`: Sync architecture (local-first CRDT vs journal replication).
-- `ADR-0005`: Security baseline (encryption, secrets, authn/z layering).
+* **decisions**: [`ADRs/README.md`](./ADRs/README.md) — every accepted record, in
+  order, with what supersedes what;
+* **work not yet done**: [`../product/zh-cn/backlog.md`](../product/zh-cn/backlog.md)
+  — one row per idea, with its state, the record it rests on, and what done looks
+  like. That is the register the product goal is planned from.
+
+The overview's own open questions (§ below) are still open where they do not
+contradict an accepted record: hybrid AI strategy has a partial answer in
+`ADR-0008` (the user's own agent is the default), and a plugin sandbox has a
+deliberate non-answer in `ADR-0003` §2 ("we do not pretend to sandbox").
 
 ## Open Questions
 

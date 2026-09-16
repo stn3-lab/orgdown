@@ -1,0 +1,3 @@
+:LOGBOOK:
+* This headline should not be inside a drawer
+:END:

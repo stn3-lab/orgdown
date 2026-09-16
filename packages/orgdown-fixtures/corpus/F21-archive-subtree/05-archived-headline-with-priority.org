@@ -1,0 +1,1 @@
+* DONE [#C] An archived task with priority :ARCHIVE:

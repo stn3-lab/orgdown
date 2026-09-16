@@ -1,0 +1,1 @@
+Display: \[ \int_0^1 x \; dx \]

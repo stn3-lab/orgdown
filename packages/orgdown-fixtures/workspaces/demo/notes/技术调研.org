@@ -1,0 +1,18 @@
+#+TITLE: 技术调研
+#+OUTPUT: 技术调研报告
+#+STATUS: shaping
+#+TODO: TODO DOING WAIT | DONE
+
+* 要回答的问题
+  一周排一次复盘，到底值不值得为它改工作流？
+
+* 手上的材料
+  - [[orgdown://note/间隔重复][间隔重复]]
+  - [[orgdown://note/周回顾][周回顾]]
+  - [[orgdown://journal/demo-2026-09-14-b][顺手记一句]]
+
+* 还没读的
+  上次复盘说要把"试一周"的结论写回来，还没写。
+
+* WAIT 等同事确认"试一周"到底从哪天算起
+  DEADLINE: <2026-09-25 Fri>

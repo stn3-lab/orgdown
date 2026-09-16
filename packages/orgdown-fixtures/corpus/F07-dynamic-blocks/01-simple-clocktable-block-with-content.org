@@ -1,0 +1,4 @@
+#+BEGIN: clocktable :maxlevel 2
+Some clocktable content here.
+And another line.
+#+END:

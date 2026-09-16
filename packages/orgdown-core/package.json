@@ -1,0 +1,21 @@
+{
+  "name": "@orgdown/orgdown-core",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Framework-free Org Mode parsing and serialisation. The plain-text data contracts shared by every OrgDown app.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.3",
+    "vitest": "^3.2.3"
+  }
+}

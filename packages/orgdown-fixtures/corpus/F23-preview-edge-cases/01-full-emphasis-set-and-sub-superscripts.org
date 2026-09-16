@@ -1,0 +1,1 @@
+*bold*, /italic/, _underline_, +strike+, ~code~, =verbatim=, H_2O and x^{2}.

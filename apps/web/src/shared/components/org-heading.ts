@@ -1,0 +1,49 @@
+/**
+ * How a heading's level is drawn — one scale, two surfaces (`ADR-0057`).
+ *
+ * A heading's level is carried by the size of its type once its stars are gone,
+ * and it is carried the *same* way whether the note is being read or written:
+ * the numbers here are what the editor's live preview has used since
+ * `ADR-0044`, and the reading surface now draws from them too.
+ *
+ * Six steps down toward the body text, so the levels are distinguishable without
+ * any of them shouting. The sizes are relative (`em`) because the reading surface
+ * and the editor set their body size in different places and both of them scale
+ * headings from it.
+ */
+export const ORG_HEADING_EM: readonly string[] = [
+  '1.5em',
+  '1.32em',
+  '1.18em',
+  '1.09em',
+  '1.03em',
+  '1em',
+];
+
+/**
+ * The classes that draw each level, written out in full.
+ *
+ * Tailwind builds its stylesheet by reading source files, so a computed
+ * `text-[${size}]` would produce nothing at all — and the line height is stated
+ * as a ratio for the same reason it is in the editor: a heading scales its own
+ * leading with its own size.
+ */
+export const ORG_HEADING_CLASSES: readonly string[] = [
+  'font-semibold leading-[1.529] text-[1.5em]',
+  'font-semibold leading-[1.529] text-[1.32em]',
+  'font-semibold leading-[1.529] text-[1.18em]',
+  'font-semibold leading-[1.529] text-[1.09em]',
+  'font-semibold leading-[1.529] text-[1.03em]',
+  'font-semibold leading-[1.529] text-[1em]',
+];
+
+/**
+ * The classes for one level.
+ *
+ * @param level - Heading depth from 1.
+ * @returns The classes, clamped to the six levels Org draws differently.
+ */
+export const headingClassFor = (level: number): string => {
+  const index = Math.min(Math.max(Math.trunc(level), 1), ORG_HEADING_CLASSES.length) - 1;
+  return ORG_HEADING_CLASSES[index] as string;
+};

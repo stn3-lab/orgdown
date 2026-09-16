@@ -1,7 +1,9 @@
 site_name: OrgDown - 产品文档
-site_url: https://doc.orgdown.com 替换为您的实际部署URL
-repo_url: https://github.com # 替换为您的仓库URL
-repo_name: idears-org/OrgDown # 替换为您的仓库名称
+# 部署到自有域名后请替换为实际地址。
+site_url: https://doc.orgdown.com/
+# 替换为仓库地址与名称。
+repo_url: https://github.com
+repo_name: idears-org/OrgDown
 edit_uri: edit/main/docs/ # 或者您的默认分支和文档路径
 
 theme:
@@ -51,84 +53,225 @@ markdown_extensions:
   - attr_list # 为 Markdown 元素添加 HTML 属性
   - md_in_html # 允许在 HTML 块中使用 Markdown
 
-# 导航结构 (我们会根据您的 docs 目录来完善这部分)
+# 导航结构。
+# 分组顺序与 docs/product/zh-cn/PRD.md 的 4.2 小节保持一致，
+# 标题与各特性文件的一级标题保持一致，改动特性文档时请同步此处。
 nav:
   - 简介: README.md
   - 产品需求文档 (PRD):
     - PRD 总览: product/zh-cn/PRD.md
+    - 产品模型：时间线·产出物·议程·对话: product/zh-cn/product-model.md
+    - MVP：捕捉闭环: product/mvp-inbox-loop.md
     - 产品特性:
-      - 信息收集与输入:
-        - F-CI-001 Inbox: product/zh-cn/features/F-CI-001.md
+      - 信息收集与输入 (F-CI):
+        - F-CI-001 Inbox (统一收集箱): product/zh-cn/features/F-CI-001.md
         - F-CI-002 多格式导入与剪藏: product/zh-cn/features/F-CI-002.md
-        - F-CI-003 网页端剪藏器: product/zh-cn/features/F-CI-003.md
-        - F-CI-004 移动端快速记录: product/zh-cn/features/F-CI-004.md
-        - F-CI-005 API 开放与集成: product/zh-cn/features/F-CI-005.md
-        - F-CI-006 导入导出选项: product/zh-cn/features/F-CI-006.md
-        - F-CI-007 模板系统: product/zh-cn/features/F-CI-007.md
-      - 智能组织与处理:
-        - F-IA-001 AI 自动标签与分类: product/zh-cn/features/F-IA-001.md
-        - F-IA-002 双向链接与关系图谱: product/zh-cn/features/F-IA-002.md
-        - F-IA-003 自然语言智能搜索: product/zh-cn/features/F-IA-003.md
-        # - F-IA-004 AI 驱动的知识发现: product/zh-cn/features/F-IA-004.md # (假设这个文件存在或您会创建)
-        - F-IA-005 智能任务提取与管理: product/zh-cn/features/F-IA-005.md
-        - F-IA-006 上下文感知与推荐: product/zh-cn/features/F-IA-006.md
-        - F-IA-007 AI 知识问答: product/zh-cn/features/F-IA-007.md
-        - F-IA-008 AI 辅助内容创作与重组: product/zh-cn/features/F-IA-008.md
-      - 大纲与编辑体验:
-        - F-OE-001 强大的大纲视图: product/zh-cn/features/F-OE-001.md
-        - F-OE-002 块级操作与引用: product/zh-cn/features/F-OE-002.md
-        - F-OE-003 多种视图模式: product/zh-cn/features/F-OE-003.md
-        - F-OE-004 无干扰写作模式: product/zh-cn/features/F-OE-004.md
-        - F-OE-005 快捷键与命令面板: product/zh-cn/features/F-OE-005.md
-        - F-OE-006 实时预览与同步滚动: product/zh-cn/features/F-OE-006.md
-        - F-OE-007 标签与元数据管理: product/zh-cn/features/F-OE-007.md
-        - F-OE-008 嵌入与预览外部内容: product/zh-cn/features/F-OE-008.md
-        - F-OE-009 拼写检查与语法辅助: product/zh-cn/features/F-OE-009.md
-        - F-OE-010 专注模式与内容高亮: product/zh-cn/features/F-OE-010.md
-        - F-OE-011 文本片段的快速链接与引用: product/zh-cn/features/F-OE-011.md
-        - F-OE-012 多光标与高级编辑: product/zh-cn/features/F-OE-012.md
-        - F-OE-013 AI 辅助编辑: product/zh-cn/features/F-OE-013.md
-        - F-OE-014 国际化与本地化支持: product/zh-cn/features/F-OE-014.md
-        - F-OE-015 丰富的导出格式: product/zh-cn/features/F-OE-015.md
-        - F-OE-016 跨平台同步与备份: product/zh-cn/features/F-OE-016.md
-      - 数据持久化与可移植性:
-        - F-DP-001 本地优先与纯文本存储: product/zh-cn/features/F-DP-001.md
-        - F-DP-002 Git 原生集成: product/zh-cn/features/F-DP-002.md
-        - F-DP-003 端到端加密选项: product/zh-cn/features/F-DP-003.md
-        - F-DP-004 自托管与云同步选项: product/zh-cn/features/F-DP-004.md
-        - F-DP-005 开放数据格式与 API: product/zh-cn/features/F-DP-005.md
-        - F-DP-006 数据备份与恢复: product/zh-cn/features/F-DP-006.md
-        - F-DP-007 跨设备数据一致性: product/zh-cn/features/F-DP-007.md
+        - F-CI-003 拖放操作: product/zh-cn/features/F-CI-003.md
+        - F-CI-004 操作系统集成: product/zh-cn/features/F-CI-004.md
+        - F-CI-005 语音输入与转录: product/zh-cn/features/F-CI-005.md
+        - F-CI-006 邮箱双向集成与智能处理: product/zh-cn/features/F-CI-006.md
+        - F-CI-007 OCR 识别: product/zh-cn/features/F-CI-007.md
+      - 内容组织与编辑 (F-OE):
+        - F-OE-001 块级内容结构: product/zh-cn/features/F-OE-001.md
+        - F-OE-002 模态编辑: product/zh-cn/features/F-OE-002.md
+        - F-OE-003 Org Mode 编辑: product/zh-cn/features/F-OE-003.md
+        - F-OE-004 大纲视图与折叠: product/zh-cn/features/F-OE-004.md
+        - F-OE-005 多文档与上下文管理: product/zh-cn/features/F-OE-005.md
+        - F-OE-006 嵌入式内容: product/zh-cn/features/F-OE-006.md
+        - F-OE-007 可自定义工作流与 AI 辅助: product/zh-cn/features/F-OE-007.md
+        - F-OE-008 Canvas/白板视图: product/zh-cn/features/F-OE-008.md
+        - F-OE-009 双向链接与关系图谱: product/zh-cn/features/F-OE-009.md
+        - F-OE-010 标签与层级化标签: product/zh-cn/features/F-OE-010.md
+        - F-OE-011 模板市场与自定义模板: product/zh-cn/features/F-OE-011.md
+        - F-OE-012 版本历史与恢复: product/zh-cn/features/F-OE-012.md
+        - F-OE-013 工作区/空间/簇: product/zh-cn/features/F-OE-013.md
+        - F-OE-014 高级查询与过滤: product/zh-cn/features/F-OE-014.md
+        - F-OE-015 斜杠命令: product/zh-cn/features/F-OE-015.md
+        - F-OE-016 高级撤销与重做: product/zh-cn/features/F-OE-016.md
+      - 智能与自动化 (F-IA):
+        - F-IA-001 AI 助手: product/zh-cn/features/F-IA-001.md
+        - F-IA-002 自动分类与打标签: product/zh-cn/features/F-IA-002.md
+        - F-IA-003 智能搜索与问答: product/zh-cn/features/F-IA-003.md
+        - F-IA-005 AI 驱动的知识发现: product/zh-cn/features/F-IA-005.md
+        - F-IA-006 AI 辅助内容重构: product/zh-cn/features/F-IA-006.md
+        - F-IA-007 AI 对话式内容修改与润色: product/zh-cn/features/F-IA-007.md
+        - F-IA-008 AI 辅助内容再创作与衍生品生成: product/zh-cn/features/F-IA-008.md
+        - F-IA-009 万能对话框: product/zh-cn/features/F-IA-009.md
+      - 输出与集成 (F-OI):
+        - F-OI-001 多格式导出: product/zh-cn/features/F-OI-001.md
+        - F-OI-002 自定义排版与主题: product/zh-cn/features/F-OI-002.md
+        - F-OI-003 连接器与外部服务集成: product/zh-cn/features/F-OI-003.md
+        - F-OI-004 公开发布/分享链接: product/zh-cn/features/F-OI-004.md
+        - F-OI-005 API 输出: product/zh-cn/features/F-OI-005.md
+        - F-OI-006 与日历应用双向同步: product/zh-cn/features/F-OI-006.md
+        - F-OI-007 插件式音频内容输出: product/zh-cn/features/F-OI-007.md
+        - F-OI-008 插件式视频内容创作辅助与输出: product/zh-cn/features/F-OI-008.md
+      - 任务与项目管理 (F-TPM):
+        - F-TPM-001 集成任务管理: product/zh-cn/features/F-TPM-001.md
+        - F-TPM-002 目标设定与追踪: product/zh-cn/features/F-TPM-002.md
+        - F-TPM-003 看板视图: product/zh-cn/features/F-TPM-003.md
+        - F-TPM-004 时间轴/甘特图视图: product/zh-cn/features/F-TPM-004.md
+        - F-TPM-005 周期性任务: product/zh-cn/features/F-TPM-005.md
+        - F-TPM-006 任务依赖关系: product/zh-cn/features/F-TPM-006.md
+        - F-TPM-007 任务时间记录与分析: product/zh-cn/features/F-TPM-007.md
+      - 数据与平台 (F-DP):
+        - F-DP-001 多平台同步: product/zh-cn/features/F-DP-001.md
+        - F-DP-002 数据加密与隐私保护: product/zh-cn/features/F-DP-002.md
+        - F-DP-003 插件系统: product/zh-cn/features/F-DP-003.md
+        - F-DP-004 数据统计与可视化: product/zh-cn/features/F-DP-004.md
+        - F-DP-005 本地优先与可选云同步: product/zh-cn/features/F-DP-005.md
+        - F-DP-006 数据导入导出与迁移工具: product/zh-cn/features/F-DP-006.md
+        - F-DP-007 命令行界面 (CLI): product/zh-cn/features/F-DP-007.md
         - F-DP-008 细粒度权限控制: product/zh-cn/features/F-DP-008.md
-      - 学习与回顾:
-        - F-LR-001 AI 智能回顾与间隔重复: product/zh-cn/features/F-LR-001.md
-        - F-LR-002 学习路径与知识点串联: product/zh-cn/features/F-LR-002.md
-        - F-LR-003 闪卡与自测系统: product/zh-cn/features/F-LR-003.md
-      - 协作与分享:
-        - F-CS-001 版本控制与历史记录: product/zh-cn/features/F-CS-001.md
+      - 学习与回顾 (F-LR):
+        - F-LR-001 间隔重复学习 (SRS): product/zh-cn/features/F-LR-001.md
+        - F-LR-002 自动生成闪卡/测验: product/zh-cn/features/F-LR-002.md
+        - F-LR-003 智能回顾提醒: product/zh-cn/features/F-LR-003.md
+      - 协作与分享 (F-CS):
+        - F-CS-001 实时协作编辑: product/zh-cn/features/F-CS-001.md
         - F-CS-002 评论与讨论: product/zh-cn/features/F-CS-002.md
         - F-CS-003 共享工作空间/文件夹: product/zh-cn/features/F-CS-003.md
-      - 主题与个性化管理:
-        - F-TPM-001 主题市场与自定义: product/zh-cn/features/F-TPM-001.md
-        - F-TPM-002 自定义 CSS 与 JS: product/zh-cn/features/F-TPM-002.md
-        - F-TPM-003 插件管理系统: product/zh-cn/features/F-TPM-003.md
-        - F-TPM-004 工作区布局自定义: product/zh-cn/features/F-TPM-004.md
-        - F-TPM-005 多语言界面支持: product/zh-cn/features/F-TPM-005.md
-        - F-TPM-006 快捷键自定义: product/zh-cn/features/F-TPM-006.md
-        - F-TPM-007 AI 助手个性化: product/zh-cn/features/F-TPM-007.md
+  - 架构:
+    - 系统总览: architecture/system-overview.md
+    - 模块地图（特性 → 模块）: architecture/module-map.md
+    - 决策记录 (ADR):
+      - ADR 索引: architecture/ADRs/README.md
+      - ADR-0002 数据 SSOT 与存储分层: architecture/ADRs/0002-data-source-of-truth-and-storage-layering.md
+      - ADR-0003 插件是用户自己的程序: architecture/ADRs/0003-a-plugin-is-the-users-own-program.md
+      - ADR-0004 文件夹就是同步单位: architecture/ADRs/0004-the-folder-is-the-unit-of-sync.md
+      - ADR-0005 边界就是这台机器: architecture/ADRs/0005-the-machines-boundary-is-the-boundary.md
+      - ADR-0006 编辑器解析栈: architecture/ADRs/0006-editor-parsing-stack.md
+      - ADR-0007 Journal 文件布局: architecture/ADRs/0007-journal-file-layout.md
+      - ADR-0008 静默智能驱动本地 Agent: architecture/ADRs/0008-local-agents-for-intelligence.md
+      - ADR-0009 AI 对话历史存放位置: architecture/ADRs/0009-ai-conversation-storage.md
+      - ADR-0010 星号不是列表符号: architecture/ADRs/0010-a-star-is-not-a-list-bullet.md
+      - ADR-0011 Electron 桌面壳: architecture/ADRs/0011-electron-shell.md
+      - ADR-0012 全局捕获管线: architecture/ADRs/0012-global-capture-pipeline.md
+      - ADR-0013 结构编辑读我们自己的解析器: architecture/ADRs/0013-structural-editing-reads-our-own-parser.md
+      - ADR-0014 重复任务就地顺延: architecture/ADRs/0014-repeating-tasks-move-in-place.md
+      - ADR-0015 小节引用是片段: architecture/ADRs/0015-section-references-are-fragments.md
+      - ADR-0016 改标签是一步动作: architecture/ADRs/0016-renaming-a-tag-is-one-action.md
+      - ADR-0017 合并标签即改名: architecture/ADRs/0017-merging-a-tag-is-a-rename.md
+      - ADR-0018 具名块可寻址: architecture/ADRs/0018-named-blocks-are-addressable.md
+      - ADR-0019 模板是工作区文件: architecture/ADRs/0019-templates-are-workspace-files.md
+      - ADR-0020 修改时间来自载体: architecture/ADRs/0020-modification-time-comes-from-the-carrier.md
+      - ADR-0021 整理条目产生笔记与来源: architecture/ADRs/0021-consolidating-entries-adds-a-note.md
+      - ADR-0022 历史版本在工作区旁: architecture/ADRs/0022-history-lives-beside-the-workspace.md
+      - ADR-0023 本地桥只回答本机窗口: architecture/ADRs/0023-the-bridge-answers-only-this-machine.md
+      - ADR-0024 任务状态是文档声明过的关键词: architecture/ADRs/0024-a-task-state-is-a-declared-keyword.md
+      - ADR-0025 Inbox 是一条时间线: architecture/ADRs/0025-the-inbox-is-a-timeline.md
+      - ADR-0026 对话有两个家: architecture/ADRs/0026-the-chat-has-two-homes.md
+      - ADR-0027 产出物记得自己来自哪里: architecture/ADRs/0027-an-output-remembers-where-it-came-from.md
+      - ADR-0028 日历与时间记录: architecture/ADRs/0028-calendar-and-time-records.md
+      - ADR-0029 议程读两个承诺: architecture/ADRs/0029-the-agenda-reads-two-promises.md
+      - ADR-0030 条目保留自己的日期: architecture/ADRs/0030-an-entry-keeps-its-dates.md
+      - ADR-0031 一份 fixture 两种形态: architecture/ADRs/0031-one-fixture-set-two-layers.md
+      - ADR-0032 提升是一步动作: architecture/ADRs/0032-promotion-is-one-act.md
+      - ADR-0033 日历照苹果的形状: architecture/ADRs/0033-the-calendar-is-shaped-like-apples.md
+      - ADR-0034 时间线读起来像对话: architecture/ADRs/0034-the-timeline-reads-like-a-conversation.md
+      - ADR-0035 回顾收集"没有下文"的东西: architecture/ADRs/0035-the-review-collects-what-nothing-came-of.md
+      - ADR-0036 Agent 提议，程序落笔: architecture/ADRs/0036-an-agent-proposes-the-program-writes.md
+      - ADR-0037 ICS 是日历的边界: architecture/ADRs/0037-ics-is-the-calendar-boundary.md
+      - ADR-0038 Agent 可以指出材料: architecture/ADRs/0038-an-agent-may-point-at-material.md
+      - ADR-0039 外壳掌管工作区文件夹: architecture/ADRs/0039-the-shell-owns-the-folder.md
+      - ADR-0040 一段会话一个文件: architecture/ADRs/0040-a-conversation-is-a-file.md
+      - ADR-0041 完成任务写下时刻: architecture/ADRs/0041-finishing-a-task-writes-the-moment.md
+      - ADR-0042 议程说出此刻到期的事: architecture/ADRs/0042-the-agenda-says-what-is-due-now.md
+      - ADR-0043 强调是标记: architecture/ADRs/0043-emphasis-is-markup.md
+      - ADR-0044 实时预览就是编辑的样子: architecture/ADRs/0044-live-preview-is-how-editing-looks.md
+      - ADR-0045 widget 是文件的一种视图: architecture/ADRs/0045-a-widget-is-a-view-of-the-file.md
+      - ADR-0046 文档分块由 core 判定: architecture/ADRs/0046-the-document-is-grouped-in-core.md
+      - ADR-0047 表格画到你走进去: architecture/ADRs/0047-a-table-is-drawn-until-you-are-in-it.md
+      - ADR-0048 块折成它的名字: architecture/ADRs/0048-a-block-folds-into-its-name.md
+      - ADR-0049 文档的路径就是它的文件: architecture/ADRs/0049-a-documents-path-is-where-its-file-is.md
+      - ADR-0050 网络能读什么只有一个开关: architecture/ADRs/0050-one-switch-for-what-the-network-may-read.md
+      - ADR-0051 回顾自己约时间: architecture/ADRs/0051-the-review-asks-for-a-time.md
+      - ADR-0052 代码按块声明的语言来画: architecture/ADRs/0052-code-is-drawn-as-the-language-it-names.md
+      - ADR-0053 列表项在书写时就是列表项: architecture/ADRs/0053-a-list-item-is-an-item-while-you-write.md
+      - ADR-0054 折叠控件是雪佛龙，不是灰槽: architecture/ADRs/0054-the-fold-marker-is-a-chevron-not-a-strip.md
+      - ADR-0055 书写与阅读是同一套文字: architecture/ADRs/0055-the-writing-is-the-same-text-as-the-reading.md
+      - ADR-0056 链接可以先看一眼再跟过去: architecture/ADRs/0056-a-link-can-be-looked-at-before-it-is-followed.md
+      - ADR-0057 阅读面画文档，不画语法: architecture/ADRs/0057-the-reading-surface-draws-the-document.md
+      - ADR-0058 值是值，而且要按应用的说法画: architecture/ADRs/0058-a-value-is-drawn-as-a-value.md
+      - ADR-0059 文档有自己的字号与行宽: architecture/ADRs/0059-a-document-has-a-size-and-a-measure.md
+      - ADR-0060 大纲在书写面旁边: architecture/ADRs/0060-the-outline-is-beside-the-writing.md
+      - ADR-0061 反向链接说明它来自哪句话: architecture/ADRs/0061-a-backlink-says-where-it-comes-from.md
+      - ADR-0062 整篇折叠，从命令面板来: architecture/ADRs/0062-the-whole-document-folds-from-the-palette.md
+      - ADR-0063 导出读的是同一套分组: architecture/ADRs/0063-the-export-reads-the-same-grouping.md
+      - ADR-0064 代码高亮只有一个引擎: architecture/ADRs/0064-one-engine-for-code-everywhere.md
+      - ADR-0065 启用插件是用户说了算: architecture/ADRs/0065-enabling-a-plugin-is-the-users-answer.md
+      - ADR-0066 发布页默认不被搜索引擎收录: architecture/ADRs/0066-a-published-page-may-be-found-only-if-asked.md
+      - ADR-0067 一个词都没匹配上时，按意思找: architecture/ADRs/0067-by-meaning-when-no-word-matched.md
+      - ADR-0068 相关发现是图谱说不出的那部分: architecture/ADRs/0068-a-discovery-is-what-the-graph-cannot-say.md
+      - ADR-0069 大纲是一棵长在面板里的树: architecture/ADRs/0069-an-outline-is-a-tree-in-a-pane.md
+      - ADR-0070 值得重温：规则是程序的，判断是 agent 的: architecture/ADRs/0070-a-revisit-is-a-rule-and-a-judgement.md
+      - ADR-0071 主题先数出来，再起名字: architecture/ADRs/0071-a-theme-is-counted-then-named.md
+      - ADR-0072 旧知识靠用户自己画的边找: architecture/ADRs/0072-old-knowledge-is-found-by-the-users-own-edges.md
+      - ADR-0073 缺的那一节，是别的笔记有的形状: architecture/ADRs/0073-a-gap-is-a-shape-your-other-notes-have.md
+      - ADR-0074 说"有用"写在文件里，说"不相关"需要一份存储: architecture/ADRs/0074-the-positive-verdict-is-in-the-files.md
+      - ADR-0075 导入要说清它读不懂什么: architecture/ADRs/0075-an-import-says-what-it-could-not-read.md
+      - ADR-0076 装出来的应用只跑它自己带的东西: architecture/ADRs/0076-a-shipped-app-runs-what-it-ships.md
+      - ADR-0077 文件夹连着它的图片一起来: architecture/ADRs/0077-a-folder-arrives-with-its-pictures.md
+      - ADR-0078 大纲折成一根导轨: architecture/ADRs/0078-the-outline-folds-to-a-rail.md
+      - ADR-0079 网页和大纲都只按读得懂的读: architecture/ADRs/0079-a-page-and-an-outline-are-read-conservatively.md
+      - ADR-0080 笔记像捕捉框一样收附件: architecture/ADRs/0080-a-note-takes-attachments-the-way-the-capture-box-does.md
+      - ADR-0081 斜杠命令要么写元素要么要一个文件: architecture/ADRs/0081-a-slash-command-writes-an-element-or-asks-for-one.md
+      - ADR-0082 词表是一棵树: architecture/ADRs/0082-the-vocabulary-is-a-tree.md
+      - ADR-0083 笔记用名字就能到: architecture/ADRs/0083-a-note-is-reached-by-its-name.md
+      - ADR-0084 里程碑是一个有名字的版本: architecture/ADRs/0084-a-milestone-is-a-snapshot-with-a-name.md
+      - ADR-0085 Word 文件是一包 XML: architecture/ADRs/0085-a-word-file-is-a-zip-of-parts.md
+      - ADR-0086 电子书就是同一篇文档打包: architecture/ADRs/0086-a-book-is-the-same-document-packaged.md
+      - ADR-0087 层级是提议的，不是替你改的: architecture/ADRs/0087-a-hierarchy-is-proposed-not-applied.md
+      - ADR-0088 论文就在引用它的地方读: architecture/ADRs/0088-a-paper-is-read-where-it-is-quoted.md
+      - ADR-0089 一个标签页就是一篇笔记: architecture/ADRs/0089-a-tab-is-a-note.md
+      - ADR-0090 拖到笔记上的文件就落进这篇笔记: architecture/ADRs/0090-a-file-dropped-on-a-note-lands-in-the-note.md
+      - ADR-0091 Word 文件是拆包读进来的: architecture/ADRs/0091-a-word-file-is-read-by-unpacking-it.md
+      - ADR-0092 折叠的大纲是文档的标尺: architecture/ADRs/0092-a-folded-outline-is-a-ruler.md
+      - ADR-0093 捕捉框能录音，外壳只放行功能真正用到的东西: architecture/ADRs/0093-a-capture-box-records-and-the-shell-grants-what-a-feature-uses.md
+      - ADR-0094 块是拎着它的把手搬动的: architecture/ADRs/0094-a-block-is-moved-by-its-handle.md
+      - ADR-0095 视频是点了才播的: architecture/ADRs/0095-a-video-plays-only-when-it-is-asked-to.md
+      - ADR-0096 笔记以自己的文件离开: architecture/ADRs/0096-a-note-leaves-as-a-file-of-its-own.md
+      - ADR-0097 时间报表是从 CLOCK 行读出来的: architecture/ADRs/0097-a-time-report-is-read-out-of-the-clock-lines.md
+      - ADR-0098 计时可以手动改: architecture/ADRs/0098-a-clock-can-be-corrected-by-hand.md
+      - ADR-0099 块可以搬到另一篇笔记: architecture/ADRs/0099-a-block-travels-to-another-note.md
+      - ADR-0100 任意两版可以互相比: architecture/ADRs/0100-two-versions-can-be-compared.md
+      - ADR-0101 一组笔记可以是一本书: architecture/ADRs/0101-a-library-is-a-book.md
+      - ADR-0102 一句话变成一串筛选: architecture/ADRs/0102-a-sentence-becomes-a-query.md
+      - ADR-0103 一条建议变成一件待办: architecture/ADRs/0103-a-suggestion-becomes-a-task.md
+      - ADR-0104 第二列是拿来看的: architecture/ADRs/0104-a-second-column-to-look-at.md
+      - ADR-0105 一个笔记本是很多篇笔记: architecture/ADRs/0105-a-notebook-is-many-notes.md
+      - ADR-0106 读取器可以自己带文件出来: architecture/ADRs/0106-a-reader-may-bring-its-own-files.md
+      - ADR-0107 一个 Notion 导出是一包页面: architecture/ADRs/0107-a-notion-export-is-a-zip-of-pages.md
+      - ADR-0108 折叠导轨是一张笔记的地图: architecture/ADRs/0108-a-folded-outline-is-a-map-of-the-note.md
+      - ADR-0109 固定是一条工作区守住的承诺: architecture/ADRs/0109-a-pin-is-a-promise-the-workspace-keeps.md
+      - ADR-0110 标签落在被放下的地方: architecture/ADRs/0110-a-tab-goes-where-it-was-dropped.md
+      - ADR-0111 一段可以被手搬到另一篇笔记: architecture/ADRs/0111-a-block-can-be-carried-to-another-note.md
+      - ADR-0112 按住 Option 才是复制: architecture/ADRs/0112-a-held-option-makes-the-drop-a-copy.md
+      - ADR-0113 拖动会滚动它所在的那个框: architecture/ADRs/0113-a-drag-scrolls-the-box-it-is-over.md
+      - ADR-0114 选区就是多个块: architecture/ADRs/0114-a-selection-is-several-blocks.md
+      - ADR-0115 关掉的标签可以被要回来: architecture/ADRs/0115-a-closed-tab-is-offered-back.md
+      - ADR-0116 插入菜单分节，而且不会悄悄消失: architecture/ADRs/0116-the-insertion-menu-is-sections-and-never-vanishes.md
+      - ADR-0117 视图记得它的答案该怎么读: architecture/ADRs/0117-a-view-remembers-how-its-answers-are-read.md
+    - MVP-001 AI 视频工作流: architecture/mvp-001-ai-video-workflow.md
   - 设计文档:
     - 设计文档 README: design/README.md
-  - UI/UX:
-    - README: uiux/README.md
-    - Guidelines: uiux/guidelines.md
+    - MVP-001 工作流 UX 规范: design/mvp-001-ai-video-workflow-ux.md
+    - 万能对话框 UX 规范: design/universal-chat.md
+    - Org 标记渲染调研: design/org-markup-rendering.md
+    - 与 Obsidian 对齐（编辑与阅读面）: design/obsidian-alignment.md
+  - 视觉规范: design-system.md
+  - 调研:
+    - 参考资料索引（含评分）: research/references.md
+  - 指南:
+    - 密钥管理: guides/secrets-management.md
+    - 开发数据集: guides/dev-datasets.md
+    - 订阅日历（ICS）: guides/calendar-feeds.md
+    - 分享链接: guides/share-links.md
+    - 本机转写: guides/local-transcription.md
+    - 写一个插件: guides/writing-a-plugin.md
+    - 用截图验证界面: guides/ui-probes.md
+    - 把已有的笔记导入: guides/importing-notes.md
   - 贡献指南: CONTRIBUTING.md
-  # 您可以根据 docs/ 目录下的其他 Markdown 文件继续添加导航项
-  # 例如：
-  # - 架构设计:
-  #   - ADRs:
-  #     - 001-some-decision.md
-  # - 指南:
-  #   - how-to-add-new-feature.md
 
 plugins:
   - search # 内置搜索插件

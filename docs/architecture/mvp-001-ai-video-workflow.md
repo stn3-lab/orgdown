@@ -1,5 +1,11 @@
 # OrgDown AI Video Workflow System Overview
 
+> **Status: deferred.** The plan of record is the PRD main line —
+> capture → edit → organise → retrieve → output → silent intelligence —
+> as tracked in `docs/architecture/module-map.md`. This document is kept as a
+> reference for the video workflow should it be picked up again, not as the
+> current build order.
+
 ## Scope
 
 This document captures the current architecture baseline for the AI-driven video production workflow MVP. It focuses on the backend orchestrator, the web-based workflow canvas, supporting infrastructure, and third-party integrations that enable the templated creative pipeline from configuration to initial cut export.

@@ -1,0 +1,141 @@
+const pad = (value: number): string => String(value).padStart(2, '0');
+
+const isSameDay = (a: Date, b: Date): boolean =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+const parseTimestamp = (isoTimestamp: string): Date | null => {
+  const date = new Date(isoTimestamp);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+/**
+ * Renders a moment as the local calendar day.
+ * @param date - Moment to convert.
+ * @returns Local day, `YYYY-MM-DD`.
+ */
+export const toLocalDay = (date: Date): string =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+/**
+ * The Chinese names of the week, for the two places a day is written out.
+ */
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
+
+/**
+ * Renders the time of day, for the muted label beside a journal block.
+ * @param isoTimestamp - ISO 8601 timestamp.
+ * @returns Local `HH:mm`, or an empty string when the timestamp is unusable.
+ */
+export const formatTimeOfDay = (isoTimestamp: string): string => {
+  const date = parseTimestamp(isoTimestamp);
+  return date === null ? '' : `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+/**
+ * Formats the moment an entry was captured, the way a card prints it.
+ *
+ * The whole moment — year, day, weekday and clock — rather than a short stamp,
+ * because an entry card has to be readable on its own: the day heading above it
+ * scrolls away, and Apple's Journal prints exactly this (its cards carry
+ * "Sun, Jun 22, 2025 at 20:59" under a heading that only says the month). The
+ * weekday earns its place for the same reason the day heading keeps it — "which
+ * day was that" is the question a stream of days is read with (`ADR-0122`).
+ *
+ * @param isoTimestamp - ISO 8601 timestamp.
+ * @returns e.g. `2026年9月14日 周一 09:12`, or an empty string when unreadable.
+ */
+export const formatEntryStamp = (isoTimestamp: string): string => {
+  const date = parseTimestamp(isoTimestamp);
+  if (date === null) {
+    return '';
+  }
+
+  const day = `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAYS[date.getDay()]}`;
+  return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+/**
+ * Formats a capture timestamp for the Inbox list.
+ *
+ * Recent entries use a relative day so the log scans quickly; anything older
+ * falls back to an unambiguous absolute date.
+ *
+ * @param isoTimestamp - ISO 8601 timestamp.
+ * @param now - Reference point, injectable for tests.
+ * @returns A short, human-readable label.
+ */
+export const formatCapturedAt = (isoTimestamp: string, now: Date = new Date()): string => {
+  const date = parseTimestamp(isoTimestamp);
+  if (date === null) {
+    return isoTimestamp;
+  }
+
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (isSameDay(date, now)) {
+    return `今天 ${time}`;
+  }
+
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (isSameDay(date, yesterday)) {
+    return `昨天 ${time}`;
+  }
+
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${time}`;
+};
+
+/**
+ * Formats a journal day the way the interface speaks about time.
+ *
+ * Local long form rather than `2026-09-07`: the ISO spelling is a file name, and
+ * a heading is read, not parsed. The weekday is kept because "which day was
+ * that" is the question a stream of days is scanned with.
+ *
+ * @param day - Local day, `YYYY-MM-DD`.
+ * @returns e.g. `2026年9月7日 周一`, or the input when it cannot be parsed.
+ */
+export const formatJournalDay = (day: string): string => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (match === null) {
+    return day;
+  }
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAYS[date.getDay()]}`;
+};
+
+/**
+ * Formats a day the way a **card** speaks about time (`§9`).
+ *
+ * "Dates are written as they are spoken: `2026年9月7日 周一` in a heading,
+ * `9月7日 19:59` on a card. The ISO spelling is a file name, not a label." A
+ * metadata row inside a card is the second case, and it is where the ISO
+ * spelling leaks in: nothing looks broken when `2026-09-17` sits beside an
+ * excerpt, which is exactly why it survived (found by `spoken-dates-probe`).
+ *
+ * @param day - Local day, `YYYY-MM-DD`.
+ * @returns e.g. `9月7日`, or the input when it cannot be parsed.
+ */
+export const formatCardDay = (day: string): string => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (match === null) {
+    return day;
+  }
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return `${date.getMonth() + 1}月${date.getDate()}日`;
+};
+
+/**
+ * Formats a journal month, for a stream grouped by month.
+ * @param month - Local month, `YYYY-MM`.
+ * @returns e.g. `2026年9月`, or the input when it cannot be parsed.
+ */
+export const formatJournalMonth = (month: string): string => {
+  const match = /^(\d{4})-(\d{2})$/.exec(month);
+  if (match === null) {
+    return month;
+  }
+
+  return `${Number(match[1])}年${Number(match[2])}月`;
+};

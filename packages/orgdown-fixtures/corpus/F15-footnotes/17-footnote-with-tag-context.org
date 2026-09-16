@@ -1,0 +1,2 @@
+* Footnote Example :footnote:
+  [fn:tagged] Footnote with tag.

@@ -1,0 +1,1 @@
+| Alice | {{{info(Alice, 30)}}}     |

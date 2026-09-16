@@ -1,0 +1,8 @@
+:LOGBOOK:
+- State "TODO" from "" [2025-08-02 Sat 10:00]
+- State "DONE" from "TODO" [2025-08-02 Sat 12:00]
+:END:
+
+:CUSTOM:
+Custom drawer content
+:END:

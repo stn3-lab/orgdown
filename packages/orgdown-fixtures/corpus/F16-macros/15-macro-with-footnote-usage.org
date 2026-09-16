@@ -1,0 +1,2 @@
+{{{greet(John)}}}[fn:macro]
+[fn:macro] Macro in footnote.

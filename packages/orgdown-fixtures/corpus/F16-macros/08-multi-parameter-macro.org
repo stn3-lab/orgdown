@@ -1,0 +1,2 @@
+#+MACRO: info $1 is $2 years old.
+{{{info(Alice, 30)}}}

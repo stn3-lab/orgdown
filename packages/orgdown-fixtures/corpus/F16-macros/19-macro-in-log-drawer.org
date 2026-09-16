@@ -1,0 +1,3 @@
+:LOGBOOK:
+:Note: {{{greet(John)}}}
+:END:

@@ -1,0 +1,6 @@
+:PROPERTIES:
+:Owner: Alice
+:effort-estimate: 1:00
+:CREATED+: [2025-08-02]
+:Empty:
+:END:

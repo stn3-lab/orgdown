@@ -1,0 +1,5 @@
+| S | T |
+|---+---|
+| ab |   |
+| cd |   |
+#+TBLFM: $2='(concat $1 "-suffix")

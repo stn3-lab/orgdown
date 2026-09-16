@@ -1,0 +1,7 @@
+#+BEGIN_COMMENT
+This block should be ignored by export and colorization.
+It can contain headlines, lists, tables, etc.
+** COMMENT Nested headline in block
+- List item in comment block
+| Table | In | Comment |
+#+END_COMMENT

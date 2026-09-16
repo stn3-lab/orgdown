@@ -1,0 +1,1 @@
+Some text with unclosed LaTeX: $x^2 + y^2

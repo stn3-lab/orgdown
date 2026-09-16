@@ -1,0 +1,236 @@
+/*
+ * OrgDown design tokens (Tailwind CSS v4 `@theme` layer).
+ *
+ * Single source of truth for every app in this monorepo. Import it *after*
+ * `@import "tailwindcss";` so the generated utilities pick these values up.
+ *
+ * Visual language: Apple's system palette and materials. The page is a grouped
+ * background, content sits on cards, and text uses the label hierarchy (primary
+ * / secondary / tertiary) rather than a handful of arbitrary greys.
+ *
+ * This file is the executable source of truth for values. `docs/design-system.md`
+ * states the rules they encode and the reasoning behind them; when the two ever
+ * disagree, this file wins and the document is the thing with a bug.
+ * IMPORTANT: When a token changes here, check whether §3–§5 of that document
+ * still describes it.
+ */
+
+/*
+ * The palette is declared once per appearance, then referenced by the theme
+ * layer below. A component therefore writes `bg-base` and gets a light or dark
+ * value, instead of every component repeating `dark:` variants that drift apart.
+ */
+:root {
+  color-scheme: light;
+
+  /* Backgrounds — systemGroupedBackground and the card surfaces above it. */
+  --app-bg-base: #f2f2f7;
+  --app-bg-subtle: #ffffff;
+  --app-bg-ui: rgba(120, 120, 128, 0.12);
+  --app-bg-ui-hover: rgba(120, 120, 128, 0.2);
+  /* The window's left rail: a shade away from the content beside it. */
+  --app-bg-sidebar: #ececef;
+
+  /* Lines — separator, opaqueSeparator. */
+  --app-border-subtle: rgba(60, 60, 67, 0.12);
+  --app-border-default: rgba(60, 60, 67, 0.29);
+
+  /* Text — label, secondaryLabel, tertiaryLabel. */
+  --app-text-primary: #000000;
+  --app-text-secondary: rgba(60, 60, 67, 0.6);
+  --app-text-disabled: rgba(60, 60, 67, 0.3);
+
+  /* Tints — systemBlue and the system colours that carry meaning. */
+  --app-brand-primary: #5856d6;
+  --app-ai-accent: #af52de;
+  --app-functional-success: #34c759;
+  --app-functional-error: #ff3b30;
+  --app-functional-warning: #ff9500;
+  --app-semantic-todo: #ff9500;
+  --app-semantic-in-progress: #007aff;
+  --app-semantic-done: #8e8e93;
+  --app-semantic-waiting: #af52de;
+  --app-semantic-canceled: #8e8e93;
+  --app-semantic-priority-high: #ff3b30;
+  --app-semantic-overdue: #ff3b30;
+  --app-accents-teal: #30b0c7;
+  --app-accents-amber: #ff9500;
+  --app-accents-pink: #ff2d55;
+
+  /*
+   * Code, inside a `#+BEGIN_SRC` block. Six roles and no more: a code block is
+   * scanned, not read, so the palette says what a thing *is* (a name, a
+   * literal, a remark) rather than colouring everything it can find. The hues
+   * are Apple's own editor palette, one shade darker for a light page, so a
+   * snippet sits in the same colour family as the rest of the interface
+   * (`docs/design-system.md` §3).
+   */
+  --app-syntax-keyword: #ad3da4;
+  --app-syntax-string: #c41a16;
+  --app-syntax-comment: #707f8c;
+  --app-syntax-number: #1c00cf;
+  --app-syntax-function: #4b21b0;
+  --app-syntax-type: #0f6674;
+
+  /*
+   * The writing prompt's warmth, and nothing else's: Journal marks the place
+   * where a thought begins, not the whole screen.
+   */
+  --app-prompt-surface: #fff6e5;
+
+  --app-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.05);
+  --app-shadow-overlay: 0 12px 40px rgba(0, 0, 0, 0.16);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* True black, like a grouped screen in dark mode; cards lift by colour. */
+  --app-bg-base: #000000;
+  --app-bg-subtle: #1c1c1e;
+  --app-bg-ui: rgba(120, 120, 128, 0.24);
+  --app-bg-ui-hover: rgba(120, 120, 128, 0.36);
+  --app-bg-sidebar: #171719;
+
+  --app-border-subtle: rgba(84, 84, 88, 0.45);
+  --app-border-default: rgba(84, 84, 88, 0.65);
+
+  --app-text-primary: #ffffff;
+  --app-text-secondary: rgba(235, 235, 245, 0.6);
+  --app-text-disabled: rgba(235, 235, 245, 0.3);
+
+  --app-brand-primary: #5e5ce6;
+  --app-ai-accent: #bf5af2;
+  --app-functional-success: #30d158;
+  --app-functional-error: #ff453a;
+  --app-functional-warning: #ff9f0a;
+  --app-semantic-todo: #ff9f0a;
+  --app-semantic-in-progress: #0a84ff;
+  --app-semantic-done: #98989d;
+  --app-semantic-waiting: #bf5af2;
+  --app-semantic-canceled: #98989d;
+  --app-semantic-priority-high: #ff453a;
+  --app-semantic-overdue: #ff453a;
+  --app-accents-teal: #40c8e0;
+  --app-accents-amber: #ff9f0a;
+  --app-accents-pink: #ff375f;
+
+  /* The same six roles, lifted for a black page. */
+  --app-syntax-keyword: #ff7ab2;
+  --app-syntax-string: #ff8170;
+  --app-syntax-comment: #7f8c98;
+  --app-syntax-number: #d9c97c;
+  --app-syntax-function: #b281eb;
+  --app-syntax-type: #6bdfff;
+
+  --app-prompt-surface: #2a2118;
+
+  /* Dark surfaces separate by colour, not by shadow. */
+  --app-shadow-card: none;
+  --app-shadow-overlay: 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+
+@theme {
+  /* Color */
+  --color-brand-primary: var(--app-brand-primary);
+  --color-ai-accent: var(--app-ai-accent);
+  --color-bg-base: var(--app-bg-base);
+  --color-bg-subtle: var(--app-bg-subtle);
+  --color-bg-ui: var(--app-bg-ui);
+  --color-bg-ui-hover: var(--app-bg-ui-hover);
+  --color-bg-sidebar: var(--app-bg-sidebar);
+  --color-border-subtle: var(--app-border-subtle);
+  --color-border-default: var(--app-border-default);
+  --color-text-primary: var(--app-text-primary);
+  --color-text-secondary: var(--app-text-secondary);
+  --color-text-disabled: var(--app-text-disabled);
+  --color-prompt-surface: var(--app-prompt-surface);
+  --color-functional-success: var(--app-functional-success);
+  --color-functional-error: var(--app-functional-error);
+  --color-functional-warning: var(--app-functional-warning);
+  --color-semantic-todo: var(--app-semantic-todo);
+  --color-semantic-in-progress: var(--app-semantic-in-progress);
+  --color-semantic-done: var(--app-semantic-done);
+  --color-semantic-waiting: var(--app-semantic-waiting);
+  --color-semantic-canceled: var(--app-semantic-canceled);
+  --color-semantic-priority-high: var(--app-semantic-priority-high);
+  --color-semantic-overdue: var(--app-semantic-overdue);
+  --color-accents-teal: var(--app-accents-teal);
+  --color-accents-amber: var(--app-accents-amber);
+  --color-accents-pink: var(--app-accents-pink);
+  --color-syntax-keyword: var(--app-syntax-keyword);
+  --color-syntax-string: var(--app-syntax-string);
+  --color-syntax-comment: var(--app-syntax-comment);
+  --color-syntax-number: var(--app-syntax-number);
+  --color-syntax-function: var(--app-syntax-function);
+  --color-syntax-type: var(--app-syntax-type);
+
+  /*
+   * Font family
+   *
+   * The system stack first, so macOS and iOS render SF and PingFang — the two
+   * faces the reference interface is built from. The named families after it
+   * are for platforms that have neither.
+   */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Helvetica Neue', 'Noto Sans SC',
+    system-ui, sans-serif;
+  /*
+   * The reading and writing face is the interface's face. It used to be a
+   * second, slightly different stack — the same families in another order, with
+   * `Helvetica Neue` dropped — which resolved to a different font in a real
+   * browser (measured 207px for a sample string against the interface's 196px),
+   * so the writing surface did not look like the interface it lives in
+   * (`ADR-0055`).
+   */
+  --font-content: var(--font-sans);
+  --font-content-serif: 'New York', 'Source Han Serif', 'Noto Serif SC', serif;
+  --font-content-mono: 'SF Mono', ui-monospace, 'JetBrains Mono', monospace;
+
+  /*
+   * Font size (with line height), following the iOS text styles.
+   *
+   * Size and line height are separate variables because Tailwind v4 emits
+   * `font-size: var(--text-*)` from the size alone: a two-value `17px 26px`
+   * reaches the browser as an invalid `font-size` and is dropped, so the whole
+   * scale silently does nothing. `--text-*--line-height` is the form that
+   * produces both declarations.
+   */
+  --text-h1-m: 28px;
+  --text-h1-m--line-height: 34px;
+  --text-h1-d: 34px;
+  --text-h1-d--line-height: 41px;
+  --text-h2-d: 22px;
+  --text-h2-d--line-height: 28px;
+  --text-h3-d: 20px;
+  --text-h3-d--line-height: 25px;
+  --text-body: 17px;
+  --text-body--line-height: 26px;
+  /*
+   * The size of a **document** — the text somebody reads and writes — as opposed
+   * to the interface around it (`ADR-0059`). It starts as the body size, and a
+   * workspace setting may move it; the reading surface and the editor read this
+   * one, while chrome keeps `text-body`, so "make the text bigger" does not also
+   * enlarge every dialog.
+   */
+  --text-content: var(--text-body);
+  --text-content--line-height: var(--text-body--line-height);
+  --text-small: 15px;
+  --text-small--line-height: 22px;
+  --text-label: 13px;
+  --text-label--line-height: 18px;
+
+  /* Font weight */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* Radius — cards are the unit of content, so they get a named size. */
+  --radius-card: 16px;
+  --radius-control: 10px;
+
+  /* Elevation */
+  --shadow-card: var(--app-shadow-card);
+  --shadow-overlay: var(--app-shadow-overlay);
+}

@@ -9,7 +9,7 @@ Files in this directory should cover:
 * **`UI/UX` Prototypes**: Interactive or static mockups demonstrating user flows and interface layouts (e.g., `prototype.md`). These can be described in Markdown, or link to external tools like `Figma`, `Sketch`, etc.
 * **Visual Mockups**: High-fidelity representations of the user interface, showcasing the visual appearance, branding, and style. These are typically image files (`PNG`, `JPG`, `SVG`) or links to design tool files.
 * **User Flow Diagrams**: Visual representations of the paths users take through the application to complete tasks. These can be created using tools that export to images/`SVG` or described using Markdown with diagramming tools like `Mermaid.js`.
-* **Visual Design Specifications**: Detailed guidelines on typography, color palettes, spacing, iconography, and other visual elements, if not fully covered by `tailwind.config.js` or a component style guide in `docs/uiux/`.
+* **Visual Design Specifications**: not here. The interface's rules live in `docs/design-system.md`, its values in `packages/design-tokens/src/tokens.css`, and its component states in `Storybook`.
 
 ## File Formats
 

@@ -19,13 +19,24 @@ This documentation is typically organized into several key sections. Below is a 
 * `CONTRIBUTING.md`: Essential guidelines for anyone wishing to contribute to the project. Covers setup, coding standards, branch strategy, and the Pull Request process.
 * `product/`: Contains Product Requirement Documents (`PRDs`), detailing user stories, feature specifications, business rules, and acceptance criteria.
   * See `product/README.md` for more details and `product/PRD.md` for a template.
-* `design/`: Houses `UI/UX` prototypes, mockups, user flow diagrams, and visual design specifications.
+  * The product's own model — the timeline, outputs, the agenda and the chat — is
+    written up in `product/zh-cn/product-model.md`; the feature documents stay
+    the source of truth for individual requirements.
+  * Everything discussed but **not built yet** is collected in
+    `product/zh-cn/backlog.md`: one row per idea, with the decision it rests on,
+    what done looks like, and the order it is worth doing in. It is a register,
+    not a second source of truth — every row points at the document that decides.
+* `design/`: Houses feature design documents: prototypes, mockups and user flow diagrams.
   * See `design/README.md` for more details.
-* `uiux/`: Provides detailed `UI/UX` guidelines, design principles, component library style guides, and accessibility (`a11y`) considerations.
-  * See `uiux/README.md` for more details.
+* `design-system.md`: The rules the interface follows — materials, colour, type,
+  spacing, interaction and accessibility — with the values themselves living in
+  `packages/design-tokens/src/tokens.css` and the states in Storybook.
 * `architecture/`: (Recommended) Describes the system architecture, including high-level diagrams and Architecture Decision Records (`ADRs`).
   * Create an `architecture/README.md` and an `architecture/ADRs/` subdirectory if needed.
 * `guides/`: (Recommended) Offers practical how-to guides for developers, covering common tasks, setup for specific environments, and troubleshooting.
+* `research/`: External material the product decisions were checked against —
+  each entry scored for content quality and for how much it actually moved a
+  decision. See `research/references.md`.
 
 We encourage you to familiarize yourself with these documents and maintain them as your project evolves.
 

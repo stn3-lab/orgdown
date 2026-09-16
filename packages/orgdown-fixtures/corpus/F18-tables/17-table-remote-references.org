@@ -1,0 +1,10 @@
+#+NAME: table1
+| A | B |
+|---+---|
+| 1 | 2 |
+| 3 | 4 |
+
+| RefA | RefB |
+|------+------|
+|      |      |
+#+TBLFM: $1='(identity remote(table1,@1$1))'::$2='(identity remote(table1,@2$2))'

@@ -1,0 +1,21 @@
+#+TITLE: Header Title
+#+AUTHOR: Test Manager
+
+This is the header.
+
+* LV1-A: Active Section
+Content of LV1-A.
+** LV2-A: Active Child
+Content of LV2-A.
+* COMMENT LV1-B: Inactive Section via Keyword
+Content of LV1-B. This should be inactive.
+** LV2-B: Child of Inactive
+This headline and its content should inherit the inactive state.
+* LV1-C: Archived Section via Tag :ARCHIVE:
+Content of LV1-C. This should be inactive.
+** LV2-C: Child of Archived
+This should also be inactive.
+******* LV7-A: Deep child of Archived
+This should also be inactive.
+* LV1-D: Final Active Section
+Back to active state.

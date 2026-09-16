@@ -1,0 +1,6 @@
+#+CAPTION: This is a table with lines around and between cells
+#+ATTR_HTML: :border 2 :rules all :frame border
+| Name  | Phone | Age |
+|-------+-------+-----|
+| Peter | 1234  | 17  |
+| Anna  | 4321  | 25  |

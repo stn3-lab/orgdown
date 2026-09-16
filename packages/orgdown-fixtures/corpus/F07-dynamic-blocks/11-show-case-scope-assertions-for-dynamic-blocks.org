@@ -1,0 +1,3 @@
+#+BEGIN: clocktable :maxlevel 2
+Some dynamic content
+#+END:

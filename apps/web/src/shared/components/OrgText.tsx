@@ -1,0 +1,967 @@
+import {
+  analyzeHeading,
+  blockPanelOf,
+  codeSpanContents,
+  documentBlocks,
+  drawerProperties,
+  headingPrefixLength,
+  IS_PLANNING_LINE,
+  listItemOf,
+  loneVideoEmbedOf,
+  mediaKindOf,
+  namedBlockNames,
+  normaliseTag,
+  noteReference,
+  parseBareLink,
+  parseInlineLink,
+  parsePlanningLine,
+  tableContent,
+  tokenizeOrgLine,
+  type OrgCheckbox,
+} from '@orgdown/orgdown-core';
+import { useContext, useMemo, type ReactNode } from 'react';
+import { classifyLink } from '@/shared/lib/org/classify-link';
+import { WorkspaceContext } from '@/app/providers/workspace-context';
+import { DEFAULT_PREVIEW_MODE } from '@/shared/lib/settings/preview-mode';
+import { useNoteNames, type ResolveNoteName } from '@/shared/lib/org/note-names';
+import { toLocalDay } from '@/shared/lib/date/format-captured-at';
+import { describeDue } from '@/shared/lib/date/task-due';
+import CodeBlock from './CodeBlock';
+import CopyButton from './CopyButton';
+import LinkCard from './LinkCard';
+import OrgTable from './OrgTable';
+import VideoEmbed from './VideoEmbed';
+import { DUE_TONE_CLASSES } from './due-tone-classes';
+import { ORG_BLOCK_CLASSES } from './org-block-classes';
+import { headingClassFor } from './org-heading';
+import { ORG_TOKEN_CLASSES } from './org-token-classes';
+
+/**
+ * Whether an address is a page this application could ask for a title.
+ *
+ * `classifyLink` answers "is this a link" (http, https and mailto); a card needs
+ * the narrower question, because `mailto:` has nothing to read a title from
+ * (`ADR-0217` §1: only `http`/`https` are eligible).
+ *
+ * @param href - The address a link was written with.
+ * @returns `true` when the address is a page.
+ */
+const isPageAddress = (href: string): boolean => /^https?:/iu.test(href);
+
+export interface OrgTextProps {
+  /** Org Mode text to render. */
+  readonly content: string;
+  /**
+   * Called with the raw token text when a tag is activated.
+   *
+   * The raw text (`#work` or `:work:`) is passed rather than the bare name, so a
+   * caller can use it directly as a search term that is guaranteed to match.
+   */
+  readonly onTagClick?: ((tagToken: string) => void) | undefined;
+  /** Called with the zero-based line index when a checkbox is toggled. */
+  readonly onToggleCheckbox?: ((lineIndex: number) => void) | undefined;
+  /**
+   * Opens an `orgdown://` reference.
+   *
+   * Passed down rather than handled here because where a reference leads is a
+   * routing question, and a renderer that knows about routes stops being a
+   * renderer.
+   */
+  /**
+   * Opens a reference the user activated.
+   *
+   * The second argument is the name the link was *written* as, when it was
+   * written as one: the page it lands on is where a note that does not exist yet
+   * can be created, and the title it starts with should be what the user typed
+   * rather than the address that name became (`F-OE-009` AC-OE-009.1).
+   */
+  readonly onOpenReference?: ((reference: string, name?: string) => void) | undefined;
+  /**
+   * Opens a named block inside this same text (`F-OE-001`, `ADR-0018`).
+   *
+   * Passed down rather than handled here: a name resolves against the document
+   * on screen, and going to a place on a page is the host's business. Without a
+   * handler a reference is still drawn as one; it simply is not clickable,
+   * which is honest about what this surface can do.
+   */
+  readonly onOpenBlock?: ((name: string) => void) | undefined;
+  /**
+   * Renders an attachment the application knows how to show (`F-CI-002`).
+   *
+   * Passed in rather than imported: this component draws text, and deciding
+   * what an attachment looks like — an image, a recording, a player — belongs to
+   * the layer that has a workspace to read it from.
+   */
+  readonly renderAttachment?:
+    | ((path: string, label: string | null) => ReactNode)
+    | undefined;
+  /**
+   * Zero-based line to mark as the one that was linked to (`F-OE-009`).
+   *
+   * A reference can name a section, and landing at the top of a long note is
+   * not landing on it: the section is marked so the reader can see what they
+   * were sent to.
+   */
+  readonly highlightLine?: number | undefined;
+  /**
+   * How large the text is drawn.
+   *
+   * `'content'` is a document at its own size (`ADR-0059`). `'small'` is a
+   * *line* of one shown inside something else — a backlink's context in a list
+   * row — where the sentence should be the size of the row rather than the size
+   * of the page it came from.
+   */
+  readonly scale?: 'content' | 'small' | undefined;
+}
+
+/**
+ * Renders one line with its Org tokens highlighted.
+ * @param props - Component props.
+ * @returns The rendered line.
+ */
+interface BlockReferenceProps {
+  /** The name a reference points at, without the brackets. */
+  readonly name: string;
+  /** What the reader sees: the name, or the label of a written link. */
+  readonly label: string;
+  /** Whether this document has a block with that name. */
+  readonly resolved: boolean;
+  /** Where activating it leads, when the host can take the reader there. */
+  readonly onOpenBlock?: ((name: string) => void) | undefined;
+}
+
+/**
+ * One reference to a named block (`ADR-0018`).
+ *
+ * Shared by the two spellings — `((name))` and `[[name]]` — because they mean
+ * the same thing and must not drift apart in how they behave. An unresolved
+ * name keeps its place in the sentence and says so on hover: the user wrote it,
+ * and a reference that silently disappears is worse than one that admits it
+ * leads nowhere.
+ *
+ * @param props - Component props.
+ * @returns The rendered reference.
+ */
+const BlockReference = ({ name, label, resolved, onOpenBlock }: BlockReferenceProps) => {
+  if (resolved && onOpenBlock !== undefined) {
+    return (
+      <button
+        type="button"
+        title={`跳到 #+NAME: ${name}`}
+        onClick={(event) => {
+          // The block around this text is clickable; a reference must not also
+          // drop the block into edit mode.
+          event.stopPropagation();
+          onOpenBlock(name);
+        }}
+        className={`${ORG_TOKEN_CLASSES['block-reference']} text-left`}
+      >
+        {label}
+      </button>
+    );
+  }
+
+  return (
+    <span
+      title={resolved ? `#+NAME: ${name}` : `没有叫「${name}」的块`}
+      className={
+        resolved
+          ? ORG_TOKEN_CLASSES['block-reference']
+          : 'text-text-disabled underline decoration-dotted'
+      }
+    >
+      {label}
+    </span>
+  );
+};
+
+/**
+ * A checkbox, as the reading surface draws it.
+ *
+ * One component for the two places a task appears: a line the tokenizer found a
+ * checkbox in, and a list item whose marker was parsed away to draw a bullet.
+ * They are the same thing to a reader, so they are the same control.
+ *
+ * @param props - The state, its line, and whether anyone can act on it.
+ * @returns The control, or the characters when nobody can.
+ */
+const CheckboxControl = ({
+  state,
+  lineIndex,
+  onToggle,
+}: {
+  readonly state: OrgCheckbox;
+  readonly lineIndex: number;
+  readonly onToggle?: ((lineIndex: number) => void) | undefined;
+}) => {
+  if (onToggle === undefined) {
+    /*
+     * With nobody listening, the characters are the honest thing to draw: a
+     * control that cannot act would invite a click that does nothing.
+     */
+    const className =
+      state === 'done'
+        ? ORG_TOKEN_CLASSES['checkbox-done']
+        : state === 'partial'
+          ? ORG_TOKEN_CLASSES['checkbox-partial']
+          : ORG_TOKEN_CLASSES.checkbox;
+    return (
+      <span className={className}>{state === 'done' ? '[X]' : state === 'partial' ? '[-]' : '[ ]'}</span>
+    );
+  }
+
+  return (
+    <input
+      type="checkbox"
+      aria-label="切换任务状态"
+      checked={state === 'done'}
+      onClick={(event) => event.stopPropagation()}
+      onChange={() => onToggle(lineIndex)}
+      /*
+       * A checkbox is drawn at the size a line wants and hit at the size a
+       * finger needs: 14px of box with a 5px ring around it is 24px
+       * (`ADR-0225`). Nothing is drawn outside the box.
+       */
+      data-hit-target
+      className="mr-1.5 h-3.5 w-3.5 translate-y-[0.1em] cursor-pointer accent-brand-primary [--hit-ring:-6px]"
+    />
+  );
+};
+
+/** Everything a line needs to be drawn, whatever draws it. */
+interface InlineProps {
+  readonly line: string;
+  readonly lineIndex: number;
+  readonly onTagClick?: ((tagToken: string) => void) | undefined;
+  readonly onToggleCheckbox?: ((lineIndex: number) => void) | undefined;
+  /**
+   * Opens a reference the user activated.
+   *
+   * The second argument is the name the link was *written* as, when it was
+   * written as one: the page it lands on is where a note that does not exist yet
+   * can be created, and the title it starts with should be what the user typed
+   * rather than the address that name became (`F-OE-009` AC-OE-009.1).
+   */
+  readonly onOpenReference?: ((reference: string, name?: string) => void) | undefined;
+  readonly onOpenBlock?: ((name: string) => void) | undefined;
+  /**
+   * Whether this document has a block with a given name.
+   *
+   * Answered by the parent rather than resolved per line: reading the
+   * document's names once is a pass over the text, and asking per line would be
+   * that pass per line (`ADR-0018`).
+   */
+  readonly resolvesBlock: (name: string) => boolean;
+  /**
+   * Which note a name written in a link points at (`ADR-0153`).
+   *
+   * A workspace fact, so it comes from above rather than from this component:
+   * the surfaces that draw links do not hold the notes, and asking the provider
+   * is cheaper than threading a note list through every one of them.
+   */
+  readonly resolveName: ResolveNoteName;
+  readonly renderAttachment?:
+    | ((path: string, label: string | null) => ReactNode)
+    | undefined;
+}
+
+/**
+ * A tag, drawn as a chip.
+ *
+ * Both spellings end up here: `#读书` in prose and `:方法:` at the end of a
+ * headline, which is why the chip shows the name and the caller is handed the
+ * written form. A tag the caller cannot act on is still a chip — it is a value
+ * either way — but it is not a button, and saying it is one would be a promise
+ * the surface cannot keep.
+ *
+ * @param props - The tag's name, the form it was written in, and what to do when
+ *   it is activated.
+ * @returns The chip.
+ */
+const TagChip = ({
+  label,
+  token,
+  onTagClick,
+}: {
+  /** What the chip shows: `#读书` as written, or the name alone for `:方法:`. */
+  readonly label: string;
+  readonly token: string;
+  readonly onTagClick?: ((tagToken: string) => void) | undefined;
+}) => {
+  if (onTagClick === undefined) {
+    return <span className={ORG_TOKEN_CLASSES.tag}>{label}</span>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        // The block around this text is clickable; activating a tag must not
+        // also drop the block into edit mode.
+        event.stopPropagation();
+        onTagClick(token);
+      }}
+      className={`${ORG_TOKEN_CLASSES.tag} transition-colors hover:bg-bg-ui-hover`}
+    >
+      {label}
+    </button>
+  );
+};
+
+/**
+ * Draws one line's tokens.
+ *
+ * A plain array rather than an element, because two places need it: a line of
+ * prose, and a cell of a table. The cell is why it is not a component with its
+ * own wrapper — a `<div>` inside a `<td>` would be a table cell containing a
+ * block.
+ *
+ * @param props - The line, and what its tokens may do.
+ * @returns The nodes for that line.
+ */
+const inlineNodes = ({
+  line,
+  lineIndex,
+  onTagClick,
+  onToggleCheckbox,
+  onOpenReference,
+  onOpenBlock,
+  resolvesBlock,
+  resolveName,
+  renderAttachment,
+  skipHeadingMarker = false,
+}: InlineProps & {
+  /**
+   * Whether to leave out the stars a heading is written with.
+   *
+   * Set by the caller that draws the heading as a heading: the markup goes, and
+   * the level is carried by type instead (`ADR-0057`). The line is still
+   * tokenized in full — its keyword and its tags are tokens that only exist
+   * because the line is a heading — so this is a drawing decision, not a parse.
+   */
+  readonly skipHeadingMarker?: boolean;
+}): ReactNode[] => {
+  const nodes: ReactNode[] = [];
+  let cursor = 0;
+
+  /*
+   * Read once, as a list: a tag needs to know whether the tag beside it is
+   * adjacent, which is a question about the list rather than about one token.
+   */
+  const tokens = tokenizeOrgLine(line);
+  tokens.forEach((token, index) => {
+    if (token.start > cursor) {
+      nodes.push(<span key={`text-${index}`}>{line.slice(cursor, token.start)}</span>);
+    }
+
+    const tokenText = line.slice(token.start, token.end);
+
+    if (token.kind === 'heading' && skipHeadingMarker) {
+      // The stars and the space Org requires after them: `headingPrefixLength`
+      // is the one rule both surfaces hide them by.
+      cursor = Math.min(headingPrefixLength(line), line.length);
+      return;
+    }
+
+    if (token.kind === 'emphasis-marker') {
+      /*
+       * The markers are how emphasis is spelled, not what it says. The reading
+       * surface shows the meaning — this is the same treatment `[[target][label]]`
+       * gets — and the editor, where the text is being written, keeps them.
+       */
+      cursor = token.end;
+      return;
+    }
+
+    /*
+     * `[#A]` is Org's spelling of a priority; the chip says `#A`, which is what
+     * the task board calls the same priority. The brackets are punctuation, and
+     * an empty `[#]` — Org's "no priority" cookie — has nothing to say at all.
+     */
+    if (token.kind === 'priority') {
+      const letter = tokenText.replace(/^\[|\]$/gu, '');
+      if (letter !== '#') {
+        nodes.push(
+          <span key={`token-${index}`} className={ORG_TOKEN_CLASSES.priority}>
+            {letter}
+          </span>,
+        );
+      }
+      cursor = token.end;
+      return;
+    }
+
+    /*
+     * A tag is drawn by its name. `:方法:` is Org's spelling of one, and the
+     * colons say "this is the headline's tag list" rather than belonging to the
+     * tag — `normaliseTag` is the same function the search index uses, so a chip
+     * and a search cannot disagree about what a tag is called.
+     */
+    if (token.kind === 'tag') {
+      const name = normaliseTag(tokenText);
+      const headlineForm = tokenText.startsWith(':');
+      /*
+       * The last tag of a `:a:b:` run also swallows the colon that closed the
+       * list: the tokenizer gives each tag the colon *before* it, so the
+       * delimiter between two tags belongs to the second one and the one after
+       * the last belongs to nobody.
+       */
+      const next = tokens[index + 1];
+      const endsRun = next === undefined || next.kind !== 'tag' || next.start !== token.end;
+      const closesList = endsRun && headlineForm && line[token.end] === ':';
+      nodes.push(
+        <TagChip
+          key={`token-${index}`}
+          /*
+           * A hashtag is written `#读书` everywhere in this application — the
+           * note card, the search results, the timeline — so its chip shows the
+           * `#` the user typed. A headline's `:方法:` is Org's delimiter list,
+           * and the tag there is called `方法` (`extractTags` agrees), so the
+           * colons are the part that goes.
+           */
+          label={headlineForm ? name : tokenText}
+          /*
+           * The written spelling travels, not the bare name (`#work`, `:work:`):
+           * a caller uses it as a search term, and the form the file contains is
+           * guaranteed to match.
+           */
+          token={headlineForm ? `:${name}:` : `#${name}`}
+          onTagClick={onTagClick}
+        />,
+      );
+      cursor = closesList ? token.end + 1 : token.end;
+      return;
+    }
+
+    if (token.kind.startsWith('checkbox')) {
+      const state: OrgCheckbox =
+        token.kind === 'checkbox-done'
+          ? 'done'
+          : token.kind === 'checkbox-partial'
+            ? 'partial'
+            : 'empty';
+      nodes.push(
+        <CheckboxControl
+          key={`token-${index}`}
+          state={state}
+          lineIndex={lineIndex}
+          onToggle={onToggleCheckbox}
+        />,
+      );
+      cursor = token.end;
+      return;
+    }
+
+    if (token.kind === 'link') {
+      const link = parseInlineLink(tokenText);
+      const action = link === null ? null : classifyLink(link.target);
+      // `parseInlineLink` falls back to the target when there is no
+      // description, so the raw token is what says whether one was written.
+      const label = link !== null && tokenText.includes('][') ? link.label : null;
+
+      /*
+       * A link the user wrote is a promise: it looks like a link, so activating
+       * it has to go somewhere. An internal one stays in the app and an external
+       * one opens a new tab; a target we will not act on — an unsafe scheme, a
+       * relative path — is shown without any link affordance at all.
+       */
+      if (link !== null) {
+        if (
+          action?.kind === 'file' &&
+          renderAttachment !== undefined &&
+          // A PDF is an attachment too, but there is nothing to draw for it:
+          // it keeps the plain link text rather than becoming blank space.
+          mediaKindOf(action.path) !== null
+        ) {
+          nodes.push(<div key={`token-${index}`}>{renderAttachment(action.path, label)}</div>);
+        } else if (action?.kind === 'internal' && onOpenReference !== undefined) {
+          nodes.push(
+            <button
+              key={`token-${index}`}
+              type="button"
+              /*
+               * The hover preview finds links by this attribute (`ADR-0056`)
+               * rather than by prop-drilling a handler through every surface
+               * that renders text.
+               */
+              data-org-link={action.reference}
+              onClick={(event) => {
+                // The block around this text is clickable; a link must not also
+                // drop the block into edit mode.
+                event.stopPropagation();
+                onOpenReference(action.reference);
+              }}
+              className={`${ORG_TOKEN_CLASSES.link} text-left`}
+            >
+              {link.label}
+            </button>,
+          );
+        } else if (action?.kind === 'external') {
+          nodes.push(
+            isPageAddress(action.href) ? (
+              /*
+               * A page can be asked what it is called, and only when the reader
+               * asks (`ADR-0217`). A `mailto:` is a link but not a page — there
+               * is nothing on the other end to read a title from — so it stays
+               * the plain link it has always been.
+               */
+              <LinkCard key={`token-${index}`} href={action.href} label={link.label} />
+            ) : (
+              <a
+                key={`token-${index}`}
+                href={action.href}
+                target="_blank"
+                rel="noreferrer noopener"
+                onClick={(event) => event.stopPropagation()}
+                className={ORG_TOKEN_CLASSES.link}
+              >
+                {link.label}
+              </a>
+            ),
+          );
+        } else if (resolvesBlock(link.target)) {
+          /*
+           * `[[name]]` is Org's own way of pointing at a `#+NAME:` block, so it
+           * is tried before the target is dismissed as something we do not act
+           * on (`ADR-0018`) — and unlike `((name))`, it still means something
+           * in Emacs.
+           */
+          nodes.push(
+            <BlockReference
+              key={`token-${index}`}
+              name={link.target}
+              label={link.label}
+              resolved
+              onOpenBlock={onOpenBlock}
+            />,
+          );
+        } else if (action?.kind === 'name' && onOpenReference !== undefined) {
+          /*
+           * A name that is not a block of this document is **a note of that
+           * name** (`ADR-0151`), and *which* note is the workspace's answer
+           * (`ADR-0153`): `[[间隔重复]]` is how somebody with an Org vault points
+           * at a document of their own, and the reference it becomes is the one
+           * this application writes for that note — so opening it, the hover
+           * preview and the graph all treat the two forms the same.
+           *
+           * A name nobody has written yet is a link like any other dangling
+           * reference (`ADR-0061`). The word the user wrote travels with the
+           * click because the page it lands on may offer to create that note, and
+           * the title it starts with should be theirs rather than the address it
+           * became.
+           */
+          const reference = noteReference(resolveName(action.name));
+          nodes.push(
+            <button
+              key={`token-${index}`}
+              type="button"
+              data-org-link={reference}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenReference(reference, action.name);
+              }}
+              className={`${ORG_TOKEN_CLASSES.link} text-left`}
+            >
+              {link.label}
+            </button>,
+          );
+        } else {
+          nodes.push(<span key={`token-${index}`}>{link.label}</span>);
+        }
+        cursor = token.end;
+        return;
+      }
+    }
+
+    if (token.kind === 'bare-link') {
+      /*
+       * A URL typed as itself (`ADR-0211`): Org draws it as a link too, and the
+       * address is both the target and what the reader sees.
+       */
+      const bare = parseBareLink(tokenText);
+      const action = bare === null ? null : classifyLink(bare.target);
+      nodes.push(
+        bare !== null && action?.kind === 'external' ? (
+          isPageAddress(action.href) ? (
+            <LinkCard key={`token-${index}`} href={action.href} label={bare.label} />
+          ) : (
+            <a
+              key={`token-${index}`}
+              href={action.href}
+              target="_blank"
+              rel="noreferrer noopener"
+              onClick={(event) => event.stopPropagation()}
+              className={ORG_TOKEN_CLASSES.link}
+            >
+              {bare.label}
+            </a>
+          )
+        ) : (
+          <span key={`token-${index}`}>{tokenText}</span>
+        ),
+      );
+      cursor = token.end;
+      return;
+    }
+
+    if (token.kind === 'block-reference') {
+      const name = tokenText.slice(2, -2).trim();
+      nodes.push(
+        <BlockReference
+          key={`token-${index}`}
+          name={name}
+          label={name}
+          /* A name means something in the document it was written in, and this
+             component is holding that document (`ADR-0018`). */
+          resolved={resolvesBlock(name)}
+          onOpenBlock={onOpenBlock}
+        />,
+      );
+      cursor = token.end;
+      return;
+    }
+
+    /*
+     * A code span is drawn as its contents: the chip's background is what says
+     * "this is literal", and the delimiters are punctuation — the same rule the
+     * exporter and live preview follow (`codeSpanContents`).
+     */
+    const drawn = token.kind === 'code' ? codeSpanContents(tokenText) : tokenText;
+    nodes.push(
+      <span key={`token-${index}`} className={ORG_TOKEN_CLASSES[token.kind]}>
+        {drawn}
+      </span>,
+    );
+    cursor = token.end;
+  });
+
+  if (cursor < line.length) {
+    nodes.push(<span key="tail">{line.slice(cursor)}</span>);
+  }
+
+  return nodes;
+};
+
+/**
+ * One line of prose, as the reading surface draws it.
+ *
+ * @param props - The line, its index, and what its tokens may do.
+ * @returns The rendered line.
+ */
+const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
+  const { line, isHighlighted = false } = props;
+  const mark = isHighlighted ? ({ 'data-highlighted': 'true' } as const) : {};
+
+  if (line === '') {
+    return <div {...mark}>{'\u00A0'}</div>;
+  }
+
+  /*
+   * A heading is drawn as a heading: the stars go, and the level is carried by
+   * the size of the type — the same trade the editor's live preview makes, from
+   * the same scale (`ADR-0057`). The line is still one element, so a section
+   * link still lands on it.
+   */
+  const facts = analyzeHeading(line);
+  if (facts.isHeading) {
+    return (
+      <div {...mark} className={isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : undefined}>
+        <span className={headingClassFor(facts.level)}>
+          {/*
+           * The whole line is tokenized — the keyword, the priority and the tags
+           * are only tokens *because* it is a heading — and the stars are left
+           * out while it is drawn. Slicing the line instead would have made the
+           * title prose, and `TODO` a word (`ADR-0058`).
+           */}
+          {inlineNodes({ ...props, skipHeadingMarker: true })}
+        </span>
+      </div>
+    );
+  }
+
+  /*
+   * A planning line is the answer to "when", and the task list has been saying
+   * it in words for a while (`describeDue`): 「截止 9月21日」, 「计划 明天」,
+   * 「截止 昨天 · 逾期 1 天」. The reading surface says it the same way, from the
+   * same function, so a task cannot be described two ways depending on where it
+   * is looked at (`ADR-0058`).
+   *
+   * The countdown window is left out on purpose — zero days of warning — because
+   * "还有 N 天" is a question about *today* that the agenda answers, and a note
+   * read in a month should not be quoting a number it no longer means. What is
+   * late is still said, because that is a fact about the date itself.
+   */
+  const planning = IS_PLANNING_LINE.test(line) ? parsePlanningLine(line) : null;
+  if (planning !== null && (planning.scheduled !== null || planning.deadline !== null)) {
+    const due = describeDue(
+      { deadline: planning.deadline, scheduled: planning.scheduled, priority: null },
+      toLocalDay(new Date()),
+      0,
+    );
+    const repeater = planning.deadline?.repeater ?? planning.scheduled?.repeater ?? null;
+    return (
+      <div
+        {...mark}
+        className={`my-1 flex flex-wrap items-center gap-2 text-label ${
+          isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : ''
+        }`}
+      >
+        <span className={DUE_TONE_CLASSES[due.tone]}>{due.label}</span>
+        {due.note !== null && <span className="text-text-secondary">{due.note}</span>}
+        {repeater !== null && <span className="text-text-disabled">重复 {repeater}</span>}
+      </div>
+    );
+  }
+
+  return (
+    <div {...mark} className={isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : undefined}>
+      {inlineNodes(props)}
+    </div>
+  );
+};
+
+/**
+ * A list item, drawn as an item: a bullet or a number, then its text.
+ *
+ * The marker is punctuation the reader does not need — this is the same trade
+ * the exporter makes, and the same one `org-modern` makes inside Emacs. The
+ * indentation is kept as it was written, so nesting still reads as nesting.
+ */
+const ListRow = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
+  const { line, isHighlighted = false } = props;
+  const item = listItemOf(line);
+
+  if (item === null) {
+    return <OrgLine {...props} />;
+  }
+
+  return (
+    <div
+      {...(isHighlighted ? ({ 'data-highlighted': 'true' } as const) : {})}
+      className={`flex items-start gap-1.5 ${
+        isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : ''
+      }`}
+    >
+      {/* The written indentation, so a nested item sits under its parent. */}
+      <span className="whitespace-pre">{item.indent}</span>
+      <span aria-hidden="true" className="select-none text-text-disabled">
+        {item.ordered ? item.marker : '•'}
+      </span>
+      {item.checkbox !== null && (
+        <CheckboxControl
+          state={item.checkbox}
+          lineIndex={props.lineIndex}
+          onToggle={props.onToggleCheckbox}
+        />
+      )}
+      {/* The item's own text: the marker is what is being left out. */}
+      <span className="min-w-0 flex-1">
+        {inlineNodes({ ...props, line: line.slice(item.textStart) })}
+      </span>
+    </div>
+  );
+};
+
+/**
+ * Renders Org Mode text as a reader sees it (`ADR-0046`).
+ *
+ * The reading surface shows what a link means rather than how it is spelled:
+ * `[[target][label]]` is drawn as its label, `*bold*` as bold text, a list as
+ * bullets, a table as a table. Everything it hides is punctuation, and the file
+ * itself is never touched — the editor still shows the raw markup, so WYTIWYG
+ * holds where the user is typing.
+ *
+ * @param props - Component props.
+ * @returns The rendered content.
+ */
+const OrgText = ({
+  content,
+  onTagClick,
+  onToggleCheckbox,
+  onOpenReference,
+  onOpenBlock,
+  renderAttachment,
+  highlightLine,
+  scale = 'content',
+}: OrgTextProps) => {
+  /*
+   * How a video is drawn before anybody asks for it (`F-OE-006` AC9): the
+   * workspace's choice, read here because a component that renders text should
+   * not make each caller pass a display preference down through itself.
+   */
+  /*
+   * Read through the context rather than the throwing `useWorkspace`: this
+   * component draws text in tests and in surfaces with no workspace, and a
+   * display preference has a default (`ADR-0216`).
+   */
+  const previewMode = useContext(WorkspaceContext)?.settings.previewMode ?? DEFAULT_PREVIEW_MODE;
+  /*
+   * Every name in the text, read once: a reference is resolved against the
+   * document on screen, and doing that per line would be a pass over the text
+   * per line.
+   */
+  const names = useMemo(() => namedBlockNames(content), [content]);
+  /*
+   * Which note a written name points at comes from the workspace above
+   * (`ADR-0153`); without one in scope, a name is its own slug, which is what
+   * this application writes when it links to a document it knows.
+   */
+  const notes = useNoteNames();
+
+  /*
+   * Grouping is the same pass the exporter's rules describe (`documentBlocks`),
+   * so a "table" here and a "table" in an export cannot mean different things.
+   */
+  const blocks = useMemo(() => documentBlocks(content), [content]);
+  const lines = useMemo(() => content.split('\n'), [content]);
+
+  const shared = {
+    onTagClick,
+    onToggleCheckbox,
+    onOpenReference,
+    onOpenBlock,
+    resolvesBlock: (name: string) => names.has(name.trim().toLowerCase()),
+    resolveName: notes.slugOf,
+    renderAttachment,
+  };
+
+  const propsFor = (lineIndex: number, line: string): InlineProps => ({
+    ...shared,
+    line,
+    lineIndex,
+  });
+
+  return (
+    <div
+      className={`font-content whitespace-pre-wrap break-words text-text-primary ${
+        scale === 'small' ? 'text-small' : 'text-content'
+      }`}
+    >
+      {blocks.map((block) => {
+        if (block.kind === 'blank') {
+          return <OrgLine key={`blank-${block.start}`} {...propsFor(block.start, '')} />;
+        }
+
+        if (block.kind === 'table') {
+          // Rows, header and alignments come from core, which is also what the
+          // editor's live preview reads: a table cannot change shape when it is
+          // clicked (`ADR-0047`).
+          const { rows, headCount, alignments } = tableContent(lines, block.start, block.end);
+          return (
+            <OrgTable
+              key={`table-${block.start}`}
+              rows={rows}
+              headCount={headCount}
+              alignments={alignments}
+              renderCell={(cell, row) => inlineNodes(propsFor(block.start + row, cell))}
+            />
+          );
+        }
+
+        /*
+         * A property drawer is metadata, and metadata is not three lines of
+         * keywords: the `:PROPERTIES:`/`:END:` wrapping goes and the pairs stay,
+         * drawn quietly, the way a reader expects to see what a document says
+         * about itself (`ADR-0057`). A drawer that is not properties — a
+         * `:LOGBOOK:` is a log of what happened — is left as it was written.
+         */
+        if (block.kind === 'drawer' && block.name.toUpperCase() === 'PROPERTIES') {
+          const properties = drawerProperties(lines, { startLine: block.start, endLine: block.end });
+          if (properties.length > 0) {
+            return (
+              <dl
+                key={`drawer-${block.start}`}
+                className="my-2 flex flex-col gap-0.5 text-label text-text-secondary"
+              >
+                {properties.map((property) => (
+                  <div key={property.lineIndex} className="flex gap-2">
+                    <dt className="w-28 shrink-0 text-text-disabled">{property.key}</dt>
+                    <dd className="min-w-0 break-words">{property.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            );
+          }
+        }
+
+        if (block.kind === 'block') {
+          const inner = Array.from({ length: Math.max(0, block.end - block.start - 1) }, (_, offset) => block.start + 1 + offset);
+          /*
+           * Which names are code is not this component's answer: the editor asks
+           * the same function for its panel, so the two surfaces cannot disagree
+           * about whether `#+BEGIN_EXAMPLE` is code (`blockPanelOf`).
+           */
+          const panel = blockPanelOf(block.name);
+
+          if (panel === 'code') {
+            return (
+              <CodeBlock
+                key={`block-${block.start}`}
+                code={inner.map((index) => lines[index] ?? '').join('\n')}
+                language={block.argument}
+              />
+            );
+          }
+
+          if (panel === 'quote') {
+            /*
+             * A quotation is copied as **its own lines** (`ADR-0214`): what is
+             * being taken away is the words somebody quoted, not the block
+             * markers around them and not the frame they are drawn in.
+             */
+            return (
+              <div key={`block-${block.start}`} className="relative my-2">
+                <CopyButton
+                  text={inner.map((index) => lines[index] ?? '').join('\n')}
+                  noun="这段引用"
+                  className="absolute right-0 top-0 z-10"
+                />
+                <blockquote className={`my-2 ${ORG_BLOCK_CLASSES.quote}`}>
+                  {inner.map((index) => (
+                    <OrgLine key={index} {...propsFor(index, lines[index] ?? '')} />
+                  ))}
+                </blockquote>
+              </div>
+            );
+          }
+        }
+
+        /*
+         * A block that is nothing but a video address is the author saying
+         * "play this", and it is drawn as a card that waits to be asked
+         * (`F-OE-006` US2/US3, `ADR-0095`). A link inside a sentence stays a
+         * link: it is part of what the sentence says.
+         */
+        const video = block.end === block.start ? loneVideoEmbedOf(lines[block.start] ?? '') : null;
+        if (video !== null) {
+          /*
+           * 常驻 or card (`F-OE-006` AC9): the workspace setting decides whether
+           * the player is already open. The component decides what that means —
+           * one frame, one caption, nothing else fetched.
+           */
+          return (
+            <VideoEmbed
+              key={`embed-${block.start}`}
+              embed={video}
+              initiallyPlaying={previewMode === 'inline'}
+            />
+          );
+        }
+
+        // A drawer, an unknown block, or prose: the lines as they are written.
+        return Array.from({ length: block.end - block.start + 1 }, (_, offset) => {
+          const index = block.start + offset;
+          const line = lines[index] ?? '';
+          return (
+            <ListRow
+              key={`${index}:${line}`}
+              {...propsFor(index, line)}
+              isHighlighted={index === highlightLine}
+            />
+          );
+        });
+      })}
+    </div>
+  );
+};
+
+export default OrgText;

@@ -1,0 +1,2 @@
+For more info, see [fn:plain].
+[fn:plain] Footnote in plain text.

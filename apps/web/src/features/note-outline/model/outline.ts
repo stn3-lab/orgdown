@@ -1,0 +1,212 @@
+/**
+ * A note's own table of contents (`F-OE-004`, `F-OE-005`).
+ *
+ * A long note is read by jumping, not by scrolling: the headings are already an
+ * outline — the file says so — and the only question is whether the app shows it.
+ *
+ * The entries are the anchors the reference system already uses (`F-OE-009`), so
+ * an outline is also a set of addresses: clicking one is the same act as
+ * following a link to that section.
+ */
+
+import { headingAnchors } from '@orgdown/orgdown-core';
+
+/** One section, as the outline lists it. */
+export interface OutlineEntry {
+  /** Anchor that names the section, as a reference would carry it. */
+  readonly anchor: string;
+  /** Heading title. */
+  readonly title: string;
+  /** Heading depth, for indentation. */
+  readonly level: number;
+  /**
+   * Zero-based line the heading is written on.
+   *
+   * The address an anchor gives is for a *destination*; a line is what an
+   * editor needs, because the caret is a position in a document and the section
+   * it is in is the last heading above it (`ADR-0060`).
+   */
+  readonly line: number;
+}
+
+/**
+ * Below this many headings an outline is furniture rather than navigation.
+ *
+ * A two-section note is read in one screen; a list of its headings would take
+ * up the space it is meant to save.
+ */
+export const OUTLINE_MINIMUM = 3;
+
+/**
+ * Builds the outline of a document.
+ *
+ * A heading with no title is left out: an anchor is still generated for it (a
+ * reference has to point somewhere), but a row that says nothing is not
+ * navigation.
+ *
+ * @param content - Note body.
+ * @returns The sections, in document order.
+ */
+export const outlineOf = (content: string): readonly OutlineEntry[] =>
+  headingAnchors(content)
+    .filter((heading) => heading.title !== '')
+    .map((heading) => ({
+      anchor: heading.anchor,
+      title: heading.title,
+      level: heading.level,
+      line: heading.line,
+    }));
+
+/**
+ * The section a line belongs to.
+ *
+ * The last heading at or above the line: everything under a heading is that
+ * heading's section until the next one starts. A line before the first heading
+ * belongs to no section, which is what a document's opening paragraph is.
+ *
+ * @param entries - The outline, in document order.
+ * @param line - Zero-based line to place.
+ * @returns The section, or `null` above the first heading.
+ */
+export const sectionAt = (
+  entries: readonly OutlineEntry[],
+  line: number,
+): OutlineEntry | null => {
+  let found: OutlineEntry | null = null;
+  for (const entry of entries) {
+    if (entry.line > line) {
+      break;
+    }
+    found = entry;
+  }
+  return found;
+};
+
+/**
+ * The zero-based line a caret is on.
+ *
+ * The editor reports a position, and a section is a line: counting the newlines
+ * before the caret is the whole conversion, and doing it here keeps the page
+ * from doing string surgery of its own.
+ *
+ * @param text - The document.
+ * @param caret - Caret offset.
+ * @returns Zero-based line index.
+ */
+export const lineOfCaret = (text: string, caret: number): number => {
+  const upTo = text.slice(0, Math.max(0, Math.min(caret, text.length)));
+  return upTo.split('\n').length - 1;
+};
+
+/**
+ * The offset a line starts at.
+ *
+ * The other half of {@link lineOfCaret}: an outline entry knows which line a
+ * section begins on, and a caret is an offset. Newline per line, counted the
+ * same way in both directions.
+ *
+ * @param text - The document.
+ * @param line - Zero-based line index.
+ * @returns Caret offset of the line's first character.
+ */
+export const offsetOfLine = (text: string, line: number): number => {
+  const lines = text.split('\n');
+  let offset = 0;
+  for (let index = 0; index < Math.min(Math.max(line, 0), lines.length); index += 1) {
+    offset += (lines[index] ?? '').length + 1;
+  }
+  return offset;
+};
+
+/**
+ * One section as a row in the tree, with the sections written inside it.
+ *
+ * The entries of an outline are a document order; what both surfaces draw is a
+ * shape. Nesting is that shape, and it is what makes a heading of level 4 read
+ * as *inside* its level-1 parent instead of as a row indented three steps
+ * (`ADR-0069`).
+ */
+export interface OutlineNode {
+  /** The section this row stands for. */
+  readonly entry: OutlineEntry;
+  /** The sections written under it, in document order. */
+  readonly children: readonly OutlineNode[];
+}
+
+/** A node being built: the shape a tree is assembled out of, children mutable. */
+interface OutlineBranch {
+  readonly entry: OutlineEntry;
+  readonly children: OutlineBranch[];
+}
+
+/**
+ * Builds the outline as a tree.
+ *
+ * A heading belongs to the nearest heading above it that is *shallower* — the
+ * same rule the parser uses for a subtree, applied to a list that already came
+ * in document order, so one pass with a stack is the whole algorithm.
+ *
+ * Levels may skip (`*` straight to `***`). The tree nests by **containment**,
+ * not by counting stars: a level-3 heading written under a level-1 heading is
+ * one step in, because it *is* inside it. Indenting by the difference in stars
+ * would draw a level for a section that does not exist.
+ *
+ * @param entries - The outline, in document order.
+ * @returns The top-level sections, each with its own.
+ */
+export const outlineTree = (entries: readonly OutlineEntry[]): readonly OutlineNode[] => {
+  const roots: OutlineBranch[] = [];
+  const open: OutlineBranch[] = [];
+
+  for (const entry of entries) {
+    while (open.length > 0 && (open[open.length - 1]?.entry.level ?? 0) >= entry.level) {
+      open.pop();
+    }
+    const branch: OutlineBranch = { entry, children: [] };
+    const parent = open[open.length - 1];
+    if (parent === undefined) {
+      roots.push(branch);
+    } else {
+      parent.children.push(branch);
+    }
+    open.push(branch);
+  }
+
+  const freeze = (branches: readonly OutlineBranch[]): readonly OutlineNode[] =>
+    branches.map((branch) => ({ entry: branch.entry, children: freeze(branch.children) }));
+  return freeze(roots);
+};
+
+/**
+ * One section as a row of the folded rail (`ADR-0078`).
+ *
+ * The rail is the outline with the width taken away: it has room for a mark per
+ * section and nothing else, so what a row keeps is *where it is* rather than
+ * what it says.
+ */
+export interface OutlineRow {
+  /** The section this row stands for. */
+  readonly entry: OutlineEntry;
+  /** How many sections contain it, zero for a top-level section. */
+  readonly depth: number;
+}
+
+/**
+ * The outline as rows with their depth, in document order.
+ *
+ * The same tree the pane draws, flattened: a rail a few pixels wide cannot
+ * indent an indent, so the depth travels as a number and the rail's own drawing
+ * decides how to spend it — the tick for a deep section is shorter, which is the
+ * one dimension a narrow column has (`ADR-0078`).
+ *
+ * @param entries - The outline, in document order.
+ * @returns Every section with its depth, parents before children.
+ */
+export const outlineRows = (entries: readonly OutlineEntry[]): readonly OutlineRow[] => {
+  const walk = (nodes: readonly OutlineNode[], depth: number): OutlineRow[] =>
+    nodes.flatMap((node) => [
+      { entry: node.entry, depth },
+      ...walk(node.children, depth + 1),
+    ]);
+  return walk(outlineTree(entries), 0);
+};

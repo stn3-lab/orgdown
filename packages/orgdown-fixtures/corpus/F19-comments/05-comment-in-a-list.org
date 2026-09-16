@@ -1,0 +1,4 @@
+* List with comment
+- Item 1
+  # This is a comment in a list
+- Item 2

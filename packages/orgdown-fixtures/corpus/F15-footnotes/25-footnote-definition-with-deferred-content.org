@@ -1,0 +1,2 @@
+[fn:deferred]
+  The content starts on the next line.

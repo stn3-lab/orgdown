@@ -1,0 +1,4 @@
+#+BEGIN_QUOTE
+See [fn:block] for details.
+#+END_QUOTE
+[fn:block] Footnote in block.

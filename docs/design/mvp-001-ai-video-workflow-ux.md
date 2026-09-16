@@ -1,6 +1,7 @@
 # AI Video Workflow MVP UX Specification
 
-> Status: Draft (MVP scope)
+> Status: Draft — deferred. The plan of record is the PRD main line; see
+> `docs/architecture/mvp-001-ai-video-workflow.md`.
 > Last Updated: 2025-10-04
 
 ## 1. Context & Goals

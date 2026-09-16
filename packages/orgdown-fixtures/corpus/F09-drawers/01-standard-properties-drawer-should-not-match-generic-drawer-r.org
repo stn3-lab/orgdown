@@ -1,0 +1,5 @@
+:PROPERTIES:
+:ID:       123abc
+:Created:  [2025-08-02]
+:Custom:   value
+:END:

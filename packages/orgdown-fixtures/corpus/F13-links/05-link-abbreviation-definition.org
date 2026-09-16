@@ -1,0 +1,1 @@
+#+LINK: gh https://github.com/%s

@@ -1,0 +1,6 @@
+- [ ] Unchecked task
++ [X] Checked task
+- [-] Intermediate task
+1. Parent item
+  - Child item
+- Term :: Description

@@ -1,0 +1,3 @@
+#+begin_comment
+This should also be a comment.
+#+end_comment

@@ -1,0 +1,3 @@
+| *Bold* | /Italic/ | =Verbatim= | ~Code~ |
+|--------+----------+--------+-----------|
+| Data   | Value    | 123    | Some text |

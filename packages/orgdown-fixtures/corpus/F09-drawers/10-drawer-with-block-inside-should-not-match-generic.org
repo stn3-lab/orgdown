@@ -1,0 +1,5 @@
+:PROPERTIES:
+#+BEGIN_SRC python
+print("Should not be here")
+#+END_SRC
+:END:

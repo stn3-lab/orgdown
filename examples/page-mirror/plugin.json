@@ -1,0 +1,12 @@
+{
+  "manifestVersion": 1,
+  "id": "page-mirror",
+  "name": "网页镜像",
+  "version": "1.0.0",
+  "description": "按每天一次的节奏把一份网页文本取回来，写成一个 Org 文件并保持最新。",
+  "command": "node",
+  "args": ["plugin.mjs"],
+  "permissions": ["workspace:write", "network"],
+  "triggers": ["schedule", "command"],
+  "schedule": "day"
+}

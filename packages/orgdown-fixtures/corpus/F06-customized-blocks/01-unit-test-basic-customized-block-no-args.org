@@ -1,0 +1,3 @@
+#+BEGIN_MYBLOCK
+Content
+#+END_MYBLOCK

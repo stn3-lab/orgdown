@@ -1,0 +1,7 @@
+#+BEGIN_SRC python -n :results output
+print("hello")
+#+END_SRC
+
+#+BEGIN_SRC shell :tangle "my file.py"
+echo hi
+#+END_SRC

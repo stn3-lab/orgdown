@@ -1,0 +1,41 @@
+#+TITLE: 间隔重复
+
+* 为什么有效
+  忘记不是失败，是间隔本身在起作用。每次"想起来"都在加固那条路径。
+
+* 怎么安排 :方法:
+  :PROPERTIES:
+  :CUSTOM_ID: schedule
+  :END:
+  三个时间尺度就够用了：
+
+  | 间隔 | 用在什么上      | 备注           |
+  |------+-----------------+----------------|
+  | 一天 | 当天写下的东西  | 睡前翻一遍     |
+  | 一周 | 复盘与结论      | 周一早上       |
+  | 一月 | 方法与模板      | 和季度回顾一起 |
+
+  - [ ] 把"一周"那栏接到每周复盘里
+  - [X] 试过一次，确实比临时抱佛脚省力
+
+* TODO 把这套安排整理成模板
+  DEADLINE: <2026-09-21 Mon +1w>
+
+* 下次是哪天，让 Org 算
+  间隔是固定的，日子不是。与其每天数一遍，不如写一次：
+
+  #+BEGIN_SRC emacs-lisp
+  (defun orgdown-next-review (days)
+    "Return the date DAYS from today, as Org writes it."
+    (format-time-string "%Y-%m-%d"
+                        (time-add (current-time)
+                                  (days-to-time days))))
+
+  (orgdown-next-review 7)
+  #+END_SRC
+
+  这段代码本身也没什么了不起，值得的是它写在哪里：文件里，能读、能改、能 diff。
+
+* 相关
+  排期见 [[orgdown://note/周回顾][周回顾]]。
+  #读书

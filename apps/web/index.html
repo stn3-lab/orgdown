@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OrgDown</title>
+    <!-- Type follows the system stack; see docs/design-system.md, section 4. -->
+    <!--
+      No web fonts: the interface uses the system stack (SF on Apple hardware,
+      the platform's own face elsewhere). That keeps the app local-first — no
+      third-party request on load — and matches the reference interface, which
+      is set in the system font.
+    -->
+    <script>
+      /*
+       * Applies the last appearance choice before the first paint. The workspace
+       * file is the source of truth, but it is read asynchronously, and this is
+       * the only way to avoid a white flash for a user who chose dark.
+       */
+      (function () {
+        try {
+          var stored = localStorage.getItem('orgdown.appearance');
+          var dark =
+            /* Nothing stored means a fresh workspace, and those open dark. */
+            stored === null ||
+            stored === 'dark' ||
+            (stored === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (error) {
+          // A browser that blocks storage still gets the system default: light.
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/app/main.tsx"></script>
+  </body>
+</html>

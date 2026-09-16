@@ -1,0 +1,1 @@
+Multilingual: 公式 $\int_0^\infty e^{-x} dx$ 中文

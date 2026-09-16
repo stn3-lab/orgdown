@@ -1,0 +1,5 @@
+:DATA:
+Line 1
+Line 2: with :colon:
+Line 3
+:END:

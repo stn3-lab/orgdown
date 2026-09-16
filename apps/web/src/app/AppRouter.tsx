@@ -1,0 +1,373 @@
+import { useState } from 'react';
+import { useRequest } from 'ahooks';
+import { Routes, Route, Outlet, Navigate, useNavigate } from 'react-router-dom';
+import Layout from '@/shared/components/layouts/Layout';
+import JournalPage from '@/pages/JournalPage';
+import HomePage from '@/pages/HomePage';
+import NotesPage from '@/pages/NotesPage';
+import NotePage from '@/pages/NotePage';
+import TasksPage from '@/pages/TasksPage';
+import CalendarPage from '@/pages/CalendarPage';
+import ReviewPage from '@/pages/ReviewPage';
+import InsightsPage from '@/pages/InsightsPage';
+import ClusterPage from '@/pages/ClusterPage';
+import ClusterBoardPage from '@/pages/ClusterBoardPage';
+import { useCommand } from '@/features/commands';
+import { useSettingsDialog } from '@/features/journal-settings/store/settings-dialog-context';
+import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
+import { useShellCapture } from '@/features/quick-capture/hooks/use-shell-capture';
+import { QuickSwitcher, type QuickTarget } from '@/features/quick-switcher';
+import { nudgeDrop, stepDocument, useOpenDocuments, useTabLanding } from '@/features/open-documents';
+import { useNoteRepository } from '@/app/providers/use-workspace-repositories';
+import SeedBanner from './components/SeedBanner';
+
+/**
+ * AppLayout component that wraps page content with a common Layout.
+ * It uses React Router's Outlet to render nested routes.
+ * @returns {JSX.Element} The layout component wrapping the current route's content.
+ */
+function AppLayout() {
+  const navigate = useNavigate();
+  const settingsDialog = useSettingsDialog();
+  const chat = useChatPanel();
+  const noteRepository = useNoteRepository();
+  const documents = useOpenDocuments();
+  const land = useTabLanding();
+  const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
+  /*
+   * The chords that walk the strip.
+   *
+   * `Ctrl+Tab` is what a desktop application uses and what a **browser keeps
+   * for itself** — a page cannot have it. So the chord is `Mod+Alt+←/→`: next
+   * and previous tab, the same two directions in both shapes of OrgDown
+   * (`ADR-0089`).
+   */
+  useCommand({
+    id: 'app.nextTab',
+    title: '下一篇打开的笔记',
+    keywords: ['next', 'tab', 'document', '下一个标签', '下一篇'],
+    shortcut: 'Mod+Alt+ArrowRight',
+    inEditor: true,
+    run: () => {
+      const next = stepDocument(documents ?? { tabs: [], active: null }, 1);
+      if (next.active !== null && next.active !== documents?.active) {
+        navigate(`/notes/${encodeURIComponent(next.active)}`);
+      }
+    },
+  });
+
+  useCommand({
+    id: 'app.previousTab',
+    title: '上一篇打开的笔记',
+    keywords: ['previous', 'tab', 'document', '上一个标签', '上一篇'],
+    shortcut: 'Mod+Alt+ArrowLeft',
+    inEditor: true,
+    run: () => {
+      const next = stepDocument(documents ?? { tabs: [], active: null }, -1);
+      if (next.active !== null && next.active !== documents?.active) {
+        navigate(`/notes/${encodeURIComponent(next.active)}`);
+      }
+    },
+  });
+
+  /*
+   * The strip's other acts, in the palette (`F-OE-005` AC-OE-005.1/6).
+   *
+   * A drag and a `×` are what a pointer does; these are the same decisions for
+   * somebody driving the keyboard, and the rule they lean on is the one the
+   * strip already follows: a pinned note is never closed by a command that
+   * closes *other* tabs (`ADR-0109` §2).
+   */
+  useCommand({
+    id: 'app.togglePinNote',
+    title: '固定或取消固定当前笔记',
+    keywords: ['pin', 'favourite', '固定', '收藏', '取消固定'],
+    run: () => {
+      if (documents?.active != null) {
+        documents.togglePin(documents.active);
+      }
+    },
+  });
+
+  useCommand({
+    id: 'app.closeOtherTabs',
+    title: '关闭其他标签',
+    keywords: ['close', 'others', 'tab', '关闭其他', '标签'],
+    run: () => {
+      land(documents?.closeOthers() ?? null);
+    },
+  });
+
+  useCommand({
+    id: 'app.closeAllTabs',
+    title: '关闭全部标签',
+    keywords: ['close', 'all', 'tab', '关闭全部', '标签'],
+    run: () => {
+      land(documents?.closeAll() ?? null);
+    },
+  });
+
+  /*
+   * Moving the tab in front, one place at a time (`AC-OE-005.1`).
+   *
+   * The same model the drag uses, so a tab moved from the keyboard is a tab
+   * moved: crossing the divider pins or unpins it, because that is what the
+   * place means.
+   */
+  const nudgeTab = (step: number): void => {
+    if (documents?.active == null) {
+      return;
+    }
+    const drop = nudgeDrop(documents, documents.pinned, step);
+    if (drop === null) {
+      return;
+    }
+    documents.move(documents.active, drop);
+  };
+
+  useCommand({
+    id: 'app.moveTabBackward',
+    title: '把这个标签往前移',
+    keywords: ['move', 'tab', 'reorder', '标签', '往前', '前移'],
+    run: () => {
+      nudgeTab(-1);
+    },
+  });
+
+  useCommand({
+    id: 'app.moveTabForward',
+    title: '把这个标签往后移',
+    keywords: ['move', 'tab', 'reorder', '标签', '往后', '后移'],
+    run: () => {
+      nudgeTab(1);
+    },
+  });
+
+  /*
+   * Back to the note that was just closed (`AC-OE-005.5`).
+   *
+   * The chord is the one every application has for this: `⌘⇧T` is "Reopen closed
+   * editor" in VS Code (R72) and "reopen closed tab" in a browser, so a reader
+   * who closed one by accident already knows what to press.
+   */
+  useCommand({
+    id: 'app.reopenClosedNote',
+    title: '重新打开刚关掉的笔记',
+    keywords: ['reopen', 'closed', 'tab', '重新打开', '关闭', '刚才'],
+    shortcut: 'Mod+Shift+T',
+    run: () => {
+      const reopened = documents?.reopenClosed() ?? null;
+      if (reopened !== null) {
+        navigate(`/notes/${encodeURIComponent(reopened)}`);
+      }
+    },
+  });
+
+  /*
+   * The notes are read **when the switcher opens**, not when the application
+   * does: a list of notes costs a read per file, and every page would pay it for
+   * a list most visits never ask for (`ADR-0020` makes the same argument about
+   * the file times).
+   */
+  const { data: targets, loading, run: loadNotes } = useRequest(
+    async (): Promise<readonly QuickTarget[]> => {
+      const [notes, times] = await Promise.all([
+        noteRepository.list(),
+        noteRepository.modifiedTimes(),
+      ]);
+      return notes.map((note) => ({
+        slug: note.slug,
+        title: note.title,
+        // The other names it answers to, so the switcher finds it by one
+        // (`ADR-0196`, `ADR-0197`).
+        aliases: note.aliases,
+        modified: times.get(note.slug) ?? null,
+        // The workspace's favourites lead the list, and say why (`US-OE-005.8`).
+        pinned: documents?.pinned.includes(note.slug) ?? false,
+        // And what was just closed is offered next (`AC-OE-005.5`).
+        recentlyClosed: documents?.recentlyClosed.includes(note.slug) ?? false,
+      }));
+    },
+    { manual: true },
+  );
+
+  /*
+   * Inside the desktop shell the same two chords are registered by the shell,
+   * which is the only layer that can see them when our window does not have
+   * focus (`ADR-0012` §7). A chord that arrives while it does is handed back
+   * here, so the in-application behaviour — the selection, the origin it
+   * records — is unchanged by the shell existing.
+   */
+  useShellCapture();
+
+  /*
+   * Navigation is registered here because these commands exist on every page,
+   * and because routing is what they act on (`F-OE-002`).
+   */
+  useCommand({
+    id: 'app.openJournal',
+    title: '打开时间线',
+    keywords: ['journal', 'inbox', 'timeline', '日记', '时间线'],
+    shortcut: 'Mod+1',
+    // Always the timeline, whatever the start address happens to show
+    // (`ADR-0026`): the command says which place, not which route is first.
+    run: () => navigate('/timeline'),
+  });
+
+  useCommand({
+    id: 'app.openTasks',
+    title: '打开待办',
+    keywords: ['tasks', 'todo', '待办'],
+    shortcut: 'Mod+2',
+    run: () => navigate('/tasks'),
+  });
+
+  useCommand({
+    id: 'app.openNotes',
+    title: '打开笔记',
+    keywords: ['notes', 'notes', '笔记', '文档'],
+    shortcut: 'Mod+3',
+    run: () => navigate('/notes'),
+  });
+
+  useCommand({
+    id: 'app.openInsights',
+    title: '打开统计',
+    keywords: ['insights', 'stats', '统计', '洞察'],
+    shortcut: 'Mod+4',
+    run: () => navigate('/insights'),
+  });
+
+  useCommand({
+    id: 'app.openReview',
+    title: '打开回顾',
+    keywords: ['review', 'weekly', '回顾', '复盘'],
+    shortcut: 'Mod+6',
+    run: () => navigate('/review'),
+  });
+
+  useCommand({
+    id: 'app.openCalendar',
+    title: '打开日历',
+    keywords: ['calendar', 'agenda', 'calendar', '日历', '日程'],
+    shortcut: 'Mod+5',
+    run: () => navigate('/calendar'),
+  });
+
+  /*
+   * Settings are the workspace's, and the rail carries them on every page, so
+   * the command does too. It used to belong to the journal page, which meant
+   * the palette could not open it from anywhere else.
+   */
+  useCommand({
+    id: 'app.settings',
+    title: '设置',
+    keywords: ['settings', 'preferences', '设置'],
+    shortcut: 'Mod+,',
+    run: () => settingsDialog.open(),
+  });
+
+  /*
+   * The docked chat (`F-IA-009`): one chord that works on every page, which is
+   * the whole point of it living in the window rather than in a route.
+   */
+  useCommand({
+    id: 'app.chat',
+    title: chat.isOpen ? '收起对话' : '打开对话',
+    keywords: ['chat', 'ask', 'assistant', '对话', '问一问'],
+    shortcut: 'Mod+I',
+    run: () => chat.toggle(),
+  });
+
+  /*
+   * The quick switcher (`F-OE-005` US-OE-005.6): `Cmd+P` is the chord people
+   * already have in their fingers from every other editor, and it is offered
+   * `inEditor` because leaving for another note is something a writer does
+   * *while writing*.
+   */
+  useCommand({
+    id: 'app.quickSwitcher',
+    title: '跳到笔记…',
+    keywords: ['switcher', 'quick', 'open', 'note', '跳转', '笔记', '快速'],
+    shortcut: 'Mod+P',
+    inEditor: true,
+    run: () => {
+      setIsSwitcherOpen(true);
+      loadNotes();
+    },
+  });
+
+  return (
+    <Layout>
+      {/*
+        Above the page, and only when a dataset is in use: it is the one fact
+        that must not be missable (`docs/guides/dev-datasets.md`).
+      */}
+      <SeedBanner />
+      <Outlet />
+      {/*
+        The switcher is the window's, like the chat and the settings dialog: it
+        is opened by a chord from any page, and the note it opens replaces
+        whatever the page was — so it lives above the outlets rather than inside
+        one of them.
+      */}
+      <QuickSwitcher
+        open={isSwitcherOpen}
+        targets={targets ?? []}
+        loading={loading}
+        onOpen={(target) => {
+          navigate(`/notes/${encodeURIComponent(target.slug)}`);
+        }}
+        onClose={() => setIsSwitcherOpen(false)}
+      />
+    </Layout>
+  );
+}
+
+/**
+ * Defines the main application routes.
+ * It uses a shared AppLayout for routes that require it.
+ * @returns {JSX.Element} The configured application routes.
+ */
+const AppRoutes = () => (
+  <Routes>
+    <Route element={<AppLayout />}>
+      {/* The start address: the timeline, or the chat when the workspace asks. */}
+      <Route index element={<HomePage />} />
+      {/* Collection and item routes follow the RESTful convention in AGENTS.md. */}
+      <Route path="timeline" element={<JournalPage />} />
+      <Route path="journal" element={<Navigate to="/timeline" replace />} />
+      <Route path="tasks" element={<TasksPage />} />
+      {/*
+        The calendar is a view of the agenda's timestamps, not a second store
+        (`ADR-0028`): it sits beside the task lists because it answers the same
+        question about a longer stretch of time.
+      */}
+      <Route path="calendar" element={<CalendarPage />} />
+      {/*
+        The review is where records nothing has come of are collected
+        (`ADR-0032`): promotion's other half, one word away from the timeline.
+      */}
+      <Route path="review" element={<ReviewPage />} />
+      <Route path="notes" element={<NotesPage />} />
+      <Route path="notes/:slug" element={<NotePage />} />
+      <Route path="insights" element={<InsightsPage />} />
+      {/*
+        A cluster is a place, not a record (`ADR-0126`): the page derives its
+        members from the tag namespace and the link graph, so its address can be
+        typed, shared or opened from the vocabulary.
+      */}
+      <Route path="clusters" element={<ClusterPage />} />
+      {/*
+        One workbench (`ADR-0132`): the note is the **board** — its own citations
+        are the materials, drawn on a canvas — and the output it is for is named
+        in the board's preamble (`#+OUTPUT:`). Opening a note here is how a note
+        becomes a workbench; nothing is converted.
+      */}
+      <Route path="clusters/:slug" element={<ClusterBoardPage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Route>
+  </Routes>
+);
+
+export default AppRoutes;

@@ -1,0 +1,1 @@
+Value: {{{format-date("2025-08-22","%Y")}}} and more text.

@@ -1,0 +1,2 @@
+#+MACRO: greet Hello, $1!
+{{{greet(John)}}}

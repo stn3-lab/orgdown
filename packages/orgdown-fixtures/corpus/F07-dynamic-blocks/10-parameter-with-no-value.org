@@ -1,0 +1,2 @@
+#+BEGIN: agenda :files
+#+END:

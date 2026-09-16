@@ -1,0 +1,4 @@
+#+BEGIN: agenda :files "agenda.org" :span 1w
+- TODO Task 1
+- DONE Task 2
+#+END:

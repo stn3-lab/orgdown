@@ -1,0 +1,152 @@
+@import "tailwindcss";
+@import "@orgdown/design-tokens/tokens.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+html {
+  min-height: 100%;
+}
+
+/*
+ * Reading and writing type (`ADR-0059`).
+ *
+ * Two levers, both over variables the rest of the application already reads:
+ * the measure a document is allowed to be, and the size of its text. They are
+ * attributes on the document element rather than props because they are
+ * properties of the page the reader is on — set once by the workspace provider,
+ * read by every surface that shows a document, and by nothing else.
+ *
+ * `--text-content` starts as the body size (see the token file) and `--text-small`
+ * moves with it, so a code block and a table cell stay in proportion to the
+ * prose they sit in; `--text-label` — timestamps, counts, metadata — does not
+ * move, because it is not prose.
+ */
+html {
+  --app-measure: 48rem;
+}
+
+html[data-reading-width='compact'] {
+  --app-measure: 40rem;
+}
+
+html[data-reading-width='wide'] {
+  --app-measure: 64rem;
+}
+
+html[data-text-size='small'] {
+  --text-content: 16px;
+  --text-content--line-height: 24px;
+  --text-small: 14px;
+  --text-small--line-height: 21px;
+}
+
+html[data-text-size='large'] {
+  --text-content: 19px;
+  --text-content--line-height: 29px;
+  --text-small: 17px;
+  --text-small--line-height: 25px;
+}
+
+/*
+ * Application "chrome" uses the UI font (see docs/design-system.md, section 4).
+ * The editor/content surface opts into the content font with `font-content`.
+ */
+body {
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  transition: background-color 0.3s, color 0.3s;
+}
+
+/*
+ * Icon strokes are thinned to match the reference interface, whose glyphs are
+ * drawn at the lighter weights SF Symbols uses. CSS beats the presentation
+ * attribute lucide sets, so one rule covers every icon.
+ */
+svg.lucide {
+  stroke-width: 1.75;
+}
+
+/*
+ * A keyboard user has to be able to see where they are. The ring is the tint,
+ * offset so it reads on both grouped backgrounds and cards.
+ */
+:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+/*
+ * A ring takes the shape of the field, not of the box it is drawn in.
+ *
+ * Most fields are one rounded element, and the rule above is the whole answer.
+ * The rest are a bare input on a rounded surface — the composer, a filter row,
+ * the row that makes a note — where an outline on the input is a **rectangle
+ * drawn inside a rounded card**: it says something here is focused without
+ * saying which thing, and it is the same control drawn two ways.
+ *
+ * So the element that shows the field carries `data-field`: the ring is drawn
+ * on it, and the input inside gives up the ring it cannot shape. Only text
+ * fields are asked about, so a button on the same surface (the composer's rule
+ * row, a filter's clear button) keeps the ring on itself.
+ *
+ * These rules sit outside `@layer` on purpose, like the one above: a layer
+ * loses to unlayered CSS, so a `outline-none` utility can never take the ring
+ * away — the only way to say "not here" is to say where it goes instead.
+ */
+[data-field]:has(input:focus-visible, textarea:focus-visible),
+[data-field]:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+[data-field] input:focus-visible,
+[data-field] textarea:focus-visible {
+  outline: none;
+}
+
+/*
+ * A control that waits for the pointer has to exist for a finger.
+ *
+ * Several controls are revealed on hover — an entry's commands, a day's fold
+ * chevron, a tab's close button, a saved view's remove button — because on a
+ * stream a permanent button per row turns reading into scanning a toolbar
+ * (`ADR-0034`). A touch screen has no hover to give: the pointer arrives and
+ * leaves in the same gesture, and whether the browser keeps `:hover` after a
+ * tap is its own decision. So on a device that reports no hover, the controls
+ * are simply always there (`ADR-0123`).
+ */
+@media (hover: none) {
+  [data-hover-affordance] {
+    opacity: 1;
+  }
+}
+
+/*
+ * A hit target is what the finger hits, not what the eye sees (`ADR-0225`).
+ *
+ * A chip drawn 22px tall is 22px tall to a finger, however it looks — so the
+ * controls that are drawn small carry `data-hit-target` and get an invisible
+ * ring around them that takes the pointer. `--hit-ring` says how far the ring
+ * reaches, and it is never wider than the gap to the next control: a ring that
+ * grows into its neighbour steals the neighbour's clicks, which is a worse bug
+ * than a small target.
+ */
+[data-hit-target] {
+  position: relative;
+}
+
+[data-hit-target]::after {
+  content: '';
+  position: absolute;
+  inset: var(--hit-ring, -3px);
+}
+
+/* Someone who asked the system for less motion means it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

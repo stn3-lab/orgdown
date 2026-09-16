@@ -1,0 +1,3 @@
+| Table | With | Include |
+|-------+------+---------|
+| #+INCLUDE: "table.org" | Foo | Bar |

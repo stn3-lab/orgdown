@@ -1,0 +1,2 @@
+[fn:one] First footnote.
+[fn:two] Second footnote.
