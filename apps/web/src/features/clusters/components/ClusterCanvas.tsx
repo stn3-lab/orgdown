@@ -10,6 +10,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText,
   FolderInput,
+  Image as ImageIcon,
   Maximize2,
   Minus,
   Network,
@@ -19,6 +20,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import OverflowMenu from '@/shared/components/OverflowMenu';
+import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
 import { CLUSTER_CARD_SIZE, type CanvasPoint } from '../model/cluster-layout';
 import { clampZoom, contentBounds, fitToView, zoomAt, zoomBy } from '../model/cluster-view';
 import type { ClusterEdge } from '../model/cluster-edges';
@@ -47,7 +49,14 @@ export interface CanvasMaterial {
    * the card in front of it.
    */
   readonly key: string;
-  readonly kind: 'note' | 'journal';
+  /**
+   * What the material is.
+   *
+   * `picture` is a file the board points at with `[[file:…]]` (`ADR-0251`): it
+   * has no page to open and no text of its own, which is why the card draws the
+   * image and nothing tries to read it as a document.
+   */
+  readonly kind: 'note' | 'journal' | 'picture';
   /** Note slug, or entry id. */
   readonly id: string;
   readonly title: string;
@@ -731,14 +740,27 @@ const ClusterCanvas = ({
                   <TriangleAlert size={13} strokeWidth={1.75} aria-hidden="true" />
                 ) : material.kind === 'note' ? (
                   <NotebookPen size={13} strokeWidth={1.75} aria-hidden="true" />
+                ) : material.kind === 'picture' ? (
+                  <ImageIcon size={13} strokeWidth={1.75} aria-hidden="true" />
                 ) : (
                   <FileText size={13} strokeWidth={1.75} aria-hidden="true" />
                 )}
-                {material.missing ? '找不到这篇了' : material.kind === 'note' ? '笔记' : '记录'}
+                {material.missing
+                  ? '找不到这篇了'
+                  : material.kind === 'note'
+                    ? '笔记'
+                    : material.kind === 'picture'
+                      ? '图片'
+                      : '记录'}
                 {material.day !== '' && <span className="text-text-disabled">{material.day}</span>}
               </p>
               {material.missing ? (
                 <span className="mt-1 truncate text-small text-text-secondary">{material.id}</span>
+              ) : material.kind === 'picture' ? (
+                /* Nothing to open: a picture is a file, and the card is where it shows. */
+                <span className="mt-1 truncate text-small font-medium text-text-primary">
+                  {material.title}
+                </span>
               ) : (
                 <Link
                   to={
@@ -752,9 +774,21 @@ const ClusterCanvas = ({
                   {material.title}
                 </Link>
               )}
-              <span className="mt-1 line-clamp-2 text-label text-text-secondary">
-                {material.excerpt}
-              </span>
+              {material.kind === 'picture' ? (
+                /*
+                 * The same renderer the timeline and the note cards use
+                 * (`F-CI-002`): one way to draw a picture, so a board and a
+                 * journal entry cannot disagree about what a file looks like —
+                 * including when it is gone.
+                 */
+                <span className="mt-1 block min-h-0 flex-1 overflow-hidden rounded-control">
+                  <AttachmentMedia path={material.id} label={material.title} variant="cover" />
+                </span>
+              ) : (
+                <span className="mt-1 line-clamp-2 text-label text-text-secondary">
+                  {material.excerpt}
+                </span>
+              )}
               <span className="mt-auto flex flex-col gap-0.5">
                 {/*
                   What the material is *for* (`ADR-0132` §6): `用在「结论」` when

@@ -24,6 +24,7 @@ export {
 
 export { parseOrgDocument, type OrgDocument, type OrgHeading } from './org/document.ts';
 export { isCoverLine, readDocumentCover, type DocumentCover } from './org/cover.ts';
+export { picturesInText, type DocumentPicture } from './org/pictures.ts';
 export {
   blockPanelOf,
   documentBlocks,

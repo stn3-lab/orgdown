@@ -79,7 +79,7 @@ const seed = (): void => {
 };
 
 /** Seeds a workspace from a table of files, keeping the rest of the fixture. */
-const seedFiles = (files: Record<string, string>): void => {
+const seedFiles = (files: Record<string, string | Blob>): void => {
   workspaceRef.current = {
     ...(workspaceRef.current as Workspace),
     storage: createMemoryStorage(files),
@@ -95,6 +95,40 @@ const renderBoard = (board = '技术调研') =>
       </Routes>
     </MemoryRouter>,
   );
+
+it('draws a picture the board points at, named the way the link named it', async () => {
+  /*
+   * `F-OE-008` US5 and `ADR-0251`: a picture is material the same way a note is
+   * — it is written in the board's text — and it is drawn with the same
+   * renderer the timeline uses. What this measures is that the card exists, that
+   * it is a picture rather than an excerpt of a file name, and that the name on
+   * it is the link's own label.
+   */
+  Object.defineProperty(URL, 'createObjectURL', {
+    value: () => 'blob:board-test',
+    configurable: true,
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', { value: () => undefined, configurable: true });
+  /* The workspace shell first, then the files it holds (`seedFiles` keeps it). */
+  seed();
+  seedFiles({
+    'notes/技术调研.org': [
+      '#+TITLE: 技术调研',
+      '',
+      '* 参考资料',
+      '  - [[file:journal/attachments/a.png][去年的封面]]',
+      '',
+    ].join('\n'),
+    'journal/attachments/a.png': new Blob(['bytes'], { type: 'image/png' }),
+  });
+
+  renderBoard();
+
+  expect(await screen.findByText('图片')).toBeInTheDocument();
+  expect(await screen.findByText('去年的封面')).toBeInTheDocument();
+  const picture = await screen.findByAltText('去年的封面');
+  expect(picture.tagName).toBe('IMG');
+});
 
 afterEach(() => {
   workspaceRef.current = null;

@@ -258,6 +258,7 @@ supersedes the old one.
 | [0248](0248-the-request-can-be-written-down.md) | The Request Can Be Written Down | Accepted |
 | [0249](0249-a-clip-comes-through-a-token.md) | A Clip Comes Through a Token, and Only a Token | Accepted |
 | [0250](0250-the-bookmarklet-is-made-here.md) | The Bookmarklet Is Made Here | Accepted |
+| [0251](0251-a-picture-can-sit-on-a-workbench.md) | A Picture Can Sit on a Workbench | Accepted |
 
 ## Pending
 

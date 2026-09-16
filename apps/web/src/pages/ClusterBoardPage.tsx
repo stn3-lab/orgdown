@@ -10,7 +10,13 @@ import {
   usePluginWriter,
   useWorkspaceRevision,
 } from '@/app/providers/use-workspace-repositories';
-import { documentId, journalReference, notePath, noteReference } from '@orgdown/orgdown-core';
+import {
+  documentId,
+  journalReference,
+  notePath,
+  noteReference,
+  picturesInText,
+} from '@orgdown/orgdown-core';
 import ClusterCanvas, {
   BOARD_KEY,
   OUTPUT_KEY,
@@ -277,6 +283,39 @@ const ClusterBoardPage = () => {
       );
 
       /*
+       * The pictures the board's own text points at (`F-OE-008` US5, `ADR-0251`).
+       *
+       * A picture is material the same way a note is — it is written in the
+       * board's text — and it is drawn with the same attachment renderer the
+       * timeline uses. Only images: a recording or a PDF written the same way
+       * wants its own decision about what its card shows, and this record makes
+       * none for them.
+       */
+      const pictures: readonly CanvasMaterial[] = picturesInText(note.body).map((picture) => ({
+        key: `file:${picture.path}`,
+        kind: 'picture' as const,
+        id: picture.path,
+        title: picture.label,
+        excerpt: '',
+        /*
+         * What a composition pass may cite: the link itself, which is how this
+         * document already says the picture is here. The bytes are not text and
+         * never travel (`ADR-0002`).
+         */
+        body: `[[file:${picture.path}][${picture.label}]]`,
+        day: '',
+        usage: null,
+        section: materialSectionOf(sectionAtLine(sections, picture.line)),
+        line: picture.line,
+        /*
+         * A picture whose file is gone draws the renderer's own "not here"
+         * (`F-CI-002`), so this is not the dangling-reference case: the link
+         * names a path, and the path is the whole claim.
+         */
+        missing: false,
+      }));
+
+      /*
        * What each node's own text links to (`ADR-0128`). One read per node, done
        * together: a canvas holds dozens of cards, not thousands, and the edges
        * are the whole point of drawing them.
@@ -296,9 +335,17 @@ const ClusterBoardPage = () => {
       const perMaterial = await Promise.all(
         materials.map(async (material) => ({
           key: material.key,
-          targets: (await repository.referencesFrom(material.kind, material.id)).map((reference) =>
-            documentId(reference.kind, reference.id),
-          ),
+          /*
+           * A picture points at nothing this graph knows (`ADR-0251`): it is a
+           * file, not a document, so it has no links of its own and no card
+           * edge leaves it.
+           */
+          targets:
+            material.kind === 'picture'
+              ? []
+              : (await repository.referencesFrom(material.kind, material.id)).map((reference) =>
+                  documentId(reference.kind, reference.id),
+                ),
         })),
       );
       for (const entry of perMaterial) {
@@ -345,7 +392,7 @@ const ClusterBoardPage = () => {
         note,
         output,
         outputNote,
-        materials,
+        materials: [...materials, ...pictures],
         sections,
         edges: clusterEdges(nodes, own, outgoing),
         saved: parseClusterLayout(layoutText),
@@ -403,7 +450,12 @@ const ClusterBoardPage = () => {
           ? { kind: 'note' as const, id: output.slug, title: output.title }
           : (() => {
               const material = materials.find((one) => one.key === key);
-              return material === undefined
+              /*
+               * A picture has no document to expand into (`ADR-0251`): what is
+               * beside a document is its links and its text, and a file has
+               * neither.
+               */
+              return material === undefined || material.kind === 'picture'
                 ? null
                 : { kind: material.kind, id: material.id, title: material.title };
             })();
