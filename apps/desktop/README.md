@@ -92,8 +92,26 @@ the two from being different programs.
   and asking for one mid-capture is exactly what the ADR refuses),
   **signing and notarisation** (a certificate is the
   maintainer's rather than the repository's, so `pnpm dist` builds an unsigned
-  application), and a `dmg` (it needs a window server; the macOS targets are
-  `dir` and `zip`).
+  application), and Windows/Linux **package layouts** (the check reads them, but
+  only macOS has been measured).
+
+## The installer
+
+`pnpm dist` leaves a `dist/mac-arm64/OrgDown.app` and a zip beside it, which is
+what `pnpm verify` packages and checks on every run — it needs no window server,
+so it works anywhere. The `.dmg` people normally install from is one command
+away (`ADR-0243`):
+
+```bash
+pnpm --filter @orgdown/desktop dist:dmg
+# → dist/OrgDown-0.1.0-arm64.dmg  (measured: 105 MB, mounts, holds the same app)
+```
+
+It is deliberately **not** part of `pnpm verify`: electron-builder downloads a
+helper the first time it builds an image, and `hdiutil` needs a session with a
+window server, so a gate that ran it would fail on a machine that is merely
+headless. What goes into the image is the application `check:desktop` already
+reads.
 
 ## If it does not start
 

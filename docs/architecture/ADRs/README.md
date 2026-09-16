@@ -250,6 +250,7 @@ supersedes the old one.
 | [0240](0240-a-page-may-not-make-a-window.md) | A Page May Not Make a Window | Accepted |
 | [0241](0241-the-menu-bar-is-the-products.md) | The Menu Bar Is the Product's, Not Electron's | Accepted |
 | [0242](0242-the-application-wears-the-products-mark.md) | The Application Wears the Product's Mark | Accepted |
+| [0243](0243-the-installer-is-a-command.md) | The Installer Is a Command, and It Needs a Session | Accepted |
 
 ## Pending
 
