@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { PLUGIN_PERMISSIONS } from '@orgdown/plugin-sdk';
 import { createMemoryStorage } from '@/shared/lib/storage';
@@ -22,10 +23,15 @@ vi.mock('@/app/providers/workspace-context', async (importOriginal) => {
   };
 });
 
-/** A workspace with a memory carrier, because the section writes entries. */
-const seedWorkspace = (): void => {
+/**
+ * A workspace with a memory carrier, because the section writes entries.
+ *
+ * @param files - Files the carrier starts with, for the memories this section
+ *   reads back (what a plugin produced).
+ */
+const seedWorkspace = (files: Readonly<Record<string, string>> = {}): void => {
   workspaceRef.current = {
-    storage: createMemoryStorage(),
+    storage: createMemoryStorage(files),
     status: 'memory',
     isSovereign: false,
     canConnectDirectory: false,
@@ -117,6 +123,47 @@ describe('PluginsSection', () => {
       ).not.toBeInTheDocument();
     }
     expect(await within(section).findByText('读取这台机器记下的时段')).toBeInTheDocument();
+  });
+
+  it('shows what a plugin has produced, and makes a produced note a link', async () => {
+    /*
+     * `ADR-0150` remembers which paths a plugin created, so the application can
+     * refresh them instead of asking about them; `ADR-0246` shows that memory,
+     * because "where did that file go" had no answer anywhere in the interface
+     * after the run sentence scrolled away.
+     */
+    seedWorkspace({
+      '.orgdown/plugins/word-count/produced.json': JSON.stringify([
+        'journal/attachments/字数-2026-09-16.md',
+        'notes/周报.org',
+      ]),
+    });
+    stubBridge(() => [PLUGIN]);
+    render(
+      <MemoryRouter>
+        <PluginsSection />
+      </MemoryRouter>,
+    );
+
+    const section = await screen.findByRole('region', { name: '插件' });
+    expect(await within(section).findByText('它产出过的文件（2）')).toBeInTheDocument();
+    /* A file this workspace cannot open as a note is its path, not a link. */
+    expect(within(section).getByText('journal/attachments/字数-2026-09-16.md')).toBeInTheDocument();
+    /* A note it produced is a note: the reader can go there. */
+    expect(within(section).getByRole('link', { name: 'notes/周报.org' })).toHaveAttribute(
+      'href',
+      `/notes/${encodeURIComponent('周报')}`,
+    );
+  });
+
+  it('says nothing about produced files for a plugin that has produced none', async () => {
+    seedWorkspace();
+    stubBridge(() => [PLUGIN]);
+    render(<PluginsSection />);
+
+    const section = await screen.findByRole('region', { name: '插件' });
+    await within(section).findByText('字数统计');
+    expect(within(section).queryByText(/它产出过的文件/u)).not.toBeInTheDocument();
   });
 
   it('says that writing covers creating a file, not only changing one', async () => {

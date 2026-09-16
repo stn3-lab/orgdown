@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Plus, Puzzle, TriangleAlert, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { parseNotePath } from '@orgdown/orgdown-core';
 import { usePluginOutcomeTarget } from '@/app/providers/use-workspace-repositories';
 import type {
   PluginConfigValue,
@@ -350,6 +352,23 @@ const PluginsSection = () => {
    */
   const [notice, setNotice] = useState<{ readonly id: string; readonly text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  /**
+   * What each plugin has produced, as the workspace remembers it (`ADR-0150`).
+   *
+   * Kept here rather than fetched inside the row because it is a fact about the
+   * workspace that changes when a run happens: the list a person is looking at
+   * after pressing 运行 has to include what that run just wrote.
+   */
+  const [produced, setProduced] = useState<Readonly<Record<string, readonly string[]>>>({});
+
+  /** Reads one plugin's produced files back, and shows them. */
+  const loadProduced = useCallback(
+    async (id: string): Promise<void> => {
+      const paths = await outcomes.readProduced(id);
+      setProduced((current) => ({ ...current, [id]: paths }));
+    },
+    [outcomes],
+  );
 
   /*
    * Read again when the section opens: the list is what somebody came here to
@@ -359,6 +378,18 @@ const PluginsSection = () => {
   useEffect(() => {
     void appPluginStore.refresh({ force: true });
   }, []);
+
+  /*
+   * The files each plugin produced, read when the section opens. A plugin that
+   * has never produced anything writes nothing and shows nothing — this is a
+   * memory of what the application wrote on somebody's behalf, not a claim
+   * about what is on disk now.
+   */
+  useEffect(() => {
+    for (const plugin of plugins) {
+      void loadProduced(plugin.id);
+    }
+  }, [plugins, loadProduced]);
 
   const toggle = async (plugin: PluginInfo, enabled: boolean): Promise<void> => {
     setTrouble(null);
@@ -403,6 +434,12 @@ const PluginsSection = () => {
         { path: wants ? (path?.id === plugin.id ? path.value : '') : undefined },
         { store: appPluginStore, outcomes },
       );
+      /*
+       * A run may have produced a file, so the list under the row is read again
+       * — the same read the section does when it opens, so "what it produced"
+       * has one answer wherever it is asked.
+       */
+      await loadProduced(plugin.id);
     } finally {
       setBusy(null);
     }
@@ -585,6 +622,44 @@ const PluginsSection = () => {
                 )}
 
                 {answer !== undefined && <RunReport run={answer} />}
+
+                {(produced[plugin.id] ?? []).length > 0 && (
+                  <div className="mt-1.5">
+                    <p className="text-label text-text-secondary">
+                      它产出过的文件（{String((produced[plugin.id] ?? []).length)}）
+                    </p>
+                    <ul className="mt-0.5 flex flex-col">
+                      {(produced[plugin.id] ?? []).map((path) => {
+                        /*
+                         * A file this workspace can open as a note is a link;
+                         * anything else is its path. A produced file usually
+                         * lives in `journal/attachments/` — that is what the
+                         * guide recommends — and there is no page for it, so
+                         * pretending otherwise would be a link to nothing.
+                         */
+                        const slug = parseNotePath(path);
+                        return (
+                          <li key={path} className="truncate text-label">
+                            {slug === null ? (
+                              <span className="text-text-secondary">{path}</span>
+                            ) : (
+                              <Link
+                                to={`/notes/${encodeURIComponent(slug)}`}
+                                className="text-brand-primary hover:underline"
+                              >
+                                {path}
+                              </Link>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <p className="mt-0.5 text-label text-text-disabled">
+                      再运行一次，它写回这些文件时应用会直接刷新——那是它自己的产出物；
+                      它想改别的文件时只能提出请求。
+                    </p>
+                  </div>
+                )}
 
                 {/*
                   Keyed by what is stored: saving asks the bridge, the bridge
