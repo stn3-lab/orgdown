@@ -65,6 +65,48 @@ export interface PluginRequestAudio {
 }
 
 /**
+ * One moment of the machine's record, as a run hands it over (`ADR-0244`).
+ *
+ * Three facts, which is what `ADR-0152` says the record is about: an
+ * application identity, a moment, and whether the machine was idle. The record
+ * can also carry a **window title** on the platforms that give one away for
+ * free, and that field is deliberately not here — a title can name a document
+ * or a page, and a plugin that asked for the day's record did not ask for the
+ * contents of somebody's windows.
+ */
+export interface PluginRequestActivitySample {
+  /** When it was taken, ISO 8601 with the local offset. */
+  readonly at: string;
+  /** Frontmost application, or `null` when nothing could be learned. */
+  readonly app: string | null;
+  /** Whether the machine had been untouched long enough to count as away. */
+  readonly idle: boolean;
+  /** `true` only when the deny list refused the look (`ADR-0012` §5). */
+  readonly withheld: boolean;
+}
+
+/**
+ * The machine's own record for one day (`activity:read`, `ADR-0244`).
+ *
+ * **One day: the day the run is happening on**, in the reader's own timezone
+ * (`ADR-0007`). Asking for another day is a new interface, and it is not here
+ * because nothing has asked for it yet — the application's own surfaces offer
+ * today, and a plugin that wakes on a schedule wakes on a day.
+ */
+export interface PluginRequestActivity {
+  /** Local day, `YYYY-MM-DD`. */
+  readonly day: string;
+  /**
+   * That day's samples, oldest first.
+   *
+   * Empty is a real answer: the record is written only while the user has it
+   * switched on in the shell's settings (`ADR-0152`), so "nothing was recorded"
+   * and "you may not look" are different sentences and this is the first one.
+   */
+  readonly samples: readonly PluginRequestActivitySample[];
+}
+
+/**
  * What the plugin is shown.
  *
  * `config` is always here and needs no permission: it is the user's answer to
@@ -85,6 +127,8 @@ export interface PluginRequestInput {
   readonly import?: PluginRequestImport;
   /** The recording a `transcribe` run points at (`workspace:read`). */
   readonly audio?: PluginRequestAudio;
+  /** The day's record, when the plugin declared `activity:read` (`ADR-0244`). */
+  readonly activity?: PluginRequestActivity;
 }
 
 /** The request: the whole of what a plugin is given. */

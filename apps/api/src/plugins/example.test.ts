@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { localDayOf } from '@orgdown/orgdown-core';
+import { activityDayOf, localDayOf } from '@orgdown/orgdown-core';
 import { PLUGINS_DIRECTORY, PLUGINS_FILE } from './registry.ts';
 import { runCaptureTriggers } from './trigger.ts';
 import { runScheduleTriggers } from './trigger.ts';
@@ -63,6 +63,89 @@ test('the example plugin counts a file it is given', async (t) => {
     creates: [],
     kept: [],
   });
+});
+
+const ACTIVITY_EXAMPLE = fileURLToPath(
+  new URL('../../../../examples/activity-digest', import.meta.url),
+);
+
+test('the example plugin digests the machine’s own day, and no other day', async (t) => {
+  /*
+   * `ADR-0244`: the plugin declares `activity:read`, and the host hands it the
+   * day the run is happening on. This is the whole loop — the real example file,
+   * a real process, a real record on disk — because a shape described in a guide
+   * and never executed is a shape nobody has ever used.
+   */
+  const root = mkdtempSync(join(tmpdir(), 'orgdown-activity-example-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, PLUGINS_DIRECTORY), { recursive: true });
+  mkdirSync(join(root, '.orgdown/activity'), { recursive: true });
+  cpSync(ACTIVITY_EXAMPLE, join(root, PLUGINS_DIRECTORY, 'activity-digest'), { recursive: true });
+  writeFileSync(
+    join(root, PLUGINS_FILE),
+    JSON.stringify({ version: 1, enabled: ['activity-digest'] }),
+  );
+
+  /*
+   * Local moments, so the digest's clocks read the same whatever timezone the
+   * suite runs in (`ADR-0194`: a test that only passes east of UTC is a test
+   * that measures the machine).
+   */
+  const at = (hour: number, minute: number): string => {
+    const moment = new Date();
+    moment.setHours(hour, minute, 0, 0);
+    return moment.toISOString();
+  };
+  const today = activityDayOf(new Date());
+  writeFileSync(
+    join(root, '.orgdown/activity', `${today}.jsonl`),
+    [
+      JSON.stringify({ at: at(9, 0), app: 'com.apple.dt.Xcode', idle: false }),
+      JSON.stringify({ at: at(9, 5), app: 'com.apple.dt.Xcode', idle: false }),
+      JSON.stringify({ at: at(11, 0), app: 'com.apple.Safari', idle: false }),
+      /*
+       * Five minutes after the one before it: a stretch is a run of samples no
+       * further apart than the plugin's own gap, and in the real record the
+       * shell's heartbeat is what decides that (`ACTIVITY_HEARTBEAT_MS`).
+       */
+      JSON.stringify({ at: at(11, 5), app: 'com.apple.Safari', idle: false }),
+      JSON.stringify({ at: at(11, 10), app: 'com.apple.Safari', idle: false }),
+      '',
+    ].join('\n'),
+  );
+  /* A day the plugin must not be able to see, so "today" is falsifiable. */
+  writeFileSync(
+    join(root, '.orgdown/activity', '1999-01-01.jsonl'),
+    JSON.stringify({ at: '1999-01-01T09:00:00.000Z', app: 'com.example.yesterday', idle: false }),
+  );
+
+  const result = await runPlugin({ workspace: root, id: 'activity-digest' });
+
+  const answer = result as unknown as { text: string; captures: string[] };
+  assert.match(answer.text, /2 段，共 15 分钟/u);
+  assert.equal(answer.captures.length, 1);
+  const digest = answer.captures[0] ?? '';
+  assert.match(digest, /09:00–09:05 com\.apple\.dt\.Xcode/u);
+  assert.match(digest, /11:00–11:10 com\.apple\.Safari/u);
+  assert.doesNotMatch(digest, /yesterday/u);
+});
+
+test('the example plugin says the day was empty rather than failing', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'orgdown-activity-empty-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, PLUGINS_DIRECTORY), { recursive: true });
+  mkdirSync(join(root, '.orgdown'), { recursive: true });
+  cpSync(ACTIVITY_EXAMPLE, join(root, PLUGINS_DIRECTORY, 'activity-digest'), { recursive: true });
+  writeFileSync(
+    join(root, PLUGINS_FILE),
+    JSON.stringify({ version: 1, enabled: ['activity-digest'] }),
+  );
+
+  const result = await runPlugin({ workspace: root, id: 'activity-digest' });
+
+  const answer = result as unknown as { text: string; captures: string[] };
+  assert.match(answer.text, /没有记到值得写的时段/u);
+  assert.deepEqual(answer.captures, []);
 });
 
 test('the example plugin answers a capture, because it asked to be woken by one', async (t) => {

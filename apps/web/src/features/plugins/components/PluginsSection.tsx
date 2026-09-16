@@ -21,6 +21,12 @@ const PERMISSION_LABELS: Readonly<Record<string, string>> = {
    */
   'workspace:write': '请求写入工作区',
   'journal:capture': '请求写入时间线',
+  /*
+   * The machine's own record of a day, which is not workspace text
+   * (`ADR-0244`): the label says what it is about, not where it is kept,
+   * because the person deciding is being asked about their own activity.
+   */
+  'activity:read': '读取这台机器记下的时段',
   network: '使用网络',
 };
 

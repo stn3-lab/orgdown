@@ -25,11 +25,13 @@ import {
   type PluginAnswerCreate,
   type PluginAnswerKept,
   type PluginAnswerWrite,
+  type PluginRequestActivity,
   type PluginRequest,
   type PluginRequestInput,
   type PluginTriggerSource,
 } from '@orgdown/plugin-sdk';
 import { KEPT_REASONS, type KeptReason } from '@orgdown/orgdown-import';
+import { activityDayOf, activityFileOf, parseActivitySample } from '@orgdown/orgdown-core';
 import type { SpawnLike } from '../agents/cli-runner.ts';
 import { findPlugin, PLUGINS_DIRECTORY, type InstalledPlugin } from './registry.ts';
 
@@ -46,6 +48,33 @@ export const PLUGIN_TIMEOUT_MS = 30_000;
  * a refused attachment is (`ADR-0145`).
  */
 export const PLUGIN_IMPORT_LIMIT_BYTES = 25 * 1024 * 1024;
+
+/**
+ * The machine's record for the day a run happens on (`ADR-0244`).
+ *
+ * Read with the functions the shell writes it and the application reads it with
+ * (`@orgdown/orgdown-core`), so a day names one file and a line this version
+ * cannot read is skipped rather than fatal — a record somebody edited by hand
+ * must not be the thing that stops a plugin from running.
+ *
+ * @param workspace - The workspace root.
+ * @returns The local day and its samples, oldest first.
+ */
+const activityOf = async (workspace: string): Promise<PluginRequestActivity> => {
+  const day = activityDayOf(new Date());
+  const text = await readFile(join(workspace, activityFileOf(day)), 'utf8').catch(() => null);
+  const samples = (text ?? '')
+    .split('\n')
+    .map((line) => parseActivitySample(line))
+    .filter((sample) => sample !== null)
+    .map((sample) => ({
+      at: sample.at,
+      app: sample.app,
+      idle: sample.idle === true,
+      withheld: sample.withheld === true,
+    }));
+  return { day, samples };
+};
 
 /**
  * Why a run is happening (`ADR-0136` §5).
@@ -352,6 +381,21 @@ export const runPlugin = async ({
       return { error: '这个路径不在工作区里。' };
     }
     input.audio = { path: audio.path, name: audio.name, absolute: audio.absolute };
+  }
+
+  if (plugin.permissions.includes('activity:read')) {
+    /*
+     * The machine's own record (`ADR-0152`, `ADR-0244`). It is read here rather
+     * than handed in by the caller because the *day* is this run's local day and
+     * the format belongs to the workspace, not to whoever pressed 运行 — and the
+     * three facts it publishes are the three the record is about (`ADR-0152`:
+     * an identity, a moment, whether the machine was idle).
+     *
+     * No permission check can fail here the way the ones above can: a plugin
+     * without the word is not handed the field at all, and a plugin with it is
+     * handed an empty day rather than an error when nothing was recorded.
+     */
+    input.activity = await activityOf(workspace);
   }
 
   const child = spawnImpl(plugin.command, plugin.args, {

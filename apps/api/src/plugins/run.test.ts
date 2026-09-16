@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { test } from 'node:test';
+import { activityDayOf } from '@orgdown/orgdown-core';
 import type { ChildLike, SpawnLike } from '../agents/cli-runner.ts';
 import { PLUGINS_DIRECTORY } from './registry.ts';
 import { PLUGIN_IMPORT_LIMIT_BYTES, runPlugin } from './run.ts';
@@ -120,6 +121,99 @@ test('the file goes to a plugin that declared workspace:read', async (t) => {
   assert.match(request.input.text, /间隔重复/u);
   // The plugin is run from its own folder, with the workspace in reach.
   assert.equal(calls[0]?.cwd, join(root, PLUGINS_DIRECTORY, 'orgdown-srs'));
+});
+
+test('the day’s record goes to a plugin that declared activity:read, and to nobody else', async (t) => {
+  /*
+   * `ADR-0244`: the machine's own record is not workspace text — it is what the
+   * shell watched — so it travels on its own word, and the shape it travels in
+   * is the three facts `ADR-0152` says the record is about.
+   */
+  const root = workspace(t, ['activity:read']);
+  const atToday = (hour: number): string => {
+    const moment = new Date();
+    moment.setHours(hour, 0, 0, 0);
+    return moment.toISOString();
+  };
+  const today = activityDayOf(new Date());
+  mkdirSync(join(root, '.orgdown/activity'), { recursive: true });
+  writeFileSync(
+    join(root, '.orgdown/activity', `${today}.jsonl`),
+    [
+      // A title in the file, to prove the host does not pass it on.
+      JSON.stringify({ at: atToday(9), app: 'com.apple.dt.Xcode', windowTitle: '工资表.ods', idle: false }),
+      JSON.stringify({ at: atToday(10), app: 'com.apple.dt.Xcode', idle: true }),
+      'this line is not a sample and is skipped',
+      '',
+    ].join('\n'),
+  );
+  /* Another day, so "today" is a claim the test can falsify. */
+  writeFileSync(
+    join(root, '.orgdown/activity', '1999-01-01.jsonl'),
+    JSON.stringify({ at: '1999-01-01T09:00:00.000Z', app: 'com.example.yesterday', idle: false }),
+  );
+
+  let seen = '';
+  const { spawn } = recordingSpawn(
+    fakeChild({
+      answer: JSON.stringify({ text: '收到' }),
+      onStdin: (text) => {
+        seen = text;
+      },
+    }),
+  );
+
+  await runPlugin({ workspace: root, id: 'orgdown-srs', spawnImpl: spawn });
+
+  const request = JSON.parse(seen) as {
+    input: { activity?: { day: string; samples: readonly Record<string, unknown>[] } };
+  };
+  assert.equal(request.input.activity?.day, today);
+  assert.deepEqual(request.input.activity?.samples, [
+    { at: atToday(9), app: 'com.apple.dt.Xcode', idle: false, withheld: false },
+    { at: atToday(10), app: 'com.apple.dt.Xcode', idle: true, withheld: false },
+  ]);
+
+  /* And without the word: no field at all, rather than an empty one. */
+  const without = workspace(t, ['workspace:read']);
+  let seenWithout = '';
+  const other = recordingSpawn(
+    fakeChild({
+      answer: '{}',
+      onStdin: (text) => {
+        seenWithout = text;
+      },
+    }),
+  );
+  await runPlugin({ workspace: without, id: 'orgdown-srs', spawnImpl: other.spawn });
+  const plain = JSON.parse(seenWithout) as { input: Record<string, unknown> };
+  assert.equal('activity' in plain.input, false);
+});
+
+test('a plugin that asked for the record is given an empty day, not an error', async (t) => {
+  /*
+   * The record is written only while the user has it switched on in the shell's
+   * settings (`ADR-0152`), so "there is nothing for today" is the common case
+   * rather than a failure — and a plugin can only tell it apart from "you may
+   * not look" if the field is there with an empty list.
+   */
+  const root = workspace(t, ['activity:read']);
+  let seen = '';
+  const { spawn } = recordingSpawn(
+    fakeChild({
+      answer: '{}',
+      onStdin: (text) => {
+        seen = text;
+      },
+    }),
+  );
+
+  const result = await runPlugin({ workspace: root, id: 'orgdown-srs', spawnImpl: spawn });
+
+  assert.deepEqual(result, { text: '', writes: [], captures: [], creates: [], kept: [] });
+  const request = JSON.parse(seen) as { input: { activity?: { day: string; samples: unknown[] } } };
+  assert.equal(request.input.activity?.day, activityDayOf(new Date()));
+  assert.deepEqual(request.input.activity?.samples, []);
 });
 
 test('a recording goes to a plugin as a path, and only with workspace:read', async (t) => {

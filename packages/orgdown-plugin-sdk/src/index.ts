@@ -36,6 +36,8 @@ export {
   type PluginAnswerKept,
   type PluginAnswerWrite,
   type PluginRequest,
+  type PluginRequestActivity,
+  type PluginRequestActivitySample,
   type PluginRequestAudio,
   type PluginRequestCapture,
   type PluginRequestImport,

@@ -22,6 +22,12 @@ export const PLUGIN_PERMISSIONS = [
   'workspace:read',
   'workspace:write',
   'journal:capture',
+  /*
+   * The machine's own record of a day (`ADR-0152`) is **not** workspace text:
+   * it is what the shell watched, so it does not travel on `workspace:read` and
+   * a plugin that wants it has to ask for it by name (`ADR-0244`).
+   */
+  'activity:read',
   'network',
 ] as const;
 

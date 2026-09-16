@@ -141,6 +141,7 @@ test('an unknown permission is a refusal', () => {
     'workspace:read',
     'workspace:write',
     'journal:capture',
+    'activity:read',
     'network',
   ]);
 });

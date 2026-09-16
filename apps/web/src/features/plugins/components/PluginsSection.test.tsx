@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { PLUGIN_PERMISSIONS } from '@orgdown/plugin-sdk';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { appPluginStore } from '../store/plugin-store';
@@ -96,6 +97,28 @@ afterEach(() => {
 });
 
 describe('PluginsSection', () => {
+  it('has a label in the interface’s language for every permission the contract names', async () => {
+    /*
+     * `ADR-0192` put the vocabularies in one package so the interface cannot be
+     * a word behind the host; this is the other half of that — a permission the
+     * host honours and the interface prints as `activity:read` is a switch
+     * nobody can decide about (`ADR-0244`). The list is read from the contract,
+     * so a word added there fails here until somebody writes its label.
+     */
+    seedWorkspace();
+    stubBridge(() => [{ ...PLUGIN, permissions: [...PLUGIN_PERMISSIONS] }]);
+    render(<PluginsSection />);
+
+    const section = await screen.findByRole('region', { name: '插件' });
+    for (const permission of PLUGIN_PERMISSIONS) {
+      expect(
+        within(section).queryByText(permission),
+        `${permission} 在设置里还是那个英文词`,
+      ).not.toBeInTheDocument();
+    }
+    expect(await within(section).findByText('读取这台机器记下的时段')).toBeInTheDocument();
+  });
+
   it('says that writing covers creating a file, not only changing one', async () => {
     seedWorkspace();
     stubBridge(() => [{ ...PLUGIN, permissions: ['workspace:read', 'workspace:write'] }]);
