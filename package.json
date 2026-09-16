@@ -22,7 +22,7 @@
     "storybook": "pnpm --filter @orgdown/web storybook",
     "build-storybook": "pnpm --filter @orgdown/web build-storybook",
     "check:secrets": "node scripts/check-secrets.mjs",
-    "check:docs": "node scripts/check-duplicated-blocks.mjs",
+    "check:docs": "node scripts/check-duplicated-blocks.mjs && node scripts/check-pending-claims.mjs",
     "check:adrs": "node scripts/check-adr-references.mjs",
     "check:probes": "node scripts/check-probes.mjs",
     "check:ui": "node scripts/ui-probe.mjs",

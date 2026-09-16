@@ -252,6 +252,7 @@ supersedes the old one.
 | [0242](0242-the-application-wears-the-products-mark.md) | The Application Wears the Product's Mark | Accepted |
 | [0243](0243-the-installer-is-a-command.md) | The Installer Is a Command, and It Needs a Session | Accepted |
 | [0244](0244-the-machines-record-has-its-own-word.md) | The Machine's Record Has Its Own Word | Accepted |
+| [0245](0245-a-stage-table-cannot-call-a-finished-thing-pending.md) | A Stage Table Cannot Call a Finished Thing Pending | Accepted |
 
 ## Pending
 
