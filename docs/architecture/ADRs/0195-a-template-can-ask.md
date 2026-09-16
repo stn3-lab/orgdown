@@ -108,6 +108,12 @@ half — until now the only way in was the composer's picker or the editor's.
   choice list is a form control, and the honest version needs a decision about
   what happens when the user types something outside it. Left as written, so the
   author sees it.
+  **Superseded by `ADR-0247`**: the measurement was taken again on Emacs 31.1 /
+  Org 9.8.7 — the reader is handed `def` = the first value and `collection` = the
+  rest, with `require-match` nil, so an answer outside the list is allowed. That
+  settles the question this alternative left open, and the form now reads the
+  shape. (The table above was right; a comment in `templates.ts` that called it
+  "not a default at all" was wrong, and `ADR-0247` corrects it there.)
 * **Ask once per distinct question.** Rejected: Org asks per occurrence and the
   answers may differ — a template that says a name twice can mean two names. The
   form shows them together, so "twice" is a field, not an interruption.

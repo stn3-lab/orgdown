@@ -95,16 +95,15 @@ describe('expandTemplate', () => {
  *
  * Every rule here was measured against Emacs 31.1 (Org 9.8.7) by running
  * `org-capture-fill-template` with the reader stubbed: `%^{名字}` asks once per
- * occurrence, `%^{名字|默认}` hands the default to the reader (so an empty answer
- * means it), and `%^{选项|甲|乙}` is a **completion list** — the first value is
- * the default and the rest are choices, which is a control this application does
- * not have.
+ * occurrence, and `%^{选项|甲|乙}` calls the reader with `def` `"甲"` and
+ * `collection` `("乙")` — a default **and** a completion list, offered without
+ * `require-match`, so a value outside it is allowed (`ADR-0247`).
  */
 describe('a template that asks for its blanks', () => {
   it('reads one entry per question, with the default it wrote', () => {
     expect(readTemplateBlanks('* 会议\n** %^{主题}\n记录人：%^{记录人|我}')).toEqual([
-      { index: 0, question: '主题', default: null },
-      { index: 1, question: '记录人', default: '我' },
+      { index: 0, question: '主题', default: null, options: [] },
+      { index: 1, question: '记录人', default: '我', options: [] },
     ]);
   });
 
@@ -114,12 +113,31 @@ describe('a template that asks for its blanks', () => {
     expect(readTemplateBlanks('%^{名字} 与 %^{名字}')).toHaveLength(2);
   });
 
-  it('does not read a completion list', () => {
-    // Three parts is Org's "pick one of these", not a default: leaving it as
-    // written is the same choice the date codes make for a code they do not know.
-    expect(readTemplateBlanks('%^{选项|甲|乙}')).toEqual([]);
-    expect(expandTemplate('%^{选项|甲|乙}')).toBe('%^{选项|甲|乙}');
+  it('reads a completion list as a default plus what the reader may pick', () => {
+    /*
+     * Measured on Emacs 31.1 / Org 9.8.7 (`org-capture-fill-template` with the
+     * reader stubbed), for `%^{选项|甲|乙}`:
+     *
+     *   (:completing "选项 (default 甲): " :collection ("乙") :require-match nil
+     *    :initial nil :def "甲")
+     *
+     * So the **first** value is the default an empty field means, the rest are
+     * offered, and `require-match` nil means writing something else is allowed.
+     * `ADR-0247` records the measurement; before it, this file read the shape as
+     * "not a default at all" and left the whole blank as written.
+     */
+    expect(readTemplateBlanks('%^{选项|甲|乙}')).toEqual([
+      { index: 0, question: '选项', default: '甲', options: ['乙'] },
+    ]);
+    expect(readTemplateBlanks('%^{选项|甲|乙|丙}')[0]?.options).toEqual(['乙', '丙']);
+    // Nobody answered: the default is what Org would have taken.
+    expect(expandTemplate('%^{选项|甲|乙}')).toBe('甲');
+    // An answer may be something the list does not name (require-match nil).
+    expect(expandTemplate('%^{选项|甲|乙}', { answers: ['丁'] })).toBe('丁');
+    // An empty answer means the default, exactly as the two-part shape does.
+    expect(expandTemplate('%^{选项|甲|乙}', { answers: [''] })).toBe('甲');
     expect(readTemplateBlanks('%^{}')).toEqual([]);
+    expect(readTemplateBlanks('%^{|}').flatMap((blank) => blank.options)).toEqual([]);
   });
 
   it('fills the blanks with the answers it was given', () => {

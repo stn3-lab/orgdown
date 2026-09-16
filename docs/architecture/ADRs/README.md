@@ -254,6 +254,7 @@ supersedes the old one.
 | [0244](0244-the-machines-record-has-its-own-word.md) | The Machine's Record Has Its Own Word | Accepted |
 | [0245](0245-a-stage-table-cannot-call-a-finished-thing-pending.md) | A Stage Table Cannot Call a Finished Thing Pending | Accepted |
 | [0246](0246-what-a-plugin-produced-is-visible.md) | What a Plugin Produced Is Visible Where You Run It | Accepted |
+| [0247](0247-a-completion-list-is-an-offer.md) | A Completion List Is an Offer | Accepted |
 
 ## Pending
 

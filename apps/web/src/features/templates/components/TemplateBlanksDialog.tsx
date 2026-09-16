@@ -70,11 +70,29 @@ const TemplateBlanksDialog = ({
                 aria-label={blank.question}
                 value={answerOf(blank)}
                 onChange={(event) => setAnswer(blank, event.target.value)}
+                /*
+                 * Org's completion list, offered rather than enforced
+                 * (`ADR-0247`): the reader may pick from it or write something
+                 * of their own, which is what `require-match` nil means.
+                 */
+                list={blank.options.length > 0 ? `blank-${String(blank.index)}` : undefined}
                 className="rounded-control border border-border-default bg-transparent px-3 py-2 text-body text-text-primary outline-none"
               />
+              {blank.options.length > 0 && (
+                <datalist id={`blank-${String(blank.index)}`}>
+                  {blank.options.map((option) => (
+                    <option key={option} value={option} />
+                  ))}
+                </datalist>
+              )}
               {blank.default !== null && (
                 <span className="text-label text-text-disabled">
                   不填就用「{blank.default}」。
+                </span>
+              )}
+              {blank.options.length > 0 && (
+                <span className="text-label text-text-disabled">
+                  模板给的候选：{blank.options.join('、')}——也可以写别的。
                 </span>
               )}
             </label>

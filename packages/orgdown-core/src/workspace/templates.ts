@@ -217,35 +217,51 @@ export interface TemplateBlank {
   readonly question: string;
   /** What an empty answer means, or `null` when the template wrote none. */
   readonly default: string | null;
+  /**
+   * What Org would offer as completions, or `[]`.
+   *
+   * Never the default: measured on Org 9.8.7, `%^{选项|甲|乙}` calls the reader
+   * with `def` `"甲"` and `collection` `("乙")` — the first value is the answer
+   * an empty field means, and the rest are what you may pick instead
+   * (`ADR-0247`). `require-match` is nil, so this is an offer and not a
+   * restriction: a studio template that wants a fourth studio is not a mistake.
+   */
+  readonly options: readonly string[];
 }
 
 /**
  * Reads what a `%^{…}` asks for, or `null` when it is not a blank we read.
  *
- * Org reads three shapes here, and this application reads two of them:
+ * Org reads three shapes here, and this application reads all of them:
  *
  * * `%^{question}` — ask;
  * * `%^{question|default}` — ask, and an empty answer means the default
  *   (measured: Org passes it to the reader as the default);
- * * `%^{question|first|second|…}` — **a completion list**, which the same
- *   measurement shows is not a default at all. This application has no such
- *   control, so the text is left exactly as written rather than guessed at —
- *   the same rule the date codes use for a code they do not know (`ADR-0019`).
+ * * `%^{question|first|second|…}` — **a default and a completion list**: the
+ *   reader is called with `def` = the first value and `collection` = the rest
+ *   (`ADR-0247`, measured on Emacs 31.1 / Org 9.8.7 — this used to be read as
+ *   "not a default at all", which the measurement contradicts).
  *
  * @param inside - What stood between the braces.
- * @returns The question and its default, or `null`.
+ * @returns The question, its default and its completions, or `null`.
  */
-const blankOf = (inside: string): { readonly question: string; readonly default: string | null } | null => {
+const blankOf = (
+  inside: string,
+): { readonly question: string; readonly default: string | null; readonly options: readonly string[] } | null => {
   const parts = inside.split('|');
+  const question = (parts[0] as string).trim();
+  if (question === '') {
+    return null;
+  }
   if (parts.length === 1) {
-    const question = (parts[0] as string).trim();
-    return question === '' ? null : { question, default: null };
+    return { question, default: null, options: [] };
   }
-  if (parts.length === 2) {
-    const question = (parts[0] as string).trim();
-    return question === '' ? null : { question, default: parts[1] as string };
-  }
-  return null;
+  /* An empty candidate is not a candidate; an empty default is still a default. */
+  return {
+    question,
+    default: parts[1] as string,
+    options: parts.slice(2).filter((option) => option.trim() !== ''),
+  };
 };
 
 /**
@@ -309,7 +325,7 @@ export const expandTemplate = (
     }
     blank += 1;
     const answer = answers[blank];
-    const parsed = blankOf(inside) as { readonly question: string; readonly default: string | null };
+    const parsed = blankOf(inside) as { readonly default: string | null };
     if (answer === undefined) {
       return parsed.default ?? whole;
     }
