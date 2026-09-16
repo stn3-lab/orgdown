@@ -255,6 +255,7 @@ supersedes the old one.
 | [0245](0245-a-stage-table-cannot-call-a-finished-thing-pending.md) | A Stage Table Cannot Call a Finished Thing Pending | Accepted |
 | [0246](0246-what-a-plugin-produced-is-visible.md) | What a Plugin Produced Is Visible Where You Run It | Accepted |
 | [0247](0247-a-completion-list-is-an-offer.md) | A Completion List Is an Offer | Accepted |
+| [0248](0248-the-request-can-be-written-down.md) | The Request Can Be Written Down | Accepted |
 
 ## Pending
 

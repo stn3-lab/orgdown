@@ -418,6 +418,19 @@ pnpm plugin:run  <插件文件夹> [--trigger manual|command|capture|schedule|im
 三张封闭词表。应用与它的设置界面 import 的就是这一份，所以词表不会两边不一样。它是**类型**，
 不是运行库：你的程序自己读 stdin、自己写 stdout（就像下面这个例子），要不要用构建工具由你决定。
 
+**想单步走的时候，先把手上的那份请求留下来**（`ADR-0248`）：`--save-request` 把宿主**正要发给你的那一行 JSON**
+写到文件里——就是你这次运行真的会收到的那个对象（带配置、带这一轮的触发方式、带它交给你的文件），然后打印一句怎么用它：
+
+```bash
+pnpm plugin:run examples/word-count --path AGENTS.md --save-request /tmp/request.json
+#   这份请求写到了 /tmp/request.json——插件在 stdin 上收到的就是它。
+#   单步走的时候，让同一个程序读这份请求：
+#     node --inspect-brk plugin.mjs < /tmp/request.json
+```
+
+拿它喂给同一个程序，你在应用里看到的行为就是你在调试器里看到的行为（实测：word-count 两边都答
+`20372 个字`）。**失败的那次也会留下这份请求**——程序不听话正是你要调试它的时候。
+
 ## 11. 最小的例子
 
 仓库里的 **`examples/word-count/`** 就是这一页的可执行形式：`plugin.json` + `plugin.mjs` + `README.md`，

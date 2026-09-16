@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -38,6 +38,35 @@ after(() => {
     rmSync(folder, { recursive: true, force: true });
   }
 });
+
+/** A plugin that writes down exactly what it was handed on stdin. */
+const echoPlugin = (folder: string, exitCode = 0): void => {
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    join(folder, 'plugin.json'),
+    JSON.stringify({
+      manifestVersion: 1,
+      id: 'echo',
+      name: '回声',
+      version: '1.0.0',
+      command: 'node',
+      args: ['plugin.mjs'],
+      permissions: [],
+    }),
+  );
+  writeFileSync(
+    join(folder, 'plugin.mjs'),
+    [
+      "import { writeFileSync } from 'node:fs';",
+      "let raw = '';",
+      'for await (const chunk of process.stdin) { raw += chunk; }',
+      'writeFileSync(process.env.ORGDOWN_TEST_ECHO ?? "/dev/null", raw);',
+      `process.stdout.write('{"text":"echoed"}');`,
+      `process.exit(${String(exitCode)});`,
+      '',
+    ].join('\n'),
+  );
+};
 
 describe('the plugin tool', () => {
   it('reads a manifest and says what it found', () => {
@@ -100,5 +129,73 @@ describe('the plugin tool', () => {
 
     assert.equal(result.status, 2);
     assert.match(result.stderr, /用法：/);
+  });
+});
+
+describe('writing the request down', () => {
+  it('saves exactly what the plugin was handed, so it can be stepped through', () => {
+    /*
+     * `ADR-0248`: the gap `E4` named was single-step debugging, and the missing
+     * piece is the input — a program that reads stdin cannot be stepped through
+     * without the bytes it would have read. The claim is exact equality between
+     * the file and what the plugin received, so this uses a plugin that writes
+     * its own stdin somewhere and compares the two.
+     */
+    const plugin = mkdtempSync(join(tmpdir(), 'orgdown-plugin-echo-'));
+    scratch.push(plugin);
+    echoPlugin(plugin);
+
+    const saved = join(plugin, 'request.json');
+    const echoed = join(plugin, 'received.json');
+    const result = spawnSync(
+      process.execPath,
+      [cli, 'run', plugin, '--trigger', 'command', '--save-request', saved],
+      { encoding: 'utf8', cwd: repo, env: { ...process.env, ORGDOWN_TEST_ECHO: echoed } },
+    );
+
+    assert.equal(result.status, 0);
+    const written = readFileSync(saved, 'utf8');
+    assert.equal(written, readFileSync(echoed, 'utf8'));
+    const request = JSON.parse(written) as { version: number; plugin: string; input: { trigger: string } };
+    assert.equal(request.version, 1);
+    assert.equal(request.plugin, 'echo');
+    assert.equal(request.input.trigger, 'command');
+    assert.match(result.stdout, /--inspect-brk plugin\.mjs < /u);
+  });
+
+  it('says the flag exists when the arguments do not add up', () => {
+    /*
+     * A tool whose one undocumented flag is the one you need is a tool nobody
+     * finds it in. The usage line is what a person reads when they typed
+     * something wrong.
+     */
+    const result = run(['run']);
+    /* `2` is "the arguments did not add up", which is what a usage line answers. */
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /--save-request/u);
+  });
+});
+
+describe('a plugin that fails', () => {
+  it('leaves the request behind anyway, because that is when it is wanted', () => {
+    /*
+     * The author reaches for a debugger when the program misbehaves, so a tool
+     * that only writes the input down on success would be missing exactly the
+     * case it exists for.
+     */
+    const plugin = mkdtempSync(join(tmpdir(), 'orgdown-plugin-echo-'));
+    scratch.push(plugin);
+    echoPlugin(plugin, 1);
+
+    const saved = join(plugin, 'request.json');
+    const echoed = join(plugin, 'received.json');
+    const result = spawnSync(
+      process.execPath,
+      [cli, 'run', plugin, '--trigger', 'command', '--save-request', saved],
+      { encoding: 'utf8', cwd: repo, env: { ...process.env, ORGDOWN_TEST_ECHO: echoed } },
+    );
+
+    assert.equal(result.status, 1);
+    assert.equal(readFileSync(saved, 'utf8'), readFileSync(echoed, 'utf8'));
   });
 });

@@ -46,6 +46,8 @@ interface Options {
   readonly importFile?: string;
   /** A recording to point the plugin at (`transcribe`). */
   readonly audio?: string;
+  /** Where to write the request the host is about to send (`--save-request`). */
+  readonly saveRequest?: string;
 }
 
 /** How to use it, printed when the arguments do not add up. */
@@ -54,7 +56,7 @@ const USAGE = [
   '  pnpm plugin:check <插件文件夹>',
   '  pnpm plugin:run <插件文件夹> [--trigger manual|command|capture|schedule|import|transcribe]',
   '                                    [--path <工作区相对路径>] [--text <一段文字>]',
-  '                                    [--import <文件>] [--audio <录音>]',
+  '                                    [--import <文件>] [--audio <录音>] [--save-request <文件>]',
 ].join('\n');
 
 /**
@@ -93,6 +95,9 @@ const parseArgs = (argv: readonly string[]): Options | null => {
         break;
       case '--import':
         options.importFile = value;
+        break;
+      case '--save-request':
+        options.saveRequest = value;
         break;
       default:
         return null;
@@ -217,6 +222,17 @@ const main = async (options: Options): Promise<number> => {
     console.log(
       `\n给它一个 ${options.trigger} 请求（协议版本 ${PLUGIN_PROTOCOL_VERSION}，30 秒超时）…`,
     );
+    let saved: string | null = null;
+    /*
+     * The request, written down when the author asked for it (`ADR-0248`). It is
+     * the object the host is about to hand the plugin, written exactly as the
+     * plugin would receive it (one JSON line), because the point is to be able to
+     * run **their own program under their own debugger** on the same input:
+     *
+     * ```bash
+     * node --inspect-brk plugin.mjs < request.json
+     * ```
+     */
     const result = await runPlugin({
       workspace,
       id: manifest.id,
@@ -224,12 +240,38 @@ const main = async (options: Options): Promise<number> => {
       ...(path === undefined ? {} : { path }),
       ...(audio === undefined ? {} : { audio }),
       ...(handed === undefined ? {} : { importFile: handed }),
+      ...(options.saveRequest === undefined
+        ? {}
+        : {
+            onRequest: (request: unknown) => {
+              saved = `${JSON.stringify(request)}\n`;
+            },
+          }),
     });
+
+    if (options.saveRequest !== undefined && saved !== null) {
+      const target = resolve(options.saveRequest);
+      await writeFile(target, saved);
+      console.log(`\n这份请求写到了 ${target}——插件在 stdin 上收到的就是它。`);
+      /*
+       * The recipe names *this* plugin's own command line, because the point of
+       * writing the request down is to run the same program on the same input —
+       * with whatever debugger the author has. `--inspect-brk` is Node's flag;
+       * for anything else the line is the program and the redirect, and which
+       * switch opens a debugger is their runtime's business.
+       */
+      const program = [manifest.command, ...manifest.args];
+      const steppable = program[0] === 'node' || program[0].endsWith('/node');
+      const line = [program[0], ...(steppable ? ['--inspect-brk'] : []), ...program.slice(1)];
+      console.log(`  单步走的时候，让同一个程序读这份请求：`);
+      console.log(`    ${line.join(' ')} < ${target}`);
+    }
 
     if ('error' in result) {
       console.error(`\n没有跑完：${result.error}`);
       return 1;
     }
+
 
     console.log(`\n它说：${result.text === '' ? '（什么都没说）' : result.text}`);
     /*

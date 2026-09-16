@@ -215,6 +215,7 @@ export const runPlugin = async ({
   trigger = 'manual',
   spawnImpl = nodeSpawn as unknown as SpawnLike,
   timeoutMs = PLUGIN_TIMEOUT_MS,
+  onRequest,
 }: {
   readonly workspace: string | null;
   readonly id: string;
@@ -252,7 +253,16 @@ export const runPlugin = async ({
   readonly trigger?: PluginRunTrigger | undefined;
   readonly spawnImpl?: SpawnLike;
   readonly timeoutMs?: number;
-}): Promise<PluginResult | PluginFailure> => {
+  /**
+   * Called with the request this run is about to hand the plugin (`ADR-0248`).
+   *
+   * A seam rather than a feature: `spawnImpl` already lets a caller watch *what*
+   * the application runs, and this is the same question about what it **says** —
+   * which is what a plugin author needs in order to step through their own
+   * program outside the application (`pnpm plugin:run --save-request`).
+   */
+  readonly onRequest?: ((request: PluginRequest) => void) | undefined;
+  }): Promise<PluginResult | PluginFailure> => {
   const plugin = await findPlugin(workspace, id);
   if (workspace === null || plugin === null) {
     return { error: `没有安装叫「${id}」的插件。` };
@@ -437,6 +447,7 @@ export const runPlugin = async ({
         plugin: plugin.id,
         input,
       };
+      onRequest?.(request);
       child.stdin?.end(`${JSON.stringify(request)}\n`);
     } catch {
       // Ignored: the close or error handler reports the outcome.
