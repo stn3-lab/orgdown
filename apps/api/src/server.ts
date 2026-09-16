@@ -11,6 +11,7 @@ import {
 import { describeAgents, handleAgentRun } from './agents/handler.ts';
 import { handleCapture, type CaptureBody } from './capture/handler.ts';
 import { captureIntoWorkspace } from './capture/journal-capture.ts';
+import { handleClip, type ClipBody } from './capture/clip.ts';
 import { handleTranscribe, type TranscribeBody } from './transcribe/handler.ts';
 import { handleCalendarFeed, type FetchLike } from './calendar/feed.ts';
 import { handleLinkTitle } from './links/title.ts';
@@ -52,7 +53,7 @@ import {
 } from './plugins/handler.ts';
 import { PLUGIN_IMPORT_LIMIT_BYTES, runPlugin } from './plugins/run.ts';
 import { listPlugins } from './plugins/registry.ts';
-import { describeUntrustedRequest } from './request-guard.ts';
+import { describeUntrustedRequest, isLoopbackAddress } from './request-guard.ts';
 import { readStaticFile } from './web/static.ts';
 
 /** Largest request body we will read, in bytes. */
@@ -463,11 +464,10 @@ export const createRequestHandler =
      * network gets — makes "a program that can already reach this port" mean
      * the whole network, so the peer address has to decide too.
      */
+    const peer = request.socket?.remoteAddress;
     const refusal = describeUntrustedRequest({
       ...request.headers,
-      ...(request.socket?.remoteAddress === undefined
-        ? {}
-        : { peer: request.socket.remoteAddress }),
+      ...(peer === undefined ? {} : { peer }),
     });
     if (refusal !== null) {
       /*
@@ -506,7 +506,19 @@ export const createRequestHandler =
        */
       const sharedMethod = request.method === 'GET' || path.endsWith('/unlock');
       const onShared = shared !== null && sharedMethod && lan;
-      if (!onFeed && !onShared) {
+      /*
+       * A clip is the one thing a **page** may ask for (`ADR-0249`). A
+       * bookmarklet runs in somebody else's page, so its request carries that
+       * page's origin — which is exactly what this guard is for — and the door
+       * stays as narrow as it can be: the route itself demands the workspace's
+       * token before it reads anything else, and the peer still has to be this
+       * machine, so the network gets the same 403 as everything else here.
+       */
+      const onClip =
+        path === '/clip' &&
+        request.method === 'POST' &&
+        (peer === undefined || isLoopbackAddress(peer));
+      if (!onFeed && !onShared && !onClip) {
         sendJson(response, 403, { error: refusal });
         return;
       }
@@ -898,6 +910,32 @@ export const createRequestHandler =
       } else {
         sendJson(response, result.status, result.body);
       }
+      return;
+    }
+
+    /*
+     * A clip from a page (`ADR-0249`). It comes in through the same writer a
+     * capture does, and what a page may reach stops at the token: with the right
+     * one this writes one entry, and with anything else it is refused before the
+     * body is read.
+     */
+    if (request.method === 'POST' && url === '/clip') {
+      const body = await readJsonBody(request);
+      if (body === null) {
+        sendJson(response, 400, { error: 'Body must be a JSON object.' });
+        return;
+      }
+      const result = await handleClip(body as ClipBody, {
+        workspace: config.defaultWorkingDirectory,
+        capture: captureIntoWorkspace,
+      });
+      /*
+       * A bookmarklet has to be able to *read* this answer to tell the person
+       * what happened (`mode: 'cors'`), and the token is what decides whether
+       * there is anything to read. Nothing else about this route is open.
+       */
+      response.setHeader('Access-Control-Allow-Origin', '*');
+      sendJson(response, result.status, result.body);
       return;
     }
 

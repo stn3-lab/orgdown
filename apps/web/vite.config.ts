@@ -71,6 +71,18 @@ export default defineConfig({
         target: process.env.ORGDOWN_BRIDGE_URL ?? 'http://127.0.0.1:3000',
         changeOrigin: true,
       },
+      /*
+       * A clip from a bookmarklet (`ADR-0249`). In the packaged application the
+       * page *is* the service's origin, so a bookmarklet made there points at
+       * the service directly; in development the page is this dev server, and
+       * the token in the bookmarklet goes with the request — so the route has to
+       * be reachable through here as well, or clipping would only work in the
+       * installed application.
+       */
+      '/clip': {
+        target: process.env.ORGDOWN_BRIDGE_URL ?? 'http://127.0.0.1:3000',
+        changeOrigin: true,
+      },
     },
   },
   test: {

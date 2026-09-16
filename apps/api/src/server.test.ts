@@ -1,4 +1,12 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -55,9 +63,13 @@ const request = (
 const responseCapture = () => {
   const captured = { status: 0, body: '', headers: {} as Record<string, unknown> };
   const response = {
+    setHeader: (name: string, value: unknown) => {
+      captured.headers[name.toLowerCase()] = value;
+      return response;
+    },
     writeHead: (status: number, headers?: Record<string, unknown>) => {
       captured.status = status;
-      captured.headers = headers ?? {};
+      captured.headers = { ...captured.headers, ...(headers ?? {}) };
       return response;
     },
     end: (payload?: string) => {
@@ -163,6 +175,67 @@ test('refuses a request from a page on the web, without starting anything', asyn
 
   assert.equal(result.captured.status, 403);
   assert.equal(ran, false);
+});
+
+test('answers a page only where the workspace’s own clip token says so', async (t) => {
+  /*
+   * `ADR-0249`: a bookmarklet runs in somebody else's page, so its request is
+   * exactly the shape the guard exists to refuse — and it is answered anyway,
+   * because the workspace handed that page a token. What this measures is the
+   * whole door: the same foreign `Origin`, twice, differing only in the token.
+   */
+  const workspace = mkdtempSync(join(tmpdir(), 'orgdown-clip-'));
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+  mkdirSync(join(workspace, '.orgdown'), { recursive: true });
+  writeFileSync(join(workspace, '.orgdown/clip-token'), `${'f'.repeat(32)}\n`);
+
+  const config = configWith({ defaultWorkingDirectory: workspace });
+  const page = { host: '127.0.0.1:3000', origin: 'https://some-article.example', 'content-type': 'text/plain' };
+
+  const refused = await call(
+    config,
+    noAgents,
+    'POST',
+    '/clip',
+    { token: 'wrong', url: 'https://some-article.example/a' },
+    page,
+  );
+  assert.equal(refused.captured.status, 403);
+
+  const accepted = await call(
+    config,
+    noAgents,
+    'POST',
+    '/clip',
+    {
+      token: 'f'.repeat(32),
+      url: 'https://some-article.example/a',
+      title: '一篇文章',
+      text: '选中了这一段',
+    },
+    page,
+  );
+  assert.equal(accepted.captured.status, 200);
+  /*
+   * The answer is readable by the page, which is what lets a bookmarklet say
+   * "已经剪好了" instead of going quiet: `mode: 'cors'` needs this header and
+   * nothing else here is open — the token is what decides who gets an answer.
+   */
+  assert.equal(accepted.captured.headers['access-control-allow-origin'], '*');
+
+  /*
+   * And the clip really is text in the workspace: one bucket, holding the source
+   * as a link and the selection under it. Nothing about this route is a promise
+   * that ends at a 200.
+   */
+  const written = readdirSync(join(workspace, 'journal'), { recursive: true })
+    .map((entry) => join(workspace, 'journal', String(entry)))
+    .filter((path) => path.endsWith('.org'))
+    .map((path) => readFileSync(path, 'utf8'))
+    .join('\n');
+  assert.match(written, /\[\[https:\/\/some-article\.example\/a\]\[一篇文章\]\]/u);
+  assert.match(written, /选中了这一段/u);
+  assert.match(written, /:SOURCE_URL: https:\/\/some-article\.example\/a/u);
 });
 
 test('refuses a request that arrived over the network, however it is addressed', async () => {

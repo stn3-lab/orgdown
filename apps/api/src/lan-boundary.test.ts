@@ -48,6 +48,12 @@ const ROUTES: ReadonlyArray<readonly [string, string, unknown]> = [
   ['POST', '/share/publish', { slug: 'reading' }],
   ['POST', '/share/revoke', { slug: 'reading' }],
   ['POST', '/capture', { content: 'hi' }],
+  /*
+   * A clip is the one route a **page** may knock on (`ADR-0249`), and the
+   * network is not a page: the guard's clip exception is for a loopback peer
+   * only, so the row here is a 403 like every other one.
+   */
+  ['POST', '/clip', { token: 'x', url: 'https://example.com' }],
   ['POST', '/transcribe', { path: 'x' }],
 ];
 
