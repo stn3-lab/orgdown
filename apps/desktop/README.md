@@ -179,16 +179,28 @@ up to fifteen), re-read, and announced. That walk is how the missing preload in
 the application window was found: in a checkout the demo seed filled the carrier
 the window fell back to, so only the installed build showed an empty workspace.
 
-## The tray icon
+## The icons
 
-`assets/trayTemplate.png` (16), `assets/trayTemplate@2x.png` (32) and
-`assets/tray.png` (32) are generated, not drawn by hand:
+`assets/icon.png` (1024), `assets/tray.png` (32),
+`assets/trayTemplate.png` (16) and `assets/trayTemplate@2x.png` (32) are
+generated, not drawn by hand, and they are all the **product's mark**
+(`docs/design-system.md` §10, `ADR-0242`):
 
 ```bash
-pnpm --filter @orgdown/desktop make-icons          # writes assets/
+pnpm --filter @orgdown/desktop make-icons                 # writes assets/
 pnpm --filter @orgdown/desktop make-icons -- --preview   # also writes a 256px copy
 ```
 
-macOS tints a `Template` image itself, so those two are black with alpha; the
-other platforms show the image as it is, which is why that one is a mid grey
-that reads on both a light and a dark tray.
+The script reads `docs/assets/logo/logo-app-512.svg` for the canvas, the corner
+radius, the colour, the letters and their size, and draws the rest with signed
+distances — so the icons cannot drift from the mark, and redrawing the mark is a
+re-run rather than a second drawing. Two shapes come out of it:
+
+* the **application icon** and the Windows/Linux **tray** image are the mark
+  (a rounded square with "OD" in it);
+* the macOS **template** images are the two letters in black with alpha, because
+  macOS tints a `Template` image itself and a sixteen-pixel square is a blob.
+
+`scripts/check-desktop-bundle.mjs` reads the delivered `.icns` and the two tray
+templates in the gate, and `src/icons.test.ts` re-runs the script into a
+temporary directory and compares its bytes with what is committed.

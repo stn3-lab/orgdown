@@ -971,6 +971,17 @@ mark; keep clear space around it at least the height of its own counter. When
 the application needs one, copy it into `apps/web/public/` rather than linking
 into the docs tree.
 
+The mark is not only the web's: **the desktop shell's icons are drawn from it**
+(`ADR-0242`). `apps/desktop/scripts/make-tray-icons.mjs` reads this SVG — canvas,
+corner radius, colour, letters, font size — and writes `apps/desktop/assets/`,
+so redrawing the mark means re-running
+`pnpm --filter @orgdown/desktop make-icons`; `scripts/check-desktop-bundle.mjs`
+then reads the delivered `.icns` and fails if the icon is not this colour, and
+`apps/desktop/src/icons.test.ts` re-runs the script and holds the committed PNGs
+against what it draws. The
+tray images are the letters alone and monochrome, because macOS tints a
+"Template" image itself and a sixteen-pixel square is a blob.
+
 ## 11. What is deliberately not here
 
 * **A second showcase application.** See §1.

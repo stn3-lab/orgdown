@@ -249,6 +249,7 @@ supersedes the old one.
 | [0239](0239-the-network-reaches-one-feed-and-nothing-else.md) | The Network Reaches One Feed and Nothing Else | Accepted |
 | [0240](0240-a-page-may-not-make-a-window.md) | A Page May Not Make a Window | Accepted |
 | [0241](0241-the-menu-bar-is-the-products.md) | The Menu Bar Is the Product's, Not Electron's | Accepted |
+| [0242](0242-the-application-wears-the-products-mark.md) | The Application Wears the Product's Mark | Accepted |
 
 ## Pending
 

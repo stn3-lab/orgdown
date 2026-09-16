@@ -1094,6 +1094,38 @@
 > 从清单里删掉一行 → 覆盖测试报「server.ts 里有这些路由不在边界表里：/health——加一条路由就要加一行」。
 > API 测试现在 **377 通过 / 0 失败**（+2）。边界也可以用一句话说了，而且这句话是可执行的：
 > **网络能拿到的只有一个订阅，别的什么都没有。**
+> **第九十七轮（同日，交付物上的另外两张"自我介绍"：应用图标与关于面板）**：`ADR-0241` 刚修完菜单栏，这一轮量的是同一族的另外两张脸——
+> 而且两张都不是"读代码"能看出来的。**先量图标**：把打包版 `Contents/Resources/icon.icns` 拆开（11 档，`icp4` 16 → `ic14` 1024）
+> 逐张解码，**每一档都是灰色的"纸页"字形**（`#8a8a8e`）；而产品的 mark 是紫色 `#5856D6` 的圆角方块加白字 "OD"——
+> 同一份 mark 一直躺在 `docs/assets/logo/`（设计系统 §10），web 的 favicon 与 Storybook 都在用它。
+> 也就是说：**用户在打开应用之前看到的那张脸，是全产品唯一一个不认这个产品的地方。**
+> **再量关于面板**：从来没有人调过 `app.setAboutPanelOptions`，于是它退回 `Info.plist`，而 `electron-builder.cjs`
+> 里写着 `copyright: 'OrgDown'`——面板先把产品名说一遍，底下把产品名当版权行再说一遍，除了 `0.1.0` 什么都不说。
+> **修法**（`ADR-0242`，两条一起）：① `scripts/make-tray-icons.mjs` 改成**从 mark 的 SVG 读**画布 / 圆角 / 颜色 / 字形 / 字号，
+> 再用有符号距离把 mark 画出来——`icon.png`（1024）是 mark 本身，`tray.png`（32）也是（Windows/Linux 原样显示，
+> 不自己给模板图上色），而 `trayTemplate.png`/`@2x` 只画那两个字母、纯黑加 alpha（16 像素下实心方块是一坨，
+> macOS 会自己给模板图上色）；读不出 mark 就**硬失败**，不猜。② `src/about.ts` 把面板文案做成一份纯数据
+> （名字、版本、MIT 那一行、以及产品那句话），`main.ts` 在 `app.setName` 旁边装上，`electron-builder.cjs` 的
+> `copyright` 与它一致（Finder 的"显示简介"与面板不会各说各的）。
+> **实测**（重新打包后的真应用）：`icon.icns` 每一档的主色都是 `88,86,214` = `#5856D6` 加白字；
+> `Info.plist` 的 `NSHumanReadableCopyright` 从 `OrgDown` 变成 `© OrgDown contributors · MIT`。
+> **手画的字母是量过的、不是拍的**：同一份 SVG 交给 Chromium（web 用的那个引擎）渲染，白墨占画布 **2.96%**、
+> 外框 `x 33.4–66.2% / y 43.8–60.9%`；画出来的图标是 **2.83%**、`x 33.6–66.8% / y 43.4–60.5%`——
+> 脚本里那几个粗体比例就是照这个量调出来的（记录里写明边界：这是**照比例画**的字母，不是排版出来的字形）。
+> **守卫进了闸门**：`scripts/check-desktop-bundle.mjs` 多问第五件事——直接读交付的 `icon.icns`（**每一档**里超过一半的
+> 不透明像素必须是 mark 的颜色）、读 plist 的版权行（不许等于产品名）、读归档里的 `assets/trayTemplate.png`（一个带颜色的
+> 像素都不许有，macOS 自己给模板图上色）；PNG / ICNS 的读取收进 `scripts/lib/png.mjs`。**测试那半不解码**：
+> `icons.test.ts` 把生成器跑进一个临时目录，与仓库里那四份**逐字节**比对——"一份 mark，不是两份"这句话就落在这里。
+> PNG / ICNS 读取器只写一份（`scripts/lib/png.mjs`），闸门与它共用。
+> **可证伪（三次都实测并还原）**：① 拿**旧产物**跑新闸门 → 两条一起点名（「关于面板的版权行写的就是产品名本身（OrgDown）」
+> 与「应用图标不是产品的 mark：各档里属于 #5856D6 的像素只占 0%、0%、…」）；② 把 mark 的颜色改成 `#D65656` 而不重画图标 →
+> 图标测试报 `expected 0 to be greater than 0.5`（这正是"图标认的是 SVG 的颜色"那一步的证据；改回后 SVG 逐字节还原）；
+> ③ 一行把托盘模板画成灰色、重新打包 → 闸门报「assets/trayTemplate.png 里有 38 个不是黑的像素」。桌面壳测试 **89 通过 / 0 失败**（+8）。
+> 边界：**原生面板本身没有截图**（量的是面板拿到的选项、Finder 读的那一行、以及启动路径上的那次调用）、
+> **`.icns` 只量了 macOS 这一份**（Windows/Linux 走同一个打包器，`E11` 那条缺口照旧）、
+> `LICENSE` 里的版权人仍是 `[year] [fullname]` 占位符（填谁的名字是维护者的决定，这一轮不替他决定）。
+> **下一步**：仍然在等你拍板（那 11 条 + `G3` + `G4`）；`B3` 的"按项目汇总"要先说清"项目"是什么。
+
 > **第九十六轮（同日，读了一眼打包应用的菜单栏——那也是界面，而且没人看过）**：Electron 在应用不自己设菜单时
 > 会装一份默认的，而这份应用从来没设过。**真打包应用实测**：
 >
@@ -2781,6 +2813,7 @@ F 文档与工程债 → G 外壳与响应式**（G 是跨阶段的界面收尾�
 | `ADR-0208` | 字节文件不是引文（`#+INCLUDE:` 把文件当文字读，Org 会把 PNG 的字节直接插进缓冲区——量过；这里现在把 `mediaKindOf` 认得的那几种**按名字拒绝**，句子说出它是什么并指出正文里该用 `[[file:…]]`；检查在**读之前**，所以「指向一张不存在的图」也按图片拒绝，且从不读一个用不上的文件；名字说不清的由 NUL 兜底；三条 core 测试 + `scripts/include-binary-probe.mjs`（卡片说出那句话与写法、引笔记的对照组照常展开）；拿掉拒绝则三条测试与探针一起失败——有意与 Org 不同，理由记在 ADR 里） |
 | `ADR-0207` | 代码块里的指令就是那段代码（Org 的展开器问「这一行的元素是不是关键字」，`src`/`example`/`export`/`verse` 的正文没人解析所以里面的 `#+INCLUDE:` 是代码，`quote` 与抽屉里的会展开——六种写法都对着真 Emacs 31.1 量过；`splitDocument` 记住自己在哪个块里（`isVerbatimBlock` 只认那四个名字），未闭合的块算到文末，与 `documentBlocks` 同一个读法；四条 parity 用例 + 五条 core 测试 + `scripts/include-verbatim-probe.mjs`（代码块里的原样留着、顶格的照常展开）；拿掉块状态则五条 core、一条 parity 与探针一起失败） |
 | `ADR-0206` | 引文保留指令自己的缩进（Org 的 `ind`，对着真 Emacs 31.1 量出来的：指令前有多少空白，引文**第一个标题之前**就保留多少，标题之后一律不动；整份文件引进来缩的是前言、`:lines` 取到标题之后的一段整段都算前言；行首行尾空行先去、中间空白行一起填；**脚注定义留在第 0 列**；前缀是指令前那段空白照写的；`include.org-parity.test.ts` 三条把**缩进**与 Emacs 逐行比对；`scripts/include-indent-probe.mjs` 在真应用里写顶格/缩进 3 格两篇宿主导出 Markdown 量到 0 与 3 格；拿掉缩进则探针报「引文缩进了 0 格，应该是 3」） |
+| `ADR-0242` | 应用戴的是产品的 mark（图标由 `docs/assets/logo/` 的 SVG 生成：应用图标是 mark 本身，tray 是同一套字形的 16 像素黑白版本；关于面板说出这是什么、以及 MIT 那一行；`scripts/check-desktop-bundle.mjs` 在闸门里直接读交付的 `icon.icns` 与 `Info.plist`） |
 
 对应的调研（结论已采纳的部分）：`docs/research/naming-capture-and-notes.md`（时间线/笔记的叫法）、
 `docs/research/tabs-in-note-apps.md`（多标签页）、`docs/research/references.md`（外部资料索引）。

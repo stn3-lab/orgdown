@@ -45,6 +45,7 @@ import {
   shell,
   Tray,
 } from 'electron';
+import { aboutPanelOptions } from './about.js';
 import { isPermissionGranted } from './permissions.js';
 import { decideNavigation } from './navigation.js';
 import { applicationMenuTemplate } from './menu.js';
@@ -855,6 +856,11 @@ app.whenReady().then(async () => {
    * Hide and Quit items name the product.
    */
   app.setName('OrgDown');
+  /*
+   * Both the menu (`ADR-0241`) and the About panel (`ADR-0242`) name the
+   * product; the panel's text lives in `about.ts` so a test can read it.
+   */
+  app.setAboutPanelOptions(aboutPanelOptions(app.getName(), app.getVersion()));
   Menu.setApplicationMenu(Menu.buildFromTemplate(applicationMenuTemplate()));
   restrictPermissions();
   // Before the service starts: it is handed the path, not told about it later.

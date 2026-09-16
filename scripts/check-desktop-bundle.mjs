@@ -30,11 +30,16 @@
  *    number is what a plugin's `engines` is judged against (`ADR-0143`), so a
  *    bundle that disagrees with the workspace judges plugins by a version
  *    nobody wrote.
+ * 5. **The face of the application is the product's mark** (`ADR-0242`) — the
+ *    images inside the icon the Dock and the Finder read, against the colour
+ *    the mark's own SVG states, and the copyright line the About panel shows,
+ *    which used to be the product's name written under the product's name.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { icnsImages, pixelIs, pngPixels, shareOf } from './lib/png.mjs';
 
 const repo = join(fileURLToPath(import.meta.url), '..', '..');
 const desktop = join(repo, 'apps/desktop');
@@ -92,19 +97,23 @@ const openAsar = (path) => {
   const header = JSON.parse(archive.subarray(16, 16 + jsonLength).toString('utf8'));
   const content = 8 + headerSize;
 
+  /** One file's bytes, or `null` when the archive does not have it. */
+  const bytesOf = (name) => {
+    /* Paths in an archive are a tree of `files`, one level per segment. */
+    const entry = name
+      .split('/')
+      .reduce((node, segment) => node?.files?.[segment], { files: header.files });
+    if (entry === undefined || typeof entry.offset !== 'string') {
+      return null;
+    }
+    const start = content + Number(entry.offset);
+    return archive.subarray(start, start + entry.size);
+  };
+
   return {
     header,
-    read: (name) => {
-      /* Paths in an archive are a tree of `files`, one level per segment. */
-      const entry = name
-        .split('/')
-        .reduce((node, segment) => node?.files?.[segment], { files: header.files });
-      if (entry === undefined || typeof entry.offset !== 'string') {
-        return null;
-      }
-      const start = content + Number(entry.offset);
-      return archive.subarray(start, start + entry.size).toString('utf8');
-    },
+    bytes: bytesOf,
+    read: (name) => bytesOf(name)?.toString('utf8') ?? null,
   };
 };
 
@@ -183,6 +192,35 @@ if (bundle === null || !existsSync(bundle.executable)) {
     if (packaged.version !== version) {
       fail(`打包版里写的版本是 ${packaged.version}，工作区是 ${version}。`);
     }
+
+    /*
+     * The tray images **inside the delivered application** (`ADR-0242`): macOS
+     * tints a `Template` image itself, so a coloured pixel in one of these is
+     * something the menu bar would show and no test would notice — the file is
+     * generated, and generation is where the mistake would be made.
+     */
+    for (const name of ['assets/trayTemplate.png', 'assets/trayTemplate@2x.png']) {
+      const bytes = asar.bytes(name);
+      const image = bytes === null ? null : pngPixels(bytes);
+      if (image === null) {
+        fail(`打包版里读不到 ${name}，而托盘要用它。`);
+        continue;
+      }
+      let coloured = 0;
+      for (let at = 0; at < image.width * image.height; at += 1) {
+        const alpha = image.channels === 4 ? image.pixels[at * image.channels + 3] : 255;
+        if (alpha >= 200 && !pixelIs(image, at, [0, 0, 0], 0)) {
+          coloured += 1;
+        }
+      }
+      if (coloured > 0) {
+        fail(
+          `${name} 里有 ${coloured} 个不是黑的像素——macOS 自己给模板图上色，` +
+            '带颜色的那一份在菜单栏里会是一块色斑（ADR-0242）。',
+        );
+      }
+    }
+
     if (bundle.plist !== undefined && existsSync(bundle.plist)) {
       const plist = readFileSync(bundle.plist, 'utf8');
       const declared = /<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/u.exec(
@@ -191,6 +229,51 @@ if (bundle === null || !existsSync(bundle.executable)) {
       if (declared !== null && declared[1] !== version) {
         fail(`系统看到的版本是 ${declared[1]}，工作区是 ${version}。`);
       }
+      /*
+       * The line the About panel and the Finder's Get Info show (`ADR-0242`).
+       * It used to be the product's name, which is the one thing a reader of
+       * that panel already knows.
+       */
+      const name = JSON.parse(readFileSync(join(desktop, 'package.json'), 'utf8')).productName;
+      const copyright = /<key>NSHumanReadableCopyright<\/key>\s*<string>([^<]*)<\/string>/u.exec(
+        plist,
+      );
+      if (copyright !== null && copyright[1].trim() === name) {
+        fail(
+          `关于面板的版权行写的就是产品名本身（${copyright[1]}）——` +
+            '它会说一遍名字，不说这是什么（ADR-0242）。',
+        );
+      }
+    }
+
+    /*
+     * The face of the application (`ADR-0242`): the Dock and the Finder read
+     * this file, and the drawing in it used to be a grey page nothing else in
+     * the product showed. Measured against the mark's own SVG, so the icon and
+     * the logo cannot drift apart. macOS only: the other platforms put the icon
+     * in the executable, and that is registered as not measured here.
+     */
+    if (process.platform === 'darwin') {
+      const mark = readFileSync(join(repo, 'docs/assets/logo/logo-app-512.svg'), 'utf8');
+      const fill = /<rect[^>]*fill="#([0-9a-fA-F]{6})"/u.exec(mark);
+      const icns = join(bundle.resources, 'icon.icns');
+      if (fill === null) {
+        fail('`docs/assets/logo/logo-app-512.svg` 里读不到那个颜色。');
+      } else if (!existsSync(icns)) {
+        fail(`打包版里没有 ${icns}，而 Info.plist 说图标就是它。`);
+      } else {
+        const colour = [0, 2, 4].map((at) => Number.parseInt(fill[1].slice(at, at + 2), 16));
+        const images = icnsImages(readFileSync(icns));
+        const painted = images.map((image) => shareOf(image, colour));
+        if (images.length === 0) {
+          fail(`${icns} 里没有一张能读的图。`);
+        } else if (!painted.every((share) => share > 0.5)) {
+          fail(
+            `应用图标不是产品的 mark：各档里属于 #${fill[1]} 的像素只占 ` +
+              `${painted.map((share) => `${Math.round(share * 100)}%`).join('、')}。`,
+          );
+        }
+      }
     }
   }
 }
@@ -198,5 +281,8 @@ if (bundle === null || !existsSync(bundle.executable)) {
 if (process.exitCode !== 1) {
   const relative = bundle === null ? '' : bundle.executable.replace(`${repo}/`, '');
   console.log(`打包版检查通过：${relative}`);
-  console.log('渲染层与这一次构建的资产哈希一致，外壳在归档里、服务在归档旁边，版本与工作区相同。');
+  console.log(
+    '渲染层与这一次构建的资产哈希一致，外壳在归档里、服务在归档旁边，' +
+      '版本与工作区相同，图标是产品的 mark。',
+  );
 }
