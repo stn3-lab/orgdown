@@ -257,6 +257,7 @@ supersedes the old one.
 | [0247](0247-a-completion-list-is-an-offer.md) | A Completion List Is an Offer | Accepted |
 | [0248](0248-the-request-can-be-written-down.md) | The Request Can Be Written Down | Accepted |
 | [0249](0249-a-clip-comes-through-a-token.md) | A Clip Comes Through a Token, and Only a Token | Accepted |
+| [0250](0250-the-bookmarklet-is-made-here.md) | The Bookmarklet Is Made Here | Accepted |
 
 ## Pending
 

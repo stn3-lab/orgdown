@@ -36,6 +36,7 @@ import {
 } from '@/shared/lib/settings/preview-mode';
 import CaptureChordRow from './components/CaptureChordRow';
 import TranscriberSection from './components/TranscriberSection';
+import ClipSection from '@/features/quick-capture/components/ClipSection';
 import PluginsSection from '@/features/plugins/components/PluginsSection';
 import TagRulesSection from '@/features/tag-rules/components/TagRulesSection';
 import InsightsSection from '@/features/insight-budget/components/InsightsSection';
@@ -871,6 +872,14 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
             </p>
           </div>
         </section>
+
+      {/*
+        Clipping is a capture that comes from outside the window (`ADR-0249`),
+        so it lives with the other capture settings — and beside the plugin
+        section, because both are about something outside the application
+        reaching in.
+      */}
+      <ClipSection />
 
       {/*
         Plugins last: they are the part of a workspace that is *programs*
