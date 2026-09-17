@@ -26,6 +26,15 @@ export const SHELL_CONFIG_FILE = 'config.json';
 export interface ShellConfig {
   /** The folder the user chose, or `null` when they have not chosen one. */
   readonly workspace: string | null;
+  /**
+   * The folders this installation has worked in, most recent first.
+   *
+   * A person has more than one: notes and a work vault, or two projects. The
+   * list is what a switcher offers (`F-OE-005` US3, `ADR-0252`), and it is kept
+   * in the same file as the choice itself because they are the same fact seen
+   * twice — "which one now" and "which ones before".
+   */
+  readonly workspaces: readonly string[];
 }
 
 /** What the shell knows about the chosen folder. */
@@ -37,7 +46,42 @@ export interface WorkspaceChoice {
 }
 
 /** Nothing chosen yet. */
-export const NO_WORKSPACE: ShellConfig = { workspace: null };
+export const NO_WORKSPACE: ShellConfig = { workspace: null, workspaces: [] };
+
+/**
+ * How many folders the list keeps.
+ *
+ * A menu of workspaces is a shortcut, not a manager (`F-OE-005` AC-OE-005.3
+ * asks the interface for a list, not for fifty entries in one place): eight is
+ * more than anybody switches between by hand, and the folder that falls off is
+ * still one dialog away.
+ */
+export const MAX_REMEMBERED_WORKSPACES = 8;
+
+/**
+ * The list a new choice leaves behind: the current folder first, then what was
+ * there before, without duplicates.
+ *
+ * @param remembered - What the file held.
+ * @param current - The folder now in use, or `null`.
+ * @returns The list to write, bounded.
+ */
+export const rememberedWorkspaces = (
+  remembered: readonly string[],
+  current: string | null,
+): readonly string[] => {
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  for (const path of [current, ...remembered]) {
+    const trimmed = typeof path === 'string' ? path.trim() : '';
+    if (trimmed === '' || seen.has(trimmed)) {
+      continue;
+    }
+    seen.add(trimmed);
+    ordered.push(trimmed);
+  }
+  return ordered.slice(0, MAX_REMEMBERED_WORKSPACES);
+};
 
 /**
  * Reads the shell's configuration.
@@ -48,11 +92,22 @@ export const NO_WORKSPACE: ShellConfig = { workspace: null };
 export const readShellConfig = async (userDataDirectory: string): Promise<ShellConfig> => {
   try {
     const text = await readFile(join(userDataDirectory, SHELL_CONFIG_FILE), 'utf8');
-    const parsed = JSON.parse(text) as { readonly workspace?: unknown };
-    return {
-      workspace: typeof parsed.workspace === 'string' && parsed.workspace.trim() !== ''
+    const parsed = JSON.parse(text) as { readonly workspace?: unknown; readonly workspaces?: unknown };
+    const workspace =
+      typeof parsed.workspace === 'string' && parsed.workspace.trim() !== ''
         ? parsed.workspace
-        : null,
+        : null;
+    /*
+     * A file written before this list existed has only the choice in it; the
+     * choice is the first entry of a list of one, and nothing is guessed about
+     * folders the installation never opened.
+     */
+    const stored = Array.isArray(parsed.workspaces)
+      ? parsed.workspaces.filter((path): path is string => typeof path === 'string')
+      : [];
+    return {
+      workspace,
+      workspaces: rememberedWorkspaces(stored, workspace),
     };
   } catch {
     // Missing, unreadable or edited by hand: nothing is a workspace, and a
@@ -64,6 +119,10 @@ export const readShellConfig = async (userDataDirectory: string): Promise<ShellC
 /**
  * Writes the shell's configuration.
  *
+ * The list is normalised on the way out as well as on the way in: the current
+ * folder is always the first entry, so a caller cannot write a file that says
+ * one thing and lists another.
+ *
  * @param userDataDirectory - The shell's own directory.
  * @param config - What to remember.
  */
@@ -74,7 +133,15 @@ export const writeShellConfig = async (
   await mkdir(userDataDirectory, { recursive: true });
   await writeFile(
     join(userDataDirectory, SHELL_CONFIG_FILE),
-    `${JSON.stringify({ version: 1, ...config }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        version: 1,
+        workspace: config.workspace,
+        workspaces: rememberedWorkspaces(config.workspaces, config.workspace),
+      },
+      null,
+      2,
+    )}\n`,
     'utf8',
   );
 };

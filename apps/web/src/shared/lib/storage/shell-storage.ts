@@ -30,6 +30,18 @@ export interface ShellWorkspaceBridge {
   readonly read: () => Promise<ShellWorkspace | null>;
   /** Asks the user for a folder; `null` when they cancelled. */
   readonly choose: () => Promise<ShellWorkspace | null>;
+  /**
+   * The folders this installation has worked in (`F-OE-005` US3, `ADR-0252`).
+   *
+   * The current one is first and also named on its own, so a switcher does not
+   * have to guess which entry it is standing on.
+   */
+  readonly recent: () => Promise<{
+    readonly current: ShellWorkspace | null;
+    readonly folders: readonly ShellWorkspace[];
+  }>;
+  /** Moves the whole application to one of them; `null` when it is not there. */
+  readonly switchTo: (path: string) => Promise<ShellWorkspace | null>;
   readonly list: (directory?: string) => Promise<readonly string[]>;
   readonly readText: (path: string) => Promise<string | null>;
   readonly writeText: (path: string, text: string) => Promise<void>;

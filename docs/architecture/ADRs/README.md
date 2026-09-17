@@ -259,6 +259,7 @@ supersedes the old one.
 | [0249](0249-a-clip-comes-through-a-token.md) | A Clip Comes Through a Token, and Only a Token | Accepted |
 | [0250](0250-the-bookmarklet-is-made-here.md) | The Bookmarklet Is Made Here | Accepted |
 | [0251](0251-a-picture-can-sit-on-a-workbench.md) | A Picture Can Sit on a Workbench | Accepted |
+| [0252](0252-the-installation-remembers-more-than-one-folder.md) | The Installation Remembers More Than One Folder | Accepted |
 
 ## Pending
 

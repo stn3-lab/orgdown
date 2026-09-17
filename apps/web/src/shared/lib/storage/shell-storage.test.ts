@@ -16,6 +16,11 @@ const bridgeOver = (files: Record<string, string> = {}): ShellWorkspaceBridge & 
     written,
     read: async () => ({ path: '/Users/san/Notes', name: 'Notes' }),
     choose: async () => ({ path: '/Users/san/Notes', name: 'Notes' }),
+    recent: async () => ({
+      current: { path: '/Users/san/Notes', name: 'Notes' },
+      folders: [{ path: '/Users/san/Notes', name: 'Notes' }],
+    }),
+    switchTo: async (path) => ({ path, name: path.split('/').pop() ?? path }),
     list: async (directory) =>
       Object.keys({ ...files, ...written })
         .filter((path) => (directory === undefined ? true : path.startsWith(`${directory}/`)))

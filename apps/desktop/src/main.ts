@@ -56,6 +56,7 @@ import { openedFolderOf } from './workspace/opened-folder.js';
 import { windowPreferences } from './window-preferences.js';
 import {
   describeWorkspace,
+  rememberedWorkspaces,
   readShellConfig,
   writeShellConfig,
   type WorkspaceChoice,
@@ -92,6 +93,8 @@ const CHANNEL = {
   open: 'orgdown:capture-open',
   workspaceRead: 'orgdown:workspace-read',
   workspaceChoose: 'orgdown:workspace-choose',
+  workspaceRecent: 'orgdown:workspace-recent',
+  workspaceSwitch: 'orgdown:workspace-switch',
   workspaceList: 'orgdown:workspace-list',
   workspaceReadText: 'orgdown:workspace-read-text',
   workspaceWriteText: 'orgdown:workspace-write-text',
@@ -169,6 +172,15 @@ let openedFolder: string | null = null;
  * point at one folder. Null means the user has not chosen one yet.
  */
 let workspace: WorkspaceChoice | null = null;
+
+/**
+ * The folders this installation has worked in, most recent first (`ADR-0252`).
+ *
+ * Kept here rather than read per request: the shell is the only writer of its
+ * own configuration, and a switcher that read the file every time it opened
+ * would be answering a question this process already knows.
+ */
+let remembered: readonly string[] = [];
 
 /** The origin every window of this shell loads. */
 const origin = (): string => `http://127.0.0.1:${SERVICE_PORT}`;
@@ -697,7 +709,8 @@ const adoptWorkspace = async (choice: WorkspaceChoice | null): Promise<Workspace
   }
 
   workspace = choice;
-  await writeShellConfig(app.getPath('userData'), { workspace: choice.path });
+  remembered = rememberedWorkspaces(remembered, choice.path);
+  await writeShellConfig(app.getPath('userData'), { workspace: choice.path, workspaces: remembered });
   await restartService();
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.reload();
@@ -780,6 +793,24 @@ const installWorkspaceChannels = (): void => {
 
   ipcMain.handle(CHANNEL.workspaceRead, () => workspace);
   ipcMain.handle(CHANNEL.workspaceChoose, () => chooseWorkspace());
+  /*
+   * The folders a switcher may offer (`F-OE-005` US3, `ADR-0252`). Folders that
+   * are not there any more are left out rather than listed as broken: a drive
+   * that is unmounted today may be back tomorrow, so they stay in the file and
+   * only this answer filters them.
+   */
+  ipcMain.handle(CHANNEL.workspaceRecent, () => ({
+    current: workspace,
+    folders: remembered
+      .map((path) => describeWorkspace(path))
+      .filter((choice): choice is WorkspaceChoice => choice !== null),
+  }));
+  ipcMain.handle(CHANNEL.workspaceSwitch, (_event, path: unknown) => {
+    if (typeof path !== 'string') {
+      return null;
+    }
+    return adoptWorkspace(describeWorkspace(path));
+  });
   ipcMain.handle(CHANNEL.workspaceList, (_event, directory?: string) =>
     listWorkspaceFiles(root(), directory),
   );
@@ -864,15 +895,23 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(Menu.buildFromTemplate(applicationMenuTemplate()));
   restrictPermissions();
   // Before the service starts: it is handed the path, not told about it later.
-  workspace = describeWorkspace(
-    openedFolder ??
-      openedFolderOf({ argv: process.argv, isPackaged: app.isPackaged }) ??
-      (await readShellConfig(app.getPath('userData'))).workspace,
-  );
+  {
+    const rememberedConfig = await readShellConfig(app.getPath('userData'));
+    remembered = rememberedConfig.workspaces;
+    workspace = describeWorkspace(
+      openedFolder ??
+        openedFolderOf({ argv: process.argv, isPackaged: app.isPackaged }) ??
+        rememberedConfig.workspace,
+    );
+  }
   if (workspace !== null) {
     // Opening a folder with the application is a choice like any other: the next
     // launch without one comes back to the same folder.
-    await writeShellConfig(app.getPath('userData'), { workspace: workspace.path });
+    remembered = rememberedWorkspaces(remembered, workspace.path);
+    await writeShellConfig(app.getPath('userData'), {
+      workspace: workspace.path,
+      workspaces: remembered,
+    });
   }
   service = startService();
 

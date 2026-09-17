@@ -25,6 +25,8 @@ const CHANNEL = {
   /* The folder this installation works in (`ADR-0039`). */
   workspaceRead: 'orgdown:workspace-read',
   workspaceChoose: 'orgdown:workspace-choose',
+  workspaceRecent: 'orgdown:workspace-recent',
+  workspaceSwitch: 'orgdown:workspace-switch',
   workspaceList: 'orgdown:workspace-list',
   workspaceReadText: 'orgdown:workspace-read-text',
   workspaceWriteText: 'orgdown:workspace-write-text',
@@ -63,6 +65,8 @@ contextBridge.exposeInMainWorld('orgdownShell', {
   workspace: {
     read: () => ipcRenderer.invoke(CHANNEL.workspaceRead),
     choose: () => ipcRenderer.invoke(CHANNEL.workspaceChoose),
+    recent: () => ipcRenderer.invoke(CHANNEL.workspaceRecent),
+    switchTo: (path) => ipcRenderer.invoke(CHANNEL.workspaceSwitch, path),
     list: (directory) => ipcRenderer.invoke(CHANNEL.workspaceList, directory),
     readText: (path) => ipcRenderer.invoke(CHANNEL.workspaceReadText, path),
     writeText: (path, text) => ipcRenderer.invoke(CHANNEL.workspaceWriteText, path, text),

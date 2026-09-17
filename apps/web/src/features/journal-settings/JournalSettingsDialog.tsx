@@ -35,6 +35,7 @@ import {
   type PreviewMode,
 } from '@/shared/lib/settings/preview-mode';
 import CaptureChordRow from './components/CaptureChordRow';
+import WorkspaceSwitcher from './components/WorkspaceSwitcher';
 import TranscriberSection from './components/TranscriberSection';
 import ClipSection from '@/features/quick-capture/components/ClipSection';
 import PluginsSection from '@/features/plugins/components/PluginsSection';
@@ -526,10 +527,18 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         <h3 className="px-1 text-label font-medium text-text-secondary">存放位置</h3>
         <div className="mt-2 rounded-card bg-bg-ui px-4 py-3">
         {isSovereign ? (
-          <p className="text-small text-text-secondary">
-            已连接到 <strong className="text-text-primary">{storage.label}</strong>，文件位于{' '}
-            <code>{JOURNAL_DIRECTORY}/</code>，可直接用 Emacs 打开。
-          </p>
+          <>
+            <p className="text-small text-text-secondary">
+              已连接到 <strong className="text-text-primary">{storage.label}</strong>，文件位于{' '}
+              <code>{JOURNAL_DIRECTORY}/</code>，可直接用 Emacs 打开。
+            </p>
+            {/*
+              The other folders this installation has worked in (`ADR-0252`).
+              Only the shell has more than one — a browser's folder never
+              becomes a path — and the component decides that for itself.
+            */}
+            <WorkspaceSwitcher />
+          </>
         ) : (
           <>
             <p className="text-small text-text-secondary">
