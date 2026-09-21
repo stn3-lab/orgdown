@@ -260,6 +260,7 @@ supersedes the old one.
 | [0250](0250-the-bookmarklet-is-made-here.md) | The Bookmarklet Is Made Here | Accepted |
 | [0251](0251-a-picture-can-sit-on-a-workbench.md) | A Picture Can Sit on a Workbench | Accepted |
 | [0252](0252-the-installation-remembers-more-than-one-folder.md) | The Installation Remembers More Than One Folder | Accepted |
+| [0253](0253-a-test-may-not-depend-on-which-day-it-is-run.md) | A Test May Not Depend on Which Day It Is Run | Accepted |
 
 ## Pending
 

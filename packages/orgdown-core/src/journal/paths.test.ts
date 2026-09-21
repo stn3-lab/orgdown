@@ -37,6 +37,25 @@ describe('resolveJournalBucket', () => {
     expect(bucket.start.getDay()).toBe(1);
   });
 
+  it('changes file when the week does, which two days a day apart may cross', () => {
+    /*
+     * `ADR-0253`: a week is a file, so "yesterday" is in **another** file every
+     * Monday — and a test (or a caller) that reads "today's bucket" for two days
+     * is wrong on that one day of seven. Fixed dates rather than the machine's
+     * clock: a rule about which day it is must not depend on which day it is.
+     */
+    expect(resolveJournalBucket(new Date(2026, 8, 20, 9), 'weekly').path).toBe(
+      'journal/2026/2026-09-14.org',
+    );
+    expect(resolveJournalBucket(new Date(2026, 8, 21, 9), 'weekly').path).toBe(
+      'journal/2026/2026-09-21.org',
+    );
+    // …and the six days inside one week are one file.
+    expect(resolveJournalBucket(new Date(2026, 8, 26, 9), 'weekly').path).toBe(
+      resolveJournalBucket(new Date(2026, 8, 21, 9), 'weekly').path,
+    );
+  });
+
   it('takes the directory year from the first day, not from the instant', () => {
     // 2027-01-01 is a Friday, so its week starts on Monday 2026-12-28.
     const bucket = resolveJournalBucket(new Date(2027, 0, 1), 'weekly');

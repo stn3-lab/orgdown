@@ -62,6 +62,23 @@ const withEntries = (
   };
 };
 
+/**
+ * The file a day's entries live in.
+ *
+ * A test that reads a bucket must ask *which* bucket the day it wrote belongs
+ * to: a week is a file (`ADR-0007`), so two entries a day apart are one file on
+ * six days a week and two on the seventh (`ADR-0253` — this file had read
+ * "today's" file and called the other day's entry missing, which fails every
+ * Monday).
+ *
+ * @param day - Local day, `YYYY-MM-DD`.
+ * @returns The bucket's path.
+ */
+const bucketOf = (day: string): string => {
+  const [year, month, date] = day.split('-').map(Number);
+  return resolveJournalBucket(new Date(year, month - 1, date, 9, 0), 'weekly').path;
+};
+
 const renderPage = () =>
   render(
     <MemoryRouter>
@@ -215,12 +232,20 @@ describe('InsightsPage', () => {
     // become one rather than a third.
     await user.click(await screen.findByRole('button', { name: /#方法/ }));
 
+    const storage = workspaceRef.current?.storage;
     await waitFor(async () => {
-      const buckets = (await workspaceRef.current?.storage.list('journal')) ?? [];
-      const text = (await workspaceRef.current?.storage.readText(buckets[0] as string)) ?? '';
+      const text = (await storage?.readText(bucketOf(dayOffset(0)))) ?? '';
+      // The entry that carried the other tag is the one that changed…
       expect(text).toContain('#方法');
       expect(text).not.toContain('#读书/技术');
     });
+    /*
+     * …and the file holding the tag it was merged *into* is untouched: merging
+     * rewrites the entries that carry the source, and the target's own entries
+     * are already what they should be. Reading "the first file in the folder"
+     * said this by accident on six days a week and not at all on Mondays.
+     */
+    expect(await storage?.readText(bucketOf(dayOffset(-1)))).toContain('一点方法 #方法');
     expect(screen.getByRole('status')).toHaveTextContent('已把 #读书/技术 并入 #方法');
   });
 
@@ -440,18 +465,26 @@ describe('what is worth going back to', () => {
     await user.click(within(section).getByRole('button', { name: /提一提层级/ }));
     expect(await within(section).findByText('#读书')).toBeInTheDocument();
 
-    const [year, month, date] = day.split('-').map(Number);
-    const bucket = resolveJournalBucket(new Date(year, month - 1, date, 9, 0), 'weekly').path;
+    /*
+     * Two days, and therefore possibly two files: each rename lands in the file
+     * that holds the entry it is about, so the assertions ask per day rather
+     * than assuming one bucket holds both (`ADR-0253`).
+     */
+    const todayBucket = bucketOf(day);
+    const yesterdayBucket = bucketOf(dayOffset(-1));
     const storage = workspaceRef.current?.storage;
     // Nothing has been written yet: the card is an offer (`ADR-0036`).
-    await expect(storage?.readText(bucket)).resolves.not.toContain('#读书/技术');
+    await expect(storage?.readText(todayBucket)).resolves.not.toContain('#读书/技术');
+    if (yesterdayBucket !== todayBucket) {
+      await expect(storage?.readText(yesterdayBucket)).resolves.not.toContain('#读书/方法');
+    }
 
     await user.click(within(section).getByRole('button', { name: '就这样' }));
 
     await waitFor(async () => {
-      await expect(storage?.readText(bucket)).resolves.toContain('#读书/技术');
+      await expect(storage?.readText(todayBucket)).resolves.toContain('#读书/技术');
     });
-    await expect(storage?.readText(bucket)).resolves.toContain('#读书/方法');
+    await expect(storage?.readText(yesterdayBucket)).resolves.toContain('#读书/方法');
     expect(await screen.findByRole('status')).toHaveTextContent(/已把 2 个标签归到 #读书/);
   });
 });
