@@ -1661,9 +1661,10 @@
 >
 > 第三条探针 `scripts/capture-attachment-probe.mjs` 走**拖放**那一扇门（真 `DataTransfer` 带一张
 > 1×1 PNG）：字节进 `journal/attachments/`、条目留下 `[[file:…][drop-probe.png]]`、卡片画得出来，
-> 而一个 `.zip` 一个字节都不落、并且当场说「没有收下…」（`ADR-0145`）。**粘贴**那一扇门走不了：
-> Playwright 的 `dispatchEvent('paste', …)` 造的是普通 `Event`，应用读到的 `event.clipboardData` 是
-> `undefined`（探针实测到 `TypeError`），所以那一半仍由书写框自己的组件测试守着，探针文件头里写明。
+> 而一个 `.zip` 一个字节都不落、并且当场说「没有收下…」（`ADR-0145`）；**粘贴**那一扇门也走进来了——
+> 用 `navigator.clipboard.write` 把一张真图放进剪贴板、再按 `⌘V`，应用收到的就是人按键时那个事件
+> （第一版探针写过"这条走不了"，那是错的：走不了的是**合成**事件——Playwright 的 `dispatchEvent('paste')`
+> 造普通 `Event`，`event.clipboardData` 是 `undefined`；探针头里留着这个区别）。
 >
 > 第四条 `scripts/capture-voice-probe.mjs` 走**录音**那一扇门（Chromium 带假麦克风）：按「录音」→ 变成
 > 「结束录音」→ 松开之后链接落在**框里**、字节进 `journal/attachments/`、提交后条目里留着它；另一半在不带
@@ -1675,8 +1676,7 @@
 > 六类值的笔记，关着是 `[#A]`/`:方法:`/`<2026-09-21 Mon 09:12>`，打开是 `#A`/`方法`/`2026年9月21日 周一 09:12`、计划行
 > 说成「计划 9月21日」、属性抽屉由块 widget 画出来（探针因此连 `cm-org-properties` 一起读），再关回去——**文件逐字节没变**。
 >
-> **仍然没做的（诚实登记）**：三半，都是"量不到"而不是"没做"——**粘贴**那扇门（Playwright 造不出带
-> `clipboardData` 的粘贴事件，探针头里写明实测的 `TypeError`）、壳层的**全局**上下文键（要有另一个进程占着
+> **仍然没做的（诚实登记）**：两半，都是"量不到"而不是"没做"——壳层的**全局**上下文键（要有另一个进程占着
 > 键盘才能按，所以 `:CAPTURED_APP:` 没被走查；`shortcut-probe` 覆盖的是壳确实注册的那个空白键）、以及
 > 录音之后的**转写**（要一个转写引擎：桥 + 程序，`transcribe-plugin-probe.mjs` 走的是那一半）。导出按用户的话本轮不动。
 > **下一步**：把这三条补上（`E7`/`A1` 那 11 条仍在等你拍板）。

@@ -62,10 +62,19 @@ and a bridge with no workspace). `scripts/composer-capture-probe.mjs` walks the
 composer against the **carrier** (IndexedDB in a browser run, `ADR-0020`): the
 line lands with its heading, clock, `:ID:` and `:CREATED:`, `Shift+Enter` adds a
 line to the same entry rather than filing a second one, and both survive a
-reload. `scripts/capture-attachment-probe.mjs` walks the **drop** door the same
-way — a real `DataTransfer` carrying a one-pixel PNG, then the carrier: the bytes
-are in `journal/attachments/`, the entry holds `[[file:…][drop-probe.png]]`, the
-card draws an image, and a `.zip` is stored nowhere and says so (`ADR-0145`).
+reload. `scripts/capture-attachment-probe.mjs` walks both **file doors**. The paste is a
+real one: a PNG is put on the clipboard with `navigator.clipboard.write` and a
+trusted `⌘V` is pressed, so the event the application handles is the event a
+person's paste sends — the link arrives in the box and the bytes in
+`journal/attachments/` with it. The drop is a real `DataTransfer` carrying a
+one-pixel PNG: the entry holds `[[file:…][drop-probe.png]]`, the card draws an
+image, and a `.zip` is stored nowhere and says so (`ADR-0145`).
+
+A first version of this probe declared the paste door unwalkable, and that was
+wrong in a way worth keeping: what does not work is a *synthetic* event, because
+Playwright's `dispatchEvent('paste', …)` builds a plain `Event` rather than a
+`ClipboardEvent`, so the handler's `event.clipboardData` is `undefined`
+(`TypeError`, which the probe printed). The clipboard is the honest way in.
 
 `scripts/capture-voice-probe.mjs` walks the **recording**: Chromium is launched
 with a fake microphone, 「录音」 becomes 「结束录音」, and the carrier is read after
@@ -74,13 +83,17 @@ keeps both. `scripts/capture-context-probe.mjs` walks the **chord with a memory*
 in the **packaged** application: a sentence selected inside a card, `⌘⇧S`, the box
 opened with the selection and the entry it came from named, and
 `:CAPTURED_FROM: orgdown://journal/<id>` in the file afterwards.
+`scripts/values-shape-probe.mjs` walks the display half in the same packaged
+application: the switch on and off, the six values on screen, and the note
+byte-identical afterwards.
 
-What is left unmeasured is unmeasurable rather than undone, and both cases are
-written down where they are met. The **paste** door: 
-assumed: Playwright's `dispatchEvent('paste', …)` builds a plain `Event` rather
-than a `ClipboardEvent`, so the application's handler reads `event.clipboardData`
-and finds `undefined` (the probe printed the `TypeError` when it tried). That
-half stays with the composer's own tests, which is written in the probe's header.
+Two halves are left unmeasured because they cannot be measured, not because they
+were skipped, and each is written down where it is met: the **shell's global
+chord** (pressing it means another process owning the keyboard, so
+`:CAPTURED_APP:` is not walked — `shortcut-probe` covers the chord the shell does
+register) and the **transcription** that follows a recording (it needs a
+transcriber — the bridge and a program — which `transcribe-plugin-probe.mjs`
+builds).
 
 ### 3. The gate is on the act, not on the field
 
@@ -119,12 +132,11 @@ CSV probe asks for yesterday.
 * `JournalComposer`'s own test changed from "the field is disabled" to "the box
   takes the words and Enter files nothing", which is the promise rather than the
   attribute.
-* Three halves remain named rather than implied: the **paste** door (Playwright
-  cannot build a `ClipboardEvent`), the **shell's** global chord (pressing it
-  needs another process to own the keyboard, so `:CAPTURED_APP:` is not walked),
-  and the **transcription** of a recording (it needs a transcriber — the bridge
-  and a program — which `transcribe-plugin-probe.mjs` builds). All three are in
-  `docs/product/zh-cn/backlog.md`.
+* Two halves remain named rather than implied: the **shell's** global chord
+  (pressing it needs another process to own the keyboard, so `:CAPTURED_APP:` is
+  not walked) and the **transcription** of a recording (it needs a transcriber —
+  the bridge and a program — which `transcribe-plugin-probe.mjs` builds). Both
+  are in `docs/product/zh-cn/backlog.md`.
 * The probes' register (`docs/guides/ui-probes.md`) gained their rows in the same
   change, because `check:probes` refuses a probe nobody listed.
 

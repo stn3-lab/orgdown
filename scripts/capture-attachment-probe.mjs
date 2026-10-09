@@ -10,15 +10,18 @@
  * path — the file the browser hands over, the bytes in the carrier, the link in
  * the Org text, and the sentence said when a file is refused (`ADR-0145`).
  *
- * The **drop** door is walked here, end to end, against the carrier. The
- * **paste** door cannot be walked this way, and the reason is measured rather
- * than assumed: Playwright's `dispatchEvent('paste', …)` builds a plain `Event`
- * rather than a `ClipboardEvent`, so the application's handler reads
- * `event.clipboardData` and finds `undefined` — `TypeError: Cannot read
- * properties of undefined (reading 'files')`, which is what this probe printed
- * when it tried. That half is covered by the composer's own tests
- * (`features/attachment-paste`, `src/pages/JournalPage.attachments.test.tsx`),
- * which is named here instead of being quietly missing.
+ * Two doors, because they are two code paths: a **paste** is caught by the
+ * composer's own handler (the browser would otherwise type a file name into the
+ * text) and a **drop** is caught by the surface's drop zone.
+ *
+ * The paste is a **real** one: a PNG is put on the clipboard with
+ * `navigator.clipboard.write` and `⌘V` is pressed, so the event the application
+ * receives is the event a person's paste sends. A synthetic
+ * `dispatchEvent('paste', …)` does *not* work and the reason is worth keeping:
+ * Playwright builds a plain `Event` rather than a `ClipboardEvent`, so the
+ * handler's `event.clipboardData` is `undefined` (`TypeError: Cannot read
+ * properties of undefined (reading 'files')` — which is what this probe printed
+ * before it went to the clipboard instead).
  *
  * ```bash
  * node scripts/ui-probe.mjs scripts/capture-attachment-probe.mjs --seed demo
@@ -101,7 +104,50 @@ try {
   await page.goto(`${base}/timeline`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1800);
 
-  /* 1. Drop a file on the timeline: one entry per file, named after it. */
+  /* 1. Paste a picture into the composer, the way a person does. */
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+  const onClipboard = await page.evaluate(async (base64) => {
+    try {
+      const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+      await navigator.clipboard.write([
+        new ClipboardItem({ 'image/png': new Blob([bytes], { type: 'image/png' }) }),
+      ]);
+      return 'written';
+    } catch (error) {
+      return `failed: ${String(error)}`;
+    }
+  }, PNG_BASE64);
+  check('把一张图放进剪贴板', onClipboard === 'written', onClipboard);
+
+  const composer = page.getByLabel('写点什么');
+  await composer.click();
+  await page.keyboard.press('Meta+V');
+  await page.waitForTimeout(1500);
+
+  const drafted = await composer.inputValue();
+  check(
+    '粘贴之后框里是链接，不是文件名',
+    /\[\[file:journal\/attachments\/[^\]]+\]\[[^\]]+\]\]/u.test(drafted),
+    drafted,
+  );
+
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(1400);
+
+  const afterPaste = await workspaceFiles();
+  const pasted = Object.values(afterPaste.text).join('\n');
+  check(
+    '粘贴的字节也进了 journal/attachments/',
+    afterPaste.blobs.some((path) => path.startsWith('journal/attachments/')),
+    JSON.stringify(afterPaste.blobs),
+  );
+  check(
+    '条目里留下的是那条链接',
+    /\[\[file:journal\/attachments\/[^\]]+\]\[[^\]]+\]\]/u.test(pasted),
+    pasted.slice(-200),
+  );
+
+  /* 2. Drop a file on the timeline: one entry per file, named after it. */
   const beforeDrop = await workspaceFiles();
   /*
    * The drop handlers live on the timeline's own root (`useFileDrop` is spread
@@ -139,7 +185,7 @@ try {
   );
   check('时间线上画得出来', (await page.locator('img').count()) > 0);
 
-  /* 2. A file the box will not take says so, and stores nothing. */
+  /* 3. A file the box will not take says so, and stores nothing. */
   const beforeRefusal = await workspaceFiles();
   const refused = await transferWith('probe.zip', 'application/zip');
   await surface.dispatchEvent('dragenter', { dataTransfer: refused });
@@ -165,4 +211,4 @@ if (failures.length > 0) {
   throw new Error(`带文件的采集有 ${failures.length} 条不成立：${failures.join('；')}`);
 }
 
-console.log('拖进来的文件与粘贴落的是同一处：字节进 journal/attachments/，文字里留下能点开它的链接。');
+console.log('粘贴与拖放落的是同一处：字节进 journal/attachments/，文字里留下能点开它的链接。');
