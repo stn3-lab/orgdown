@@ -18,7 +18,8 @@ This documentation is typically organized into several key sections. Below is a 
 
 * `CONTRIBUTING.md`: Essential guidelines for anyone wishing to contribute to the project. Covers setup, coding standards, branch strategy, and the Pull Request process.
 * `product/`: Contains Product Requirement Documents (`PRDs`), detailing user stories, feature specifications, business rules, and acceptance criteria.
-  * See `product/README.md` for more details and `product/PRD.md` for a template.
+  * `product/zh-cn/PRD.md` is the product definition and `product/zh-cn/features/`
+    the feature documents, one per requirement.
   * The product's own model — the timeline, outputs, the agenda and the chat — is
     written up in `product/zh-cn/product-model.md`; the feature documents stay
     the source of truth for individual requirements.

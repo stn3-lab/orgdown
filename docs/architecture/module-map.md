@@ -143,8 +143,8 @@ belong to L0/L1 and must be built once:
 
 ## Gaps found while surveying
 
-* **`F-IA-004` is referenced but has no document.** `F-OE-010` links to it; the
-  old mkdocs navigation also reserved a slot. Either write it or renumber.
+* **`F-IA-004` is referenced but has no document.** `F-OE-010` links to it.
+  Either write it or renumber.
 * **`F-WH-001` is referenced but the `F-WH` family does not exist at all.**
   `F-OE-012` links to it, which looks like a leftover from a renamed group.
 * **Heading styles drift** between feature documents: most use
