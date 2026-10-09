@@ -88,12 +88,18 @@ const chromiumPathOf = (chromium) => {
  *   Chromium answers `(hover: none)` and `(pointer: coarse)` when they are on,
  *   which is what a rule written for a finger is written against
  *   (`ADR-0123`: controls that wait for a pointer have to exist without one).
+ *   `args` are Chromium's own switches, for the probes that need the browser to
+ *   *be* something the machine is not — a microphone that exists
+ *   (`--use-fake-device-for-media-stream`) is the only one so far (`ADR-0259`).
  * @returns The browser and the page.
  */
 export const openPage = async (options = {}) => {
   const playwright = playwrightOf();
   const executablePath = chromiumPathOf(playwright.chromium);
-  const browser = await playwright.chromium.launch(executablePath === undefined ? {} : { executablePath });
+  const browser = await playwright.chromium.launch({
+    ...(executablePath === undefined ? {} : { executablePath }),
+    ...(options.args === undefined ? {} : { args: options.args }),
+  });
   const page = await browser.newPage({
     viewport: options.viewport ?? { width: 1280, height: 900 },
     deviceScaleFactor: options.deviceScaleFactor ?? 2,

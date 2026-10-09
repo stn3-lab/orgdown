@@ -107,6 +107,7 @@ to be, and both are gone.
 
 ```bash
 pnpm dev:demo          # 设置 ▸ 编辑模式 ▸ 「把值画成形状」
+node scripts/values-shape-probe.mjs   # 同一件事，在真打包应用里自己走一遍
 ```
 
 Open a note with all six values, turn the switch on, and check the four things a

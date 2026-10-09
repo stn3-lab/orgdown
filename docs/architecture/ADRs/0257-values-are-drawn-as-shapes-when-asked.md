@@ -146,3 +146,7 @@ The bracket *characters* come back with the caret, as everything else does.
   document's properties as metadata.
 * `apps/web/src/shared/lib/settings/workspace-settings.test.ts` — the setting
   round-trips, and a hand-written `"yes"` falls back to off.
+* `scripts/values-shape-probe.mjs` — the same four things in the **packaged**
+  application, which no component test can answer: the values read as what they
+  mean when the switch is on, the file's own spelling comes back when it is off,
+  and the note is byte-identical afterwards.
