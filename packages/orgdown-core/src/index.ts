@@ -319,6 +319,8 @@ export {
   type TranscriberChoice,
 } from './workspace/settings.ts';
 
+export { CLIP_TOKEN_FILE } from './workspace/clip.ts';
+
 export {
   ACTIVITY_DIRECTORY,
   ACTIVITY_FILE_SUFFIX,

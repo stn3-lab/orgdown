@@ -13,8 +13,10 @@
  * origin, and the sentence it says comes from the bridge's answer.
  */
 
-/** Where the workspace keeps the token the bookmarklet carries (`ADR-0249`). */
-export const CLIP_TOKEN_FILE = '.orgdown/clip-token';
+import { CLIP_TOKEN_FILE } from '@orgdown/orgdown-core';
+
+/** Where the workspace keeps the token the bookmarklet carries (`ADR-0256`). */
+export { CLIP_TOKEN_FILE };
 
 /**
  * A fresh token: sixteen random bytes, as hex.

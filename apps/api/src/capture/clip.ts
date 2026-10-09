@@ -22,11 +22,12 @@
 import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { CLIP_TOKEN_FILE } from '@orgdown/orgdown-core';
 import type { HandlerResult } from '../http.ts';
 import type { CaptureOutcome, JournalCaptureOptions } from './journal-capture.ts';
 
-/** Where the workspace keeps the token a bookmarklet carries, workspace-relative. */
-export const CLIP_TOKEN_FILE = '.orgdown/clip-token';
+/** Where the workspace keeps the token a bookmarklet carries (`ADR-0256`). */
+export { CLIP_TOKEN_FILE };
 
 /**
  * Largest clip we accept — the same ceiling a capture has (`ADR-0012`).
