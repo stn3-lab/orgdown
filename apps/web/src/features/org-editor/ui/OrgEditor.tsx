@@ -17,6 +17,7 @@ import type { EditorMode } from '@/shared/lib/settings/editor-mode';
 import OrgTable from '@/shared/components/OrgTable';
 import OrgText from '@/shared/components/OrgText';
 import IncludedText from '@/shared/components/IncludedText';
+import PropertyList from '@/shared/components/PropertyList';
 import VideoEmbed from '@/shared/components/VideoEmbed';
 import { WidgetHost } from '../model/widget-host';
 import { forgetFocusedEditor, rememberFocusedEditor } from '../model/focused-editor';
@@ -137,6 +138,17 @@ interface OrgEditorProps {
    */
   readonly mode?: EditorMode | undefined;
   /**
+   * Whether Org's values are drawn as shapes (`ADR-0257`).
+   *
+   * `mode` decides how much of the *file* is on screen; this decides whether the
+   * things a line carries — a state, a priority, a tag list, a moment, a
+   * planning line, a property drawer — are drawn as what they mean. Off by
+   * default, and a prop rather than a constant for the same reason `mode` is:
+   * the setting can change while the editor is open, and losing the caret to
+   * reload the component would be a worse answer than reconfiguring the view.
+   */
+  readonly renderValues?: boolean | undefined;
+  /**
    * Draws an attachment (`F-CI-002`).
    *
    * Passed in rather than imported, for the same reason the reading surface
@@ -185,6 +197,7 @@ const OrgEditor = ({
   onMoveBlockToNote,
   ref,
   mode = 'live',
+  renderValues = false,
   renderAttachment,
   gutters,
 }: OrgEditorProps) => {
@@ -198,13 +211,26 @@ const OrgEditor = ({
   const modeCompartment = useRef(new Compartment()).current;
   const initialMode = useRef(mode);
   /**
+   * The value setting as the view was *built* with.
+   *
+   * Read from a ref rather than the prop at build time for the same reason the
+   * mode is: the effect that follows a change reads `builtWith` to decide
+   * whether there is anything to do, and a build that picked up a newer prop
+   * than it recorded would reconfigure itself for nothing.
+   */
+  const initialDrawValues = useRef(renderValues);
+  /**
    * What the live view was built with, so a redundant rebuild is skipped.
    *
    * Both halves matter: the mode decides what is hidden, and whether the host
    * can draw an attachment decides whether a media link becomes the file or its
    * name.
    */
-  const builtWith = useRef({ mode, canDrawMedia: renderAttachment !== undefined });
+  const builtWith = useRef({
+    mode,
+    canDrawMedia: renderAttachment !== undefined,
+    renderValues,
+  });
   /*
    * Where live preview's widgets ask for the application's own media component
    * (`widget-host.ts`): the widget is a bare DOM node outside React, and the
@@ -343,6 +369,7 @@ const OrgEditor = ({
                * editor stayed open (`ADR-0153`).
                */
               resolveName: (name) => (callbacks.current.resolveName ?? slugOfName)(name),
+              drawValues: initialDrawValues.current,
             }),
           ),
           { gutters },
@@ -379,6 +406,7 @@ const OrgEditor = ({
     builtWith.current = {
       mode: initialMode.current,
       canDrawMedia: renderAttachment !== undefined,
+      renderValues: initialDrawValues.current,
     };
     /*
      * Focus on the next frame rather than synchronously.
@@ -444,16 +472,25 @@ const OrgEditor = ({
      * reason — and the first moments after a mount are the ones where a stray
      * rebuild can cost the caret its focus.
      */
-    if (builtWith.current.mode === mode && builtWith.current.canDrawMedia === canDrawMedia) {
+    if (
+      builtWith.current.mode === mode &&
+      builtWith.current.canDrawMedia === canDrawMedia &&
+      builtWith.current.renderValues === renderValues
+    ) {
       return;
     }
-    builtWith.current = { mode, canDrawMedia };
+    builtWith.current = { mode, canDrawMedia, renderValues };
     viewRef.current?.dispatch({
       effects: modeCompartment.reconfigure(
-        orgDecorations(mode, { host: mediaHost, canDrawAttachments: canDrawMedia }),
+        orgDecorations(mode, {
+          host: mediaHost,
+          canDrawAttachments: canDrawMedia,
+          drawValues: renderValues,
+          resolveName: (name) => (callbacks.current.resolveName ?? slugOfName)(name),
+        }),
       ),
     });
-  }, [mode, canDrawMedia, mediaHost, modeCompartment]);
+  }, [mode, canDrawMedia, renderValues, mediaHost, modeCompartment]);
 
   const subscribeMedia = useCallback(
     (listener: () => void) => mediaHost.subscribe(listener),
@@ -498,6 +535,8 @@ const OrgEditor = ({
               request.node,
               request.id,
             )
+          : request.kind === 'properties'
+          ? createPortal(<PropertyList rows={request.rows} />, request.node, request.id)
           : createPortal(
               <OrgTable
                 rows={request.rows}

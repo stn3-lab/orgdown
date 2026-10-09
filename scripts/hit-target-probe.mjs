@@ -33,6 +33,12 @@
  * * the **seed banner's 重置** belongs to the development dataset, not to the
  *   product (`docs/guides/dev-datasets.md`).
  *
+ * A **transient notice** is dismissed before the measuring starts, and not
+ * exempted: the reminder card is a floating overlay (`ADR-0165`) that one press
+ * takes away, and a control underneath it is a covered control rather than a
+ * small one — the first run of this probe read two timeline buttons as 10px
+ * because the pointer found the notice.
+ *
  * A control can also be marked `data-hit-target-pending`: it is below the floor,
  * the reason is written beside it in the code, and fixing it is a design decision
  * rather than an oversight. The probe **reports** those by name and checks that
@@ -158,6 +164,23 @@ let page;
     for (const route of ROUTES) {
       await page.goto(`${base}${route}`, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(1400);
+      /*
+       * A reminder is a **transient overlay**: it is dismissed with one press,
+       * and while it is up it covers whatever is under it — which, measured
+       * without asking, made two timeline controls look like 10px targets when
+       * the thing the pointer found was the notice, not the control (`ADR-0225`
+       * measured this: 「相关 3」 and 「更多操作」 both reported 10px).
+       *
+       * A control behind a notification is not a small control, so the notice
+       * goes first. The demo dataset has a due reminder, which is why this
+       * matters here at all; the check below keeps the dismissal honest — it has
+       * to have been there, so this cannot quietly become a no-op.
+       */
+      const notice = page.getByLabel('提醒');
+      if ((await notice.count()) > 0) {
+        await notice.getByRole('button', { name: '知道了' }).click();
+        await notice.first().waitFor({ state: 'detached' });
+      }
       const measured = await measureControls();
       total += measured.total;
       below.push(...measured.below.map((row) => ({ ...row, route })));

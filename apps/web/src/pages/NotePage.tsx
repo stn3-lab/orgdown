@@ -2312,6 +2312,7 @@ const NotePage = () => {
                   )}
                   <OrgText
                     content={current}
+                    renderValues={settings.renderValues === true}
                     highlightLine={section?.line}
                     onOpenReference={(reference, name) =>
                       openLink(name === undefined ? classifyLink(reference) : { kind: 'name', name })
@@ -2368,6 +2369,7 @@ const NotePage = () => {
                   <OrgEditor
                     ref={editorRef}
                     mode={settings.editorMode ?? DEFAULT_EDITOR_MODE}
+                    renderValues={settings.renderValues === true}
                     renderAttachment={(path, label) => (
                       <AttachmentMedia path={path} label={label} />
                     )}
@@ -2710,6 +2712,7 @@ const NotePage = () => {
               ) : (
                 <OrgText
                   content={sideNote.body}
+                  renderValues={settings.renderValues === true}
                   onOpenReference={(reference, name) =>
                       openLink(name === undefined ? classifyLink(reference) : { kind: 'name', name })
                     }

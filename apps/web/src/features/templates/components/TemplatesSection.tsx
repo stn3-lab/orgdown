@@ -225,6 +225,7 @@ const TemplatesSection = () => {
                 <OrgEditor
                   value={draft}
                   mode={settings.editorMode ?? DEFAULT_EDITOR_MODE}
+                  renderValues={settings.renderValues === true}
                   ariaLabel={`模板「${template.name}」的正文`}
                   onChange={setDraft}
                   onSave={(text) => {

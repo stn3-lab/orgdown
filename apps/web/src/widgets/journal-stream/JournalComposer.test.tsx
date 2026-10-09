@@ -27,7 +27,7 @@ describe('JournalComposer', () => {
     expect(composer).toHaveValue('');
   });
 
-  it('does not submit while the workspace is still resolving', async () => {
+  it('does not submit while the workspace is still resolving, and keeps the words', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(
@@ -36,12 +36,19 @@ describe('JournalComposer', () => {
       </WorkspaceProvider>,
     );
 
-    // The field is inert rather than silently writing to a carrier that is
-    // about to be discarded.
-    expect(screen.getByLabelText('写点什么')).toBeDisabled();
-    await user.keyboard('lost{Enter}');
+    const composer = screen.getByLabelText('写点什么');
+    /*
+     * The gate is on the **act**, not on the field (`ADR-0259`). The field used
+     * to be drawn disabled here, and a field created disabled keeps refusing
+     * text after it becomes usable — measured in a browser: the caret was in the
+     * box and every keystroke was dropped. So the box takes the words and Enter
+     * files nothing until the workspace is ready.
+     */
+    await user.click(composer);
+    await user.keyboard('先写着{Enter}');
 
     expect(onSubmit).not.toHaveBeenCalled();
+    expect(composer).toHaveValue('先写着');
   });
 
   it('adds a line on Shift+Enter instead of submitting', async () => {

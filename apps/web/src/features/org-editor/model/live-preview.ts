@@ -1,13 +1,17 @@
 import {
   analyzeHeading,
+  drawnEndOf,
   documentBlocks,
+  drawerProperties,
   headingPrefixLength,
+  hiddenRangesOf,
   listItemOf,
   loneVideoEmbedOf,
   mediaKindOf,
   noteReference,
   parseInlineLink,
   readInclude,
+  readValueSpans,
   tableContent,
   tokenizeOrgLine,
   type IncludeDirective,
@@ -18,6 +22,12 @@ import {
 } from '@orgdown/orgdown-core';
 import { classifyLink, type LinkAction } from '@/shared/lib/org/classify-link';
 import { slugOfName, type ResolveNoteName } from '@/shared/lib/org/note-names';
+import { planningValueOf } from '@/shared/lib/org/planning-value';
+import { spokenStamp } from '@/shared/lib/date/spoken-stamp';
+import { toLocalDay } from '@/shared/lib/date/format-captured-at';
+import { DUE_TONE_CLASSES } from '@/shared/components/due-tone-classes';
+import { SPOKEN_TIMESTAMP_CLASSES } from '@/shared/components/org-token-classes';
+import type { PropertyRow } from '@/shared/components/PropertyList';
 
 /**
  * A range of the document.
@@ -112,6 +122,29 @@ export type PreviewSpan =
       readonly from: number;
       readonly to: number;
       readonly element: Range;
+    }
+  /**
+   * A value drawn as its shape instead of its spelling (`ADR-0257`).
+   *
+   * Off unless the workspace asks for it (`renderValues`), because a value is
+   * information rather than punctuation, and the file's own spelling of it is
+   * something a writer may want in front of them (`ADR-0044` §3). What may be
+   * drawn this way is decided by `readValueSpans` in core, which refuses a
+   * moment that says more than the moment — a repeater would have nowhere to go.
+   *
+   * The drawn form replaces the writing entirely, so the class travels with it:
+   * a chip's border and a moment's tone are the ways two values of the same kind
+   * are told apart once their spelling is gone.
+   */
+  | {
+      readonly kind: 'value';
+      readonly from: number;
+      readonly to: number;
+      readonly element: Range;
+      /** What to draw in place of the written form. */
+      readonly text: string;
+      /** The class the drawn text carries. */
+      readonly className: string;
     };
 
 /**
@@ -178,6 +211,11 @@ export const referenceOf = (
  *   these claims the name (`ADR-0018`, `ADR-0151`).
  * @param resolveName - Which note a written name points at (`ADR-0153`);
  *   omitted means the name's own slug.
+ * @param drawValues - Whether this workspace draws Org's values as shapes
+ *   (`ADR-0257`). Off by default: the writing surface shows the file, and the
+ *   reader's view is something the user asks for.
+ * @param today - Local day, `YYYY-MM-DD`, for the planning line that is said in
+ *   words. Injectable so a test does not depend on the clock.
  * @returns Spans to consider hiding, in ascending order.
  */
 export const previewSpans = (
@@ -185,6 +223,8 @@ export const previewSpans = (
   keywords?: TodoKeywordSet,
   names: ReadonlySet<string> = NO_NAMES,
   resolveName: ResolveNoteName = slugOfName,
+  drawValues = false,
+  today: string = toLocalDay(new Date()),
 ): readonly PreviewSpan[] => {
   /*
    * A video address is answered before anything else, and it is the whole answer
@@ -213,6 +253,36 @@ export const previewSpans = (
     to,
     element,
   });
+
+  /*
+   * A planning line is the answer to "when", and the reading surface has said it
+   * in words since `ADR-0058` — 「截止 9月21日」 rather than a keyword and two
+   * stamps. Saying it the same way here is the whole point of the switch: the
+   * person writing and the person reading are looking at the same sentence.
+   *
+   * It is the whole line, so the element is the line: putting the caret on it
+   * brings `SCHEDULED:` back.
+   */
+  if (drawValues) {
+    const planning = planningValueOf(line, today);
+    if (planning !== null) {
+      const sentence =
+        planning.note === null
+          ? planning.label
+          : `${planning.label} · ${planning.note}`;
+      return [
+        {
+          kind: 'value',
+          from: 0,
+          to: line.length,
+          element: wholeLine,
+          text:
+            planning.repeater === null ? sentence : `${sentence} · 重复 ${planning.repeater}`,
+          className: DUE_TONE_CLASSES[planning.tone],
+        },
+      ];
+    }
+  }
 
   /*
    * The stars of a heading. Org writes the level as punctuation; the level is
@@ -328,6 +398,39 @@ export const previewSpans = (
   }
 
   /*
+   * The values, last and only when asked for (`ADR-0257`). Core answers which
+   * characters are spelling — the brackets around `[#A]`, the colons around
+   * `:tag:`, the whole of a stamp — and this decides only what to draw instead,
+   * so the reading surface and the writing surface cannot disagree about what a
+   * tag is called.
+   */
+  if (drawValues) {
+    for (const value of readValueSpans(line, keywords)) {
+      const element: Range = { from: value.start, to: drawnEndOf(value) };
+
+      if (value.kind === 'timestamp') {
+        if (value.stamp === null) {
+          // A moment that would lose a repeater or a warning keeps its spelling.
+          continue;
+        }
+        spans.push({
+          kind: 'value',
+          from: value.start,
+          to: value.end,
+          element,
+          text: spokenStamp(value.stamp),
+          className: SPOKEN_TIMESTAMP_CLASSES[line[value.start] === '<' ? 'active' : 'inactive'],
+        });
+        continue;
+      }
+
+      for (const range of hiddenRangesOf(value)) {
+        spans.push(hide(range.start, range.end, element));
+      }
+    }
+  }
+
+  /*
    * Checkboxes last, and as one span over the whole marker: a control replaces
    * `[ ]`. Org only reads one inside a list item, which is the tokenizer's rule
    * and not this module's (`ADR-0010`).
@@ -417,6 +520,24 @@ export type PreviewBlock =
       readonly directive: IncludeDirective;
       /** The line as written, for a reader that has to say why it failed. */
       readonly written: string;
+    }
+  /**
+   * A property drawer, drawn as the metadata it is (`ADR-0257`).
+   *
+   * The reading surface has drawn one this way since `ADR-0057`: the
+   * `:PROPERTIES:`/`:END:` wrapping goes and the pairs stay, because what a
+   * document says about itself is the pairs. Only drawn when the workspace asks
+   * for values as shapes, and only when there is a pair to show — an empty
+   * drawer is punctuation and nothing else.
+   */
+  | {
+      readonly kind: 'properties';
+      readonly from: number;
+      readonly to: number;
+      readonly startLine: number;
+      readonly endLine: number;
+      /** The pairs, as `drawerProperties` read them. */
+      readonly rows: readonly PropertyRow[];
     };
 
 /**
@@ -428,9 +549,14 @@ export type PreviewBlock =
  * function (`tableContent`).
  *
  * @param content - The whole document.
+ * @param drawValues - Whether the workspace draws Org's values as shapes
+ *   (`ADR-0257`); a property drawer is one of them.
  * @returns The blocks, in document order.
  */
-export const previewBlocks = (content: string): readonly PreviewBlock[] => {
+export const previewBlocks = (
+  content: string,
+  drawValues = false,
+): readonly PreviewBlock[] => {
   const lines = content.split('\n');
 
   /*
@@ -491,6 +617,16 @@ export const previewBlocks = (content: string): readonly PreviewBlock[] => {
         startMarker: { from: range.from, to: lineEnd(block.start) },
         endMarker: block.closed ? { from: offsets[block.end] ?? 0, to: lineEnd(block.end) } : null,
       });
+      continue;
+    }
+
+    if (drawValues && block.kind === 'drawer' && block.name.toUpperCase() === 'PROPERTIES') {
+      const rows = drawerProperties(lines, { startLine: block.start, endLine: block.end }).map(
+        (property) => ({ key: property.key, value: property.value }),
+      );
+      if (rows.length > 0) {
+        blocks.push({ ...range, kind: 'properties', rows });
+      }
     }
   }
 

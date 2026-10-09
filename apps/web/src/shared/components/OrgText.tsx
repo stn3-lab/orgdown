@@ -2,10 +2,10 @@ import {
   analyzeHeading,
   blockPanelOf,
   codeSpanContents,
+  drawnEndOf,
   documentBlocks,
   drawerProperties,
   headingPrefixLength,
-  IS_PLANNING_LINE,
   listItemOf,
   loneVideoEmbedOf,
   mediaKindOf,
@@ -14,7 +14,7 @@ import {
   noteReference,
   parseBareLink,
   parseInlineLink,
-  parsePlanningLine,
+  readValueSpans,
   tableContent,
   tokenizeOrgLine,
   type OrgCheckbox,
@@ -25,7 +25,9 @@ import { WorkspaceContext } from '@/app/providers/workspace-context';
 import { DEFAULT_PREVIEW_MODE } from '@/shared/lib/settings/preview-mode';
 import { useNoteNames, type ResolveNoteName } from '@/shared/lib/org/note-names';
 import { toLocalDay } from '@/shared/lib/date/format-captured-at';
-import { describeDue } from '@/shared/lib/date/task-due';
+import { planningValueOf } from '@/shared/lib/org/planning-value';
+import { spokenStamp } from '@/shared/lib/date/spoken-stamp';
+import PropertyList from './PropertyList';
 import CodeBlock from './CodeBlock';
 import CopyButton from './CopyButton';
 import LinkCard from './LinkCard';
@@ -34,7 +36,7 @@ import VideoEmbed from './VideoEmbed';
 import { DUE_TONE_CLASSES } from './due-tone-classes';
 import { ORG_BLOCK_CLASSES } from './org-block-classes';
 import { headingClassFor } from './org-heading';
-import { ORG_TOKEN_CLASSES } from './org-token-classes';
+import { ORG_TOKEN_CLASSES, SPOKEN_TIMESTAMP_CLASSES } from './org-token-classes';
 
 /**
  * Whether an address is a page this application could ask for a title.
@@ -112,6 +114,17 @@ export interface OrgTextProps {
    * of the page it came from.
    */
   readonly scale?: 'content' | 'small' | undefined;
+  /**
+   * Whether a moment is said in words rather than spelled (`ADR-0257`).
+   *
+   * The one value the reading surface had no shape for: a `TODO`, a `[#A]`, a
+   * `:tag:` list, a planning line and a property drawer have been drawn as what
+   * they mean since `ADR-0057`/`ADR-0058`, and a stamp has always been its own
+   * characters. With this on it is said the way the editor says it when the same
+   * setting is on, from the same reader — so the two surfaces cannot disagree
+   * about when something happened.
+   */
+  readonly renderValues?: boolean | undefined;
 }
 
 /**
@@ -263,6 +276,13 @@ interface InlineProps {
   readonly renderAttachment?:
     | ((path: string, label: string | null) => ReactNode)
     | undefined;
+  /**
+   * Whether a moment is said rather than spelled (`ADR-0257`).
+   *
+   * The same setting the editor reads, so the two surfaces cannot disagree about
+   * when something happened.
+   */
+  readonly renderValues?: boolean | undefined;
 }
 
 /**
@@ -328,6 +348,7 @@ const inlineNodes = ({
   resolvesBlock,
   resolveName,
   renderAttachment,
+  renderValues = false,
   skipHeadingMarker = false,
 }: InlineProps & {
   /**
@@ -343,11 +364,15 @@ const inlineNodes = ({
   const nodes: ReactNode[] = [];
   let cursor = 0;
 
-  /*
-   * Read once, as a list: a tag needs to know whether the tag beside it is
-   * adjacent, which is a question about the list rather than about one token.
-   */
   const tokens = tokenizeOrgLine(line);
+  /*
+   * What each value on this line says, and which of its characters are spelling
+   * (`ADR-0257`): the brackets around `[#A]`, the colons around a headline's
+   * `:方法:`. Core answers it once for both hosts, so this surface and the
+   * editor's live preview cannot disagree about what a tag is called or how far
+   * a tag run reaches.
+   */
+  const values = new Map(readValueSpans(line).map((value) => [value.start, value]));
   tokens.forEach((token, index) => {
     if (token.start > cursor) {
       nodes.push(<span key={`text-${index}`}>{line.slice(cursor, token.start)}</span>);
@@ -378,7 +403,8 @@ const inlineNodes = ({
      * an empty `[#]` — Org's "no priority" cookie — has nothing to say at all.
      */
     if (token.kind === 'priority') {
-      const letter = tokenText.replace(/^\[|\]$/gu, '');
+      const value = values.get(token.start);
+      const letter = value?.text ?? tokenText.replace(/^\[|\]$/gu, '');
       if (letter !== '#') {
         nodes.push(
           <span key={`token-${index}`} className={ORG_TOKEN_CLASSES.priority}>
@@ -386,7 +412,7 @@ const inlineNodes = ({
           </span>,
         );
       }
-      cursor = token.end;
+      cursor = value === undefined ? token.end : drawnEndOf(value);
       return;
     }
 
@@ -399,15 +425,7 @@ const inlineNodes = ({
     if (token.kind === 'tag') {
       const name = normaliseTag(tokenText);
       const headlineForm = tokenText.startsWith(':');
-      /*
-       * The last tag of a `:a:b:` run also swallows the colon that closed the
-       * list: the tokenizer gives each tag the colon *before* it, so the
-       * delimiter between two tags belongs to the second one and the one after
-       * the last belongs to nobody.
-       */
-      const next = tokens[index + 1];
-      const endsRun = next === undefined || next.kind !== 'tag' || next.start !== token.end;
-      const closesList = endsRun && headlineForm && line[token.end] === ':';
+      const value = values.get(token.start);
       nodes.push(
         <TagChip
           key={`token-${index}`}
@@ -418,7 +436,7 @@ const inlineNodes = ({
            * and the tag there is called `方法` (`extractTags` agrees), so the
            * colons are the part that goes.
            */
-          label={headlineForm ? name : tokenText}
+          label={value?.text ?? (headlineForm ? name : tokenText)}
           /*
            * The written spelling travels, not the bare name (`#work`, `:work:`):
            * a caller uses it as a search term, and the form the file contains is
@@ -428,8 +446,37 @@ const inlineNodes = ({
           onTagClick={onTagClick}
         />,
       );
-      cursor = closesList ? token.end + 1 : token.end;
+      /*
+       * The last tag of a `:a:b:` run also swallows the colon that closed the
+       * list, and core is the one that says so (`drawnEndOf`): advancing by the
+       * token alone would draw that colon back as prose.
+       */
+      cursor = value === undefined ? token.end : drawnEndOf(value);
       return;
+    }
+
+    /*
+     * A moment, when the workspace asks for values as shapes (`ADR-0257`): the
+     * stamp says which day, which clock and which tone, and the brackets go.
+     * A stamp that carries a repeater keeps its spelling — core declines to
+     * offer a shape that would lose it.
+     */
+    if (token.kind === 'timestamp' && renderValues) {
+      const value = values.get(token.start);
+      if (value?.stamp != null) {
+        nodes.push(
+          <span
+            key={`token-${index}`}
+            className={
+              SPOKEN_TIMESTAMP_CLASSES[tokenText.startsWith('<') ? 'active' : 'inactive']
+            }
+          >
+            {spokenStamp(value.stamp)}
+          </span>,
+        );
+        cursor = token.end;
+        return;
+      }
     }
 
     if (token.kind.startsWith('checkbox')) {
@@ -690,14 +737,8 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
    * read in a month should not be quoting a number it no longer means. What is
    * late is still said, because that is a fact about the date itself.
    */
-  const planning = IS_PLANNING_LINE.test(line) ? parsePlanningLine(line) : null;
-  if (planning !== null && (planning.scheduled !== null || planning.deadline !== null)) {
-    const due = describeDue(
-      { deadline: planning.deadline, scheduled: planning.scheduled, priority: null },
-      toLocalDay(new Date()),
-      0,
-    );
-    const repeater = planning.deadline?.repeater ?? planning.scheduled?.repeater ?? null;
+  const planning = planningValueOf(line, toLocalDay(new Date()));
+  if (planning !== null) {
     return (
       <div
         {...mark}
@@ -705,9 +746,11 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
           isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : ''
         }`}
       >
-        <span className={DUE_TONE_CLASSES[due.tone]}>{due.label}</span>
-        {due.note !== null && <span className="text-text-secondary">{due.note}</span>}
-        {repeater !== null && <span className="text-text-disabled">重复 {repeater}</span>}
+        <span className={DUE_TONE_CLASSES[planning.tone]}>{planning.label}</span>
+        {planning.note !== null && <span className="text-text-secondary">{planning.note}</span>}
+        {planning.repeater !== null && (
+          <span className="text-text-disabled">重复 {planning.repeater}</span>
+        )}
       </div>
     );
   }
@@ -782,6 +825,7 @@ const OrgText = ({
   renderAttachment,
   highlightLine,
   scale = 'content',
+  renderValues = false,
 }: OrgTextProps) => {
   /*
    * How a video is drawn before anybody asks for it (`F-OE-006` AC9): the
@@ -828,6 +872,7 @@ const OrgText = ({
     ...shared,
     line,
     lineIndex,
+    renderValues,
   });
 
   return (
@@ -867,18 +912,20 @@ const OrgText = ({
         if (block.kind === 'drawer' && block.name.toUpperCase() === 'PROPERTIES') {
           const properties = drawerProperties(lines, { startLine: block.start, endLine: block.end });
           if (properties.length > 0) {
+            /*
+             * One list, two hosts: the editor's property widget draws this same
+             * component when the workspace asks for values as shapes
+             * (`ADR-0257`), so the metadata cannot be one thing on screen and
+             * another while writing.
+             */
             return (
-              <dl
+              <PropertyList
                 key={`drawer-${block.start}`}
-                className="my-2 flex flex-col gap-0.5 text-label text-text-secondary"
-              >
-                {properties.map((property) => (
-                  <div key={property.lineIndex} className="flex gap-2">
-                    <dt className="w-28 shrink-0 text-text-disabled">{property.key}</dt>
-                    <dd className="min-w-0 break-words">{property.value}</dd>
-                  </div>
-                ))}
-              </dl>
+                rows={properties.map((property) => ({
+                  key: property.key,
+                  value: property.value,
+                }))}
+              />
             );
           }
         }

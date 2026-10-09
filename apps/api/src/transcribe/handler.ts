@@ -77,8 +77,9 @@ export const handleTranscribe = async (
       status: 409,
       body: {
         error:
-          'No workspace is configured, so there is no file to read. Start the bridge with ' +
-          'ORGDOWN_WORKSPACE pointing at your notes folder.',
+            /* One refusal, one way of saying it (`ADR-0259`). */
+            '这个服务还不知道你的工作区在哪，所以没有文件可读。' +
+            '用 ORGDOWN_WORKSPACE 指向你的笔记目录再启动它。',
       },
     };
   }

@@ -534,4 +534,37 @@ describe('named blocks', () => {
     expect(screen.queryByText('YouTube 视频')).not.toBeInTheDocument();
     expect(document.querySelector('iframe')).toBeNull();
   });
+
+  describe('values drawn as shapes', () => {
+    it('spells a moment out, keeping the day and the clock it named', () => {
+      render(<OrgText content={'开会 <2026-09-21 Mon 09:12>'} renderValues />);
+
+      expect(screen.getByText('2026年9月21日 周一 09:12')).toBeInTheDocument();
+      // The spelling is gone from the screen, and it is the *spelling*: what the
+      // stamp said is all still there.
+      expect(screen.queryByText(/2026-09-21/)).not.toBeInTheDocument();
+    });
+
+    it('leaves a moment as written until the workspace asks for shapes', () => {
+      render(<OrgText content={'开会 <2026-09-21 Mon 09:12>'} />);
+
+      expect(screen.getByText('<2026-09-21 Mon 09:12>')).toBeInTheDocument();
+    });
+
+    it('keeps the spelling of a moment that says more than the moment', () => {
+      // `+1w` has nowhere to go in a spoken form, so the stamp stays as written
+      // rather than losing a fact the author put there (`ADR-0257`).
+      render(<OrgText content={'跑步 <2026-09-21 Mon +1w>'} renderValues />);
+
+      expect(screen.getByText('<2026-09-21 Mon +1w>')).toBeInTheDocument();
+    });
+
+    it('draws a document’s properties as metadata, whoever is drawing it', () => {
+      render(<OrgText content={'* 一篇笔记\n:PROPERTIES:\n:SINCE: 2019\n:END:'} />);
+
+      expect(screen.getByText('SINCE')).toBeInTheDocument();
+      expect(screen.getByText('2019')).toBeInTheDocument();
+      expect(screen.queryByText(':PROPERTIES:')).not.toBeInTheDocument();
+    });
+  });
 });

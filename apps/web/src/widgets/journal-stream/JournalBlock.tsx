@@ -159,6 +159,14 @@ interface JournalBlockProps {
    * disagree about what it says.
    */
   readonly editorMode?: EditorMode | undefined;
+  /**
+   * Whether Org's values are drawn as shapes (`ADR-0257`).
+   *
+   * Read from the workspace setting by the page and passed down, like the
+   * editing mode itself: the card and the editor it becomes read one answer, so
+   * opening an entry cannot change what its values look like.
+   */
+  readonly renderValues?: boolean | undefined;
 }
 
 /**
@@ -201,6 +209,7 @@ const JournalBlock = ({
   onOpenLink,
   isHighlighted = false,
   editorMode = DEFAULT_EDITOR_MODE,
+  renderValues = false,
 }: JournalBlockProps) => {
   const { entry } = entryRef;
   /** How the entry is named when a screen reader reads the choice. */
@@ -529,6 +538,7 @@ const JournalBlock = ({
             <OrgEditor
               ref={editorRef}
               mode={editorMode}
+              renderValues={renderValues}
               /*
                * An entry is a field in a stream, not a document anybody
                * arranges: without this the editor's margin (fold chevrons,
@@ -615,6 +625,7 @@ const JournalBlock = ({
             */}
             <DocumentText
               content={entry.content}
+              renderValues={renderValues}
               onTagClick={onTagClick}
               onOpenReference={(reference, name) =>
                 onOpenLink?.(

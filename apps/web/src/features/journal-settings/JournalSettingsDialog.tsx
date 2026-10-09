@@ -346,6 +346,33 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         </p>
 
         {/*
+          The second half of the same question (`ADR-0257`): the mode decides how
+          much of the *file* is on screen, and this decides whether the things a
+          line carries — a state, a priority, a tag list, a moment, a planning
+          line, a property drawer — are drawn as what they mean. Off by default,
+          because a value is information rather than punctuation, and turning it
+          on is the writer asking for the reader's view.
+        */}
+        <label className="mt-3 flex items-start gap-2 text-small text-text-secondary">
+          <input
+            type="checkbox"
+            checked={settings.renderValues === true}
+            onChange={(event) => {
+              void updateSettings({ renderValues: event.target.checked });
+            }}
+            className="mt-1 h-3.5 w-3.5 cursor-pointer accent-brand-primary"
+          />
+          <span>
+            把值画成形状
+            <span className="mt-0.5 block text-label text-text-disabled">
+              <code>TODO</code>、<code>[#A]</code>、<code>:标签:</code>、时间戳、计划行与属性抽屉按意思画出来
+              （时间戳说成「2026年9月21日 周一」），阅读面与编辑器同一个口径。只在实时预览下生效，
+              光标进入某个元素时它的写法会回来，文件里的字一个都不改。
+            </span>
+          </span>
+        </label>
+
+        {/*
           How a video is drawn before anybody asks for it (`F-OE-006` AC9). The
           card is the default because this application is local-first: a page
           that contacts three video sites the moment a note opens is the thing

@@ -50,6 +50,8 @@ const ExternalChangeNotice = () => {
   return (
     <aside
       aria-label="工作区在别处被改过"
+      /* Its own card takes no pointer, so the page keeps its scroll (`ADR-0258`). */
+      data-floating-notice
       /* Above the compact shell's bar on a narrow window (`ADR-0123`). */
       className="fixed bottom-16 left-4 z-40 flex items-center gap-2 rounded-card border border-border-default bg-bg-subtle px-3 py-2 shadow-overlay lg:bottom-4"
     >

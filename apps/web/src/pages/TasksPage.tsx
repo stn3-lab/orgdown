@@ -757,7 +757,14 @@ const TasksPage = () => {
             onChange={() => {
               void handleToggle(item);
             }}
-            className="mt-[0.3rem] h-4 w-4 cursor-pointer accent-brand-primary"
+            /*
+             * Ticking a row is the one act a task list exists for, and a 16px
+             * box is 16px to a finger: the invisible ring brings it to 24, the
+             * same as the step boxes below (`ADR-0225`). Four pixels a side is
+             * inside the row's own 12px gap, so it steals nothing.
+             */
+            data-hit-target
+            className="mt-[0.3rem] h-4 w-4 cursor-pointer accent-brand-primary [--hit-ring:-4px]"
           />
           {/*
             The task's own words are the way into its panel (`ADR-0124`): a
@@ -844,6 +851,8 @@ const TasksPage = () => {
                 myDay.add(key);
               }
             }}
+            /* 22px drawn, 28px to a finger — the row's 12px gaps leave room. */
+            data-hit-target
             className={`shrink-0 rounded-full p-1 transition-colors ${
               inMyDay
                 ? 'bg-brand-primary/15 text-brand-primary'

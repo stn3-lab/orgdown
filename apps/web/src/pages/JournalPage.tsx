@@ -1789,6 +1789,7 @@ const JournalPage = () => {
     <JournalBlock
       key={ref.entry.id}
       editorMode={settings.editorMode ?? DEFAULT_EDITOR_MODE}
+      renderValues={settings.renderValues === true}
       entryRef={ref}
       onSave={handleSave}
       onDelete={handleDelete}

@@ -1,6 +1,7 @@
 import type { ColumnAlignment } from '@orgdown/orgdown-core';
 import type { IncludeDirective } from '@orgdown/orgdown-core';
 import type { VideoEmbed } from '@orgdown/orgdown-core';
+import type { PropertyRow } from '@/shared/components/PropertyList';
 
 /** What a widget asks the editor to draw for it. */
 export type WidgetRequest =
@@ -40,6 +41,16 @@ export type WidgetRequest =
       readonly written: string;
       /** The level the passage comes in at (`ADR-0190`). */
       readonly inducedLevel: number;
+    }
+  /**
+   * A property drawer, drawn as metadata (`ADR-0257`).
+   *
+   * The pairs travel rather than the lines: the component that draws them is
+   * `PropertyList`, which the reading surface draws too, and it takes rows.
+   */
+  | {
+      readonly kind: 'properties';
+      readonly rows: readonly PropertyRow[];
     };
 
 /** A request, in the element the widget left for it. */
@@ -101,6 +112,8 @@ const drawingOf = (id: number, node: HTMLElement, request: WidgetRequest): Widge
         written: request.written,
         inducedLevel: request.inducedLevel,
       };
+    case 'properties':
+      return { kind: 'properties', id, node, rows: request.rows };
   }
 };
 

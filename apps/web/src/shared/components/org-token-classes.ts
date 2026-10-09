@@ -53,3 +53,17 @@ export const ORG_TOKEN_CLASSES: Readonly<Record<OrgTokenKind, string>> = {
   'checkbox-partial': 'text-semantic-todo',
   'checkbox-done': 'text-functional-success',
 };
+
+/**
+ * The tone a spoken moment is drawn in (`ADR-0257`).
+ *
+ * The brackets around a stamp are not only punctuation: `<…>` is a moment the
+ * agenda will find, `[…]` is a note about one. So a surface that says the moment
+ * in words carries that difference instead of dropping it — an active stamp
+ * keeps the date tone, and one nothing will act on is drawn quietly. That is
+ * what the brackets said, said in the only way a spoken form can say it.
+ */
+export const SPOKEN_TIMESTAMP_CLASSES = {
+  active: ORG_TOKEN_CLASSES.timestamp,
+  inactive: 'text-text-disabled',
+} as const;

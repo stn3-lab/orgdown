@@ -19,6 +19,7 @@
 
 import { readFileSync } from 'node:fs';
 import { openPage } from './lib/browser.mjs';
+import { recentDay } from './lib/recent-day.mjs';
 
 const base = process.env.ORG_BASE;
 if (base === undefined) {
@@ -37,8 +38,15 @@ const TASK = /^更多：下周把/u;
 const TITLE = '下周把"试一周"的结论写回 [[orgdown://note/间隔重复][间隔重复]]';
 /** The cell that title becomes, by RFC 4180's rule. */
 const CELL = `"${TITLE.replace(/"/gu, '""')}"`;
-const START = '2026-09-16T09:00';
-const END = '2026-09-16T10:30';
+/*
+ * Yesterday, because the card reports "最近 7 天" and a literal date falls out of
+ * that window as the clock moves on — which is exactly what happened to
+ * `2026-09-16`, and what made this probe report an empty report as if the export
+ * were broken (`ADR-0254`).
+ */
+const DAY = recentDay(1);
+const START = `${DAY}T09:00`;
+const END = `${DAY}T10:30`;
 
 const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 } });
 

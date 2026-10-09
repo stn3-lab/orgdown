@@ -37,6 +37,8 @@ import { lineRangeOfSelection } from '@/shared/lib/text/selection-line-range';
 import { LinkLabelWidget } from '../ui/link-label-widget';
 import { BlockLabelWidget } from '../ui/block-label-widget';
 import { BulletWidget } from '../ui/bullet-widget';
+import { ValueWidget } from '../ui/value-widget';
+import { PropertiesWidget } from '../ui/properties-widget';
 import { ORG_BLOCK_CLASSES } from '@/shared/components/org-block-classes';
 import { ORG_HEADING_EM } from '@/shared/components/org-heading';
 import { TableWidget } from '../ui/table-widget';
@@ -182,6 +184,13 @@ const livePreviewDecoration = (
     case 'bullet':
       // The marker the reading surface already draws as a bullet (`ADR-0053`).
       return Decoration.replace({ widget: new BulletWidget() });
+    case 'value':
+      /*
+       * A value's shape is drawn by the same map the reading surface's chips
+       * come from, so a spoken moment cannot be one colour here and another
+       * there (`ADR-0257`).
+       */
+      return Decoration.replace({ widget: new ValueWidget(span.text, span.className) });
   }
 };
 
@@ -236,6 +245,15 @@ export interface EditorDrawing {
    * this application writes for a document it knows.
    */
   readonly resolveName?: ResolveNoteName;
+  /**
+   * Whether the values a line carries are drawn as shapes (`ADR-0257`).
+   *
+   * A workspace setting, and off by default: `TODO`, `[#A]`, `:tag:` and a stamp
+   * are information rather than punctuation, so the mode that redraws them is
+   * the mode the writer asked for. When it is on, the source still comes back
+   * the moment the caret enters the element.
+   */
+  readonly drawValues?: boolean;
 }
 
 const buildDecorations = (
@@ -318,6 +336,7 @@ const buildDecorations = (
           keywords,
           line.includes('[[') ? namesOfDocument() : undefined,
           drawing.resolveName ?? slugOfName,
+          drawing.drawValues === true,
         );
         for (const span of hiddenSpans(spans, selectionOnLine)) {
           hidden.push({
@@ -439,7 +458,7 @@ const blockDecorations = (
   drawing: EditorDrawing,
 ): DecorationSet => {
   const builder = new RangeSetBuilder<Decoration>();
-  for (const block of previewBlocks(state.doc.toString())) {
+  for (const block of previewBlocks(state.doc.toString(), drawing.drawValues === true)) {
     /*
      * The caret's own block is source, exactly as the caret's own emphasis keeps
      * its markers: one rule, at whatever scale the thing has (`ADR-0047`).
@@ -505,6 +524,21 @@ const blockDecorations = (
         block.from,
         block.to,
         Decoration.replace({ block: true, widget: new TableWidget(block.table, drawing.host) }),
+      );
+      continue;
+    }
+
+    /*
+     * A property drawer is metadata, and the reading surface has drawn it as
+     * metadata since `ADR-0057`: the wrapping goes and the pairs stay. Drawn by
+     * the same component here (`ADR-0257`), so a note cannot look like one
+     * document while being read and another while being written around.
+     */
+    if (block.kind === 'properties') {
+      builder.add(
+        block.from,
+        block.to,
+        Decoration.replace({ block: true, widget: new PropertiesWidget(block.rows, drawing.host) }),
       );
       continue;
     }

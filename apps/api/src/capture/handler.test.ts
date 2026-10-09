@@ -103,6 +103,11 @@ test('says so when there is nowhere to write', async () => {
 
   assert.equal(result.status, 409);
   assert.match(JSON.stringify(result.body), /ORGDOWN_WORKSPACE/);
+  /*
+   * And it says so the way the refusal beside it does (`ADR-0259`): the same
+   * situation answered in two languages is a sentence nobody can look for.
+   */
+  assert.match(JSON.stringify(result.body), /工作区/);
 });
 
 test('reports a failed write with the reason, not as a crash', async () => {

@@ -24,6 +24,7 @@ import {
   parseDeadlineWarningDays,
 } from './deadline-warning';
 import { DEFAULT_EDITOR_MODE, isEditorMode, type EditorMode } from './editor-mode';
+import { DEFAULT_RENDER_VALUES, isRenderValues } from './render-values';
 import { DEFAULT_PREVIEW_MODE, isPreviewMode, type PreviewMode } from './preview-mode';
 import {
   DEFAULT_INSIGHT_BUDGET,
@@ -334,6 +335,18 @@ export interface WorkspaceSettings {
    * unaffected either way — they were already the mode with nothing to edit.
    */
   readonly editorMode?: EditorMode;
+  /**
+   * Whether live preview draws Org's values as shapes (`ADR-0257`).
+   *
+   * `editorMode` decides how much of the *file* is on screen; this decides
+   * whether the things a line carries — a state, a priority, a tag list, a
+   * moment — are drawn as what they mean rather than as they are spelled. Off by
+   * default, because a value is information and a surface that redraws it is
+   * deciding the reader may not see the spelling (`ADR-0044` §3). Only the
+   * surfaces that show a document read it: the timeline, the note page and the
+   * editor inside them.
+   */
+  readonly renderValues?: boolean;
   /**
    * How wide a document is allowed to be (`ADR-0059`).
    *
@@ -715,6 +728,7 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   insights: DEFAULT_INSIGHT_BUDGET,
   previewMode: DEFAULT_PREVIEW_MODE,
   editorMode: DEFAULT_EDITOR_MODE,
+  renderValues: DEFAULT_RENDER_VALUES,
   readingWidth: DEFAULT_READING_WIDTH,
   textSize: DEFAULT_TEXT_SIZE,
   reviewReminder: null,
@@ -773,6 +787,7 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly insights?: unknown;
     readonly previewMode?: unknown;
     readonly editorMode?: unknown;
+    readonly renderValues?: unknown;
     readonly readingWidth?: unknown;
     readonly textSize?: unknown;
     readonly reviewReminder?: unknown;
@@ -864,6 +879,9 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     editorMode: isEditorMode(record.editorMode)
       ? record.editorMode
       : DEFAULT_WORKSPACE_SETTINGS.editorMode,
+    renderValues: isRenderValues(record.renderValues)
+      ? record.renderValues
+      : DEFAULT_WORKSPACE_SETTINGS.renderValues,
     readingWidth: isReadingWidth(record.readingWidth)
       ? record.readingWidth
       : DEFAULT_WORKSPACE_SETTINGS.readingWidth,

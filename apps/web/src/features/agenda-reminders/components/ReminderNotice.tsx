@@ -64,6 +64,8 @@ const ReminderNotice = () => {
   return (
     <aside
       aria-label="提醒"
+      /* The card's body is not pressable, so it does not take the page's wheel (`ADR-0258`). */
+      data-floating-notice
       /* Above the compact shell's bar on a narrow window (`ADR-0123`). */
       className="fixed bottom-16 right-4 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-card border border-border-default bg-bg-subtle px-4 py-3 shadow-overlay lg:bottom-4"
     >

@@ -75,6 +75,12 @@ const ClockButton = ({
       aria-label={isRunning ? `停止计时：${label}` : `开始计时：${label}`}
       disabled={disabled}
       onClick={onToggle}
+      /*
+       * A 22px circle is 22px to a finger. The ring takes it to 28 — the design
+       * system's aspiration rather than its 24px floor — and the row leaves
+       * 12px to the next control, so the ring has somewhere to live (`ADR-0225`).
+       */
+      data-hit-target
       className={`rounded-full p-1 transition-colors disabled:opacity-40 ${
         isRunning
           ? 'bg-brand-primary/15 text-brand-primary'

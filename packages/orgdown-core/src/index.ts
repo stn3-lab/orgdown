@@ -22,6 +22,15 @@ export {
   type OrgTokenKind,
 } from './org/inline.ts';
 
+export {
+  drawnEndOf,
+  hiddenRangesOf,
+  readValueSpans,
+  type OrgValueKind,
+  type OrgValueRange,
+  type OrgValueSpan,
+} from './org/values.ts';
+
 export { parseOrgDocument, type OrgDocument, type OrgHeading } from './org/document.ts';
 export { isCoverLine, readDocumentCover, type DocumentCover } from './org/cover.ts';
 export { picturesInText, type DocumentPicture } from './org/pictures.ts';

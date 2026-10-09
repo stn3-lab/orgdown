@@ -522,7 +522,17 @@ const JournalComposer = ({
       <textarea
           ref={textareaRef}
           value={draft}
-          disabled={disabled}
+          /*
+           * The field itself is **never disabled** (`ADR-0259`), and that is a
+           * defect fix rather than a preference: a node created `disabled` keeps
+           * refusing text after it becomes usable. Measured on a direct load at
+           * `/timeline` — the caret was in the box, `disabled` and `readOnly`
+           * were both false, no `keydown`/`keypress` was cancelled, no
+           * `beforeinput` fired, and every keystroke was dropped until something
+           * forced a repaint. The gate belongs where the act is: `submit()`
+           * refuses while the workspace is still being read, and the words stay
+           * in the box until it can file them.
+           */
           onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
             setDraft(event.target.value);
             syncFragments(event.target);

@@ -198,6 +198,112 @@ describe('hiddenSpans', () => {
   });
 });
 
+describe('previewSpans with values drawn as shapes', () => {
+  it('leaves everything as written when the workspace has not asked', () => {
+    // The default is the file's own spelling (`ADR-0044` §3): a priority keeps
+    // its brackets and a stamp keeps its characters.
+    expect(previewSpans('* TODO [#A] 写东西')).toEqual([
+      { kind: 'hide', from: 0, to: 2, element: { from: 0, to: 15 } },
+    ]);
+    expect(previewSpans('开会 <2026-09-21 Mon> 别忘了', undefined, undefined, undefined, false)).toEqual([]);
+  });
+
+  it('leaves out the brackets around a priority, keeping the cookie', () => {
+    const spans = previewSpans(
+      '* TODO [#A] 写东西',
+      undefined,
+      undefined,
+      undefined,
+      true,
+    );
+    // The stars of the heading, then the two brackets — both belonging to the
+    // priority, so putting the caret on the cookie brings `[#A]` back whole.
+    expect(spans.filter((span) => span.kind === 'hide')).toEqual([
+      { kind: 'hide', from: 0, to: 2, element: { from: 0, to: 15 } },
+      { kind: 'hide', from: 7, to: 8, element: { from: 7, to: 11 } },
+      { kind: 'hide', from: 10, to: 11, element: { from: 7, to: 11 } },
+    ]);
+  });
+
+  it('leaves out the colons around a headline’s tag list', () => {
+    const line = '* 读书 :方法:技术:';
+    const spans = previewSpans(line, undefined, undefined, undefined, true).filter(
+      (span) => span.kind === 'hide',
+    );
+    // The stars, the colon before each name, and the one that closes the list.
+    expect(spans.map((span) => line.slice(span.from, span.to))).toEqual(['* ', ':', ':', ':']);
+  });
+
+  it('draws a moment in words, as one value standing for the whole stamp', () => {
+    const line = '开会 <2026-09-21 Mon> 别忘了';
+    expect(
+      previewSpans(line, undefined, undefined, undefined, true).filter(
+        (span) => span.kind === 'value',
+      ),
+    ).toEqual([
+      {
+        kind: 'value',
+        from: 3,
+        to: 19,
+        element: { from: 3, to: 19 },
+        text: '2026年9月21日 周一',
+        className: 'text-text-secondary',
+      },
+    ]);
+  });
+
+  it('leaves a moment alone when saying it would drop something', () => {
+    // `+1w` has nowhere to go in a spoken form, and core refuses to offer one.
+    expect(
+      previewSpans('跑步 <2026-09-21 Mon +1w>', undefined, undefined, undefined, true).filter(
+        (span) => span.kind === 'value',
+      ),
+    ).toEqual([]);
+  });
+
+  it('says a planning line in words, as the reading surface does', () => {
+    expect(
+      previewSpans('  DEADLINE: <2026-09-21 Mon>', undefined, undefined, undefined, true, '2026-09-14'),
+    ).toEqual([
+      {
+        kind: 'value',
+        from: 0,
+        to: 28,
+        element: { from: 0, to: 28 },
+        text: '截止 9月21日',
+        className: 'text-text-secondary',
+      },
+    ]);
+  });
+});
+
+describe('previewBlocks with values drawn as shapes', () => {
+  it('offers a property drawer as the metadata it is', () => {
+    const content = ['* 一篇笔记', ':PROPERTIES:', ':ID: 42', ':SOURCE_URL: https://a.example', ':END:'].join(
+      '\n',
+    );
+
+    expect(previewBlocks(content, false).filter((block) => block.kind === 'properties')).toEqual([]);
+    expect(previewBlocks(content, true)).toEqual([
+      {
+        kind: 'properties',
+        from: content.indexOf(':PROPERTIES:'),
+        to: content.length,
+        startLine: 1,
+        endLine: 4,
+        rows: [
+          { key: 'ID', value: '42' },
+          { key: 'SOURCE_URL', value: 'https://a.example' },
+        ],
+      },
+    ]);
+  });
+
+  it('offers nothing for a drawer with no pairs in it', () => {
+    expect(previewBlocks(['* 笔记', ':PROPERTIES:', ':END:'].join('\n'), true)).toEqual([]);
+  });
+});
+
 describe('previewBlocks', () => {
   it('offers an include as a line of its own, to draw under the directive', () => {
     /*

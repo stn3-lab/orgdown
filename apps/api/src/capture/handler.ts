@@ -87,9 +87,15 @@ export const handleCapture = async (
     return {
       status: 409,
       body: {
+        /*
+         * The language the rest of the refusals beside this one speak: the same
+         * situation in the calendar routes answers in Chinese, and a bridge that
+         * says the same thing two ways is a bridge whose sentences cannot be
+         * searched for (`ADR-0259`).
+         */
         error:
-          'No workspace is configured, so there is nowhere to write. Start the bridge with ' +
-          'ORGDOWN_WORKSPACE pointing at your notes folder.',
+          '这个服务还不知道你的工作区在哪，所以没有地方写这一条。' +
+          '用 ORGDOWN_WORKSPACE 指向你的笔记目录再启动它。',
       },
     };
   }

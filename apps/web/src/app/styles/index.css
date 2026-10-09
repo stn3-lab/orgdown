@@ -141,6 +141,26 @@ svg.lucide {
   inset: var(--hit-ring, -3px);
 }
 
+/*
+ * A floating notice is not a wall (`ADR-0258`).
+ *
+ * The corner notices are `position: fixed`, and on a phone-width window one of
+ * them covers a third of the screen. Nothing about the card's *body* is
+ * pressable — the buttons are — so the card takes no pointers of its own: a
+ * wheel over it scrolls the page underneath, and a press on the page behind it
+ * lands where the reader aimed. Measured before the rule, on a 320×420 window:
+ * the reminder card covered the timeline's commands and the page could not be
+ * scrolled with the wheel at all.
+ */
+[data-floating-notice] {
+  pointer-events: none;
+}
+
+/* What a reader can actually press keeps its own pointer — and nothing else. */
+[data-floating-notice] :is(a, button, input, label, summary, [role='button']) {
+  pointer-events: auto;
+}
+
 /* Someone who asked the system for less motion means it. */
 @media (prefers-reduced-motion: reduce) {
   *,

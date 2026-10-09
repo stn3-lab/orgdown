@@ -1079,4 +1079,117 @@ describe('OrgEditor', () => {
     expect(view!.state.selection.main.to).toBe(doc.line(5).from + doc.line(5).length);
     expect(shell.querySelectorAll('.cm-org-drag-source').length).toBe(5);
   });
+
+  describe('values drawn as shapes', () => {
+    /** The editor's own lines, which is the screen rather than the document. */
+    const linesOf = (editor: HTMLElement): string[] =>
+      [...editor.querySelectorAll('.cm-line')].map((line) => line.textContent ?? '');
+
+    const renderWithValues = (value: string, renderValues: boolean) => {
+      const calls = { onChange: vi.fn(), onSave: vi.fn(), onCancel: vi.fn() };
+      const view = render(
+        <OrgEditor
+          value={value}
+          onChange={calls.onChange}
+          onSave={calls.onSave}
+          onCancel={calls.onCancel}
+          ariaLabel="编辑条目"
+          renderValues={renderValues}
+        />,
+      );
+      return { ...calls, rerender: view.rerender };
+    };
+
+    it('draws the values as what they mean without rewriting the file', async () => {
+      /*
+       * The caret starts on the last line, where there is nothing to reveal:
+       * live preview draws the line the caret is on as it is written, and this
+       * is a test about the lines it is not on.
+       */
+      const value = '* TODO [#A] 写东西 :工作:\n开会 <2026-09-21 Mon 09:12>\n';
+      renderWithValues(value, true);
+
+      const editor = await screen.findByLabelText('编辑条目');
+      const view = EditorView.findFromDOM(editor as HTMLElement)!;
+      act(() => {
+        view.dispatch({ selection: { anchor: value.length } });
+      });
+      /*
+       * The screen says what the values say — the brackets and the colons are
+       * punctuation, and the moment is spoken the way the reading surface speaks
+       * it (`ADR-0257`).
+       */
+      await waitFor(() =>
+        expect(linesOf(editor)).toEqual([
+          'TODO #A 写东西 工作',
+          '开会 2026年9月21日 周一 09:12',
+          '',
+        ]),
+      );
+      // And the document is untouched: a view that rewrote it would be an editor
+      // that edits while it renders (`ADR-0002`).
+      expect(documentTextOf(editor)).toBe(value);
+    });
+
+    it('shows the file’s own spelling when the workspace has not asked', async () => {
+      const value = '* TODO [#A] 写东西 :工作:\n';
+      renderWithValues(value, false);
+
+      const editor = await screen.findByLabelText('编辑条目');
+      const view = EditorView.findFromDOM(editor as HTMLElement)!;
+      act(() => {
+        view.dispatch({ selection: { anchor: value.length } });
+      });
+
+      await waitFor(() => expect(linesOf(editor)).toEqual(['TODO [#A] 写东西 :工作:', '']));
+      expect(documentTextOf(editor)).toBe(value);
+    });
+
+    it('brings an element’s spelling back while the caret is inside it', async () => {
+      const value = '开会 <2026-09-21 Mon 09:12> 别忘了';
+      renderWithValues(value, true);
+
+      const editor = await screen.findByLabelText('编辑条目');
+      await waitFor(() => expect(linesOf(editor)).toEqual(['开会 2026年9月21日 周一 09:12 别忘了']));
+
+      const view = EditorView.findFromDOM(editor as HTMLElement)!;
+      act(() => {
+        // Inside the stamp: the element the caret is in is the one that shows its
+        // source, which is what keeps the value editable (`ADR-0044`).
+        view.dispatch({ selection: { anchor: value.indexOf('2026') } });
+      });
+
+      await waitFor(() =>
+        expect(linesOf(editor)).toEqual(['开会 <2026-09-21 Mon 09:12> 别忘了']),
+      );
+      expect(documentTextOf(editor)).toBe(value);
+    });
+
+    it('follows the setting while the editor is open, keeping the caret', async () => {
+      const { rerender } = renderWithValues('开会 <2026-09-21 Mon 09:12>', false);
+
+      const editor = await screen.findByLabelText('编辑条目');
+      const view = EditorView.findFromDOM(editor as HTMLElement)!;
+      act(() => {
+        view.dispatch({ selection: { anchor: '开会'.length } });
+      });
+
+      rerender(
+        <OrgEditor
+          value="开会 <2026-09-21 Mon 09:12>"
+          onChange={() => undefined}
+          onSave={() => undefined}
+          onCancel={() => undefined}
+          ariaLabel="编辑条目"
+          renderValues
+        />,
+      );
+
+      // A change of view, not a loss of place: the caret is where it was.
+      await waitFor(() => expect(linesOf(editor)).toEqual(['开会 2026年9月21日 周一 09:12']));
+      expect(EditorView.findFromDOM(editor as HTMLElement)!.state.selection.main.anchor).toBe(
+        '开会'.length,
+      );
+    });
+  });
 });

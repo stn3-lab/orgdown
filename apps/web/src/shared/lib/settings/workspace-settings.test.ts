@@ -51,6 +51,7 @@ describe('parseWorkspaceSettings', () => {
       pinnedNotes: [],
       recentlyClosed: [],
       editorMode: 'live',
+      renderValues: false,
       readingWidth: 'comfortable',
       textSize: 'default',
       reviewReminder: null,
@@ -105,10 +106,22 @@ describe('parseWorkspaceSettings', () => {
       pinnedNotes: [],
       recentlyClosed: [],
       editorMode: 'live',
+      renderValues: false,
       readingWidth: 'comfortable',
       textSize: 'default',
       reviewReminder: null,
     });
+  });
+
+  it('keeps the answer about drawing values as shapes, and refuses one it cannot read', () => {
+    expect(parseWorkspaceSettings('{"renderValues":true}').renderValues).toBe(true);
+    expect(parseWorkspaceSettings('{"renderValues":false}').renderValues).toBe(false);
+    /*
+     * A hand-written word is not an answer: the mode stays off rather than
+     * switching on for a reason nobody can see.
+     */
+    expect(parseWorkspaceSettings('{"renderValues":"yes"}').renderValues).toBe(false);
+    expect(parseWorkspaceSettings('{}').renderValues).toBe(false);
   });
 
   it('keeps the address of a subscribed calendar, trimmed', () => {
@@ -372,6 +385,7 @@ describe('read/writeWorkspaceSettings', () => {
       pinnedNotes: ['writing'],
       recentlyClosed: ['reading'],
       editorMode: 'live',
+      renderValues: false,
       readingWidth: 'comfortable',
       textSize: 'default',
       reviewReminder: null,
@@ -416,6 +430,7 @@ describe('read/writeWorkspaceSettings', () => {
       pinnedNotes: ['writing'],
       recentlyClosed: ['reading'],
       editorMode: 'live',
+      renderValues: false,
       readingWidth: 'comfortable',
       textSize: 'default',
       reviewReminder: null,

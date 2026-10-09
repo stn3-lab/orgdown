@@ -264,6 +264,9 @@ supersedes the old one.
 | [0254](0254-a-remembered-answer-in-a-test-is-dated-from-today.md) | A Remembered Answer in a Test Is Dated From Today | Accepted |
 | [0255](0255-the-module-map-does-not-carry-status.md) | The Module Map Does Not Carry Status | Accepted |
 | [0256](0256-one-workspace-file-name-has-one-home.md) | One Workspace File Name Has One Home | Accepted |
+| [0257](0257-values-are-drawn-as-shapes-when-asked.md) | Values Are Drawn as Shapes When the Workspace Asks | Accepted |
+| [0258](0258-a-floating-notice-is-not-a-wall.md) | A Floating Notice Is Not a Wall | Accepted |
+| [0259](0259-the-capture-paths-are-walked-one-question-at-a-time.md) | The Capture Paths Are Walked, One Question at a Time | Accepted |
 
 ## Pending
 

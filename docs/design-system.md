@@ -530,6 +530,40 @@ timestamps, properties, checkboxes and planning lines stay visible: they are
 values, not delimiters. Nobody is required to like it — `设置 → 编辑模式` offers
 source mode, which shows every character, and the file is identical either way.
 
+#### The shape of a value
+
+A value can also be drawn as what it means, and that is a switch of its own
+(`设置 → 编辑模式 → 把值画成形状`, off by default; `ADR-0257`,
+`docs/design/values-as-shapes.md`). It is a second setting rather than a third
+mode because it answers a second question: the mode says *how much of the file*
+is on screen, and this says *whether the things in it are drawn as shapes*.
+
+| Value | Written | Drawn as a shape |
+| :--- | :--- | :--- |
+| keyword | `TODO` | `TODO` in a chip, in the state's colour |
+| priority | `[#A]` | `#A` in a chip |
+| tags | `:方法:技术:` · `#读书` | `方法` · `技术` · `#读书` as chips |
+| moment | `<2026-09-21 Mon 09:12>` | `2026年9月21日 周一 09:12` |
+| planning line | `SCHEDULED: <2026-09-21 Mon>` | `计划 9月21日` |
+| properties | `:PROPERTIES:` … `:END:` | the pairs as metadata rows |
+
+Four rules hold it in place, and each is a test:
+
+* **The file never changes.** The shapes are decorations over the text, and a
+  test reads the document rather than the screen (`ADR-0002` decision 5).
+* **The writing comes back when the caret enters the element** — the same
+  per-element rule live preview already follows (`ADR-0044` §2).
+* **A value is drawn as a shape only when the shape loses nothing.** A moment
+  carrying a repeater keeps its characters, and an empty drawer is drawn as
+  nothing.
+* **What a shape cannot say in words, it says in tone.** `<…>` is a moment the
+  agenda will find and `[…]` is a note about one, so a spoken moment keeps the
+  distinction: the date tone for one, the quiet tone for the other.
+
+The reading surface draws the same six from the same reader — it had drawn five
+of them since `ADR-0057`/`ADR-0058` — so the two surfaces cannot disagree about
+what a tag is called or when something happened.
+
 Folding a section has one control, and it is not a strip (`ADR-0054`): the
 chevron lives in the margin the card already has — no gutter background, no
 divider — and it appears when the pointer is in that margin, in

@@ -31,6 +31,8 @@ const PluginRunNotice = () => {
   return (
     <aside
       aria-label="插件的结果"
+      /* Its own card takes no pointer, so the page keeps its scroll (`ADR-0258`). */
+      data-floating-notice
       /* Above the compact shell's bar on a narrow window, like the other corner (`ADR-0123`). */
       className="fixed bottom-16 left-4 right-4 z-40 flex max-w-md flex-col gap-1 rounded-card border border-border-default bg-bg-subtle px-3 py-2 shadow-overlay lg:right-auto lg:bottom-4"
     >
