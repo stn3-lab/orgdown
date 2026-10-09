@@ -262,6 +262,8 @@ supersedes the old one.
 | [0252](0252-the-installation-remembers-more-than-one-folder.md) | The Installation Remembers More Than One Folder | Accepted |
 | [0253](0253-a-test-may-not-depend-on-which-day-it-is-run.md) | A Test May Not Depend on Which Day It Is Run | Accepted |
 | [0254](0254-a-remembered-answer-in-a-test-is-dated-from-today.md) | A Remembered Answer in a Test Is Dated From Today | Accepted |
+| [0255](0255-the-module-map-does-not-carry-status.md) | The Module Map Does Not Carry Status | Accepted |
+| [0256](0256-one-workspace-file-name-has-one-home.md) | One Workspace File Name Has One Home | Accepted |
 
 ## Pending
 
