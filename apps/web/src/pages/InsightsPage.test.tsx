@@ -614,10 +614,16 @@ describe('themes nobody has named yet', () => {
      * bought the same reading twice. It is kept beside the workspace now, and a
      * second visit finds it — with the date it was made, because a naming is
      * about a workspace that keeps being written in.
+     *
+     * The day it was made is counted back from the machine's today rather than
+     * written down: a naming older than `THEME_MEMORY_DAYS` is dropped on read,
+     * so a fixed date would make this a test that goes red a month after it was
+     * written (`ADR-0254`).
      */
     withSomethingEmerging();
     const storage = (workspaceRef.current as Workspace).storage;
-    const at = new Date(2026, 8, 3, 10, 0).toISOString();
+    const namedDay = dayOffset(-3);
+    const at = new Date(`${namedDay}T10:00:00`).toISOString();
     await storage.writeText(
       '.orgdown/themes.json',
       `${JSON.stringify({
@@ -638,7 +644,7 @@ describe('themes nobody has named yet', () => {
     const section = await screen.findByRole('region', { name: '还没有名字的主题' });
     expect(
       await within(section).findByText(
-        new RegExp(`由 codex 看出 1 个 · ${formatJournalDay('2026-09-03')} 起的名字`, 'u'),
+        new RegExp(`由 codex 看出 1 个 · ${formatJournalDay(namedDay)} 起的名字`, 'u'),
       ),
     ).toBeInTheDocument();
     expect(within(section).getByLabelText('「重复」的标签名')).toHaveValue('间隔重复');

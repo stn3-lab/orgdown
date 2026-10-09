@@ -1439,15 +1439,23 @@ describe('the section this note may be missing', () => {
      * written as — used to live in a `useState`. Coming back to the note bought
      * the same reading a second time; now the note keeps it, keyed by the note,
      * and the line says when it was judged.
+     *
+     * The day it was judged is counted back from the machine's today rather
+     * than written down: a judgement older than `GAP_MEMORY_DAYS` is dropped on
+     * read, so a fixed date would make this a test that goes red a month after
+     * it was written (`ADR-0254`).
      */
     const storage = seedWithSiblings();
+    const judgedAt = new Date();
+    judgedAt.setDate(judgedAt.getDate() - 3);
+    const judgedDay = toLocalDay(judgedAt);
     await storage.writeText(
       '.orgdown/gaps.json',
       `${JSON.stringify({
         version: 1,
         entries: {
           'note:reading': {
-            at: new Date(2026, 8, 3, 10, 0).toISOString(),
+            at: new Date(`${judgedDay}T10:00:00`).toISOString(),
             agent: 'codex',
             readCount: 1,
             rows: [
@@ -1468,7 +1476,7 @@ describe('the section this note may be missing', () => {
     const section = await screen.findByRole('region', { name: '可能缺的一节' });
     expect(
       await within(section).findByText(
-        new RegExp(`由 codex 挑出 1 处 · ${formatJournalDay('2026-09-03')} 比的`, 'u'),
+        new RegExp(`由 codex 挑出 1 处 · ${formatJournalDay(judgedDay)} 比的`, 'u'),
       ),
     ).toBeInTheDocument();
     expect(within(section).getByText('每一步的验收方式')).toBeInTheDocument();
