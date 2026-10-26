@@ -55,6 +55,7 @@ DARK_BOTTOM = "#0D2853"
 DARK_PAPER = "#EDE4D5"
 DARK_SKY = "#6D9EF0"
 PAPER_CORNER_RADIUS = 32
+TILE_CORNER_RADIUS = 224
 
 PATH_D = (
     f"M{240 + PAPER_CORNER_RADIUS} 216H544A304 304 0 0 1 848 520"
@@ -151,6 +152,16 @@ def default_body() -> str:
     """Return the approved 01G composition."""
     return (
         f'  <rect width="1024" height="1024" fill="{BLUE}"/>\n'
+        + paper_path()
+        + fold_path()
+    )
+
+
+def rounded_tile_body() -> str:
+    """Return the pre-masked tile used outside Apple's icon pipeline."""
+    return (
+        f'  <rect width="1024" height="1024" rx="{TILE_CORNER_RADIUS}" '
+        f'fill="{BLUE}"/>\n'
         + paper_path()
         + fold_path()
     )
@@ -316,6 +327,10 @@ def create_svg_masters() -> list[Path]:
         "default-1024.svg": svg_document(
             "orgdown app icon, Default, 01G D Fold Centred",
             default_body(),
+        ),
+        "mark-rounded.svg": svg_document(
+            "orgdown mark, rounded tile for web and desktop",
+            rounded_tile_body(),
         ),
         "dark-1024.svg": svg_document(
             "orgdown app icon, Dark",

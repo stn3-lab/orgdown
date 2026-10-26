@@ -18,11 +18,9 @@ const getNeutral = (mode, level) => {
 
 const baseConfig = {
   // Brand
-  brandTitle: 'OrgDown Design System',
+  brandTitle: 'orgdown Design System',
   brandUrl: 'https://storybook.dev.orgdown.com', // Replace with your actual URL
-  // You'll need to place your logo in the /public folder of your Storybook setup
-  // so it can be accessed via a static path.
-  brandImage: '/logo/logo-navbar-48.svg',
+  brandImage: '/logo.svg',
   brandTarget: '_self',
 
   // Typography

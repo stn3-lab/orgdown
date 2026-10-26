@@ -21,6 +21,8 @@
     "type-check": "pnpm -r type-check",
     "storybook": "pnpm --filter @orgdown/web storybook",
     "build-storybook": "pnpm --filter @orgdown/web build-storybook",
+    "generate:logo": "python3 scripts/generate-logo-kit.py",
+    "generate:logo:all": "python3 scripts/generate-logo-kit.py --all",
     "check:secrets": "node scripts/check-secrets.mjs",
     "check:docs": "node scripts/check-duplicated-blocks.mjs && node scripts/check-pending-claims.mjs",
     "check:adrs": "node scripts/check-adr-references.mjs",

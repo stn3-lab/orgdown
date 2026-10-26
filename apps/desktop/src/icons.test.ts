@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
 /**
- * The shell's icons are the product's mark (`ADR-0242`).
+ * The shell's icons are the product's mark (`ADR-0265`).
  *
  * The claim is "one mark, not two", and the way to check it without a second
  * implementation is to ask the generator itself: this runs
