@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="orgdown app icon, Dark">
+  <title>orgdown app icon, Dark</title>
+  <defs>
+    <linearGradient id="dark-ground" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#07152F"/>
+      <stop offset="1" stop-color="#0D2853"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#dark-ground)"/>
+  <path fill="#EDE4D5" fill-rule="evenodd" d="M272 216H544A304 304 0 0 1 848 520H544V824H272A32 32 0 0 1 240 792V248A32 32 0 0 1 272 216Z M288 512A112 112 0 1 0 512 512A112 112 0 1 0 288 512Z"/>
+  <path fill="#6D9EF0" d="M544 520H848L544 824Z"/>
+
+</svg>

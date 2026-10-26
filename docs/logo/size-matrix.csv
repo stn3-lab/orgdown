@@ -1,0 +1,22 @@
+pixels,recommended_use,generated_file
+16,macOS menu bar / smallest reference,.generated/png/default/16.png
+20,iOS notifications @1x,.generated/png/default/20.png
+24,small UI contexts,.generated/png/default/24.png
+29,iOS Settings @1x,.generated/png/default/29.png
+32,iOS notifications @1x / macOS,.generated/png/default/32.png
+40,iOS notifications @2x,.generated/png/default/40.png
+48,macOS toolbar,.generated/png/default/48.png
+58,iOS Settings @2x,.generated/png/default/58.png
+60,iPad notifications @3x,.generated/png/default/60.png
+64,macOS Dock,.generated/png/default/64.png
+76,iPad Home @1x,.generated/png/default/76.png
+80,Spotlight @2x,.generated/png/default/80.png
+87,iOS Settings @3x,.generated/png/default/87.png
+120,iPhone Home @2x,.generated/png/default/120.png
+128,macOS Finder,.generated/png/default/128.png
+152,iPad Home @2x,.generated/png/default/152.png
+167,iPad Pro Home @2x,.generated/png/default/167.png
+180,iPhone Home @3x,.generated/png/default/180.png
+256,legacy App Store / macOS @2x,.generated/png/default/256.png
+512,App Store / macOS,.generated/png/default/512.png
+1024,App Store marketing / master,.generated/png/default/1024.png
