@@ -13,7 +13,7 @@ arc, counter, stem and fold unchanged across appearances.
 
 | Path | Purpose |
 | --- | --- |
-| `../source/masters/` | Editable SVG masters: Default, Dark, Tinted, Mono, Mono Reverse, Glyph, Glyph Tight, Glyph Clearspace |
+| `../source/masters/` | Editable SVG masters: Default, Rounded Mark, Dark, Tinted, Mono, Mono Reverse, Glyph, Glyph Tight, Glyph Clearspace |
 | `../source/geometry.svg` | Technical construction drawing; guides never enter production art |
 | `AppIcon.icon/` | Icon Composer 2 layered source for iOS 26/27 |
 | `Assets.xcassets/AppIcon.appiconset/` | Modern iOS 18+ asset catalog with Default, Dark and Tinted slots |

@@ -55,8 +55,12 @@ storybook.log
 # Test coverage
 coverage
 
-# Regenerable logo QA artifacts
-docs/logo/.generated/
+# Generated artifacts — safe to delete; rebuild with the owning tool.
+# Screens and reports live here, never in the tree.
+**/.generated/
+
+# Legacy probe output (four Da Vinci-era probes still write here).
+.tmp/
 
 # OS generated files
 .DS_Store

@@ -8,6 +8,7 @@ radius on the paper's two left corners.
 | Asset | Path |
 | --- | --- |
 | AppIcon master | `source/masters/default-1024.svg` |
+| Web / desktop rounded tile | `source/masters/mark-rounded.svg` |
 | Tight glyph | `source/masters/glyph-tight.svg` |
 | Construction drawing | `source/geometry.svg` |
 | Icon Composer source | `app-icon/AppIcon.icon/` |
