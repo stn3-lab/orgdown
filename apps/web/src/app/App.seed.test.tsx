@@ -30,8 +30,9 @@ describe('starting with a dataset', () => {
      * the point: the dataset is a real workspace, loaded as text.
      */
     expect(await screen.findByText(/复盘（第二周）/)).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('演示数据「demo」');
-    expect(screen.getByRole('status')).toHaveTextContent('不会碰到你的工作区');
+    const banner = document.querySelector('[data-seed-banner]');
+    expect(banner).toHaveTextContent('演示数据「demo」');
+    expect(banner).toHaveTextContent('改动只写进这份副本');
   });
 
   it('puts the dataset back when the user asks for it', async () => {
@@ -71,11 +72,11 @@ describe('starting with a dataset', () => {
     window.history.replaceState({}, '', `/notes/${encodeURIComponent('间隔重复')}`);
     await renderSeededApp();
     const user = userEvent.setup();
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     await user.click(editor);
 
     await user.keyboard('{Meta>}p{/Meta}');
-    const field = await screen.findByLabelText('跳转到笔记');
+    const field = await screen.findByLabelText('跳转到文稿');
     await user.type(field, '周回顾');
     await user.keyboard('{Enter}');
 
@@ -85,7 +86,7 @@ describe('starting with a dataset', () => {
     // The editor adopts the note the address now names (`OrgEditor`): the chord
     // leaves the writer in the document they asked for, not in the last one.
     await waitFor(() =>
-      expect(screen.getByLabelText('笔记正文')).toHaveTextContent('清空收件箱'),
+      expect(screen.getByLabelText('文稿正文')).toHaveTextContent('清空收件箱'),
     );
   });
 
@@ -101,14 +102,14 @@ describe('starting with a dataset', () => {
     // Two notes, opened the way a reader opens them: by name.
     for (const title of ['周回顾', '间隔重复']) {
       await user.keyboard('{Meta>}p{/Meta}');
-      await user.type(await screen.findByLabelText('跳转到笔记'), title);
+      await user.type(await screen.findByLabelText('跳转到文稿'), title);
       await user.keyboard('{Enter}');
       await waitFor(() =>
         expect(decodeURIComponent(window.location.pathname)).toContain(title),
       );
     }
 
-    const strip = await screen.findByRole('navigation', { name: '打开的笔记' });
+    const strip = await screen.findByRole('navigation', { name: '打开的文稿' });
     expect(within(strip).getAllByRole('link')).toHaveLength(2);
     // The one in front is the one that was just opened.
     expect(within(strip).getByRole('link', { name: '间隔重复' })).toHaveAttribute(

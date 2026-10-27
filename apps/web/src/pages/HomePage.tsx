@@ -2,6 +2,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { resumePath, useOpenDocuments } from '@/features/open-documents';
 import ChatHome from '@/features/universal-chat/components/ChatHome';
+import { PageShell } from '@/shared/components/layouts/PageFrame';
 
 /**
  * What the application opens on (`F-IA-009`, `ADR-0026`).
@@ -26,9 +27,9 @@ const HomePage = () => {
    */
   if (status === 'resolving') {
     return (
-      <div className="mx-auto flex min-h-screen w-full max-w-3xl items-center justify-center px-6">
+      <PageShell className="flex min-h-full w-full items-center justify-center px-6">
         <p className="text-small text-text-disabled">正在读取…</p>
-      </div>
+      </PageShell>
     );
   }
 

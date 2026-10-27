@@ -99,7 +99,7 @@ describe('filing an answer into an existing note', () => {
     await user.click(screen.getByRole('button', { name: '问一问' }));
     await screen.findByText('排期是周一和产品确认的 [1]。');
 
-    await user.click(screen.getByRole('button', { name: '追加到笔记' }));
+    await user.click(screen.getByRole('button', { name: '追加到文稿' }));
     // Scoped to the dialog: the entry behind it is a button with these words too.
     const dialog = await screen.findByRole('dialog');
     await user.click(await within(dialog).findByRole('button', { name: /排期/ }));

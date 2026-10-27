@@ -49,6 +49,24 @@ afterEach(() => {
 });
 
 describe('taking the workspace with you', () => {
+  it('draws every settings group on the dialog sheet rather than in nested cards', async () => {
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderDialog();
+
+    await screen.findByRole('heading', { name: '插件' });
+    const surfaces = [...document.querySelectorAll<HTMLElement>('[data-settings-surface]')];
+    expect(surfaces).toHaveLength(12);
+    for (const surface of surfaces) {
+      expect(surface).not.toHaveClass('rounded-card');
+      expect(surface).not.toHaveClass('bg-panel-surface');
+      expect(surface).not.toHaveClass('shadow-card');
+    }
+
+    const appearance = screen.getByRole('group', { name: '明暗' });
+    expect(appearance).toHaveClass('rounded-control', 'bg-quiet-surface');
+    expect(appearance).not.toHaveClass('rounded-card', 'shadow-card');
+  });
+
   it('says how many files went into the archive', async () => {
     /*
      * The button promises "everything", so it says what everything was
@@ -154,7 +172,7 @@ describe('agent settings', () => {
     renderDialog();
 
     // Scoped to the row: the export section offers "深色" as well.
-    const appearance = await screen.findByRole('group', { name: '主题' });
+    const appearance = await screen.findByRole('group', { name: '明暗' });
     const dark = within(appearance).getByRole('button', { name: '深色' });
     expect(dark).toHaveAttribute('aria-pressed', 'true');
 
@@ -164,6 +182,25 @@ describe('agent settings', () => {
     // The choice is written to the workspace, so the pressed state follows it.
     await waitFor(() => expect(light).toHaveAttribute('aria-pressed', 'true'));
     expect(dark).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('keeps the interface theme separate from light and dark', async () => {
+    const user = userEvent.setup();
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderDialog();
+
+    expect(document.documentElement.dataset.uiTheme).toBe('da-vinci');
+    const themes = await screen.findByRole('group', { name: '界面主题' });
+    expect(within(themes).getByRole('button', { name: '达芬奇' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    const appearance = screen.getByRole('group', { name: '明暗' });
+    await user.click(within(appearance).getByRole('button', { name: '浅色' }));
+
+    expect(document.documentElement.dataset.uiTheme).toBe('da-vinci');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
   it('lets the workspace choose how wide and how large a document is', async () => {

@@ -57,6 +57,11 @@ describe('the templates section', () => {
     );
 
     await screen.findByText('旧的第一行');
+    const templateRow = screen.getByText('旧的第一行').closest('li');
+    expect(templateRow).not.toBeNull();
+    expect(templateRow).not.toHaveClass('rounded-card');
+    expect(templateRow).not.toHaveClass('bg-bg-ui');
+    expect(templateRow?.closest('ul')).toHaveClass('border-y', 'border-border-toolbar');
     await user.click(screen.getByRole('button', { name: '编辑模板「每日」' }));
 
     /* The application's own editor, not a text box of this section's making. */

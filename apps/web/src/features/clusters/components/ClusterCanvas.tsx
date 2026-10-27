@@ -59,6 +59,8 @@ export interface CanvasMaterial {
   readonly kind: 'note' | 'journal' | 'picture';
   /** Note slug, or entry id. */
   readonly id: string;
+  /** How the main document names this material at its own reference line. */
+  readonly citedAs: string;
   readonly title: string;
   /** One line for the card. */
   readonly excerpt: string;
@@ -124,6 +126,10 @@ interface ClusterCanvasProps {
   readonly expanded: string | null;
   /** Opens or closes one card's neighbourhood. */
   readonly onToggleExpand: (key: string) => void;
+  /** The object described by the persistent inspector. */
+  readonly selected: string | null;
+  /** Selects an object without opening or moving it. */
+  readonly onSelect: (key: string) => void;
 }
 
 /** Where a drag started, and what it is moving. */
@@ -233,6 +239,7 @@ const OwnCard = ({
   point,
   expanded,
   onToggleExpand,
+  selected,
   begin,
 }: {
   readonly nodeKey: string;
@@ -242,6 +249,7 @@ const OwnCard = ({
   readonly point: CanvasPoint;
   readonly expanded: string | null;
   readonly onToggleExpand: (key: string) => void;
+  readonly selected: boolean;
   readonly begin: (event: ReactPointerEvent<HTMLDivElement>, subject: string | null) => void;
 }) => {
   const { width, height } = CLUSTER_CARD_SIZE;
@@ -261,10 +269,15 @@ const OwnCard = ({
         begin(event, nodeKey);
       }}
       style={{ left: point.x, top: point.y, width, height, touchAction: 'none' }}
-      className={`absolute cursor-grab select-none rounded-card px-4 py-3 ${
+      data-selected={selected ? 'true' : undefined}
+      className={`absolute cursor-grab select-none rounded-[var(--app-panel-radius)] px-4 py-3 backdrop-blur-xl ${
         tinted
-          ? 'border border-brand-primary/40 bg-brand-primary/10'
-          : 'border border-border-default bg-bg-base shadow-card'
+          ? `border border-brand-primary/35 bg-brand-primary/10 shadow-card ${
+              selected ? 'ring-2 ring-brand-primary/15' : ''
+            }`
+          : `border border-border-panel bg-panel-strong shadow-card ${
+              selected ? 'ring-2 ring-brand-primary/15' : ''
+            }`
       }`}
     >
       <p
@@ -325,6 +338,8 @@ const ClusterCanvas = ({
   onFile,
   expanded,
   onToggleExpand,
+  selected,
+  onSelect,
 }: ClusterCanvasProps) => {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -586,6 +601,12 @@ const ClusterCanvas = ({
           // The control's own handler, fired by the tap the browser did not
           // deliver (`ADR-0132` §7).
           drag.action.click();
+        } else if (
+          event.type === 'pointerup' &&
+          event.button === 0 &&
+          drag.subject !== null
+        ) {
+          onSelect(drag.subject);
         }
       } else if (drag.subject !== null && preview !== null) {
         onMove(preview.key, preview.point);
@@ -599,7 +620,8 @@ const ClusterCanvas = ({
     <div
       ref={surfaceRef}
       role="application"
-      aria-label="工作台画布"
+      aria-label="画布"
+      data-cluster-canvas
       onPointerDown={(event) => {
         /*
          * Only the background reaches this handler: a card stops the event and
@@ -620,7 +642,7 @@ const ClusterCanvas = ({
       onPointerCancel={end}
       /* A canvas pans with the finger rather than the page (`ADR-0127`). */
       style={{ touchAction: 'none' }}
-      className="relative h-[calc(100vh-14rem)] min-h-[24rem] overflow-hidden rounded-card border border-border-subtle bg-bg-subtle"
+      className="relative h-[clamp(30rem,calc(100vh-18rem),52rem)] min-h-[30rem] overflow-hidden bg-[radial-gradient(circle,var(--app-border-subtle)_0.65px,transparent_0.75px)] bg-[length:17px_17px]"
     >
       <div
         className="absolute left-0 top-0 h-full w-full origin-top-left"
@@ -696,11 +718,12 @@ const ClusterCanvas = ({
         <OwnCard
           nodeKey={BOARD_KEY}
           node={board}
-          label="工作台"
+          label="文稿"
           glyph={<PenLine size={13} strokeWidth={1.75} aria-hidden="true" />}
           point={pointOf(BOARD_KEY)}
           expanded={expanded}
           onToggleExpand={onToggleExpand}
+          selected={selected === BOARD_KEY}
           begin={begin}
         />
         {output !== null && (
@@ -712,6 +735,7 @@ const ClusterCanvas = ({
             point={pointOf(OUTPUT_KEY)}
             expanded={expanded}
             onToggleExpand={onToggleExpand}
+            selected={selected === OUTPUT_KEY}
             begin={begin}
           />
         )}
@@ -733,7 +757,12 @@ const ClusterCanvas = ({
                 height: cardHeight,
                 touchAction: 'none',
               }}
-              className="absolute flex cursor-grab select-none flex-col overflow-hidden rounded-card border border-border-subtle bg-bg-base px-4 py-3 shadow-card"
+              data-selected={selected === material.key ? 'true' : undefined}
+              className={`absolute flex cursor-grab select-none flex-col overflow-hidden rounded-[var(--app-panel-radius)] border bg-panel-strong px-4 py-3 shadow-card backdrop-blur-xl transition-colors hover:bg-panel-surface ${
+                selected === material.key
+                  ? 'border-brand-primary/45 ring-2 ring-brand-primary/10'
+                  : 'border-border-panel'
+              }`}
             >
               <p className="flex items-center gap-1.5 text-label text-text-disabled">
                 {material.missing ? (
@@ -748,7 +777,7 @@ const ClusterCanvas = ({
                 {material.missing
                   ? '找不到这篇了'
                   : material.kind === 'note'
-                    ? '笔记'
+                    ? '文稿'
                     : material.kind === 'picture'
                       ? '图片'
                       : '记录'}
@@ -827,7 +856,7 @@ const ClusterCanvas = ({
                       items={[
                         {
                           id: 'open-board',
-                          label: '打开工作台',
+                          label: '打开正文',
                           onSelect: () => {
                             void navigate(`/notes/${encodeURIComponent(board.slug)}`);
                           },
@@ -872,7 +901,7 @@ const ClusterCanvas = ({
         a mouse cannot zoom — and these are the keyboard's way in too, which is
         the rule every control in this application follows.
       */}
-      <div className="absolute right-3 top-3 flex items-center gap-0.5 rounded-control border border-border-subtle bg-bg-base/90 px-1 py-0.5 text-label text-text-secondary shadow-card backdrop-blur">
+      <div className="absolute right-3 top-3 flex items-center gap-0.5 rounded-control border border-border-panel bg-panel-strong/90 px-1 py-0.5 text-label text-text-secondary shadow-overlay backdrop-blur-xl">
         <button
           type="button"
           aria-label="缩小"
@@ -924,7 +953,7 @@ const ClusterCanvas = ({
           type="button"
           aria-label="小地图：点一下就把视野移过去"
           onClick={minimap.onJump}
-          className="absolute bottom-3 left-3 rounded-control border border-border-subtle bg-bg-base/90 p-1 shadow-card backdrop-blur"
+          className="absolute bottom-3 left-3 rounded-control border border-border-panel bg-panel-strong/90 p-1 shadow-overlay backdrop-blur-xl"
           style={{ width: MINIMAP_WIDTH + 8, height: MINIMAP_HEIGHT + 8 }}
         >
           <svg

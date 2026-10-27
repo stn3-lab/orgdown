@@ -105,7 +105,7 @@ try {
   await page.goto(`${base}/notes`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
 
-  const title = page.getByLabel('新笔记标题');
+  const title = page.getByLabel('新文稿标题');
   await title.fill(NOTE);
   await title.press('Enter');
   await page.waitForURL(/\/notes\/[^/]+$/u, { timeout: 30000 });
@@ -118,7 +118,7 @@ try {
     box = await editor.boundingBox({ timeout: 1000 }).catch(() => null);
   }
   if (box === null) {
-    throw new Error('笔记页没有能落光标的地方');
+    throw new Error('文稿页没有能落光标的地方');
   }
   await page.mouse.click(box.x + box.width / 2, box.y + 12);
   await page.keyboard.insertText(ORG[0]);
@@ -135,7 +135,7 @@ try {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     (async () => {
-      await page.getByRole('button', { name: '导出笔记' }).click();
+      await page.getByRole('button', { name: '导出文稿' }).click();
       await page.getByRole('menuitem', { name: '整篇（Word）' }).click();
     })(),
   ]);

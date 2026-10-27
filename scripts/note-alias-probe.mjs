@@ -49,7 +49,7 @@ try {
    * browser-level navigation while its editor holds a draft, and a probe that
    * navigated anyway would be measuring the guard.
    */
-  await page.getByRole('link', { name: '时间线' }).click();
+  await page.getByRole('link', { name: '随记' }).click();
   await page.waitForTimeout(1200);
   const composer = page.getByLabel('写点什么');
   await composer.click();
@@ -59,7 +59,7 @@ try {
 
   /*
    * Follow it. A name nobody answers to would land on the note page's
-   * 「还没有这篇笔记」 state, which is the failure this probe is about.
+   * 「还没有这篇文稿」 state, which is the failure this probe is about.
    */
   /*
    * Links inside a document are **buttons** carrying `data-org-link` (`ADR-0056`
@@ -78,15 +78,15 @@ try {
   if (!heading.includes(NOTE)) {
     throw new Error(`[[${ALIAS}]] 没有走到「${NOTE}」，而是到了：${heading}`);
   }
-  if ((await page.locator('body').innerText()).includes('还没有这篇笔记')) {
-    throw new Error(`[[${ALIAS}]] 被当成了一篇还没写的笔记`);
+  if ((await page.locator('body').innerText()).includes('还没有这篇文稿')) {
+    throw new Error(`[[${ALIAS}]] 被当成了一篇还没写的文稿`);
   }
 
   /* The two surfaces that find a note by name have to know the alias too. */
   await page.keyboard.press('Meta+p');
-  const switcher = page.getByRole('dialog', { name: '跳到笔记' });
+  const switcher = page.getByRole('dialog', { name: '跳到文稿' });
   await switcher.waitFor({ timeout: 15000 });
-  await page.getByLabel('跳转到笔记').fill(ALIAS);
+  await page.getByLabel('跳转到文稿').fill(ALIAS);
   const row = switcher.getByRole('button', { name: new RegExp(`${NOTE}.*${ALIAS}`, 'u') });
   await row.waitFor({ timeout: 15000 });
   const rowText = await row.innerText();
@@ -96,7 +96,7 @@ try {
    * And the `[[` picker, which is where a link is written — back on the
    * timeline, because following the link above landed on the note.
    */
-  await page.getByRole('link', { name: '时间线' }).click();
+  await page.getByRole('link', { name: '随记' }).click();
   await page.waitForTimeout(1200);
   await page.getByLabel('写点什么').click();
   /*
@@ -109,7 +109,7 @@ try {
   await page.waitForTimeout(800);
   await page.keyboard.insertText(ALIAS);
   await page.waitForTimeout(800);
-  const picker = page.getByRole('list', { name: '链接到笔记' });
+  const picker = page.getByRole('list', { name: '链接到文稿' });
   await picker.waitFor({ timeout: 15000 });
   const offered = await picker.innerText();
   await page.keyboard.press('Escape');
@@ -120,7 +120,7 @@ try {
   }
 
   console.log(`「${NOTE}」的别名栏现在写着：${ALIAS}`);
-  console.log(`时间线上写 [[${ALIAS}]] 里说的 → 链接指向 ${target} → 点开落在：${heading}`);
+  console.log(`随记上写 [[${ALIAS}]] 里说的 → 链接指向 ${target} → 点开落在：${heading}`);
   console.log(`快速切换器里打 ${ALIAS}：${rowText.replace(/\s+/gu, ' ')}`);
   console.log(`[[]] 选择器里打 ${ALIAS}：${offered.replace(/\s+/gu, ' ').slice(0, 80)}`);
 } finally {

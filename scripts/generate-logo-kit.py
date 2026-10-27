@@ -16,7 +16,7 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ROOT = REPO_ROOT / "docs" / "logo"
+ROOT = REPO_ROOT / "docs" / "design" / "logo"
 SOURCE = ROOT / "source"
 MASTERS = SOURCE / "masters"
 CONSTRUCTION = SOURCE
@@ -1680,7 +1680,7 @@ def parse_args() -> argparse.Namespace:
         "--out",
         type=Path,
         default=ROOT,
-        help="Output kit directory (default: docs/logo).",
+        help="Output kit directory (default: docs/design/logo).",
     )
     parser.add_argument(
         "--all",

@@ -23,8 +23,8 @@ import { deflateSync } from 'node:zlib';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..', '..');
 const ASSETS = join(HERE, '..', 'assets');
-const MARK = join(REPO, 'docs', 'logo', 'source', 'masters', 'mark-rounded.svg');
-const TEMPLATE_MARK = join(REPO, 'docs', 'logo', 'source', 'masters', 'mono-1024.svg');
+const MARK = join(REPO, 'docs', 'design', 'logo', 'source', 'masters', 'mark-rounded.svg');
+const TEMPLATE_MARK = join(REPO, 'docs', 'design', 'logo', 'source', 'masters', 'mono-1024.svg');
 const SAMPLES = 4;
 const BLACK = [0, 0, 0];
 

@@ -17,7 +17,7 @@
  * | `⌘1` … `⌘6` | the six places |
  * | `⌘,` | 设置 |
  * | `⌘I` | 对话 |
- * | `⌘P` | 跳到笔记… |
+ * | `⌘P` | 跳到文稿… |
  * | `⌘K` | 搜索工作区 |
  * | `⌘⇧I` | 快速捕捉 |
  *
@@ -57,7 +57,7 @@ mkdirSync(join(workspace, 'notes'), { recursive: true });
 mkdirSync(join(workspace, 'journal', String(day.getFullYear())), { recursive: true });
 writeFileSync(
   join(workspace, 'notes/shortcut-note.org'),
-  ['#+TITLE: 快捷键笔记', '', '* 摘要', '  一篇用来按快捷键的笔记。', ''].join('\n'),
+  ['#+TITLE: 快捷键文稿', '', '* 摘要', '  一篇用来按快捷键的文稿。', ''].join('\n'),
 );
 writeFileSync(
   join(workspace, 'journal', String(day.getFullYear()), `${dayName}.org`),
@@ -86,7 +86,7 @@ const CASES = [
     done: '面板里能看到命令行',
   },
   {
-    what: '⌘1 时间线',
+    what: '⌘1 随记',
     chord: 'Meta+1',
     from: '/notes',
     check: async (page) => page.url().endsWith('/timeline'),
@@ -100,7 +100,7 @@ const CASES = [
     done: '地址落在 /tasks',
   },
   {
-    what: '⌘3 笔记',
+    what: '⌘3 文稿',
     chord: 'Meta+3',
     from: '/timeline',
     check: async (page) => page.url().endsWith('/notes'),
@@ -147,10 +147,10 @@ const CASES = [
     done: '对话面板开了',
   },
   {
-    what: '⌘P 跳到笔记…',
+    what: '⌘P 跳到文稿…',
     chord: 'Meta+P',
     from: '/timeline',
-    check: async (page) => (await page.getByLabel('跳转到笔记').count()) > 0,
+    check: async (page) => (await page.getByLabel('跳转到文稿').count()) > 0,
     done: '切换器开了',
   },
   {
@@ -189,7 +189,7 @@ try {
   })();
 
   await page.waitForTimeout(4000);
-  console.log(`工作区：1 篇笔记 + ${dayName} 的一条记录`);
+  console.log(`工作区：1 篇文稿 + ${dayName} 的一条记录`);
 
   for (const scenario of CASES) {
     const { what, chord, from, check, done } = scenario;

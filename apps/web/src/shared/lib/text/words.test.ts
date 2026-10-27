@@ -20,7 +20,7 @@ describe('wordsIn', () => {
   });
 
   it('treats punctuation, markup and tags as separators', () => {
-    expect(wordsIn('#读书//技术，以及 (笔记)')).toEqual(['读书', '技术', '以及', '笔记']);
+    expect(wordsIn('#读书//技术，以及 (文稿)')).toEqual(['读书', '技术', '以及', '文稿']);
     expect(wordsIn('*bold* =code=')).toEqual(['bold', 'code']);
   });
 

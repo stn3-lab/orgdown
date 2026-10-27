@@ -68,7 +68,7 @@ describe('excerptOf', () => {
      * it — and the note's body, which never contained the title, is untouched.
      */
     expect(excerptOf('复盘：准时了\n第二行才是正文', '复盘：准时了').text).toBe('第二行才是正文');
-    expect(excerptOf('第一段\n第二段', '阅读笔记').text).toBe('第一段\n第二段');
+    expect(excerptOf('第一段\n第二段', '阅读文稿').text).toBe('第一段\n第二段');
   });
 });
 

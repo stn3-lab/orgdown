@@ -117,9 +117,9 @@ try {
   /* And the same template starts a note on the notes page. */
   await page.goto(`${base}/notes`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
-  await page.getByLabel('新建笔记用的模板').selectOption({ label: TEMPLATE });
-  await page.getByLabel('新笔记标题').fill('周会');
-  await page.getByLabel('新笔记标题').press('Enter');
+  await page.getByLabel('新建文稿用的模板').selectOption({ label: TEMPLATE });
+  await page.getByLabel('新文稿标题').fill('周会');
+  await page.getByLabel('新文稿标题').press('Enter');
 
   const noteQuestions = page.getByRole('dialog', { name: '模板的空白' });
   await noteQuestions.waitFor({ timeout: 15000 });
@@ -134,7 +134,7 @@ try {
   await page.waitForTimeout(500);
   const written = await body.innerText();
   if (!written.includes(`* ${ANSWER}`) || !written.includes(`记录人：${KEPT_DEFAULT}`)) {
-    throw new Error(`新笔记的正文不是填好的模板：\n${written}`);
+    throw new Error(`新文稿的正文不是填好的模板：\n${written}`);
   }
   if (!written.includes(`状态：${OFF_LIST}`)) {
     throw new Error(`候选表之外的值没有进去（require-match 应该是 nil）：\n${written}`);
@@ -142,7 +142,7 @@ try {
 
   console.log(`表单里写着：${asked.split('\n').find((line) => line.includes('不填就用'))}`);
   console.log(`输入框里得到：${draft.split('\n').join(' / ')}`);
-  console.log(`从同一个模板新建的笔记，正文是：${written.split('\n').join(' / ')}`);
+  console.log(`从同一个模板新建的文稿，正文是：${written.split('\n').join(' / ')}`);
 } finally {
   await browser.close();
 }

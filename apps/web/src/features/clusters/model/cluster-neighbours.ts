@@ -53,7 +53,7 @@ export const documentHref = (kind: 'note' | 'journal', id: string): string =>
 /**
  * Turns what a document's links named into rows.
  *
- * A document that is already a node keeps its row — "已经在这张工作台上" is a
+ * A document that is already a node keeps its row — "已经在这篇文稿的资料里" is a
  * useful thing to say, and hiding it would look like a link that went nowhere —
  * but it is not offered as something to take.
  *

@@ -32,7 +32,7 @@ vi.mock('@/app/providers/workspace-context', async (importOriginal) => {
  */
 const seed = async (): Promise<string> => {
   const storage = createMemoryStorage({
-    'notes/reading-notes.org': '#+TITLE: 阅读笔记\n\n* 摘要\n这本书值得重读。\n',
+    'notes/reading-notes.org': '#+TITLE: 阅读文稿\n\n* 摘要\n这本书值得重读。\n',
     /*
      * A note whose body *is* a quotation: the preview has to answer with what
      * the other file holds, not with the line that asked for it (`F-OE-006` US5).
@@ -105,9 +105,9 @@ afterEach(() => {
 describe('LinkPreviewLayer', () => {
   it('shows what a link points at, after the pointer has rested on it', async () => {
     await seed();
-    renderLayer(<Link reference="orgdown://note/reading-notes" label="阅读笔记" />);
+    renderLayer(<Link reference="orgdown://note/reading-notes" label="阅读文稿" />);
 
-    hover(screen.getByRole('button', { name: '阅读笔记' }));
+    hover(screen.getByRole('button', { name: '阅读文稿' }));
 
     // A preview is a decision, not a twitch: it waits before it appears.
     expect(screen.queryByText('这本书值得重读。')).toBeNull();
@@ -115,7 +115,7 @@ describe('LinkPreviewLayer', () => {
     // The heading's stars are hidden here too: the preview is the reading
     // surface, not a second renderer (`ADR-0056`).
     expect(screen.getByText('摘要')).toBeInTheDocument();
-    expect(screen.getByText('笔记')).toBeInTheDocument();
+    expect(screen.getByText('文稿')).toBeInTheDocument();
   });
 
   it('shows the passage a note quotes, not the line that quotes it', async () => {
@@ -145,9 +145,9 @@ describe('LinkPreviewLayer', () => {
   it('waits for the modifier while the pointer is over a link in the editor', async () => {
     await seed();
     renderLayer(
-      <Link reference="orgdown://note/reading-notes" label="阅读笔记" inEditor />,
+      <Link reference="orgdown://note/reading-notes" label="阅读文稿" inEditor />,
     );
-    const link = screen.getByRole('button', { name: '阅读笔记' });
+    const link = screen.getByRole('button', { name: '阅读文稿' });
 
     hover(link);
     await waitFor(() => expect(screen.queryByText('这本书值得重读。')).toBeNull());
@@ -167,8 +167,8 @@ describe('LinkPreviewLayer', () => {
 
   it('puts the card away when the pointer leaves the link', async () => {
     await seed();
-    renderLayer(<Link reference="orgdown://note/reading-notes" label="阅读笔记" />);
-    const link = screen.getByRole('button', { name: '阅读笔记' });
+    renderLayer(<Link reference="orgdown://note/reading-notes" label="阅读文稿" />);
+    const link = screen.getByRole('button', { name: '阅读文稿' });
 
     hover(link);
     expect(await screen.findByText('这本书值得重读。')).toBeInTheDocument();
@@ -179,8 +179,8 @@ describe('LinkPreviewLayer', () => {
 
   it('keeps the card while the pointer travels into it', async () => {
     await seed();
-    renderLayer(<Link reference="orgdown://note/reading-notes" label="阅读笔记" />);
-    const link = screen.getByRole('button', { name: '阅读笔记' });
+    renderLayer(<Link reference="orgdown://note/reading-notes" label="阅读文稿" />);
+    const link = screen.getByRole('button', { name: '阅读文稿' });
 
     hover(link);
     const card = await waitFor(() => {
@@ -197,9 +197,9 @@ describe('LinkPreviewLayer', () => {
 
   it('shows nothing for a reference to a document that is gone', async () => {
     await seed();
-    renderLayer(<Link reference="orgdown://note/deleted" label="删掉的笔记" />);
+    renderLayer(<Link reference="orgdown://note/deleted" label="删掉的文稿" />);
 
-    hover(screen.getByRole('button', { name: '删掉的笔记' }));
+    hover(screen.getByRole('button', { name: '删掉的文稿' }));
 
     // A stale link is a fact about somebody's workspace, not an error to report.
     await new Promise((resolve) => setTimeout(resolve, 400));

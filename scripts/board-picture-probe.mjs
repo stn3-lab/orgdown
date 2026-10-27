@@ -60,7 +60,7 @@ try {
     box = await editor.boundingBox({ timeout: 1000 }).catch(() => null);
   }
   if (box === null) {
-    throw new Error('笔记页没有能落光标的地方');
+    throw new Error('文稿页没有能落光标的地方');
   }
   await page.mouse.click(box.x + box.width / 2, box.y + 12);
   await page.keyboard.press('End');
@@ -87,7 +87,10 @@ try {
   await page.keyboard.press('Meta+Enter');
   await page.waitForTimeout(1200);
 
-  await page.goto(`${base}/clusters/${encodeURIComponent(BOARD)}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(
+    `${base}/notes/${encodeURIComponent(BOARD)}?view=canvas`,
+    { waitUntil: 'domcontentloaded' },
+  );
   await page.waitForTimeout(2000);
 
   /* The card says it is a picture, carries the link's name, and draws it. */
@@ -107,12 +110,12 @@ try {
   /* And a document card is still a document card. */
   const document = page.getByRole('link', { name: EXISTING, exact: true });
   if ((await document.count()) === 0) {
-    throw new Error('原来那张笔记卡不见了');
+    throw new Error('原来那张文稿卡不见了');
   }
 
-  console.log(`把「${PICTURE}」插进工作台的笔记之后，画布上多了一张卡：`);
+  console.log(`把「${PICTURE}」插进文稿之后，画布上多了一张卡：`);
   console.log(`  图片 · ${PICTURE} · <img src="${source}">`);
-  console.log(`同一张画布上，笔记卡「${EXISTING}」还在（它仍然是文档卡）。`);
+  console.log(`同一张画布上，文稿卡「${EXISTING}」还在（它仍然是文档卡）。`);
 } finally {
   await browser.close();
 }

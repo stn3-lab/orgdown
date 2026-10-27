@@ -103,7 +103,7 @@ const ChatPanel = () => {
        * the way back. It used not to be drawn below `md` at all, which left the
        * command's state on with nothing on screen to show for it.
        */
-      className="fixed inset-0 z-40 flex w-full flex-col border-l border-border-subtle bg-bg-sidebar lg:static lg:z-auto lg:h-full lg:w-80 lg:shrink-0"
+      className="fixed inset-0 z-40 flex w-full flex-col bg-bg-content lg:static lg:z-auto lg:my-2 lg:mr-2 lg:h-auto lg:w-80 lg:shrink-0 lg:rounded-content-card lg:border lg:border-border-content lg:shadow-content"
     >
       <header className="flex items-center gap-2 border-b border-border-subtle px-4 py-3">
         <MessageCircle size={16} strokeWidth={1.75} className="shrink-0 text-text-secondary" />
@@ -336,7 +336,7 @@ const ChatPanel = () => {
             />
             {saver.outcome !== null && (
               <p role="status" className="mt-2 text-small text-text-secondary">
-                {saver.outcome.kind === 'created' ? '已存成笔记：' : '已追加到：'}
+                {saver.outcome.kind === 'created' ? '已存成文稿：' : '已追加到：'}
                 <Link
                   to={`/notes/${encodeURIComponent(saver.outcome.slug)}`}
                   className="underline decoration-dotted underline-offset-2 hover:text-text-primary"
@@ -386,13 +386,13 @@ const ChatPanel = () => {
           </button>
         </div>
         <p className="mt-1.5 text-label text-text-disabled">
-          Enter 发送，Shift+Enter 换行；写下的东西直接进时间线，对文档的改动要逐处确认。
+          Enter 发送，Shift+Enter 换行；写下的东西直接进随记，对文档的改动要逐处确认。
         </p>
       </div>
 
       {/*
         Which note the exchange belongs in (`F-IA-003`). The picker is the same
-        one the journal's search box uses, so "追加到笔记" means one thing.
+        one the journal's search box uses, so "追加到文稿" means one thing.
       */}
       <AppendToNoteDialog
         open={saver.isPicking}

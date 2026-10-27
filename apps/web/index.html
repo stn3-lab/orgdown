@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-host="web" data-ui-theme="da-vinci">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OrgDown</title>
+    <title>orgdown</title>
     <!-- Type follows the system stack; see docs/design-system.md, section 4. -->
     <!--
       No web fonts: the interface uses the system stack (SF on Apple hardware,
@@ -27,6 +27,11 @@
             stored === 'dark' ||
             (stored === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
           if (dark) document.documentElement.classList.add('dark');
+          var interfaceTheme = localStorage.getItem('orgdown.interfaceTheme');
+          document.documentElement.setAttribute(
+            'data-ui-theme',
+            interfaceTheme === 'da-vinci' ? interfaceTheme : 'da-vinci',
+          );
         } catch (error) {
           // A browser that blocks storage still gets the system default: light.
         }

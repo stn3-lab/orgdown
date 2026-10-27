@@ -107,6 +107,6 @@ const LinkPreviewCard = ({ anchor, preview }: LinkPreviewCardProps) => {
  * @returns The line above the title.
  */
 const labelOf = (preview: PreviewDocument): string =>
-  preview.kind === 'note' ? '笔记' : preview.day === '' ? '日记' : `日记 · ${preview.day}`;
+  preview.kind === 'note' ? '文稿' : preview.day === '' ? '日记' : `日记 · ${preview.day}`;
 
 export default LinkPreviewCard;

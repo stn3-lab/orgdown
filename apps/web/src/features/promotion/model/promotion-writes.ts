@@ -69,7 +69,7 @@ export const promote = async (
         : `${selection}\n\n${journalReference(ref.entry.id)}`;
     const note = await deps.noteRepository.create({ title: title.slice(0, 120), body });
     deps.openNote(note.slug);
-    return { changed: true, message: '已整理成笔记。' };
+    return { changed: true, message: '已整理成文稿。' };
   }
 
   // A task joins the record it came from, so it inherits the record's dates and

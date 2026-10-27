@@ -9,7 +9,7 @@ import {
 /** One old document, as the graph would hand it over. */
 const candidate = (index: number): OldKnowledgeLine => ({
   id: `note:old-${index}`,
-  title: `旧笔记 ${index}`,
+  title: `旧文稿 ${index}`,
   day: '2025-03-04',
   ageDays: 560,
   reason: '共同标签 #工作 · 久未回顾',

@@ -37,6 +37,20 @@ const TICK_HEIGHT = 3;
 const EMPTY_TICK_HEIGHT = 1;
 
 /**
+ * Finds the timeline's scrolling ancestor.
+ *
+ * The app shell puts the scrollport inside the rounded content card. The `main`
+ * fallback keeps the ruler usable in isolated stories and older test fixtures.
+ *
+ * @param element - An element inside the timeline.
+ * @returns The scrolling content viewport, if one exists.
+ */
+const scrollportOf = (element: Element | null): HTMLElement | null =>
+  element?.closest<HTMLElement>('[data-main-scroll]') ??
+  element?.closest<HTMLElement>('main') ??
+  null;
+
+/**
  * The timeline's ruler, pinned to the window's left edge.
  *
  * Time drawn as a scale (`ADR-0034`): evenly spaced graduations, months and years
@@ -96,7 +110,7 @@ const TimelineRuler = ({ entries, dayLabelOf }: TimelineRulerProps) => {
    */
   useEffect(() => {
     const rail = railRef.current;
-    const scroller = rail?.closest('main') ?? null;
+    const scroller = scrollportOf(rail);
     const target: HTMLElement | Window = scroller ?? window;
 
     const read = (): void => {
@@ -174,7 +188,7 @@ const TimelineRuler = ({ entries, dayLabelOf }: TimelineRulerProps) => {
     }
 
     const onWheel = (event: WheelEvent): void => {
-      const scroller = rail.closest('main');
+      const scroller = scrollportOf(rail);
       if (scroller === null) {
         return;
       }

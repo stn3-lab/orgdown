@@ -3,6 +3,11 @@ import { Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { downloadText } from '@/shared/lib/dom/download-text';
 import { timeReportCsv, type TimeReport } from '../model/time-report';
+import {
+  PAGE_ACTION_CLASS,
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+} from '@/shared/components/layouts/PageFrame';
 
 interface TimeReportSectionProps {
   /** What the period adds up to. */
@@ -61,18 +66,18 @@ const TimeReportSection = ({ report, limit = DEFAULT_LIMIT }: TimeReportSectionP
             );
           }}
           aria-label="把计时报表导出成 CSV"
-          className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
+          className={`${PAGE_ACTION_CLASS} shrink-0`}
         >
           <Download size={13} aria-hidden="true" />
           导出 CSV
         </button>
       </div>
-      <ul className="flex flex-col gap-1">
+      <ul className={PAGE_LEDGER_CLASS}>
         {shown.map((entry) => (
-          <li key={entry.title}>
+          <li key={entry.title} className={PAGE_LEDGER_ROW_CLASS}>
             <Link
               to={`/?q=${encodeURIComponent(entry.title)}`}
-              className="flex items-center gap-3 rounded-control px-2 py-1.5 transition-colors hover:bg-bg-ui"
+              className="flex items-center gap-3 px-1 py-2.5 transition-colors"
             >
               <span className="w-36 shrink-0 truncate text-small text-text-primary" title={entry.title}>
                 {entry.title}
@@ -82,7 +87,10 @@ const TimeReportSection = ({ report, limit = DEFAULT_LIMIT }: TimeReportSectionP
                 report is read by comparing rows rather than against a scale
                 nobody can see.
               */}
-              <span aria-hidden="true" className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-bg-ui">
+              <span
+                aria-hidden="true"
+                className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-quiet-surface"
+              >
                 <span
                   className="block h-full rounded-full bg-brand-primary"
                   style={{ width: `${Math.max(4, Math.round((entry.minutes / longest) * 100))}%` }}

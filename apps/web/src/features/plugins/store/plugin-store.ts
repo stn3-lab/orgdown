@@ -49,7 +49,7 @@ export interface PluginRunRecord {
    * How many entries the application wrote on its behalf.
    *
    * A plugin asks; the application writes (`ADR-0036`). Saying how many landed
-   * is the difference between "它请求写入时间线：2 条" and what actually happened.
+   * is the difference between "它请求写入随记：2 条" and what actually happened.
    */
   readonly written?: number;
   /**

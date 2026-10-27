@@ -76,6 +76,7 @@ const renderPage = () =>
         <MemoryRouter initialEntries={['/review']}>
           <Routes>
             <Route path="/review" element={<ReviewPage />} />
+          <Route path="*" element={null} />
           </Routes>
         </MemoryRouter>
       </MyDayProvider>
@@ -123,7 +124,7 @@ describe('ReviewPage on a workspace nobody has written in yet', () => {
     renderPage();
 
     expect(
-      await screen.findByText(/还没有记录。去时间线写下第一条/u),
+      await screen.findByText(/还没有记录。去随记写下第一条/u),
     ).toBeInTheDocument();
     expect(screen.queryByText(/每一条记录都有了去处/u)).toBeNull();
     expect(screen.queryByText(/它们只是被记下来了/u)).toBeNull();
@@ -146,7 +147,13 @@ describe('ReviewPage', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: /还没用过/ })).toHaveTextContent('1 条'),
     );
-    expect(screen.getByText('还没想明白的一件事')).toBeInTheDocument();
+    const bare = screen.getByText('还没想明白的一件事');
+    expect(bare).toBeInTheDocument();
+    const row = bare.closest('li');
+    expect(row).toHaveClass('border-b', 'border-border-subtle');
+    expect(row).not.toHaveClass('rounded-[var(--app-panel-radius)]');
+    expect(row).not.toHaveClass('bg-panel-surface');
+    expect(row?.closest('ul')).toHaveClass('border-y', 'border-border-toolbar');
     expect(screen.queryByText('读完了那一章')).not.toBeInTheDocument();
     expect(screen.queryByText(/去超市/)).not.toBeInTheDocument();
   });
@@ -157,8 +164,7 @@ describe('ReviewPage', () => {
     renderPage();
 
     const row = (await screen.findByText('还没想明白的一件事')).closest('li');
-    await user.click(within(row as HTMLElement).getByRole('button', { name: /提升/ }));
-    await user.click(await screen.findByRole('button', { name: /变成待办/ }));
+    await user.click(within(row as HTMLElement).getByRole('button', { name: '成待办' }));
 
     // The same write the timeline makes: a checkbox in the record itself.
     await waitFor(async () => {
@@ -166,6 +172,40 @@ describe('ReviewPage', () => {
       expect(text).toContain('- [ ] 还没想明白的一件事');
     });
     expect(await screen.findByRole('status')).toHaveTextContent('已提升为待办');
+  });
+
+  it('turns a record into a note through the row itself', async () => {
+    const user = userEvent.setup();
+    const storage = useSeededWorkspace();
+    renderPage();
+
+    const row = (await screen.findByText('还没想明白的一件事')).closest('li');
+    await user.click(within(row as HTMLElement).getByRole('button', { name: '成文稿' }));
+
+    await waitFor(async () => {
+      const note = await storage.readText('notes/还没想明白的一件事.org');
+      expect(note).toContain('#+TITLE: 还没想明白的一件事');
+      expect(note).toContain('orgdown://journal/bare');
+    });
+  });
+
+  it('lets a record wait without pretending it was processed', async () => {
+    const user = userEvent.setup();
+    const storage = useSeededWorkspace();
+    renderPage();
+    const path = resolveJournalBucket(at(0), 'weekly').path;
+    const before = await storage.readText(path);
+
+    const row = (await screen.findByText('还没想明白的一件事')).closest('li');
+    await user.click(within(row as HTMLElement).getByRole('button', { name: '这次先放着' }));
+
+    expect(screen.queryByText('还没想明白的一件事')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/这次先放着 1 条/u)).toHaveLength(2);
+    expect(screen.getByText(/它们没有被标记为已处理/u)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '恢复' }));
+    expect(await screen.findByText('还没想明白的一件事')).toBeInTheDocument();
+    await expect(storage.readText(path)).resolves.toBe(before);
   });
 
   it('says so when every record has somewhere to go', async () => {
@@ -257,14 +297,14 @@ describe('the agent proposes', () => {
     await screen.findByText('还没想明白的一件事');
     await user.click(screen.getByRole('button', { name: '让它提一提' }));
     const section = await screen.findByRole('region', { name: '像同一件事' });
-    await user.click(within(section).getByRole('button', { name: '整理成笔记' }));
+    await user.click(within(section).getByRole('button', { name: '整理成文稿' }));
 
     // The dialog is the same one the timeline uses: ask, read, then keep.
-    const dialog = await screen.findByRole('dialog', { name: '整理成笔记' });
+    const dialog = await screen.findByRole('dialog', { name: '整理成文稿' });
     await user.click(within(dialog).getByRole('button', { name: '让 agent 整理' }));
 
     await within(dialog).findByText(/两件事放在一起看/);
-    await user.click(await within(dialog).findByRole('button', { name: '存成笔记' }));
+    await user.click(await within(dialog).findByRole('button', { name: '存成文稿' }));
 
     // The note cites the records that were actually sent (`ADR-0027`), and the
     // records leave the review because something has come of them at last.

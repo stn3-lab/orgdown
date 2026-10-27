@@ -7,7 +7,7 @@ import type { PluginRunRecord } from '../store/plugin-store';
  * Two surfaces ask a plugin to run and both owe the same account of it: the
  * corner notice after a command, and the workbench's own output row after
  * 「让它产一遍」. The wording lives here so the two cannot drift — a plugin does
- * not write (`ADR-0036`), so "已经替它写进时间线" and "它请求修改…（没有替你改）"
+ * not write (`ADR-0036`), so "已经替它写进随记" and "它请求修改…（没有替你改）"
  * are different facts and must keep saying which is which.
  *
  * @param props - The run, and nothing else: everything shown is what happened.
@@ -36,7 +36,7 @@ const PluginRunAnswer = ({ run }: { readonly run: PluginRunRecord }) => {
       {wants !== null && (
         <p className="text-label text-text-secondary">
           {run.written !== undefined && run.written > 0
-            ? `已经替它写进时间线 ${String(run.written)} 条。`
+            ? `已经替它写进随记 ${String(run.written)} 条。`
             : ''}
           {run.created !== undefined && run.created.length > 0
             ? `已经替它新建 ${String(run.created.length)} 个文件：${run.created.join('、')}。`

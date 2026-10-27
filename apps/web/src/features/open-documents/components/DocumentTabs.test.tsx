@@ -39,7 +39,7 @@ describe('the strip of open notes', () => {
   it('draws a tab per note, with the one in front marked', () => {
     renderStrip();
 
-    const strip = screen.getByRole('navigation', { name: '打开的笔记' });
+    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
     expect(within(strip).getAllByRole('link')).toHaveLength(2);
     expect(within(strip).getByRole('link', { name: '写作' })).toHaveAttribute(
       'aria-current',
@@ -58,7 +58,7 @@ describe('the strip of open notes', () => {
 
     // An empty strip is chrome that exists only to be ignored; the notes list
     // is what a window with no documents shows.
-    expect(screen.queryByRole('navigation', { name: '打开的笔记' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: '打开的文稿' })).not.toBeInTheDocument();
   });
 
   it('closes a tab and says which one came forward', async () => {
@@ -92,7 +92,7 @@ describe('the strip of open notes', () => {
      * the reader chose, and the rest is the order they opened things in. The
      * strip says where the group ends, so the two do not read as one list.
      */
-    const strip = screen.getByRole('navigation', { name: '打开的笔记' });
+    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
     expect(within(strip).getAllByRole('link').map((link) => link.textContent)).toEqual([
       '丙',
       '甲',
@@ -145,7 +145,7 @@ describe('the strip of open notes', () => {
   it('moves a tab to the place it was dropped on', () => {
     const move = vi.fn();
     renderStrip({ tabs: ['甲', '乙', '丙'], active: '甲', move });
-    const strip = screen.getByRole('navigation', { name: '打开的笔记' });
+    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
     /** The row a tab is drawn in, which is what a drag moves. */
     const rowOf = (name: string): HTMLElement =>
       within(strip).getByRole('link', { name }).closest('li') as HTMLElement;
@@ -167,7 +167,7 @@ describe('the strip of open notes', () => {
 
   it('says which side of a tab the dragged one will land on', () => {
     renderStrip({ tabs: ['甲', '乙'], active: '甲' });
-    const strip = screen.getByRole('navigation', { name: '打开的笔记' });
+    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
     const rowOf = (name: string): HTMLElement =>
       within(strip).getByRole('link', { name }).closest('li') as HTMLElement;
     const row = rowOf('乙');
@@ -194,7 +194,7 @@ describe('the strip of open notes', () => {
 
   it('stands for a note a block can be carried to', () => {
     renderStrip({ tabs: ['读书', '写作'], active: '读书' });
-    const strip = screen.getByRole('navigation', { name: '打开的笔记' });
+    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
     const rowOf = (name: string): HTMLElement =>
       within(strip).getByRole('link', { name }).closest('li') as HTMLElement;
 

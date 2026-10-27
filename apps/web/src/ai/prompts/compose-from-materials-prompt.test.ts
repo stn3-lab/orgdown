@@ -38,9 +38,9 @@ describe('composeFromMaterialsPrompt', () => {
     // A brand-new note is the case the materials are for, so the prompt names it
     // rather than sending an empty block with no explanation.
     expect(prompt).toContain('（还是空的）');
-    expect(prompt).toContain('（还没有物料）');
+    expect(prompt).toContain('（还没有资料）');
     expect(prompt).toContain('（还没有标题）');
-    expect(prompt).toContain('（没有特别要求，把物料编排成一篇能读的东西）');
+    expect(prompt).toContain('（没有特别要求，把资料编排成一篇能读的东西）');
   });
 
   it('is a registered prompt module', () => {

@@ -72,7 +72,10 @@ const CalendarMonthGrid = ({
   };
 
   return (
-    <div className="overflow-hidden rounded-card bg-bg-subtle shadow-card">
+    <div
+      data-calendar-surface="month"
+      className="overflow-hidden border-t border-border-toolbar"
+    >
     <div className="grid grid-cols-7 border-b border-border-subtle">
       {WEEKDAYS.map((weekday) => (
         <p key={weekday} className="px-2 py-1.5 text-center text-label text-text-secondary">
@@ -223,16 +226,23 @@ export const CalendarSelectedDay = ({
   /** Keeps a subscribed event as a record of the user's own. */
   readonly onKeep: (item: CalendarItem) => void;
 }) => (
-  <section aria-label={`${day.day} 的日程`} className="mt-4">
+  <section
+    aria-label={`${day.day} 的日程`}
+    data-calendar-surface="selected-day"
+    className="mt-4"
+  >
     <h2 className="mb-2 px-1 text-h3-d font-semibold tracking-tight text-text-primary">
       {dayLabel(day.day)}
       <span className="ml-2 text-small font-normal text-text-secondary">
         {day.items.length === 0 ? '没有安排' : `${day.items.length} 项`}
       </span>
     </h2>
-    <ul className="divide-y divide-border-subtle overflow-hidden rounded-card bg-bg-subtle shadow-card">
+    <ul className="border-y border-border-toolbar">
       {day.items.map((item) => (
-        <li key={item.id} className="flex items-center gap-3 px-3 py-2">
+        <li
+          key={item.id}
+          className="flex items-center gap-3 border-b border-border-subtle px-1 py-2.5 last:border-b-0"
+        >
           <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${CALENDAR_COLORS[item.tone].dot}`} />
           <span className="w-24 shrink-0 text-label tabular-nums text-text-secondary">
             {itemTimeLabel(item)}

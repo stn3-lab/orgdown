@@ -75,7 +75,7 @@ describe('old knowledge worth another look', () => {
       references: ['note:已经引用的旧项目'],
     });
     const alreadyCited = document_('已经引用的旧项目', { tags: ['工作'] });
-    const pointsHere = document_('指向这里的老笔记', {
+    const pointsHere = document_('指向这里的老文稿', {
       tags: ['工作'],
       references: ['note:新项目'],
     });

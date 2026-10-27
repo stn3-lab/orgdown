@@ -99,7 +99,7 @@ const renderStart = (
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/timeline" element={<JournalPage />} />
-                <Route path="/notes/:slug" element={<p>一篇笔记</p>} />
+                <Route path="/notes/:slug" element={<p>一篇文稿</p>} />
               </Routes>
             </MemoryRouter>
           </OpenDocumentsContext.Provider>
@@ -115,7 +115,7 @@ describe('HomePage', () => {
     useWorkspaceWith('dock');
     renderStart();
 
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('时间线');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('随记');
     // The hand-over keeps one address meaning one thing (`ADR-0026`).
     await waitFor(() => expect(locationRef.path).toBe('/timeline'));
   });
@@ -128,7 +128,7 @@ describe('HomePage', () => {
       '有什么想法？丢给我就好。',
     );
     expect(screen.getByLabelText('对工作区说话')).toHaveFocus();
-    expect(screen.getByRole('link', { name: '打开时间线' })).toHaveAttribute('href', '/timeline');
+    expect(screen.getByRole('link', { name: '打开随记' })).toHaveAttribute('href', '/timeline');
     expect(locationRef.path).toBe('/');
   });
 
@@ -138,7 +138,7 @@ describe('HomePage', () => {
     useWorkspaceWith('home');
     renderStart('/?entry=entry-1');
 
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('时间线');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('随记');
     await waitFor(() => expect(locationRef.path).toBe('/timeline?entry=entry-1'));
   });
 
@@ -146,7 +146,7 @@ describe('HomePage', () => {
     useWorkspaceWith('off');
     renderStart();
 
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('时间线');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('随记');
     await waitFor(() => expect(locationRef.path).toBe('/timeline'));
   });
 
@@ -159,7 +159,7 @@ describe('HomePage', () => {
     useWorkspaceWith('dock');
     renderStart('/', { tabs: ['间隔重复', '周回顾'], active: '周回顾' });
 
-    expect(await screen.findByText('一篇笔记')).toBeInTheDocument();
+    expect(await screen.findByText('一篇文稿')).toBeInTheDocument();
     await waitFor(() => expect(locationRef.path).toBe('/notes/%E5%91%A8%E5%9B%9E%E9%A1%BE'));
   });
 
@@ -169,7 +169,7 @@ describe('HomePage', () => {
     useWorkspaceWith('dock');
     renderStart('/?entry=entry-1', { tabs: ['周回顾'], active: '周回顾' });
 
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('时间线');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('随记');
     await waitFor(() => expect(locationRef.path).toBe('/timeline?entry=entry-1'));
   });
 });

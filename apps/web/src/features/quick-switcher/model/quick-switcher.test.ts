@@ -162,10 +162,10 @@ describe('rankQuickTargets', () => {
 
   it('keeps the list short enough to read', () => {
     const notes = Array.from({ length: QUICK_SWITCHER_LIMIT + 5 }, (_, index) =>
-      target(`笔记 ${index}`),
+      target(`文稿 ${index}`),
     );
 
-    expect(rankQuickTargets(notes, '笔记')).toHaveLength(QUICK_SWITCHER_LIMIT);
+    expect(rankQuickTargets(notes, '文稿')).toHaveLength(QUICK_SWITCHER_LIMIT);
     expect(rankQuickTargets(notes, '')).toHaveLength(QUICK_SWITCHER_LIMIT);
   });
 });

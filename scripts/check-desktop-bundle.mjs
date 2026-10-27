@@ -247,18 +247,21 @@ if (bundle === null || !existsSync(bundle.executable)) {
     }
 
     /*
-     * The face of the application (`ADR-0242`): the Dock and the Finder read
-     * this file, and the drawing in it used to be a grey page nothing else in
-     * the product showed. Measured against the mark's own SVG, so the icon and
-     * the logo cannot drift apart. macOS only: the other platforms put the icon
-     * in the executable, and that is registered as not measured here.
+     * The face of the application (`ADR-0265`): the Dock and the Finder read
+     * this file. It is measured against the rounded tile shared by the web
+     * favicon and the desktop icon, so the two cannot drift apart. macOS only:
+     * the other platforms put the icon in the executable, and that is measured
+     * as not observed here.
      */
     if (process.platform === 'darwin') {
-      const mark = readFileSync(join(repo, 'docs/assets/logo/logo-app-512.svg'), 'utf8');
+      const mark = readFileSync(
+        join(repo, 'docs/design/logo/source/masters/mark-rounded.svg'),
+        'utf8',
+      );
       const fill = /<rect[^>]*fill="#([0-9a-fA-F]{6})"/u.exec(mark);
       const icns = join(bundle.resources, 'icon.icns');
       if (fill === null) {
-        fail('`docs/assets/logo/logo-app-512.svg` 里读不到那个颜色。');
+        fail('`docs/design/logo/source/masters/mark-rounded.svg` 里读不到那个颜色。');
       } else if (!existsSync(icns)) {
         fail(`打包版里没有 ${icns}，而 Info.plist 说图标就是它。`);
       } else {

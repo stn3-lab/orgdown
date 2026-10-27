@@ -30,7 +30,11 @@ const Segmented = <T extends string>({
       <p id={labelId} className="mt-4 px-1 text-label font-medium text-text-secondary">
         {label}
       </p>
-      <div role="group" aria-labelledby={labelId} className="mt-1 flex gap-1 rounded-card bg-bg-ui p-1">
+      <div
+        role="group"
+        aria-labelledby={labelId}
+        className="mt-1 flex gap-1 rounded-control bg-quiet-surface p-1"
+      >
         {options.map((option) => {
           const isActive = option.value === value;
           return (
@@ -41,7 +45,7 @@ const Segmented = <T extends string>({
               onClick={() => onChange(option.value)}
               className={`flex-1 rounded-control px-3 py-1.5 text-small transition-colors ${
                 isActive
-                  ? 'bg-bg-subtle font-medium text-text-primary shadow-card'
+                  ? 'bg-panel-surface font-medium text-text-primary'
                   : 'text-text-secondary hover:text-text-primary'
               }`}
             >

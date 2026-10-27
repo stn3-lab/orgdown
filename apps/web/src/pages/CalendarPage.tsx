@@ -46,6 +46,7 @@ import type { SubscriptionStatus } from '@/features/calendar/components/Calendar
 import { createCalendarBridge } from '@/shared/api/calendar-bridge';
 import type { PublishedFeeds } from '@/shared/api/calendar-bridge';
 import { clientEnv } from '@/shared/config/env';
+import { PageShell } from '@/shared/components/layouts/PageFrame';
 
 /**
  * The calendar (`F-OI-006`, `ADR-0028`), shaped like Apple's.
@@ -473,21 +474,7 @@ const CalendarPage = () => {
   const year = yearOf(anchor);
 
   return (
-    <div className="flex h-full min-h-0 bg-bg-base text-text-primary">
-      {/*
-        Apple's calendar list: the four things a day holds, each with a colour
-        and a checkbox. It is the calendar's own sidebar, not a second rail — the
-        application's rail is still the one on the left of the window.
-      */}
-      <div className="hidden lg:flex">
-        <CalendarSourceList
-          sources={sources}
-          onToggle={toggleSource}
-          timeByTag={timeByTag ?? []}
-          period={title}
-        />
-      </div>
-
+    <PageShell className="flex h-full min-h-0">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <CalendarToolbar
           title={title}
@@ -510,7 +497,7 @@ const CalendarPage = () => {
         {subscriptionStatus !== null && (
           <p
             role={subscriptionStatus.isError ? 'alert' : 'status'}
-            className={`border-b border-border-subtle px-4 py-1.5 text-label ${
+            className={`px-[var(--app-page-gutter)] pb-1 pt-2 text-label ${
               subscriptionStatus.isError ? 'text-functional-error' : 'text-text-secondary'
             }`}
           >
@@ -518,7 +505,22 @@ const CalendarPage = () => {
           </p>
         )}
 
-        <div className="min-h-0 flex-1 overflow-hidden px-4 py-3">
+        <div className="flex min-h-0 flex-1 gap-4 overflow-hidden px-[var(--app-page-gutter)] pb-4 pt-3">
+          {/*
+            Apple's calendar list: the four things a day holds, each with a
+            colour and a checkbox. It is the calendar's own toolbar pane, not a
+            second rail, so it sits on the shared card with no dividing line.
+          */}
+          <div className="hidden lg:block">
+            <CalendarSourceList
+              sources={sources}
+              onToggle={toggleSource}
+              timeByTag={timeByTag ?? []}
+              period={title}
+            />
+          </div>
+
+          <div className="min-h-0 min-w-0 flex-1">
           {(scale === 'day' || scale === 'week') && (
             <CalendarTimeGrid
               days={days}
@@ -534,7 +536,7 @@ const CalendarPage = () => {
           )}
 
           {scale === 'month' && (
-            <div className="h-full overflow-y-auto">
+            <div className="h-full overflow-y-auto pr-1">
               <CalendarMonthGrid
                 days={days}
                 month={anchor.slice(0, 7)}
@@ -568,13 +570,14 @@ const CalendarPage = () => {
           )}
 
           {scale === 'year' && (
-            <div className="h-full overflow-y-auto">
+            <div className="h-full overflow-y-auto pr-1">
               <CalendarYearGrid
                 months={buildYear(year, { today, counts: yearCounts })}
                 onOpenMonth={openMonth}
               />
             </div>
           )}
+          </div>
         </div>
       </div>
 
@@ -630,7 +633,7 @@ const CalendarPage = () => {
         onSave={saveSubscription}
         onClose={() => setIsSubscribing(false)}
       />
-    </div>
+    </PageShell>
   );
 };
 

@@ -560,7 +560,7 @@ describe('named blocks', () => {
     });
 
     it('draws a document’s properties as metadata, whoever is drawing it', () => {
-      render(<OrgText content={'* 一篇笔记\n:PROPERTIES:\n:SINCE: 2019\n:END:'} />);
+      render(<OrgText content={'* 一篇文稿\n:PROPERTIES:\n:SINCE: 2019\n:END:'} />);
 
       expect(screen.getByText('SINCE')).toBeInTheDocument();
       expect(screen.getByText('2019')).toBeInTheDocument();

@@ -49,10 +49,10 @@ const LinkMenu = ({
   onHover,
 }: LinkMenuProps) => (
   <div className="mt-2 overflow-hidden rounded-xl border border-border-subtle bg-bg-subtle shadow-overlay">
-    <ul aria-label="链接到笔记" className="max-h-64 overflow-y-auto py-1">
+    <ul aria-label="链接到文稿" className="max-h-64 overflow-y-auto py-1">
       {rows.length === 0 ? (
         <li className="px-3 py-1.5 text-small text-text-disabled">
-          {scope === 'notes' ? `没有匹配「${query}」的笔记` : '这篇笔记还没有标题行，整篇即可'}
+          {scope === 'notes' ? `没有匹配「${query}」的文稿` : '这篇文稿还没有标题行，整篇即可'}
         </li>
       ) : (
         rows.map((row, index) => (

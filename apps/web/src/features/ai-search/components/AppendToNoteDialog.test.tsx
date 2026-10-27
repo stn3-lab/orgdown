@@ -61,7 +61,7 @@ describe('AppendToNoteDialog', () => {
     const { onSelect } = renderDialog();
     await screen.findByRole('button', { name: /Reading notes/ });
 
-    await user.type(screen.getByLabelText('搜索笔记'), 'reading');
+    await user.type(screen.getByLabelText('搜索文稿'), 'reading');
 
     expect(screen.queryByRole('button', { name: /间隔重复/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Reading notes/ }));
@@ -76,7 +76,7 @@ describe('AppendToNoteDialog', () => {
     renderDialog();
     await screen.findByRole('button', { name: /间隔重复/ });
 
-    await user.type(screen.getByLabelText('搜索笔记'), '间隔 重复');
+    await user.type(screen.getByLabelText('搜索文稿'), '间隔 重复');
 
     expect(screen.getByRole('button', { name: /间隔重复/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Reading notes/ })).not.toBeInTheDocument();
@@ -88,8 +88,8 @@ describe('AppendToNoteDialog', () => {
     renderDialog();
     await screen.findByRole('button', { name: /间隔重复/ });
 
-    await user.type(screen.getByLabelText('搜索笔记'), 'zzz');
+    await user.type(screen.getByLabelText('搜索文稿'), 'zzz');
 
-    expect(within(screen.getByRole('dialog')).getByText(/没有匹配的笔记/)).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByText(/没有匹配的文稿/)).toBeInTheDocument();
   });
 });

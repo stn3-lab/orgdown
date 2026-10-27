@@ -221,7 +221,7 @@ describe('TasksPage', () => {
     renderPage();
 
     expect(
-      await screen.findByText(/工作区里也还没有待办。在时间线或笔记里写 - \[ \] 待办内容/u),
+      await screen.findByText(/工作区里也还没有待办。在随记或文稿里写 - \[ \] 待办内容/u),
     ).toBeInTheDocument();
     expect(screen.queryByText(/从下面的建议里挑几条/u)).toBeNull();
   });

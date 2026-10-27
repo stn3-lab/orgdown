@@ -38,8 +38,8 @@ const DESTINATIONS: readonly {
   },
   {
     target: 'note',
-    label: '整理成笔记',
-    hint: '新建一篇笔记，正文里写出它来自哪条记录',
+    label: '整理成文稿',
+    hint: '新建一篇文稿，正文里写出它来自哪条记录',
     icon: NotebookPen,
   },
 ];
@@ -47,8 +47,8 @@ const DESTINATIONS: readonly {
 /**
  * One word for the way out of the timeline (`F-CI-001` US4, `ADR-0032`).
  *
- * The three destinations used to be three verbs in three places — 转为笔记 on a
- * card, 整理成笔记 in the selection bar, and no way at all to make a task — which
+ * The three destinations used to be three verbs in three places — 转为文稿 on a
+ * card, 整理成文稿 in the selection bar, and no way at all to make a task — which
  * made the same act look like three features. They are one act: a capture
  * becoming something to work on. Naming it once is what lets the user learn it
  * once.
@@ -106,7 +106,7 @@ const PromoteDialog = ({
       </ul>
 
       <p className="text-label text-text-disabled">
-        提升不改动你写下的字：原来的记录留在时间线上，只是多了去处。
+        提升不改动你写下的字：原来的记录留在随记上，只是多了去处。
       </p>
     </div>
   </Modal>

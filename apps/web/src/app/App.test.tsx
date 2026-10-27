@@ -2,7 +2,7 @@ import '@testing-library/jest-dom';
 import { afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import App from './App';
 
 /**
@@ -10,8 +10,15 @@ import App from './App';
  */
 describe('App Component', () => {
   afterEach(() => {
-    // Each test starts at the address it means to test.
+    // Each test starts at the address and material it means to test.
     window.history.replaceState({}, '', '/');
+    try {
+      globalThis.localStorage?.clear();
+    } catch {
+      // Some test runtimes disable the Web Storage API.
+    }
+    document.documentElement.classList.remove('dark');
+    vi.unstubAllGlobals();
   });
 
   /**
@@ -29,7 +36,7 @@ describe('App Component', () => {
      * day the reader is standing in. A date as the title made the page read as
      * a diary, which is only one of the things on it.
      */
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('时间线');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('随记');
     expect(screen.getByText(/\d{4}年\d{1,2}月\d{1,2}日 周./)).toBeInTheDocument();
   });
 
@@ -37,10 +44,9 @@ describe('App Component', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // The card is the way into the statistics page now: the numbers and the
-    // place they are about are one thing.
-    const insights = await screen.findByRole('link', { name: /统计/ });
-    expect(insights).toHaveTextContent(/0\s*条目/);
+    // The rail's count and the page behind it read the same workspace snapshot.
+    const insights = await screen.findByRole('link', { name: /洞察/ });
+    expect(insights).toHaveAccessibleName(/洞察\s*0/);
 
     const composer = await screen.findByLabelText('写点什么');
     await user.click(composer);
@@ -48,9 +54,16 @@ describe('App Component', () => {
     await user.keyboard('{Enter}');
 
     // A count that only refreshes on page load is a count nobody can trust.
-    await waitFor(() => expect(insights).toHaveTextContent(/1\s*条目/));
-    expect(insights).toHaveTextContent(/1\s*记录天数/);
-    expect(insights).toHaveTextContent(/5\s*字数/);
+    await waitFor(() => expect(insights).toHaveAccessibleName(/洞察\s*1/));
+  });
+
+  it('takes a rail capture to the composer and consumes the request', async () => {
+    window.history.replaceState({}, '', '/timeline?compose=1');
+    render(<App />);
+
+    const composer = await screen.findByLabelText('写点什么');
+    await waitFor(() => expect(composer).toHaveFocus());
+    await waitFor(() => expect(window.location.search).not.toContain('compose=1'));
   });
 
   it('shows only the capture box when the address asks for a capture window', async () => {
@@ -88,7 +101,7 @@ describe('App Component', () => {
      * on a phone instead of merely absent.
      */
     const bar = await screen.findByRole('navigation', { name: '主要去处' });
-    for (const label of ['时间线', '笔记', '待办', '日历']) {
+    for (const label of ['随记', '文稿', '待办', '日历']) {
       expect(within(bar).getByRole('link', { name: label })).toBeInTheDocument();
     }
 
@@ -113,8 +126,8 @@ describe('App Component', () => {
      * dialog is owned above the routes rather than by a page.
      */
     const rail = await screen.findByRole('complementary', { name: '工作区' });
-    await user.click(within(rail).getByRole('link', { name: /^笔记/ }));
-    expect(await screen.findByRole('heading', { level: 1, name: '笔记' })).toBeInTheDocument();
+    await user.click(within(rail).getByRole('link', { name: /^文稿/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: '文稿' })).toBeInTheDocument();
 
     await user.click(within(rail).getByRole('button', { name: '设置' }));
 
@@ -138,7 +151,7 @@ describe('App Component', () => {
     expect(screen.queryByRole('complementary', { name: '对话' })).not.toBeInTheDocument();
   });
 
-  it('scrolls the content, not the window, so the rail keeps its foot on screen', async () => {
+  it('scrolls inside the content card so its overlays stay on the card', async () => {
     render(<App />);
 
     const main = await screen.findByRole('main');
@@ -151,10 +164,73 @@ describe('App Component', () => {
      * settings row left the window. jsdom computes no layout, so the contract is
      * asserted on the classes that decide it.
      */
-    expect(main).toHaveClass('overflow-y-auto');
-    expect(main.parentElement).toHaveClass('h-screen', 'overflow-hidden');
+    const scrollport = main.querySelector('[data-main-scroll]');
+
+    expect(main).toHaveClass(
+      'overflow-hidden',
+      'rounded-content-card',
+      'bg-bg-content',
+      'border-border-content',
+    );
+    expect(scrollport).toHaveClass('overflow-y-auto', 'rounded-[inherit]');
+    expect(main.parentElement).toHaveClass('app-canvas', 'h-screen', 'overflow-hidden');
     expect(rail).toHaveClass('lg:h-full');
     expect(rail).not.toHaveClass('lg:sticky');
+    expect(rail).not.toHaveClass('border-r');
+    expect(rail).not.toHaveClass('bg-bg-sidebar');
+
+    const composer = await screen.findByRole('textbox', { name: '写点什么' });
+    expect(main).toContainElement(composer);
+    expect(scrollport).not.toContainElement(composer);
+  });
+
+  it('switches explicit light and dark from the rail and caches the choice', async () => {
+    const user = userEvent.setup();
+    const cache = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => cache.get(key) ?? null,
+      setItem: (key: string, value: string) => cache.set(key, value),
+      removeItem: (key: string) => cache.delete(key),
+      clear: () => cache.clear(),
+      key: () => null,
+      get length() {
+        return cache.size;
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1 });
+
+    const dark = await screen.findByRole('button', { name: '当前为深色，切换到浅色' });
+    expect(dark).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement).toHaveClass('dark');
+
+    await user.click(dark);
+
+    await waitFor(() => expect(document.documentElement).not.toHaveClass('dark'));
+    expect(cache.get('orgdown.appearance')).toBe('light');
+
+    const light = await screen.findByRole('button', { name: '当前为浅色，切换到深色' });
+    expect(light).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(light);
+
+    await waitFor(() => expect(document.documentElement).toHaveClass('dark'));
+    expect(cache.get('orgdown.appearance')).toBe('dark');
+  });
+
+  it('redirects a legacy cluster address into the same note reading', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      `/clusters/${encodeURIComponent('技术调研')}?view=canvas&entry=card-1#inspector`,
+    );
+    render(<App />);
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`/notes/${encodeURIComponent('技术调研')}`);
+    });
+    expect(window.location.search).toBe('?view=canvas&entry=card-1');
+    expect(window.location.hash).toBe('#inspector');
   });
 
   it('keeps the pinned notes when the other tabs are closed', async () => {
@@ -168,22 +244,22 @@ describe('App Component', () => {
       // narrow window, and a test that means the rail should say so (ADR-0123).
       await user.click(
         within(screen.getByRole('complementary', { name: '工作区' })).getByRole('link', {
-          name: /^笔记/,
+          name: /^文稿/,
         }),
       );
-      const field = await screen.findByLabelText('新笔记标题');
+      const field = await screen.findByLabelText('新文稿标题');
       await user.type(field, `${title}{Enter}`);
       await screen.findByRole('heading', { name: title });
     };
 
-    const strip = () => screen.getByRole('navigation', { name: '打开的笔记' });
+    const strip = () => screen.getByRole('navigation', { name: '打开的文稿' });
     const tabs = (): readonly (string | null)[] =>
       within(strip())
         .getAllByRole('link')
         .map((link) => link.textContent);
 
     await create('甲');
-    await user.click(screen.getByRole('button', { name: '固定这篇笔记' }));
+    await user.click(screen.getByRole('button', { name: '固定这篇文稿' }));
     await create('乙');
     await create('丙');
 
@@ -221,14 +297,14 @@ describe('App Component', () => {
       // narrow window, and a test that means the rail should say so (ADR-0123).
       await user.click(
         within(screen.getByRole('complementary', { name: '工作区' })).getByRole('link', {
-          name: /^笔记/,
+          name: /^文稿/,
         }),
       );
-      const field = await screen.findByLabelText('新笔记标题');
+      const field = await screen.findByLabelText('新文稿标题');
       await user.type(field, `${title}{Enter}`);
       await screen.findByRole('heading', { name: title });
     };
-    const strip = (): HTMLElement => screen.getByRole('navigation', { name: '打开的笔记' });
+    const strip = (): HTMLElement => screen.getByRole('navigation', { name: '打开的文稿' });
 
     await create('甲');
     await create('乙');

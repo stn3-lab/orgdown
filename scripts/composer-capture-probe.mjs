@@ -126,7 +126,7 @@ try {
   check('它带着写入的时间戳', /\n\s*:CREATED: 20\d\d-\d\d-\d\dT[\d:.]+Z/u.test(written));
 
   // The screen agrees with the file: the card is on the timeline.
-  check('时间线上看得到它', await page.getByText('探针记下的一件事').first().isVisible());
+  check('随记上看得到它', await page.getByText('探针记下的一件事').first().isVisible());
 
   /* 2. Shift+Enter adds a line to the same entry, rather than filing another. */
   await composer.click();
@@ -158,7 +158,7 @@ try {
   await page.waitForTimeout(1600);
   const after = await journalText();
   check('刷新之后文件里还在', after.includes('探针记下的一件事') && after.includes('第二行'));
-  check('刷新之后时间线上还在', await page.getByText('探针记下的一件事').first().isVisible());
+  check('刷新之后随记上还在', await page.getByText('探针记下的一件事').first().isVisible());
 } finally {
   await browser.close();
 }

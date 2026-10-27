@@ -82,7 +82,7 @@ describe('editing a note with the agent', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await screen.findByLabelText('笔记正文');
+    await screen.findByLabelText('文稿正文');
     await user.click(screen.getByRole('button', { name: '让 agent 改一遍' }));
     await user.type(
       await screen.findByLabelText('修改要求'),
@@ -116,7 +116,7 @@ describe('editing a note with the agent', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await screen.findByLabelText('笔记正文');
+    await screen.findByLabelText('文稿正文');
     await user.click(screen.getByRole('button', { name: '让 agent 改一遍' }));
     await user.type(await screen.findByLabelText('修改要求'), '改得更专业');
     await user.click(screen.getByRole('button', { name: '开始' }));

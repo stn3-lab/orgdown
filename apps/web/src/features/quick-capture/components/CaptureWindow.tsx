@@ -201,8 +201,19 @@ const CaptureWindow = ({ request }: CaptureWindowProps) => {
   };
 
   return (
-    <div className="min-h-screen bg-bg-base px-4 py-5 text-text-primary">
-      <div className="rounded-2xl border border-border-subtle bg-bg-subtle p-4 shadow-overlay">
+    /*
+     * The native capture window is already the window. Its surface fills that
+     * window rather than drawing a second rounded, shadowed card inside it.
+     * Only macOS Electron receives the hiddenInset drag strip; a browser and
+     * every other host start at the content.
+     */
+    <div className="app-canvas min-h-screen px-5 pb-5 pt-5 text-text-primary">
+      <div
+        aria-hidden="true"
+        data-window-drag
+        className="window-drag-row -mx-5 -mt-5"
+      />
+      <div className="mx-auto w-full max-w-[520px]">
         {isReady ? (
           <CaptureForm
             seed={seed}

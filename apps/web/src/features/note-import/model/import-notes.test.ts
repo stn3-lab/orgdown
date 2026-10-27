@@ -105,10 +105,10 @@ describe('planning an import', async () => {
      * than importing it as the text it is.
      */
     const plan = await planImport([
-      { name: 'config.xml', path: 'config.xml', text: '<outline text="这不是笔记"/>' },
+      { name: 'config.xml', path: 'config.xml', text: '<outline text="这不是文稿"/>' },
     ]);
 
-    expect(plan.candidates[0]?.body).toBe('<outline text="这不是笔记"/>');
+    expect(plan.candidates[0]?.body).toBe('<outline text="这不是文稿"/>');
     expect(plan.candidates[0]?.title).toBe('config');
   });
 
@@ -257,7 +257,7 @@ describe('a folder, with its pictures', async () => {
       '</en-export>',
     ].join('\n');
 
-    const plan = await planImport([{ name: '我的笔记本.enex', path: '我的笔记本.enex', text: enex }]);
+    const plan = await planImport([{ name: '我的文稿本.enex', path: '我的文稿本.enex', text: enex }]);
 
     expect(plan.candidates.map((candidate) => candidate.title)).toEqual(['甲', '乙']);
     /*
@@ -385,7 +385,7 @@ describe('a format a plugin reads', () => {
     );
 
     const plan = await planImport(
-      [{ name: '笔记.md', path: '笔记.md', text: '# 标题\n' }],
+      [{ name: '文稿.md', path: '文稿.md', text: '# 标题\n' }],
       [],
       readers,
     );
@@ -398,7 +398,7 @@ describe('a format a plugin reads', () => {
     const { readers, calls } = readersOf({ kind: 'none' }, ['.csv']);
 
     const plan = await planImport(
-      [{ name: '笔记.unknown', path: '笔记.unknown', text: '原样' }],
+      [{ name: '文稿.unknown', path: '文稿.unknown', text: '原样' }],
       [],
       readers,
     );

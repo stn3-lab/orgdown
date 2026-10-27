@@ -119,7 +119,7 @@ describe('a review with neighbours', () => {
   it('offers what sits next to the week, marked as not being in it', async () => {
     const fetchMock = stubBridge({ text: '做了什么\n- 读了点东西 [1]（9月15日）', agent: 'codex' });
     useWorkspaceWith({
-      ...todayWith('开始整理间隔重复的笔记 #读书'),
+      ...todayWith('开始整理间隔重复的文稿 #读书'),
       'notes/interval.org': '#+TITLE: 间隔重复\n\n比死记硬背省时间 #读书\n',
     });
     renderPage();

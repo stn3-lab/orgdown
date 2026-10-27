@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UserEvent } from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -88,6 +88,28 @@ const renderJournal = () =>
   );
 
 describe('promoting a journal entry', () => {
+  it('turns a fresh capture into a note from its next-step hand-off', async () => {
+    const user = userEvent.setup();
+    const storage = useWorkspaceWithEntry('Existing entry');
+    renderJournal();
+
+    const composer = await screen.findByLabelText('写点什么');
+    await user.click(composer);
+    await user.type(composer, 'Fresh capture worth keeping{Enter}');
+
+    const handoff = await screen.findByRole('region', { name: /刚记下的记录/ });
+    await user.click(within(handoff).getByRole('button', { name: '成文稿' }));
+
+    await waitFor(async () => {
+      const note = await storage.readText('notes/fresh-capture-worth-keeping.org');
+      expect(note).toContain('#+TITLE: Fresh capture worth keeping');
+      expect(note).toContain('orgdown://journal/');
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'Fresh capture worth keeping' }),
+    ).toBeInTheDocument();
+  });
+
   it('creates a note and leaves the original entry alone', async () => {
     const user = userEvent.setup();
     const storage = useWorkspaceWithEntry('Interval repetition\nworth revisiting');
@@ -95,7 +117,7 @@ describe('promoting a journal entry', () => {
 
     await openEntryActions(user);
     await user.click(screen.getByRole('menuitem', { name: '提升…' }));
-    await user.click(await screen.findByRole('button', { name: /整理成笔记/ }));
+    await user.click(await screen.findByRole('button', { name: /整理成文稿/ }));
 
     // The note exists, named after the entry's first line.
     await waitFor(async () => {
@@ -117,7 +139,7 @@ describe('promoting a journal entry', () => {
 
     await openEntryActions(user);
     await user.click(screen.getByRole('menuitem', { name: '提升…' }));
-    await user.click(await screen.findByRole('button', { name: /整理成笔记/ }));
+    await user.click(await screen.findByRole('button', { name: /整理成文稿/ }));
 
     await waitFor(async () => {
       const journal = await storage.readText('journal/2026/2026-01-05.org');

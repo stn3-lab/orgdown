@@ -79,7 +79,7 @@ try {
 
   const first = await notesNow();
   if (!first.some((title) => title.includes('甲'))) {
-    throw new Error(`第一个工作区里没有那篇笔记：${first.join(' | ')}`);
+    throw new Error(`第一个工作区里没有那篇文稿：${first.join(' | ')}`);
   }
 
   /*
@@ -124,7 +124,7 @@ try {
     throw new Error(`切换之后没有回到第一个工作区：${back.join(' | ')}`);
   }
   if (back.some((title) => title.includes('乙'))) {
-    throw new Error(`切换之后还看得见另一个工作区的笔记：${back.join(' | ')}`);
+    throw new Error(`切换之后还看得见另一个工作区的文稿：${back.join(' | ')}`);
   }
 
   const config = JSON.parse(readFileSync(join(userData, 'config.json'), 'utf8'));

@@ -48,13 +48,13 @@ journal/2026/2026-09-14.org     a weekly bucket, entries and all
 notes/间隔重复.org               a note, with headings and links
 notes/周回顾.org
 notes/开始之前.org
-notes/技术调研.org               a workbench: a board that names its output
-notes/技术调研报告.org            the output that board is for, with a section citing a material
+notes/技术调研.org               a note that holds references and names its output
+notes/技术调研报告.org            the output that note is for, with a section citing a reference
 ```
 
-The last two are the workbench (`ADR-0132`): 技术调研 is a **board** — a note whose
-own references are the materials on its canvas — and `#+OUTPUT: 技术调研报告` names the
-note it is for. Opening `/clusters/技术调研` in the seeded workspace is how a screen
+The last two form one note canvas (`ADR-0132`, `ADR-0262`): 技术调研 owns the
+references shown on its canvas, and `#+OUTPUT: 技术调研报告` names the note it is for.
+Opening `/notes/技术调研?view=canvas` in the seeded workspace is how a screen
 that used to need a hand-built fixture is now one the dataset ships.
 
 Because it is a workspace, it is also a test fixture you can open in Emacs, and

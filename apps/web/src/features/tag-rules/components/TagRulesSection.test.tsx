@@ -72,6 +72,9 @@ describe('TagRulesSection', () => {
 
     const running = screen.getByText('会议跟进').closest('li');
     expect(running).not.toBeNull();
+    expect(running).not.toHaveClass('rounded-control');
+    expect(running).toHaveClass('border-b', 'border-border-subtle');
+    expect(running?.closest('ul')).toHaveClass('border-y', 'border-border-toolbar');
     expect(screen.getByText('tag:会议')).toBeInTheDocument();
     expect(screen.getByText('#待跟进')).toBeInTheDocument();
     expect(screen.getByLabelText('会议跟进：启用')).toBeChecked();

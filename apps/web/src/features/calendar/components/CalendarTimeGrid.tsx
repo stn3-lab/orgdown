@@ -187,7 +187,10 @@ const CalendarTimeGrid = ({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      data-calendar-surface="time-grid"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border-toolbar"
+    >
       {/* Headings: the weekday over the day number, as a calendar prints them. */}
       <div className="flex border-b border-border-subtle" style={{ paddingLeft: GUTTER }}>
         {days.map((day) => (

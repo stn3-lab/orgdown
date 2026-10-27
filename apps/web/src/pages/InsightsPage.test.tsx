@@ -107,7 +107,7 @@ describe('InsightsPage', () => {
     // screen the rail is not there at all.
     // The timeline's own address (`ADR-0026`), so it means the same thing
     // whichever surface the start address is showing.
-    expect(await screen.findByRole('link', { name: '回到时间线' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: '回到随记' })).toHaveAttribute(
       'href',
       '/timeline',
     );
@@ -121,12 +121,25 @@ describe('InsightsPage', () => {
     renderPage();
 
     const totals = await screen.findByRole('region', { name: '累计' });
+    /*
+     * A metric band belongs to the page sheet. This is the regression that
+     * matters: a future style pass must not turn the statistics back into a
+     * grid of independent cards.
+     */
+    expect(totals).toHaveClass('border-y', 'border-border-toolbar');
+    expect(totals).not.toHaveClass('shadow-card');
+    expect(totals).not.toHaveClass('bg-panel-surface');
     // 昨天的一条 (5) + 今天的一条 #work (10, whitespace excluded).
     expect(totals).toHaveTextContent(/2\s*条目/);
     expect(totals).toHaveTextContent(/2\s*记录天数/);
     expect(totals).toHaveTextContent(/15\s*字数/);
     // Two days in a row, and today is one of them.
     expect(totals).toHaveTextContent(/2\s*连续天数/);
+    for (const surface of document.querySelectorAll('[data-content-surface]')) {
+      expect(surface).not.toHaveClass('shadow-card');
+      expect(surface).not.toHaveClass('bg-panel-surface');
+      expect(surface).not.toHaveClass('rounded-[var(--app-panel-radius)]');
+    }
   });
 
   it('draws one square per day and says what the grid means', async () => {

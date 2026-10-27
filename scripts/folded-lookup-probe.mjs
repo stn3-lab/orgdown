@@ -35,12 +35,12 @@ try {
 
   // The switcher's own command (`ADR-0083`): Mod+P.
   await page.keyboard.press('Meta+p');
-  const field = page.getByLabel('跳转到笔记');
+  const field = page.getByLabel('跳转到文稿');
   await field.waitFor({ timeout: 15000 });
 
   /** What the switcher is offering right now. */
   const offered = async () => {
-    const list = page.getByRole('list', { name: '笔记列表' });
+    const list = page.getByRole('list', { name: '文稿列表' });
     return (await list.count()) === 0
       ? []
       : (await list.locator('button').allInnerTexts()).map((text) => text.split('\n')[0] ?? '');

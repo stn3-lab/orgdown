@@ -49,7 +49,7 @@ interface TaskBoardProps {
 
 /** What a card says about where the task was written. */
 const sourceLabelOf = (item: WorkspaceTask): string =>
-  item.kind === 'note' ? item.label : item.day === '' ? '时间线' : formatJournalDay(item.day);
+  item.kind === 'note' ? item.label : item.day === '' ? '随记' : formatJournalDay(item.day);
 
 /**
  * The board (`F-TPM-003`).
@@ -82,11 +82,12 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
   };
 
   return (
-    <div className="flex gap-4 overflow-x-auto pb-4">
+    <div data-task-surface="board" className="flex gap-4 overflow-x-auto pb-4">
       {columns.map((column) => (
         <section
           key={column.state}
           aria-label={`${column.title}，${column.items.length + column.hidden} 项`}
+          data-task-surface="column"
           onDragOver={(event) => {
             if (dragging === null) {
               return;
@@ -104,10 +105,10 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
               onMove(item, column.state);
             }
           }}
-          className={`flex w-72 shrink-0 flex-col rounded-card border p-3 transition-colors ${
+          className={`flex w-72 shrink-0 flex-col border-t border-border-toolbar pt-3 transition-colors ${
             over === column.state
               ? 'border-brand-primary/60 bg-brand-primary/5'
-              : 'border-border-subtle bg-bg-ui/40'
+              : ''
           }`}
         >
           <header className="mb-3">
@@ -121,12 +122,12 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
           </header>
 
           {column.items.length === 0 && (
-            <p className="rounded-card border border-dashed border-border-subtle px-3 py-6 text-center text-small text-text-disabled">
-              把卡片拖到这里
+            <p className="border-y border-dashed border-border-subtle px-3 py-6 text-center text-small text-text-disabled">
+              把事项拖到这里
             </p>
           )}
 
-          <ul className="flex flex-1 flex-col gap-2">
+          <ul data-task-surface="ledger" className="flex flex-1 flex-col border-b border-border-subtle">
             {column.items.map((item) => {
               const due = describeDue(item.task, today, warningDays);
               const repeater = item.task.deadline?.repeater ?? item.task.scheduled?.repeater ?? null;
@@ -134,10 +135,11 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
               return (
                 <li
                   key={`${item.kind}:${item.id}:${item.task.lineIndex}`}
+                  data-task-surface="row"
                   draggable
                   onDragStart={handleDragStart(item)}
                   onDragEnd={endDrag}
-                  className="cursor-grab rounded-card bg-bg-subtle px-3 py-2 shadow-card active:cursor-grabbing"
+                  className="cursor-grab border-t border-border-subtle px-1 py-3 transition-colors first:border-t-0 hover:bg-bg-ui/25 active:cursor-grabbing"
                 >
                   <div className="flex items-start gap-2">
                     <span

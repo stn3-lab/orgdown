@@ -39,24 +39,24 @@ const AppendToNoteDialog = ({ open, onClose, onSelect }: AppendToNoteDialogProps
   }, [notes.data, query]);
 
   return (
-    <Modal open={open} title="追加到笔记" onClose={onClose}>
-      <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">追加到笔记</h2>
+    <Modal open={open} title="追加到文稿" onClose={onClose}>
+      <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">追加到文稿</h2>
       <p className="mt-1 text-small text-text-secondary">
-        这段回答会作为<strong className="font-medium">一节</strong>加在笔记末尾，
-        笔记原有的内容一个字都不动。
+        这段回答会作为<strong className="font-medium">一节</strong>加在文稿末尾，
+        文稿原有的内容一个字都不动。
       </p>
 
       <input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        aria-label="搜索笔记"
+        aria-label="搜索文稿"
         placeholder="按标题筛选…"
         className="mt-4 w-full rounded-control bg-bg-ui px-3 py-2 text-small text-text-primary outline-none placeholder:text-text-disabled"
       />
 
       {notes.data !== undefined && matches.length === 0 && (
         <p className="mt-4 text-small text-text-disabled">
-          没有匹配的笔记。换一个词，或者先「存成笔记」。
+          没有匹配的文稿。换一个词，或者先「存成文稿」。
         </p>
       )}
 

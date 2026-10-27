@@ -263,7 +263,7 @@ const CalendarSubscriptionDialog = ({
               <span>
                 让同一个局域网里的设备订阅
                 <span className="mt-0.5 block text-label text-text-disabled">
-                  打开后，服务会监听所有网卡，手机/平板可以订阅下面的地址，也能打开你分享出去的笔记页面。
+                  打开后，服务会监听所有网卡，手机/平板可以订阅下面的地址，也能打开你分享出去的文稿页面。
                   <strong className="font-medium">只开放只读的已发布内容</strong>
                   ：它们仍然需要地址里的 token；agent、捕捉、写入这些接口依旧只接受本机请求。
                   地址就是凭证，别贴到公开的地方。

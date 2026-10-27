@@ -87,7 +87,7 @@ try {
     throw new Error(`${foreign.length} 个不是本机的来源被请求了：打开一次工作区不该告诉别人。`);
   }
   console.log(
-    `${requests} 个请求，全部来自这一台机器（${appOrigin}）：六个路由 + 一篇笔记 + 悬停条目 + 切换器 + 对话面板`,
+    `${requests} 个请求，全部来自这一台机器（${appOrigin}）：六个路由 + 一篇文稿 + 悬停条目 + 切换器 + 对话面板`,
   );
 } finally {
   await browser.close();

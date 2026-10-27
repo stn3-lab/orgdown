@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownLeft, ArrowUpRight, CornerUpLeft, Network, Plus, X } from 'lucide-react';
 import OrgText from '@/shared/components/OrgText';
+import { PAGE_PANEL_CLASS } from '@/shared/components/layouts/PageFrame';
 import type { GatherCandidate } from '../model/cluster-gather';
 import type { Neighbour } from '../model/cluster-neighbours';
 import { takable } from '../model/cluster-neighbours';
@@ -39,6 +40,8 @@ interface ClusterNeighbourPanelProps {
   readonly busy: boolean;
   /** Closes the panel. */
   readonly onClose: () => void;
+  /** Draws the panel inside a host rail rather than as its own floating card. */
+  readonly embedded?: boolean;
 }
 
 /**
@@ -67,6 +70,7 @@ const ClusterNeighbourPanel = ({
   onBack,
   busy,
   onClose,
+  embedded = false,
 }: ClusterNeighbourPanelProps) => {
   const group = (
     label: string,
@@ -132,7 +136,7 @@ const ClusterNeighbourPanel = ({
                 </span>
                 {row.onCanvas ? (
                   <span className="shrink-0 pt-0.5 text-label text-text-disabled">
-                    已经在工作台上
+                    已经收进资料
                   </span>
                 ) : (
                   <button
@@ -169,7 +173,11 @@ const ClusterNeighbourPanel = ({
   return (
     <aside
       aria-label="这条的引用"
-      className="mt-3 rounded-card border border-border-subtle bg-bg-base px-3 py-2 lg:mt-0 lg:w-80 lg:shrink-0 lg:overflow-y-auto"
+      className={
+        embedded
+          ? 'min-h-0 overflow-y-auto border-l border-border-subtle bg-panel-surface/55 px-4 py-4'
+          : `${PAGE_PANEL_CLASS} mt-3 px-3 py-2 lg:mt-0 lg:w-80 lg:shrink-0 lg:overflow-y-auto`
+      }
     >
       <div className="flex items-center justify-between gap-2">
         <p className="flex min-w-0 items-center gap-1.5 text-label text-text-secondary">
@@ -181,11 +189,11 @@ const ClusterNeighbourPanel = ({
             <button
               type="button"
               onClick={onBack}
-              title="回到工作台"
+              title="回到画布"
               className="flex items-center gap-1 rounded-control px-1.5 py-0.5 text-label text-text-secondary transition-colors hover:text-text-primary"
             >
               <CornerUpLeft size={12} strokeWidth={1.75} aria-hidden="true" />
-              回到工作台
+              回到画布
             </button>
           )}
           <button
@@ -202,7 +210,7 @@ const ClusterNeighbourPanel = ({
         {node.onCanvas ? (
           <>
             它自己的 <code className="text-text-secondary">[[…]]</code> 都在这儿，收到哪里由你决定——
-            收下就是往工作台写一条引用。
+            收下就是往这篇文稿写一条引用。
           </>
         ) : (
           /*
@@ -210,7 +218,7 @@ const ClusterNeighbourPanel = ({
            * different sentence: nothing here is on the board, and reading a
            * document must never look like it put something on one.
            */
-          <>这篇还不在工作台上：你可以顺着看，也可以把它收到{target}。</>
+          <>这篇还没收进资料：你可以顺着看，也可以把它收到{target}。</>
         )}
       </p>
       {group('它引用的', <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />, outgoing)}

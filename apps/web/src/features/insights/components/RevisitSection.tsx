@@ -7,6 +7,12 @@ import RejectSuggestionButton from '@/features/suggestion-feedback/components/Re
 import RejectedNotice from '@/features/suggestion-feedback/components/RejectedNotice';
 import type { SuggestionFeedback } from '@/features/suggestion-feedback/hooks/use-suggestion-feedback';
 import type { Revisits } from '../hooks/use-revisits';
+import {
+  PAGE_ACTION_CLASS,
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+  PAGE_SECTION_CLASS,
+} from '@/shared/components/layouts/PageFrame';
 
 interface RevisitSectionProps {
   /** The list, and the action that asks an agent to choose among it. */
@@ -53,7 +59,11 @@ const RevisitSection = ({ revisits, feedback, onAddTask }: RevisitSectionProps) 
   }
 
   return (
-  <section aria-label="值得重温" className="mt-6 rounded-card bg-bg-subtle px-4 py-4 shadow-card">
+  <section
+    aria-label="值得重温"
+    data-content-surface="revisits"
+    className={`${PAGE_SECTION_CLASS} mt-8`}
+  >
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
@@ -70,7 +80,7 @@ const RevisitSection = ({ revisits, feedback, onAddTask }: RevisitSectionProps) 
         onClick={() => {
           void revisits.ask();
         }}
-        className="shrink-0 rounded-control bg-bg-ui px-3 py-1.5 text-small text-text-secondary transition-colors hover:text-text-primary disabled:opacity-60"
+        className={`${PAGE_ACTION_CLASS} shrink-0`}
       >
         {revisits.isAsking ? '正在挑…' : revisits.isPicked ? '再挑一次' : '让 agent 挑一挑'}
       </button>
@@ -106,21 +116,24 @@ const RevisitSection = ({ revisits, feedback, onAddTask }: RevisitSectionProps) 
           : '现在没有：最近写下的东西都还用着，或者还不到回头看的年纪。'}
       </p>
     ) : (
-      <ul className="mt-3 space-y-2">
+      <ul className={`mt-4 ${PAGE_LEDGER_CLASS}`}>
         {revisits.items.map((item) => (
-          <li key={item.candidate.material.key}>
+          <li
+            key={item.candidate.material.key}
+            className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-3`}
+          >
             {/*
               The agent's sentence comes first when there is one: it is the
               answer to "why now", and the rule underneath is the answer to "why
               is this on a list at all".
             */}
             {item.why !== '' && (
-              <p className="px-1 text-label text-text-secondary">{item.why}</p>
+              <p className="text-label text-text-secondary">{item.why}</p>
             )}
             <div className="flex items-start gap-1">
               <Link
                 to={openHrefFor(item.candidate)}
-                className="block min-w-0 flex-1 rounded-control bg-bg-ui px-3 py-2 transition-colors hover:bg-bg-ui-hover"
+                className="block min-w-0 flex-1 py-1 transition-colors hover:text-brand-primary"
               >
                 <span className="block truncate text-small text-text-primary">
                   {item.candidate.material.title}
@@ -134,7 +147,7 @@ const RevisitSection = ({ revisits, feedback, onAddTask }: RevisitSectionProps) 
                 aria-label={`加进待办：${item.candidate.material.title}`}
                 title="加进今天的待办"
                 onClick={() => onAddTask(item.candidate)}
-                className="shrink-0 rounded-control px-2 py-1.5 text-label text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+                className="shrink-0 rounded-control px-2 py-1.5 text-label text-text-disabled transition-colors hover:bg-panel-surface hover:text-text-primary"
               >
                 加进待办
               </button>

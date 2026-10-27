@@ -160,7 +160,7 @@ describe('ordering the hits by relevance', () => {
     });
     const user = await search('燕麦奶');
 
-    await screen.findByText(/笔记 1 篇/);
+    await screen.findByText(/文稿 1 篇/);
     await user.click(screen.getByRole('button', { name: '按相关度排' }));
 
     expect(await screen.findByText('按相关度排列 · 由 codex 判断')).toBeInTheDocument();
@@ -185,7 +185,7 @@ describe('ordering the hits by relevance', () => {
     stubBridge({ text: '2. 更相关\n1. 也相关', agent: 'codex' });
     const user = await search('燕麦奶');
 
-    await screen.findByText(/笔记 1 篇/);
+    await screen.findByText(/文稿 1 篇/);
     await user.click(screen.getByRole('button', { name: '按相关度排' }));
     await screen.findByText(/按相关度排列/);
 
@@ -193,7 +193,7 @@ describe('ordering the hits by relevance', () => {
 
     expect(screen.queryByText(/按相关度排列/)).not.toBeInTheDocument();
     // The day groups are back, and the note section with them.
-    expect(screen.getByText(/笔记 1 篇/)).toBeInTheDocument();
+    expect(screen.getByText(/文稿 1 篇/)).toBeInTheDocument();
   });
 
   it('keeps the scan’s order when the agent finds nothing relevant', async () => {
@@ -201,12 +201,12 @@ describe('ordering the hits by relevance', () => {
     stubBridge({ text: '没有', agent: 'codex' });
     const user = await search('燕麦奶');
 
-    await screen.findByText(/笔记 1 篇/);
+    await screen.findByText(/文稿 1 篇/);
     await user.click(screen.getByRole('button', { name: '按相关度排' }));
 
     // An honest "none of these", rather than an invented ranking: what the user
     // searched for stays in front of them.
-    await waitFor(() => expect(screen.getByText(/笔记 1 篇/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/文稿 1 篇/)).toBeInTheDocument());
     expect(screen.queryByText(/按相关度排列/)).not.toBeInTheDocument();
   });
 
@@ -215,7 +215,7 @@ describe('ordering the hits by relevance', () => {
     stubBridge({ text: '2. 更相关\n1. 也相关', agent: 'codex' });
     const user = await search('燕麦奶');
 
-    await screen.findByText(/笔记 1 篇/);
+    await screen.findByText(/文稿 1 篇/);
     await user.click(screen.getByRole('button', { name: '按相关度排' }));
     await screen.findByText(/按相关度排列/);
 
@@ -285,7 +285,7 @@ describe('workspace search', () => {
     await user.click(await screen.findByRole('button', { name: '搜索' }));
     // The label is a promise about scope; notes are inside it now.
     const field = await screen.findByLabelText('搜索工作区');
-    expect(field).toHaveAttribute('placeholder', expect.stringContaining('笔记'));
+    expect(field).toHaveAttribute('placeholder', expect.stringContaining('文稿'));
     // And it is the one place the filter syntax is discovered at all.
     expect(field).toHaveAttribute('placeholder', expect.stringContaining('tag:'));
   });
@@ -294,8 +294,8 @@ describe('workspace search', () => {
     seed();
     const user = await search('间隔重复');
 
-    const section = await screen.findByRole('region', { name: '笔记结果' });
-    expect(section).toHaveTextContent('笔记 1 篇');
+    const section = await screen.findByRole('region', { name: '文稿结果' });
+    expect(section).toHaveTextContent('文稿 1 篇');
     expect(section).toHaveTextContent('间隔重复比临时抱佛脚更有效');
 
     await user.click(screen.getByRole('link', { name: /Reading notes/ }));
@@ -307,7 +307,7 @@ describe('workspace search', () => {
     seed();
     await search('间隔重复');
 
-    await screen.findByRole('region', { name: '笔记结果' });
+    await screen.findByRole('region', { name: '文稿结果' });
     expect(screen.queryByText('没有找到匹配的记录。')).not.toBeInTheDocument();
   });
 
@@ -317,7 +317,7 @@ describe('workspace search', () => {
 
     // The capture mentions it, the note is about it: both belong in the answer.
     await waitFor(() => {
-      expect(screen.getByRole('region', { name: '笔记结果' })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: '文稿结果' })).toBeInTheDocument();
     });
     expect(screen.getByText(/找到 1 条/)).toBeInTheDocument();
     // The tag renders as its own button, so the entry is matched by its text.
@@ -328,7 +328,7 @@ describe('workspace search', () => {
     seed();
     downloadText.mockClear();
     const user = await search('间隔重复');
-    await screen.findByRole('region', { name: '笔记结果' });
+    await screen.findByRole('region', { name: '文稿结果' });
 
     await user.click(screen.getByRole('button', { name: '导出' }));
     await user.click(screen.getByRole('menuitem', { name: 'Markdown（.md）' }));
@@ -409,7 +409,7 @@ describe('saving an answer', () => {
     // Reading an answer writes nothing.
     await expect(workspaceRef.current?.storage.list('notes')).resolves.toHaveLength(before.length);
 
-    await user.click(screen.getByRole('button', { name: '存成笔记' }));
+    await user.click(screen.getByRole('button', { name: '存成文稿' }));
 
     const notes = (await workspaceRef.current?.storage.list('notes')) ?? [];
     expect(notes).toHaveLength(before.length + 1);

@@ -187,7 +187,7 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
     if (plan === null) {
       return '';
     }
-    const parts = [`会新建 ${plan.candidates.length} 篇笔记`];
+    const parts = [`会新建 ${plan.candidates.length} 篇文稿`];
     if (plan.media.length > 0) {
       parts.push(`复制 ${plan.media.length} 个媒体文件`);
     }
@@ -211,16 +211,16 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
   return (
     <Modal
       open={open}
-      title="导入笔记"
+      title="导入文稿"
       onClose={() => {
         reset();
         onClose();
       }}
     >
       <p className="text-small text-text-secondary">
-        选几个文件，或者整个文件夹。它们会成为 <code>notes/</code> 里的笔记。
+        选几个文件，或者整个文件夹。它们会成为 <code>notes/</code> 里的文稿。
       <strong>Markdown、HTML、OPML、Word、Evernote（.enex）和 Notion 导出（.zip）会转成 Org</strong>
-        （标题、列表、勾选项、代码块、引用、表格、链接、脚注），纯文本原样导入；笔记里用到的图片等媒体会一并复制进来。
+        （标题、列表、勾选项、代码块、引用、表格、链接、脚注），纯文本原样导入；文稿里用到的图片等媒体会一并复制进来。
       </p>
       {readers !== undefined && readers.extensions.length > 0 && (
         <p className="mt-1 text-small text-text-secondary">
@@ -282,7 +282,7 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
             ? `正在读取 ${progress.done}/${progress.total}`
             : progress.phase === 'media'
               ? `正在复制媒体 ${progress.done}/${progress.total}`
-              : `正在写入笔记 ${progress.done}/${progress.total}`}
+              : `正在写入文稿 ${progress.done}/${progress.total}`}
         </p>
       )}
 
@@ -331,7 +331,7 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
           <p>
             已导入 {outcome.notes} 篇
             {outcome.media === 0 ? '' : `、${outcome.media} 个媒体文件`}
-            ，都在笔记列表里。
+            ，都在文稿列表里。
             {/*
               Precise on purpose: the notes are one history step, and the
               pictures are not in the history at all — attachment files never
@@ -341,8 +341,8 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
             {outcome.notes === 0
               ? ''
               : outcome.media === 0
-                ? '笔记可以一次撤销。'
-                : '笔记可以一次撤销，复制进来的媒体文件不在撤销历史里。'}
+                ? '文稿可以一次撤销。'
+                : '文稿可以一次撤销，复制进来的媒体文件不在撤销历史里。'}
           </p>
           {outcome.failures.length > 0 && (
             <p className="mt-1 text-functional-error">

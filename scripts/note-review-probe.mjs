@@ -48,7 +48,7 @@ const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 
 const makeNote = async (title, body) => {
   await page.goto(`${base}/notes`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1000);
-  const field = page.getByLabel('新笔记标题');
+  const field = page.getByLabel('新文稿标题');
   await field.fill(title);
   await field.press('Enter');
   await page.waitForURL(/\/notes\/[^/]+$/u, { timeout: 30000 });
@@ -78,7 +78,7 @@ try {
 
   await page.goto(`${base}/review`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);
-  const section = page.getByRole('region', { name: '该重看的笔记' });
+  const section = page.getByRole('region', { name: '该重看的文稿' });
   await section.waitFor({ timeout: 20000 });
   const listed = await section.innerText();
 
@@ -100,8 +100,8 @@ try {
   await opened?.close();
   await page.waitForURL(new RegExp(`/notes/${encodeURIComponent(DUE)}`), { timeout: 20000 });
 
-  console.log(`「该重看的笔记」里是「${DUE}」，写着约的是 ${TODAY} · 今天`);
-  console.log(`约在 ${LATER} 的那一篇不在里面，点开落在那一篇笔记上`);
+  console.log(`「该重看的文稿」里是「${DUE}」，写着约的是 ${TODAY} · 今天`);
+  console.log(`约在 ${LATER} 的那一篇不在里面，点开落在那一篇文稿上`);
 } finally {
   await browser.close();
 }

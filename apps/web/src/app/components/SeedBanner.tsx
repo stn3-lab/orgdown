@@ -54,27 +54,29 @@ const SeedBanner = () => {
     <>
       <SeedResetCommand onReset={reset} />
       {/*
-        Part of the page, not a lid on it (`docs/design-system.md` §5): the strip
-        scrolls away with the page instead of sticking to the top.
+        A corner notice, not a second toolbar row (`docs/design-system.md` §5).
+        The dataset is a fact about this session, so it floats over the content
+        card without changing the page's 56px topbar or its first content row.
 
-        It used to be `sticky top-0 z-40` — the same rows, and a higher layer,
-        as every header this application sticks (a page's own header, the task
-        panel's) — so scrolling covered the task panel's close button with the
-        strip's reset button. Measured with `scripts/layer-probe.mjs`.
+        It used to be a full-width strip in document flow. Measured with
+        `scripts/layer-probe.mjs`: that row moved every page down by 37px and
+        made the rebuilt shell stop matching its prototype before the content
+        even began.
       */}
       <div
         role="status"
-        className="relative z-30 flex items-center gap-2 border-b border-border-subtle bg-brand-primary/10 px-6 py-1.5 text-label text-text-secondary"
+        data-seed-banner
+        className="absolute right-[22px] top-[64px] z-40 flex max-w-[calc(100%-44px)] sm:max-w-[420px] items-center gap-2 rounded-[11px] border border-white/[0.72] bg-[rgba(247,250,253,0.86)] px-3 py-1.5 text-[10px] text-text-secondary shadow-[0_8px_22px_rgba(31,55,78,0.1)] backdrop-blur-[16px] dark:border-white/[0.09] dark:bg-[rgba(15,23,34,0.88)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.3)]"
       >
-        <FlaskConical size={13} strokeWidth={1.75} aria-hidden="true" className="text-brand-primary" />
-        <span>
-          演示数据「{seed}」 · 改动只写进这份副本，不会碰到你的工作区
+        <FlaskConical size={12} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-brand-primary" />
+        <span className="min-w-0 truncate">
+          演示数据「{seed}」 · 改动只写进这份副本
         </span>
         <button
           type="button"
           onClick={reset}
           disabled={isResetting}
-          className="ml-auto shrink-0 rounded-full border border-border-default px-2 py-0.5 transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-50"
+          className="ml-auto shrink-0 rounded-[7px] border border-border-default px-2 py-0.5 transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-50"
         >
           {isResetting ? '重置中…' : '重置'}
         </button>

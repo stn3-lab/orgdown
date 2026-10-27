@@ -14,7 +14,7 @@
  * taste.
  *
  * Which is what had happened: on the notes page the sentence
- * 「还没有笔记。写个标题回车就能开始…」 was drawn in `text-text-disabled` — the
+ * 「还没有文稿。写个标题回车就能开始…」 was drawn in `text-text-disabled` — the
  * level §9 reserves for what is not meant to be read — while the same sentence on
  * the four other screens that have one used `text-text-secondary`.
  *

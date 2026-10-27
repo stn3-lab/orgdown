@@ -20,6 +20,11 @@ import {
 import type { StoragePort } from '@/shared/lib/storage';
 import { isAppearancePreference, type AppearancePreference } from './appearance';
 import {
+  DEFAULT_INTERFACE_THEME,
+  isInterfaceThemeId,
+  type InterfaceThemeId,
+} from '@/shared/theme/interface-theme';
+import {
   DEFAULT_DEADLINE_WARNING_DAYS,
   parseDeadlineWarningDays,
 } from './deadline-warning';
@@ -112,6 +117,14 @@ export interface WorkspaceSettings {
    * resolution is cached separately (see `appearance.ts`).
    */
   readonly appearance?: AppearancePreference;
+  /**
+   * The interface's visual language, independent of light or dark.
+   *
+   * This is separate from `appearance` and from `exportLayout.theme`: one
+   * decides the material and geometry, one decides light/dark, and the last
+   * decides how exported documents look.
+   */
+  readonly interfaceTheme?: InterfaceThemeId;
   /**
    * How the journal stream is sectioned while reading (`F-OE-004`).
    *
@@ -703,6 +716,7 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
    * "Follow the system" stays available for anyone who prefers it.
    */
   appearance: 'dark',
+  interfaceTheme: DEFAULT_INTERFACE_THEME,
   groupEntriesBy: 'day',
   notesLayout: 'list',
   notesSort: 'title',
@@ -766,6 +780,7 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly quietSuggestions?: unknown;
     readonly clipboardCapture?: unknown;
     readonly appearance?: unknown;
+    readonly interfaceTheme?: unknown;
     readonly groupEntriesBy?: unknown;
     readonly notesLayout?: unknown;
     readonly notesSort?: unknown;
@@ -815,6 +830,9 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     appearance: isAppearancePreference(record.appearance)
       ? record.appearance
       : DEFAULT_WORKSPACE_SETTINGS.appearance,
+    interfaceTheme: isInterfaceThemeId(record.interfaceTheme)
+      ? record.interfaceTheme
+      : DEFAULT_WORKSPACE_SETTINGS.interfaceTheme,
     groupEntriesBy:
       record.groupEntriesBy === 'month' || record.groupEntriesBy === 'day'
         ? record.groupEntriesBy

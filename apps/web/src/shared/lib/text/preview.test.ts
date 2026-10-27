@@ -9,8 +9,8 @@ describe('plainLine', () => {
      * the defect this rule replaced, made the workbench look like a terminal.
      */
     expect(plainLine('* 这周的想法')).toBe('这周的想法');
-    expect(plainLine('  见 [[orgdown://note/other][另一篇笔记]]，重点是 =间隔重复=。')).toBe(
-      '见 另一篇笔记，重点是 间隔重复。',
+    expect(plainLine('  见 [[orgdown://note/other][另一篇文稿]]，重点是 =间隔重复=。')).toBe(
+      '见 另一篇文稿，重点是 间隔重复。',
     );
     // Without a label, an internal target is its own name.
     expect(plainLine('[[orgdown://journal/entry-1]]')).toBe('orgdown://journal/entry-1');

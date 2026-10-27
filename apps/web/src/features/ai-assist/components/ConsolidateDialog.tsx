@@ -74,11 +74,11 @@ const ConsolidateDialog = ({
   };
 
   return (
-    <Modal open={open} title="整理成笔记" onClose={onClose}>
+    <Modal open={open} title="整理成文稿" onClose={onClose}>
       <h2 className="text-h3-d font-semibold text-text-primary">把这几条整理成一篇</h2>
       <p className="mt-1 text-small text-text-secondary">
-        用你自己的本地 agent（内容不会离开这台机器）。选中的 {count} 条会一起交给它，整理出的笔记
-        末尾带上指向它们的来源，时间线原文不会被改动。
+        用你自己的本地 agent（内容不会离开这台机器）。选中的 {count} 条会一起交给它，整理出的文稿
+        末尾带上指向它们的来源，随记原文不会被改动。
       </p>
 
       <textarea
@@ -136,7 +136,7 @@ const ConsolidateDialog = ({
           }}
           className="rounded-full bg-brand-primary px-6 py-2 text-small font-semibold text-white disabled:opacity-50"
         >
-          {isAsking ? '正在整理…' : proposal === null ? '让 agent 整理' : '存成笔记'}
+          {isAsking ? '正在整理…' : proposal === null ? '让 agent 整理' : '存成文稿'}
         </button>
       </div>
     </Modal>

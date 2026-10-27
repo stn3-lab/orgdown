@@ -19,9 +19,13 @@ interface CalendarYearGridProps {
  * @returns The rendered year.
  */
 const CalendarYearGrid = ({ months, onOpenMonth }: CalendarYearGridProps) => (
-  <div className="grid grid-cols-3 gap-4 xl:grid-cols-4">
+  <div data-calendar-surface="year" className="grid grid-cols-3 gap-4 xl:grid-cols-4">
     {months.map((month) => (
-      <section key={month.month} aria-label={month.label} className="rounded-card bg-bg-subtle p-3 shadow-card">
+      <section
+        key={month.month}
+        aria-label={month.label}
+        className="border-t border-border-toolbar pt-3"
+      >
         <button
           type="button"
           onClick={() => onOpenMonth(month.month)}

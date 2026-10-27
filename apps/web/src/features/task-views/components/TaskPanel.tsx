@@ -6,6 +6,9 @@ import { formatClockDuration } from '@orgdown/orgdown-core';
 import type { WorkspaceTask } from '@/entities/journal-entry/api/journal-repository';
 import { ClockRecords } from '@/features/time-tracking/components/ClockRecordsDialog';
 import type { IntervalDraft } from '@/features/time-tracking/model/clock-input';
+import {
+  PAGE_ICON_ACTION_CLASS,
+} from '@/shared/components/layouts/PageFrame';
 import { TaskDateFields } from './TaskDateDialog';
 
 /** What the file says about a task's two dates, and where they are written. */
@@ -129,7 +132,7 @@ const TaskPanel = ({
   }, [onClose]);
 
   return (
-      <aside
+    <aside
       aria-label="任务详情"
       /*
        * A column where there is room for one, a sheet where there is not — the
@@ -141,9 +144,9 @@ const TaskPanel = ({
        * chase. `h-screen` gives it its own viewport and its own scrollbar, so the
        * page still has exactly one scrolling column (`Layout`).
        */
-      className="fixed inset-0 z-40 flex flex-col overflow-y-auto border-l border-border-subtle bg-bg-sidebar lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-80 lg:shrink-0"
+      className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-bg-content/95 px-4 backdrop-blur-2xl lg:sticky lg:top-0 lg:z-auto lg:my-3 lg:ml-4 lg:h-[calc(100vh-1.5rem)] lg:w-80 lg:shrink-0 lg:border-l lg:border-border-toolbar lg:bg-transparent lg:px-6 lg:backdrop-blur-none"
     >
-      <header className="sticky top-0 z-10 flex items-start gap-2 border-b border-border-subtle bg-bg-sidebar px-4 py-3">
+      <header className="sticky top-0 z-10 flex items-start gap-2 border-b border-border-toolbar bg-toolbar-surface px-4 py-3 backdrop-blur-xl">
         <div className="min-w-0 flex-1">
           <h2 className="font-content text-body font-medium text-text-primary">{taskText}</h2>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-text-disabled">
@@ -171,7 +174,7 @@ const TaskPanel = ({
           type="button"
           aria-label="关上任务详情"
           onClick={onClose}
-          className="shrink-0 rounded-full p-1.5 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className={`${PAGE_ICON_ACTION_CLASS} shrink-0`}
         >
           <X size={16} strokeWidth={1.75} />
         </button>
@@ -225,7 +228,7 @@ const TaskPanel = ({
         </section>
       </div>
     </aside>
-    );
-  };
+  );
+};
 
-  export default TaskPanel;
+export default TaskPanel;

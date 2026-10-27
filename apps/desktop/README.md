@@ -209,7 +209,7 @@ pnpm --filter @orgdown/desktop make-icons                 # writes assets/
 pnpm --filter @orgdown/desktop make-icons -- --preview   # also writes a 256px copy
 ```
 
-The script reads `docs/logo/source/masters/mark-rounded.svg` for the rounded
+The script reads `docs/design/logo/source/masters/mark-rounded.svg` for the rounded
 colour tile and `mono-1024.svg` for the Template cut. It parses the filled
 paths, arcs, opacity and the paper's counter directly, so the icons cannot drift
 from the masters and redrawing the mark is a re-run rather than a second

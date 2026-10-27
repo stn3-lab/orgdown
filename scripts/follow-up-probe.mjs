@@ -115,7 +115,7 @@ try {
   await page.getByLabel('发送').click();
   await page.waitForTimeout(4000);
   if (calls()[0] !== 'no-note-body') {
-    throw new Error(`第一问不该带那篇笔记：${calls().join(' | ')}`);
+    throw new Error(`第一问不该带那篇文稿：${calls().join(' | ')}`);
   }
 
   const card = page.getByRole('region', { name: '问答' });
@@ -134,7 +134,7 @@ try {
 
   if (calls()[1] !== 'has-note-body') {
     throw new Error(
-      `追问没有重新检索：agent 收到的材料里没有那篇笔记（${calls().join(' | ')}）`,
+      `追问没有重新检索：agent 收到的材料里没有那篇文稿（${calls().join(' | ')}）`,
     );
   }
 
@@ -145,7 +145,7 @@ try {
   }
 
   console.log(`第一问「${FIRST}」的材料：${firstMaterial.join(' / ')}`);
-  console.log(`追问「${FOLLOW_UP}」之后，agent 收到的材料里有那篇笔记的正文`);
+  console.log(`追问「${FOLLOW_UP}」之后，agent 收到的材料里有那篇文稿的正文`);
   console.log(
     '卡片说明了材料的变化：' +
       (sources.split('\n').find((line) => line.includes('这一问又找了')) ?? ''),

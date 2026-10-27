@@ -473,7 +473,7 @@ export const START_PATH = '/';
  * `null` means "stay where you are": nothing was open, or the address is a place
  * somebody **chose** rather than the application's own start. The distinction is
  * the point — opening OrgDown should hand back the note that was in front, and
- * clicking 时间线 in the rail should still mean the timeline (`ADR-0089`).
+ * clicking 随记 in the rail should still mean the timeline (`ADR-0089`).
  *
  * @param pathname - The address the window is at.
  * @param active - The note that was in front, or `null`.

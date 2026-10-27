@@ -5,11 +5,11 @@ const note = { slug: 'reading', title: 'Reading notes', body: '间隔重复比�
 
 describe('pageLabelOf', () => {
   it('names the place the chat is standing in', () => {
-    expect(pageLabelOf('/')).toBe('时间线');
-    expect(pageLabelOf('/notes')).toBe('笔记列表');
-    expect(pageLabelOf('/notes/reading')).toBe('一篇笔记');
+    expect(pageLabelOf('/')).toBe('随记');
+    expect(pageLabelOf('/notes')).toBe('文稿列表');
+    expect(pageLabelOf('/notes/reading')).toBe('一篇文稿');
     expect(pageLabelOf('/tasks')).toBe('待办');
-    expect(pageLabelOf('/insights')).toBe('统计');
+    expect(pageLabelOf('/insights')).toBe('洞察');
     expect(pageLabelOf('/somewhere-else')).toBe('工作区');
   });
 });
@@ -19,8 +19,8 @@ describe('chatContextOf', () => {
     const items = chatContextOf({ pathname: '/notes/reading', openNote: note });
 
     expect(items.map((item) => item.label)).toEqual([
-      '当前页面：一篇笔记',
-      '这篇笔记：Reading notes',
+      '当前页面：一篇文稿',
+      '这篇文稿：Reading notes',
     ]);
     // The chip says how much material it is: a number, not a reassurance.
     expect(items[1]?.size).toBe(note.body.length);

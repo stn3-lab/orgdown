@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Keyboard } from 'lucide-react';
 import { isCaptureShortcut } from '@orgdown/orgdown-core';
+import { PAGE_SETTINGS_ROW_CLASS } from '@/shared/components/layouts/PageFrame';
 import { chordFromKeyEvent, describeChord } from '../model/capture-chord';
 
 interface CaptureChordRowProps {
@@ -70,7 +71,7 @@ const CaptureChordRow = ({
   };
 
   return (
-    <div className="mt-2 flex items-start justify-between gap-3 rounded-card bg-bg-ui px-4 py-3">
+    <div className={`${PAGE_SETTINGS_ROW_CLASS} flex items-start justify-between gap-3 px-1`}>
       <div className="min-w-0">
         <p className="text-small text-text-secondary">{label}</p>
         <p className="mt-0.5 text-label text-text-disabled">{detail}</p>

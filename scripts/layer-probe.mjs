@@ -130,7 +130,7 @@ for (const entry of SURFACES) {
   await page.waitForTimeout(800);
   await openTaskPanel(page);
   await page.evaluate((by) => {
-    const column = document.querySelector('main');
+    const column = document.querySelector('[data-main-scroll]');
     if (column !== null) {
       column.scrollTop = by;
     }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useMemoizedFn, useRequest } from 'ahooks';
-import { ArrowLeft, Download, Link2, Trash2, Unlink, Workflow } from 'lucide-react';
+import { ArrowLeft, Download, Link2, Trash2, Unlink } from 'lucide-react';
 import { BookOpen, History, PanelRightClose, PenLine, Pin, Sparkles } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
@@ -95,6 +95,7 @@ import { useDeclareChatContext } from '@/features/universal-chat/model/declared-
 import { useOpenDocuments } from '@/features/open-documents';
 import { useFileDrop } from '@/features/drag-and-drop/hooks/use-file-drop';
 import type { ChatContextItem } from '@/features/universal-chat/model/context';
+import NoteViewSwitch, { type NoteView } from '@/features/clusters/components/NoteViewSwitch';
 import NoteOutline from '@/features/note-outline/components/NoteOutline';
 import OutlinePane from '@/features/note-outline/components/OutlinePane';
 import { oldKnowledgeFor } from '@/features/old-knowledge/model/old-knowledge';
@@ -119,6 +120,13 @@ import OrgText from '@/shared/components/OrgText';
 import OverflowMenu from '@/shared/components/OverflowMenu';
 import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
 import ShareNoteDialog from '@/features/note-sharing/components/ShareNoteDialog';
+import {
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+  PAGE_PANEL_CLASS,
+  PAGE_SECTION_CLASS,
+  PageShell,
+} from '@/shared/components/layouts/PageFrame';
 
 type SaveState = 'idle' | 'saving' | 'saved';
 
@@ -168,7 +176,7 @@ const MentionList = ({
               className="min-w-0 flex-1 text-left text-small text-text-secondary transition-colors hover:text-text-primary"
             >
               <span className="mr-2 text-label text-text-disabled">
-                {mention.kind === 'note' ? '笔记' : '条目'}
+                {mention.kind === 'note' ? '文稿' : '条目'}
               </span>
               <span className="truncate">{mention.line.trim()}</span>
             </button>
@@ -218,7 +226,7 @@ const ReferenceList = ({
               className="block rounded-md px-2 py-1 transition-colors hover:bg-bg-subtle"
             >
               <span className="flex flex-wrap items-baseline gap-x-2 text-small text-text-secondary">
-                <span className="text-label text-text-disabled">笔记</span>
+                <span className="text-label text-text-disabled">文稿</span>
                 <span className="truncate">{item.label}</span>
               </span>
               {/*
@@ -791,7 +799,7 @@ const NotePage = () => {
       ? await repository.append(target, cut.block)
       : await repository.moveBlock(slug, range, target);
     if (!moved) {
-      setNotice(copy ? '没能复制过去：先看看那篇笔记还在不在。' : '没能移过去：先看看那篇笔记还在不在。');
+      setNotice(copy ? '没能复制过去：先看看那篇文稿还在不在。' : '没能移过去：先看看那篇文稿还在不在。');
       return;
     }
 
@@ -816,8 +824,8 @@ const NotePage = () => {
 
   useCommand({
     id: 'note.moveBlock',
-    title: '把这一段移到别的笔记…',
-    keywords: ['move', 'block', 'note', '移动', '移到', '笔记', '这一段'],
+    title: '把这一段移到别的文稿…',
+    keywords: ['move', 'block', 'note', '移动', '移到', '文稿', '这一段'],
     inEditor: true,
     run: () => {
       setPicker('move');
@@ -845,7 +853,7 @@ const NotePage = () => {
    */
   useCommand({
     id: 'note.openBeside',
-    title: '在右栏打开别的笔记…',
+    title: '在右栏打开别的文稿…',
     keywords: ['side', 'split', 'beside', 'reference', '右栏', '并排', '参照'],
     inEditor: true,
     run: () => {
@@ -957,6 +965,18 @@ const NotePage = () => {
       : { anchor: sectionAnchor, line: landing.line, title: landing.title };
   /** The note's own table of contents, drawn from the text on screen. */
   const outline = useMemo(() => outlineOf(current), [current]);
+
+  /** Keeps the rest of this note's address while changing how it is read. */
+  const noteViewHref = (next: NoteView): string => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'document') {
+      params.delete('view');
+    } else {
+      params.set('view', next);
+    }
+    const query = params.toString();
+    return `/notes/${encodeURIComponent(slug)}${query === '' ? '' : `?${query}`}`;
+  };
 
   /**
    * Opens one document a discovery named.
@@ -1618,8 +1638,8 @@ const NotePage = () => {
   });
 
   return (
-    <div
-      className={`min-h-full bg-bg-base pb-32 text-text-primary ${
+    <PageShell
+      className={`pb-32 ${
         drop.isDragging ? 'ring-2 ring-inset ring-brand-primary' : ''
       }`}
       {...drop.handlers}
@@ -1634,7 +1654,7 @@ const NotePage = () => {
           role="status"
           className="pointer-events-none sticky top-2 z-40 mx-auto w-fit rounded-full bg-brand-primary px-4 py-1.5 text-small font-semibold text-white"
         >
-          松手，就把它们放进这篇笔记
+          松手，就把它们放进这篇文稿
         </p>
       )}
       {/*
@@ -1645,7 +1665,7 @@ const NotePage = () => {
         room for a second column and never squeezes the text below its measure.
       */}
       <div
-        className={`mx-auto flex w-full items-start justify-center gap-8 px-6 ${
+        className={`mx-auto flex w-full items-start justify-center gap-8 px-[var(--app-page-gutter)] ${
           // The width follows the **address**, not the lookup: a pane that is
           // open because a link said so claims its column whether or not the
           // note was found (`ADR-0172`).
@@ -1675,7 +1695,7 @@ const NotePage = () => {
           staying. Nothing is hidden: the actions are one scroll up, and the
           writing always has the window.
         */}
-        <header className="sticky top-0 z-30 -mx-6 mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border-subtle bg-bg-base/85 px-6 pb-3 pt-6 backdrop-blur-xl [@media(max-height:600px)]:static">
+        <header className="sticky top-0 z-30 -mx-[var(--app-page-gutter)] mb-5 flex min-h-[var(--app-toolbar-height)] flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border-toolbar bg-toolbar-surface px-[var(--app-page-gutter)] py-2 backdrop-blur-[var(--app-shell-blur)] backdrop-saturate-[var(--app-shell-saturation)] [@media(max-height:600px)]:static">
           <div className="min-w-[8rem] flex-1">
             {/*
               The title is the note's identity: the file name follows it. So it
@@ -1695,11 +1715,11 @@ const NotePage = () => {
                     setIsRenaming(false);
                   }
                 }}
-                aria-label="笔记标题"
+                aria-label="文稿标题"
                 // Renaming happens in place, on a field with no surface of its
                 // own: the ring follows the field's own radius (`index.css`).
                 data-field
-                className="w-full rounded-control bg-transparent text-h1-d font-semibold tracking-tight text-text-primary outline-none"
+                className="w-full rounded-control bg-transparent text-[20px] font-[600] leading-[1.25] tracking-[-0.025em] text-text-primary outline-none"
               />
             ) : (
               /*
@@ -1720,7 +1740,7 @@ const NotePage = () => {
                * away: this is the button that opens the rename field, and the
                * notes list shows the same title.
                */
-              <h1 className="max-h-[5.5rem] overflow-hidden text-h1-d font-semibold tracking-tight">
+              <h1 className="max-h-[3.25rem] overflow-hidden text-[20px] font-[600] leading-[1.25] tracking-[-0.025em]">
                 <button
                   type="button"
                   onClick={() => {
@@ -1882,6 +1902,7 @@ const NotePage = () => {
             thirteen actions reachable at 320px.
           */}
           <div className="flex flex-wrap items-center justify-end gap-1">
+            <NoteViewSwitch view="document" hrefFor={noteViewHref} />
             {isConfirmingDelete ? (
               <>
                 <button
@@ -1913,7 +1934,7 @@ const NotePage = () => {
                 <button
                   type="button"
                   aria-pressed={isPinned}
-                  aria-label={isPinned ? '取消固定这篇笔记' : '固定这篇笔记'}
+                  aria-label={isPinned ? '取消固定这篇文稿' : '固定这篇文稿'}
                   title={isPinned ? '取消固定' : '固定'}
                   onClick={() => {
                     documents?.togglePin(slug);
@@ -1933,7 +1954,7 @@ const NotePage = () => {
                 <button
                   type="button"
                   aria-pressed={isReading}
-                  aria-label={isReading ? '编辑这篇笔记' : '阅读这篇笔记'}
+                  aria-label={isReading ? '编辑这篇文稿' : '阅读这篇文稿'}
                   title={isReading ? '编辑' : '阅读'}
                   onClick={() => {
                     void toggleReading();
@@ -2004,27 +2025,13 @@ const NotePage = () => {
                 */}
                 <button
                   type="button"
-                  title="分享这篇笔记"
-                  aria-label="分享这篇笔记"
+                  title="分享这篇文稿"
+                  aria-label="分享这篇文稿"
                   onClick={() => setIsSharing(true)}
                   className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-subtle hover:text-text-primary"
                 >
                   <Link2 size={18} strokeWidth={1.75} />
                 </button>
-                {/*
-                  The workbench (`ADR-0132`): this note read as a **board** — the
-                  documents its own text cites, arranged on a canvas, around the
-                  output it names. It is a place about this note, so this note is
-                  where the way in lives.
-                */}
-                <Link
-                  to={`/clusters/${encodeURIComponent(slug)}`}
-                  title="在工作台上打开"
-                  aria-label="在工作台上打开"
-                  className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-subtle hover:text-text-primary"
-                >
-                  <Workflow size={18} strokeWidth={1.75} />
-                </Link>
                 {/*
                   A note could not leave the app at all before this. The menu is
                   where the scope is chosen, because "the whole note" and "one
@@ -2032,7 +2039,7 @@ const NotePage = () => {
                   "how much" (US-OI-001.6).
                 */}
                 <OverflowMenu
-                  label="导出笔记"
+                  label="导出文稿"
                   icon={<Download size={18} />}
                   items={[
                     {
@@ -2133,7 +2140,7 @@ const NotePage = () => {
                 />
                 <button
                   type="button"
-                  aria-label="删除笔记"
+                  aria-label="删除文稿"
                   onClick={() => setIsConfirmingDelete(true)}
                   className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-subtle hover:text-functional-error"
                 >
@@ -2143,7 +2150,7 @@ const NotePage = () => {
             )}
             <Link
               to="/notes"
-              aria-label="回到笔记列表"
+              aria-label="回到文稿列表"
               className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
             >
               <ArrowLeft size={18} />
@@ -2171,9 +2178,9 @@ const NotePage = () => {
            * word the link was written with when the address carried one, and from
            * the address itself when somebody typed it by hand.
            */
-          <div data-missing-note className="rounded-card border border-border-subtle px-4 py-3">
+          <div data-missing-note className="border-y border-border-toolbar py-4">
             <p className="text-small text-text-secondary">
-              还没有这篇笔记{missingName === null ? '。' : `：${missingName}`}
+              还没有这篇文稿{missingName === null ? '。' : `：${missingName}`}
             </p>
             <p className="mt-1 text-label text-text-disabled">
               它会写成 <code>notes/{slug}.org</code>，标题就是你在这里看到的这一句。
@@ -2184,7 +2191,7 @@ const NotePage = () => {
               onClick={() => void createThisNote()}
               className="mt-2 rounded-full bg-brand-primary px-3 py-1 text-label font-semibold text-white disabled:opacity-50"
             >
-              新建这篇笔记
+              新建这篇文稿
             </button>
           </div>
         )}
@@ -2201,7 +2208,7 @@ const NotePage = () => {
             {sources.length > 0 && (
               <section
                 aria-label="来源"
-                className="mb-4 rounded-card border border-border-subtle bg-bg-ui/40 px-4 py-3"
+                className={`${PAGE_SECTION_CLASS} mb-5`}
               >
                 <h2 className="text-label font-medium text-text-secondary">来源</h2>
                 <ul className="mt-1.5 flex flex-col gap-1">
@@ -2225,7 +2232,7 @@ const NotePage = () => {
                   ))}
                 </ul>
                 <p className="mt-1.5 text-label text-text-disabled">
-                  写入时由应用记录；原文都还在时间线里。
+                  写入时由应用记录；原文都还在随记里。
                 </p>
               </section>
             )}
@@ -2241,13 +2248,13 @@ const NotePage = () => {
             {hasExternalConflict && (
               <section
                 aria-label="外部改动"
-                className="mb-3 rounded-card border border-border-subtle bg-bg-ui/40 px-4 py-3"
+                className="mb-4 border-l-2 border-border-toolbar pl-3"
               >
                 <p className="text-small text-text-primary">
-                  磁盘上的这篇笔记在别处被改过，你的草稿没有被覆盖。
+                  磁盘上的这篇文稿在别处被改过，你的草稿没有被覆盖。
                 </p>
                 <p className="mt-1 text-label text-text-secondary">
-                  保留草稿再保存，磁盘上的那一版会先进入版本历史（笔记右上角的时钟）。
+                  保留草稿再保存，磁盘上的那一版会先进入版本历史（文稿右上角的时钟）。
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
@@ -2263,7 +2270,7 @@ const NotePage = () => {
                       setBody(null);
                       setHasExternalConflict(false);
                     }}
-                    className="rounded-control bg-bg-subtle px-3 py-1 text-label text-text-secondary transition-colors hover:text-text-primary"
+                    className="rounded-control bg-panel-surface px-3 py-1 text-label text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
                   >
                     改用磁盘上的版本
                   </button>
@@ -2278,7 +2285,7 @@ const NotePage = () => {
               </section>
             )}
 
-            <div className="rounded-card bg-bg-subtle px-4 py-4 shadow-card">
+            <div data-note-sheet className="border-y border-border-toolbar py-4">
               {isReading ? (
                 /*
                  * The reading surface is the same renderer the journal cards
@@ -2298,7 +2305,7 @@ const NotePage = () => {
                      * what the list is — which is why this copy carries no
                      * title and the pane beside the writing does (`ADR-0069`).
                      */
-                    <div className="mt-4 rounded-card bg-bg-ui px-2 py-2">
+                    <div className="mt-4 border-y border-border-subtle py-2">
                       <NoteOutline
                         entries={outline}
                         current={section?.anchor ?? null}
@@ -2412,14 +2419,14 @@ const NotePage = () => {
                     /*
                      * Dragging a block onto another note's tab carries it there
                      * (`F-CI-003` US-CI-003.4, `ADR-0111`): the same act the
-                     * palette's 「把这一段移到别的笔记…」 performs, said with the
+                     * palette's 「把这一段移到别的文稿…」 performs, said with the
                      * hand instead of with a picker.
                      */
                     noteSlug={slug}
                     onMoveBlockToNote={(note, range, copy) => {
                       void moveBlockTo(note, range, copy);
                     }}
-                    ariaLabel="笔记正文"
+                    ariaLabel="文稿正文"
                   />
                   {/*
                     The picker behind `/图片` (`F-OE-015`, `ADR-0081`). It is not
@@ -2486,7 +2493,7 @@ const NotePage = () => {
               )}
             </div>
             <p className="mt-3 text-label text-text-disabled">
-              {isReading ? '正在阅读这篇笔记' : 'Cmd/Ctrl + Enter 或失焦即保存'}
+              {isReading ? '正在阅读这篇文稿' : 'Cmd/Ctrl + Enter 或失焦即保存'}
             </p>
             {/*
               Said where the gesture happened, rather than as a banner: a file
@@ -2589,9 +2596,9 @@ const NotePage = () => {
               >
                 {meaning.isSearching ? '正在找…' : '再找一次'}
               </button>
-              <ul className="mt-3 space-y-3">
+              <ul className={`mt-4 ${PAGE_LEDGER_CLASS}`}>
                 {discoveries.map((row) => (
-                  <li key={row.key}>
+                  <li key={row.key} className={`${PAGE_LEDGER_ROW_CLASS} py-3`}>
                     {row.reason !== '' && (
                       <p className="mb-1 px-2 text-label text-text-secondary">{row.reason}</p>
                     )}
@@ -2599,7 +2606,7 @@ const NotePage = () => {
                       <button
                         type="button"
                         onClick={() => openRelated(row.key)}
-                        className="block min-w-0 flex-1 rounded-card bg-bg-subtle px-3 py-2 text-left shadow-card transition-colors hover:bg-bg-ui"
+                        className="block min-w-0 flex-1 px-1 py-1 text-left transition-colors hover:text-brand-primary"
                       >
                         <span className="block truncate text-small text-text-primary">
                           {row.title}
@@ -2687,10 +2694,10 @@ const NotePage = () => {
              * its own measure either way (`ADR-0059`, `ADR-0060`) — the text is
              * never the thing that gives way.
              */
-            className="sticky top-6 hidden w-96 shrink-0 flex-col rounded-card bg-bg-subtle shadow-card xl:flex"
+            className={`${PAGE_PANEL_CLASS} sticky top-6 hidden w-96 shrink-0 flex-col xl:flex`}
             style={{ height: 'calc(100vh - 3rem)' }}
           >
-            <div className="flex shrink-0 items-center gap-2 border-b border-border-subtle py-2 pl-3 pr-2">
+            <div className="flex shrink-0 items-center gap-2 border-b border-border-toolbar bg-toolbar-surface py-2 pl-3 pr-2">
               <p className="min-w-0 flex-1 truncate text-label font-medium text-text-secondary">
                 {sideNote == null ? sideSlug : sideNote.title}
               </p>
@@ -2757,7 +2764,7 @@ const NotePage = () => {
       */}
       <QuickSwitcher
         open={picker !== null}
-        title={picker === 'side' ? '右栏打开哪篇笔记' : '移到哪篇笔记'}
+        title={picker === 'side' ? '右栏打开哪篇文稿' : '移到哪篇文稿'}
         targets={moveTargets}
         loading={false}
         onOpen={(target) => {
@@ -2839,7 +2846,7 @@ const NotePage = () => {
         title={data?.title ?? ''}
         onClose={() => setIsSharing(false)}
       />
-    </div>
+    </PageShell>
   );
 };
 

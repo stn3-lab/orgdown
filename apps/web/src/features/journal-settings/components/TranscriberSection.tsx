@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useWorkspace } from '@/app/providers/workspace-context';
+import { PAGE_SETTINGS_SECTION_CLASS } from '@/shared/components/layouts/PageFrame';
 
 /**
  * Which program turns a recording into text (`F-CI-005`, `ADR-0164`).
@@ -52,9 +53,13 @@ const TranscriberSection = () => {
   };
 
   return (
-    <section className="mt-6">
+    <section
+      aria-label="转写"
+      data-settings-surface="transcriber"
+      className={PAGE_SETTINGS_SECTION_CLASS}
+    >
       <h3 className="px-1 text-label font-medium text-text-secondary">转写</h3>
-      <div className="mt-2 rounded-card bg-bg-ui px-4 py-3">
+      <div className="mt-2 border-y border-border-subtle px-1 py-3">
         <p className="text-small text-text-secondary">
           录音的「转文字」用<strong className="text-text-primary">你本机的程序</strong>
           来跑：音频不出这台机器，也没有 API key。

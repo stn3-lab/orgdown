@@ -37,6 +37,15 @@ const CHANNEL = {
   workspaceFingerprint: 'orgdown:workspace-fingerprint',
 };
 
+/*
+ * Facts about the host, not capabilities of it. The web app uses these to
+ * reserve space for native window chrome; it must not draw a second title bar.
+ */
+contextBridge.exposeInMainWorld('orgdownHost', {
+  kind: 'electron',
+  platform: process.platform,
+});
+
 contextBridge.exposeInMainWorld('orgdownShell', {
   /** Which capture this is, and what the shell could see. */
   readCaptureRequest: () => ipcRenderer.invoke(CHANNEL.request),

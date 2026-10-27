@@ -50,7 +50,7 @@ describe('noteCardOf', () => {
       noteOf(
         [
           '* 这周的想法',
-          '  见 [[orgdown://note/other][另一篇笔记]]，重点是 =间隔重复=。',
+          '  见 [[orgdown://note/other][另一篇文稿]]，重点是 =间隔重复=。',
           '  - [ ] 一个待办',
           '    :PROPERTIES:',
         ].join('\n'),
@@ -58,7 +58,7 @@ describe('noteCardOf', () => {
     );
 
     // Markup, drawers and checkboxes are stripped; the words are kept.
-    expect(card.excerpt).toBe('这周的想法 见 另一篇笔记，重点是 间隔重复。 一个待办');
+    expect(card.excerpt).toBe('这周的想法 见 另一篇文稿，重点是 间隔重复。 一个待办');
   });
 
   it('leaves out the cover line itself, and code', () => {

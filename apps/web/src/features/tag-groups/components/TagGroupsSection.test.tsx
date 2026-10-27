@@ -46,11 +46,15 @@ describe('the tag hierarchy section', () => {
     expect(screen.queryByRole('button', { name: /提一提层级/ })).not.toBeInTheDocument();
   });
 
-  it('shows a group as a card, and writes nothing until it is accepted', async () => {
+  it('shows a group as a continuous row, and writes nothing until it is accepted', async () => {
     const user = userEvent.setup();
     const { onApply } = renderSection({ proposals: [PROPOSAL], agent: 'codex' });
 
-    expect(screen.getByText('#读书')).toBeInTheDocument();
+    const name = screen.getByText('#读书');
+    const row = name.closest('li');
+    expect(row).toHaveClass('border-b', 'border-border-subtle');
+    expect(row).not.toHaveClass('shadow-card');
+    expect(row).not.toHaveClass('bg-quiet-surface');
     expect(screen.getByText(/＃?技术、＃?方法|#技术、#方法/)).toBeInTheDocument();
     expect(screen.getByText('都在讲同一类东西')).toBeInTheDocument();
     expect(screen.getByText('由 codex 提的。')).toBeInTheDocument();

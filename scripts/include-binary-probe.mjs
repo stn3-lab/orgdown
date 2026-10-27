@@ -77,10 +77,10 @@ try {
   /* The control: text is still quoted, so the sentence is about this file. */
   const quoted = await page.locator('[data-entry-id]', { hasText: CONTROL }).last().innerText();
   if (!quoted.includes(NOTE_LINE)) {
-    throw new Error(`引用笔记的那一条没有展开（对照组）：\n${quoted}`);
+    throw new Error(`引用文稿的那一条没有展开（对照组）：\n${quoted}`);
   }
   console.log('卡片说「是一张图片，不是文字」，指出是哪个文件、以及正文里该用 [[file:…]]');
-  console.log('引用笔记的那一条照常展开（对照组）');
+  console.log('引用文稿的那一条照常展开（对照组）');
 } finally {
   await browser.close();
 }

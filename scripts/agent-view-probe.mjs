@@ -154,12 +154,12 @@ try {
   const calls = readFileSync(callLog, 'utf8').trim().split('\n');
   const last = calls[calls.length - 1] ?? '';
   if (!last.startsWith('note-sent')) {
-    throw new Error(`agent 收到的提示里没有那篇笔记：${calls.join(' | ')}`);
+    throw new Error(`agent 收到的提示里没有那篇文稿：${calls.join(' | ')}`);
   }
   await page.getByText('按意思找到 1 条').waitFor({ timeout: 30000 });
 
-  console.log(`${ENTRIES} 条记录 + 1 篇笔记：agent 收到 ${last.split(' ')[1]} 字符的提示`);
-  console.log('那一篇笔记在提示里（条目再多也不会把笔记挤出预算）');
+  console.log(`${ENTRIES} 条记录 + 1 篇文稿：agent 收到 ${last.split(' ')[1]} 字符的提示`);
+  console.log('那一篇文稿在提示里（条目再多也不会把文稿挤出预算）');
   console.log('界面按 agent 的排名显示：按意思找到 1 条');
 } finally {
   await application.close();

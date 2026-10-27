@@ -10,10 +10,10 @@ describe('unreadableSentence', () => {
   it('names the files and what the view does read', () => {
     expect(unreadableSentence('journal', ['journal/2026/scratch.org'])).toBe(
       '日记目录里还有 1 个文件这里读不了：journal/2026/scratch.org。' +
-        '时间线读的是按日期命名的日记文件（journal/<年份>/<日期>.org），这些文件没有被读过、也没有被改过。',
+        '随记读的是按日期命名的日记文件（journal/<年份>/<日期>.org），这些文件没有被读过、也没有被改过。',
     );
     expect(unreadableSentence('note', ['notes/草稿.md'])).toContain(
-      '笔记目录里还有 1 个文件这里读不了：notes/草稿.md。笔记是 notes/<名字>.org',
+      '文稿目录里还有 1 个文件这里读不了：notes/草稿.md。文稿是 notes/<名字>.org',
     );
   });
 

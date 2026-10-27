@@ -2,7 +2,7 @@
 
 > 目的：把"我们为什么这么设计"背后的外部资料集中留档，方便日后复查与复核。
 > 采集时间：2026-09-14（Asia/Shanghai）。采集方式：Codex 内置浏览器 + `curl`（沙箱外的只读抓取）。
-> 相关文档：`docs/product/zh-cn/product-model.md`、`docs/design/universal-chat.md`、`ADR-0025`、`ADR-0026`、`ADR-0027`
+> 相关文档：`docs/product/zh-cn/product-model.md`、`docs/design/universal-chat.md`、`ADR-0025`、`ADR-0026`、`ADR-0027`、`ADR-0264`
 
 ## 评分说明
 
@@ -118,6 +118,107 @@
 | R94 | [Tana Docs](https://tana.inc/docs) | 官方文档 | 4 | 3 | 参考 | 导航同时列出 "**Daily notes**" 与 "**Nodes**"——时间面与对象面各有其词，且对象词不是 note/page |
 | R95 | [Anytype Docs](https://doc.anytype.io/) | 官方文档 | 4 | 3 | 参考 | 导航：「Create **Objects**」「Types」「Views」——有的产品干脆不用 note/page 这套词 |
 | R96 | [Drafts 官网](https://getdrafts.com/) | 官方产品页 | 4 | 4 | 参考 | 标语 "**Where Text Starts**"：把"草稿"这个最临时形态的名字直接当产品名，是"动作族命名"的极端例子 |
+| R97 | [Sunsama User Manual: Daily Planning](https://help.sunsama.com/docs/usage-guides/daily-planning/) | 官方文档 | 5 | 5 | 采纳 | 日计划是**显式仪式**，不是被动首页：回顾昨天、加入任务、检查预测工作量、排序并最终确定；可在设置时间提醒，也可一天中重新进入。→ Today 不承载完整计划仪式，除非用户主动进入该模式 |
+| R98 | [Apple Newsroom: Apple launches Journal](https://www.apple.com/newsroom/2023/12/apple-launches-journal-app-a-new-app-for-reflecting-on-everyday-moments/) | 官方发布材料 | 5 | 4 | 参考 | 设备端个性化建议帮用户选择一个时刻去写，但**用户决定采用哪些建议、写什么**；这支持"可解释、可拒绝的建议"，不支持 AI 自动替用户选择或落笔 |
+| R99 | [Hacker News: I tried every todo app and ended up with a .txt file](https://news.ycombinator.com/item?id=44864134) | 社区讨论 | 3 | 5 | 反方 | 真实用户同时报告：即时打开、搜索、待办与工作日志合一很有价值；也会忘记打开、积累陈旧任务、感到负担，或需要提醒/重复任务/日历等结构。→ 任何"今日"面都必须帮助重新进入，而不是只增加一个待清队列 |
+| R100 | [al3rez: I tried every todo app and ended up with a .txt file](https://al3rez.com/todo-txt-journey) | 实践者随笔 | 3 | 4 | 反方 | 作者把 todo 与 work log 放在同一个按日期分段的文本里，强调**即时**、可搜索、可迁移；这是个人经验，不是普遍需求证明，但它揭示了"工具维护成本"与"每天重新打开"这一真实张力 |
+| R101 | [Gemini Notebook Help: Create a notebook](https://support.google.com/notebooklm/answer/16206563?hl=en) | 官方文档 | 5 | 4 | 参考 | "A notebook is a collection of sources for a specific project"；"Each notebook is independent"，同一时间不能跨多个 notebook 访问信息。→ 证明 source/project notebook 是一种完整契约，不证明默认首页必须先是项目选择器 |
+| R102 | [Notability: Home Screen](https://support.gingerlabs.com/en-us/articles/16300003-notability-home-screen) | 官方文档 | 5 | 4 | 参考 | "The home screen is where every session starts. Start a new note, pick up where you left off, or check what's on your schedule"；Home 同时有 Events、Favorite Notes、Recent Notes 和学习卡。→ 证明混合 home shelf 可落地，也暴露多个同等入口的竞争风险 |
+| R103 | [Notion Help: Navigate with the sidebar](https://www.notion.com/help/navigate-with-the-sidebar) | 官方文档 | 5 | 4 | 参考 | "Home: Click to see the pages and tasks that need your attention."→ 证明 attention hub 是明确的 Home 职责；原文没有证明每次启动都落在 Home |
+| R104 | [Microsoft Support: Navigate your notes with OneNote](https://support.microsoft.com/en-us/onenote/onenote-help-and-learning/navigate-your-notes-with-onenote) | 官方文档 | 5 | 4 | 参考 | "If you've previously used OneNote on your computer or device, it will open the last notebook and page that you last worked in."→ 证明 resume-last-document 是成熟契约 |
+| R105 | [Day One: Today view](https://dayoneapp.com/guides/day-one-ios/today-view/) | 官方文档 | 4 | 4 | 参考 | "Today shows entries created on the current date"；Today 还包含 Photos、Calendar、Location 与 "On This Day" 往年同日记录。→ 证明按日重新遇见是独立于 capture 的能力 |
+| R106 | [Evernote Home](https://evernote.com/features/home) | 官方产品页 | 4 | 3 | 参考 | "Home surfaces the information you need, when you need it, to help you navigate your day"；"A dashboard made just for you"，支持多个 scratch pad、pinned note 和可配置 widget。→ 证明 dashboard home 存在，同时提示它会扩大首屏职责 |
+| R107 | [印象笔记 Mac 版简介](https://www.yinxiang.com/hc/articles/%E6%AC%A2%E8%BF%8E%E4%BD%BF%E7%94%A8%E5%8D%B0%E8%B1%A1%E7%AC%94%E8%AE%B0-mac%E7%89%88/) | 官方文档 | 5 | 4 | 参考 | "新建笔记按钮：在选中的笔记本中新建一条笔记。如果没有选中特定的笔记本，将会在默认笔记本中创建笔记"；快捷方式可固定笔记、笔记本或标签。→ 证明"默认落点"和"快速访问"是两个分开的决策 |
+| R108 | [AFFiNE README](https://raw.githubusercontent.com/toeverything/AFFiNE/master/README.md) | 官方仓库 | 4 | 3 | 参考 | "Write, Draw and Plan All at Once"；Docs、canvas 和 tables hyper-merged。→ 只证明融合工作面的产品定位，未说明首屏默认落点 |
+| R109 | [AppFlowy Quickstart](https://mintlify.wiki/AppFlowy-IO/AppFlowy/getting-started/quickstart) | 官方文档 | 4 | 3 | 参考 | "Your workspace opens with a default view"；新建页面可选 Document、Grid、Board、Calendar。→ 证明 workspace default view 存在，但没有说默认 view 具体是什么 |
+| R110 | [语雀：工作台，焕然一新！](https://www.yuque.com/yuque/blog/pwsl4q) | 官方历史发布材料 | 4 | 4 | 参考 | "打开电脑，进入语雀工作台，是许多朋友开启自己一天工作的标志"；工作台是进入团队、知识库或文档的"集散枢纽"，左侧可置顶常用知识库，最近列表分文档、资源、话题。→ **2021 年官方历史行为**，不能证明当前版本的默认首页 |
+| R111 | [飞书：认识飞书桌面端](https://www.feishu.cn/hc/zh-CN/articles/968054622804) | 官方文档 | 5 | 3 | 参考 | "飞书整合了即时消息、视频会议、日历、云文档等功能，提供了一站式协同体验"；导航栏包含消息、日历、云文档、多维表格、工作台等。→ 证明 collaboration/workspace hub；官方同时说明不同企业成员看到的导航及排序可能不同，不能据此推断统一首页 |
+| R112 | [Supermemory: What is Supermemory?](https://supermemory.ai/docs/overview/what-is-supermemory) | 官方文档 | 5 | 4 | 参考 | "Supermemory is the long term and short term context and memory infrastructure for agents"；提供 memory、retrieval 与 user profiles。→ 这是 **agent memory infrastructure**，不是消费者笔记应用的 home 契约，不能拿来证明 OrgDown 首屏 |
+| R113 | [Trilium: Note Inbox](https://docs.triliumnotes.org/user-guide/concepts/notes/note-inbox) | 官方文档 | 5 | 4 | 参考 | "The inbox is the default destination for quickly captured notes"；未选位置的新笔记进入 inbox，没有 inbox 时回退到 today's day note，再回退到顶层。→ 证明默认落点可以与默认首页分离 |
+| R114 | [flomo 官网](https://flomoapp.com/) | 官方产品页 | 4 | 4 | 参考 | "持续不断记录，意义自然浮现"；"无需格式、无需排版、无需分类"；产品强调快速记录和回顾。→ 证明 capture-first 的完整承诺必须包含回顾，否则只是堆积 |
+| R115 | [GoodNotes: Getting Started](https://support.goodnotes.com/hc/en-us/articles/7378598719759-Getting-Started-with-Goodnotes-for-Android-Windows-and-Web) | 官方文档 | 5 | 4 | 参考 | 登录后 "Continue to Library View"；Library 包含 Documents、Favorites、Shared、Marketplace、Trash。→ 证明 library shelf 是首屏契约，而不是 resume-last-document |
+| R116 | [Miro: Home page](https://help.miro.com/hc/en-us/articles/360017571294-What-is-on-your-dashboard) | 官方文档 | 5 | 4 | 参考 | "Home surfaces your most relevant content first, like recently opened boards"；访问 `miro.com/app` 且没有直接打开 board 时 "you start at Home"；Home 取代 Recent，侧栏有 Starred、Browse、Spaces。→ 证明 recent-content-first workspace hub |
+| R117 | [Hacker News: Apple Notes Will Gain Markdown Export at WWDC, and, I Have Thoughts](https://news.ycombinator.com/item?id=44196463) | 社区讨论 | 3 | 5 | 反方 | 用户记录约 6000 条笔记后觉得系统既压迫又无意义；多数内容只需要成为当天记录，而不是独立、精心维护的笔记。→ 证明"每条捕获都必须结构化"会把收藏变成囤积 |
+| R118 | [Hacker News: Remembering what you Read: Zettelkasten vs. P.A.R.A](https://news.ycombinator.com/item?id=24261476) | 社区讨论 | 3 | 5 | 反方 | 作者三个月后承认主动归档会落后，但 just-in-time 组织仍然有效："I can organize just the notes that I'm about to use." → 支持在材料即将被使用时组织，而不是要求持续维护所有内容 |
+| R119 | [Hacker News: How Notion pulled itself back from the brink of failure (2019)](https://news.ycombinator.com/item?id=27543106) | 社区讨论 | 3 | 5 | 采纳 | 一位用户建议分成两层：第一层追求速度与简单，第二层追求结构与组织，并定期把重要内容从第一层提升到第二层。→ 支持"零摩擦捕获 + 有意图的提升"而不是二选一 |
+| R120 | [Hacker News: Evernote just slashed 54 jobs, or 15 percent of its workforce](https://news.ycombinator.com/item?id=18020342) | 社区讨论 | 3 | 5 | 反方 | 近 15000 条笔记的用户报告：搜索没有合理考虑新近度与频率、组织层级变笨重，最终整个库像 "a pile"。→ 证明规模增长后，检索质量与重新遇见是核心能力 |
+| R121 | [Hacker News: Ask HN: How do you organize everything you want to do?](https://news.ycombinator.com/item?id=18892610) | 社区讨论 | 3 | 5 | 反方 | 长期实践 GTD 的用户说 "It's easy to fall in love with tools"，并描述系统维护会生成新的焦虑层；明确的下一个动作可以降低启动能量。→ 支持最小推荐和可解释的 next action，不支持用统计与队列制造压力 |
+| R122 | [Hacker News: Managing my motivation as a solo dev](https://news.ycombinator.com/item?id=40591362) | 社区讨论 | 3 | 4 | 采纳 | 用户记录并恢复上次停下的位置，"don't have to go looking for a problem/rabbit hole." → 证明中断后的精确恢复点有独立价值，不能只给最近文档列表 |
+| R123 | [Hacker News: Evernote to be acquired by Bending Spoons](https://news.ycombinator.com/item?id=33625990) | 社区讨论 | 3 | 4 | 反方 | 用户称几乎不会再看 95% 的笔记，需要时主要靠关键词搜索；同时抱怨搜索并不可靠。→ 搜索是必要兜底，但"可搜索"不等于"会被重新遇见" |
+| R124 | [Hacker News: The power of keeping a coding journal (2014)](https://news.ycombinator.com/item?id=36302893) | 社区讨论 | 3 | 4 | 反方 | 用户把 Markdown 笔记当作 working-memory dump，"zero friction to writing them down" 比可发现性更重要。→ 捕获面必须接受未结构化、可能永不重读的材料 |
+| R125 | [Hacker News: I deleted my second brain](https://news.ycombinator.com/item?id=44404957) | 社区讨论 | 3 | 5 | 反方 | 用户尝试多套方法后认为严格系统令人疲惫，多数笔记 "write once, read never"；最终使用 inbox/archive 加搜索，并区分个人速记与真正需要共享的文档。→ 支持低维护归档，也支持 Notes 与个人捕获分工 |
+| R126 | [Hacker News: Incremental note-taking](https://news.ycombinator.com/item?id=27683964) | 社区讨论 | 3 | 5 | 采纳 | 评论区分了 "Captured ideas are better than missed ones" 与 source-of-truth 的更新承诺：后者会抑制写入；还指出近期工作笔记最常被找回。→ 支持捕获时不做 durable commitment，按新近度提供回到工作的路径 |
+| R127 | [Hacker News: Ask HN: Best solutions for keeping a personal log?](https://news.ycombinator.com/item?id=21907813) | 社区讨论 | 3 | 4 | 采纳 | 用户期望捕获工具立即出现、收下内容、退回后台，之后再提醒补充上下文或分组；标签可选而非必填。→ 支持"先接住，再在合适时机处理"的交互顺序 |
+| R128 | [Hacker News: Ask HN: How do you keep track of your creative thoughts?](https://news.ycombinator.com/item?id=18838496) | 社区讨论 | 3 | 4 | 采纳 | 用户说过去写下的想法从不回看，后来发现关键是有一个每天回来修订与提炼的系统。→ 证明重新遇见需要刻意机制，不能假设捕获会自动产生价值 |
+| R129 | [Hacker News: The Fall of Roam](https://news.ycombinator.com/item?id=30329542) | 社区讨论 | 3 | 4 | 参考 | 用户认为 Obsidian 的随机笔记能有效重新遇见旧内容。→ 证明 random resurfacing 是可行机制，不证明它应成为 Today 的主推荐算法 |
+| R130 | [Hacker News: PKM apps need to get better at resurfacing information](https://news.ycombinator.com/item?id=45196413) | 社区讨论 | 3 | 5 | 采纳 | 用户在自己工具里加入随机旧笔记，用于重新发现或淘汰信息。→ 支持 resurfacing 同时服务于复用与清理，而不是只增加阅读量 |
+| R131 | [Hacker News: How to record and retrieve anything you've ever had to look up twice](https://news.ycombinator.com/item?id=47215531) | 社区讨论 | 3 | 4 | 采纳 | 纸本笔记用户明确指出，真正困难的是重新遇见旧信息，"processing and triage" 需要专门投入。→ 再次把 resurfacing 与 capture 分开，并保留人工决定 |
+
+### 本轮（2026-10-25 · Today 产品哲学；2026-10-26 结案）的用法
+
+这一轮最初不是问"Today 上还能放什么"，而是问"打开应用时，产品到底替用户完成了哪一件事"。
+R3 被重新用作 Things 对 Today / Inbox / Upcoming 的官方定义：Today 是一个**有限承诺**，
+Inbox 是临时捕获区，未来工作可以休眠。R89 被重新用作 Logseq 的官方默认行为：每次打开都从
+Journals 开始，说明"每日面可以是首页"；但它不能证明 OrgDown 应该复制这一层，因为 OrgDown 的
+**随记**已经承担了按时间捕获与重新遇见。R88 补上 Obsidian 的 Daily notes：每日笔记可以被当作
+journal、todo 或 daily log，形态不是命运。
+
+R97 给出另一条边界：Sunsama 的日计划是一段有开始和结束的**仪式**，不是被动首页。R98 给出
+Apple Journal 的建议契约：建议降低选择成本，但用户仍然选择并写作。R99 与 R100 只作为真实用户
+张力的证据，不能当作流行度统计：即时访问、文本可迁移、todo 与 work log 合一有价值；陈旧任务、
+维护成本和"忘记打开"同样是真实失败模式。
+
+这组研究先推出过一个候选假设：Today 只做**中断后的重新进入面**，不是仪表盘、第二套待办或
+强制日计划。随后 `ADR-0264` 否定了额外这一层：可恢复文稿直接恢复；没有可恢复文稿时进入随记。
+`docs/research/today-product-philosophy.md` 现在记录的是这段历史和最终取舍，不再把 Today 写成
+当前首页。
+
+### 本轮（2026-10-25 · 扩展首屏契约）的用法
+
+R101–R116 是对第一轮产品集合的补充，不是"最佳笔记应用"排名。它们只用于回答四个问题：
+启动时默认进入哪里、未选位置的新内容默认落在哪里、中断后怎样恢复、旧材料怎样重新出现。
+逐产品对照、证据级别与适用边界写在 `docs/research/first-screen-contracts.md`。
+
+R101、R104、R115、R116 分别证明 source/project notebook、resume-last-document、
+library shelf 与 recent-content Home 是已经落地的不同契约；R102、R103、R106 证明 attention hub
+和混合 home shelf 可落地，但也显示多个同等入口会争夺首屏。R113 与 R114 把"默认落点"和
+"默认首页"分开：Inbox 可以是新笔记的落点，capture-first 也必须配合回顾。R110 与 R111 是中文
+协作产品的旁证，但前者是 2021 年历史材料，后者会随企业管理员配置变化，均不能当作统一默认行为。
+R112 的 Supermemory 属于 agent memory infrastructure，单独归类，不参与消费者首屏的迁移。
+
+这些产品共同证明的是"首屏可以有不同契约"，而不是 OrgDown 应该叠加所有契约。OrgDown 最终选择
+恢复活动文稿及其位置；没有可恢复内容时进入随记。回看是主动目的地，通过「整理 / 发现」两种视图
+承载材料处理和跨时间发现，不加载到首页（`ADR-0264`）。
+
+证据级别必须随结论一起读：
+
+| 结论 | 证据级别 | 不能推出什么 |
+| :--- | :--- | :--- |
+| OneNote 恢复上次的 notebook/page | verified official | 所有用户都偏好恢复上次页面 |
+| GoodNotes 登录后进入 Library View | verified official | 资料库比恢复上次内容更高效 |
+| Miro 无 board URL 时进入 Home | verified official | Home dashboard 适合所有知识工具 |
+| Trilium 无位置的新笔记进入 Inbox | verified official | Inbox 应该是默认首页或必须清空 |
+| 语雀 2021 工作台是工作集散枢纽 | partial historical official | 当前语雀仍默认进入该工作台 |
+| AFFiNE 把 Docs、canvas、tables 融合 | partial official positioning | 它的首屏默认落点是什么 |
+| AppFlowy 有 workspace default view | partial official | default view 具体是哪一屏 |
+| Supermemory 为 agent 提供长期记忆 | verified official | 它定义了消费者笔记产品的 Home |
+
+采集失败也要留痕：OneNote 的旧 `support.office.com` 地址没有返回可用正文，改用当前
+`support.microsoft.com` 页面；GoodNotes 与 Miro 的原始页面需要经 `r.jina.ai` 才能取得正文。
+这些处理只改变取证路径，不改变引用的官方内容。没有取到原文的产品行为不进入结论。
+
+### 本轮（2026-10-25 · 真实用户痛点）的用法
+
+R117–R131 是一组自选择的 Hacker News 评论，用来发现失败模式与用户语言，不用于估计
+流行度。每条都在 2026-10-25 重新通过 Hacker News Algolia item API 核对了评论正文、
+作者、时间与 `https://news.ycombinator.com/item?id=<id>` 地址。证据摘录与产品推断分开写在
+`docs/research/user-pain-evidence.md`。
+
+这组证据支持五类彼此不同的痛点：捕获摩擦、积累后无法找到、维护系统本身变成工作、
+中断后无法接上、旧材料无法重新遇见。它同时反驳了"一个首页满足所有痛点"的做法：
+R117、R120、R121、R125 说明聚合更多内容会加重压迫；R118、R119、R126 支持捕获与提升
+分层；R122 支持精确恢复；R128–R131 支持单独的 resurfacing 与 triage 机制。最终归属是：
+恢复活动文稿、随记承担捕获、回看承担整理与发现、待办与日历承担承诺。
 
 ### 本轮（2026-09-16 · 命名调研）的用法
 
@@ -431,6 +532,11 @@ R65 补上另一半——收起之后留下的东西要**和收起前落在同�
 | `wiki.heptabase.com` / `support.heptabase.com`（2026-09-16） | 只在 YouTube 标题里看到 "tab groups"，wiki 正文没有可引用的句子；未采信 |
 | `help.remnote.com`（2026-09-16） | 客户端渲染的壳（正文 2.5 KB），未采信 |
 | Roam Research 官网与帮助（2026-09-16） | 官网是 JS 壳（正文 4.7 KB），帮助是一张 Roam 图谱；取不到可引用的原文，"右侧栏"这一条没有进对照表 |
+| Todoist 官方 Today 帮助页（2026-10-25） | 返回 404，另一路径被 Cloudflare 403 拦截；**本轮没有对 Todoist 的 Today 语义下结论**，只保留 Things 与 Sunsama 的官方证据 |
+| Microsoft To Do 官方帮助（2026-10-25） | 一次 SSL 证书域名不匹配，另一路径 404；未取到原文，**不采信**，也不据此推断 Microsoft To Do 的默认首页或 Today 行为 |
+| Mark et al., *The cost of interrupted work*（2026-10-25，DOI `10.1145/1357054.1357072`） | Crossref 只返回题录元数据，没有摘要；未取得可核验的行为结论。该论文**不进入**本轮证据表，也不据此断言中断成本的数值 |
+| Altmann, *Task interruption and resumption*（2026-10-25） | UCI PDF 请求超时；eScholarship PDF 返回空文件。没有可引用的正文，不采信 |
+| PubMed prospective-memory 页面（2026-10-25） | 被 cookie 要求阻断，未取得正文；本轮不据此推断 prospective memory 的结论 |
 | 搜索引擎（DuckDuckGo html 端点，2026-09-16） | 连接失败（`Could not connect to server`）；Bing/Google 未再尝试。**因此这一轮没有做"社区怎么说"的横向取证**，只有厂商自己写下的东西 |
 | `obsidian.md/changelog/2022-10-13-desktop-v1-0-0/`（2026-09-16，为取"标签页发布时的说法"） | 404；changelog 索引页是 JS 壳。改为直接引用 Obsidian Help 的 Tabs 页（R73），不写"哪个版本引入的"这一条 |
 | `www.gnu.org` 的 Emacs 手册页（2026-09-16） | 403（拒绝），改从 Savannah 的 cgit 取 `etc/NEWS.27` 原文（R81），同一件事有一手证据 |

@@ -8,7 +8,7 @@
  * name — the same document answering the same question two ways.
  *
  * The probe does what a person does: write a note, **paste a picture into it**,
- * then export 「所有笔记（一本 EPUB）」, catch the download and read the package —
+ * then export 「所有文稿（一本 EPUB）」, catch the download and read the package —
  * the picture must be a part of the book, byte for byte, and the chapter must
  * point at that part. When `epubcheck` is installed it also runs on the result,
  * because a book whose pictures are packaged wrongly is a book some readers
@@ -53,7 +53,7 @@ try {
   await page.goto(`${base}/notes`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
 
-  const title = page.getByLabel('新笔记标题');
+  const title = page.getByLabel('新文稿标题');
   await title.fill(NOTE);
   await title.press('Enter');
   await page.waitForURL(/\/notes\/[^/]+$/u, { timeout: 30000 });
@@ -69,7 +69,7 @@ try {
     box = await editor.boundingBox({ timeout: 1000 }).catch(() => null);
   }
   if (box === null) {
-    throw new Error('笔记页没有能落光标的地方');
+    throw new Error('文稿页没有能落光标的地方');
   }
   await page.mouse.click(box.x + box.width / 2, box.y + 12);
   await page.keyboard.insertText('一段话，然后一张图：');
@@ -102,7 +102,7 @@ try {
     return match === null ? null : match[1];
   });
   if (link === null) {
-    throw new Error('粘贴之后笔记里没有出现图片链接');
+    throw new Error('粘贴之后文稿里没有出现图片链接');
   }
 
   /*
@@ -123,8 +123,8 @@ try {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     (async () => {
-      await page.getByRole('button', { name: '导出笔记' }).click();
-      await page.getByRole('menuitem', { name: '所有笔记（一本 EPUB）' }).click();
+      await page.getByRole('button', { name: '导出文稿' }).click();
+      await page.getByRole('menuitem', { name: '所有文稿（一本 EPUB）' }).click();
     })(),
   ]);
   const bytes = new Uint8Array(readFileSync(await download.path()));

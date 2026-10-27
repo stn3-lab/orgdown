@@ -165,7 +165,7 @@ describe('mentions that nobody linked yet', () => {
     renderApp();
 
     // Writing is the default; the outline belongs to reading a document.
-    await user.click(await screen.findByRole('button', { name: '阅读这篇笔记' }));
+    await user.click(await screen.findByRole('button', { name: '阅读这篇文稿' }));
 
     const outline = await screen.findByRole('navigation', { name: '目录' });
     await user.click(within(outline).getByRole('button', { name: 'Detail' }));
@@ -187,9 +187,9 @@ describe('mentions that nobody linked yet', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '阅读这篇笔记' }));
+    await user.click(await screen.findByRole('button', { name: '阅读这篇文稿' }));
     // The reading surface is up, which is where an outline would be.
-    await screen.findByText(/正在阅读这篇笔记/);
+    await screen.findByText(/正在阅读这篇文稿/);
 
     // Two sections fit on one screen; a list of them would take the room it
     // means to save.
@@ -280,7 +280,7 @@ describe('a note and the graph around it', () => {
     renderApp();
     await screen.findByRole('heading', { name: 'Reading notes' });
 
-    await user.click(screen.getByRole('button', { name: '导出笔记' }));
+    await user.click(screen.getByRole('button', { name: '导出文稿' }));
     await user.click(screen.getByRole('menuitem', { name: '整篇（Markdown）' }));
 
     /*
@@ -306,7 +306,7 @@ describe('a note and the graph around it', () => {
     renderApp();
     await screen.findByRole('heading', { name: 'Reading notes' });
 
-    await user.click(screen.getByRole('button', { name: '导出笔记' }));
+    await user.click(screen.getByRole('button', { name: '导出文稿' }));
     await user.click(screen.getByRole('menuitem', { name: '预览…' }));
 
     const frame = await screen.findByTitle('导出预览');
@@ -328,7 +328,7 @@ describe('a note and the graph around it', () => {
     renderApp();
     await screen.findByRole('heading', { name: 'Reading notes' });
 
-    await user.click(screen.getByRole('button', { name: '导出笔记' }));
+    await user.click(screen.getByRole('button', { name: '导出文稿' }));
     await user.click(screen.getByRole('menuitem', { name: '整篇（Word）' }));
 
     /*
@@ -355,7 +355,7 @@ describe('a note and the graph around it', () => {
     renderApp();
     await screen.findByRole('heading', { name: 'Reading notes' });
 
-    await user.click(screen.getByRole('button', { name: '导出笔记' }));
+    await user.click(screen.getByRole('button', { name: '导出文稿' }));
     await user.click(screen.getByRole('menuitem', { name: '整篇（EPUB）' }));
 
     /*
@@ -380,7 +380,7 @@ describe('a note and the graph around it', () => {
     renderApp();
     await screen.findByRole('heading', { name: 'Reading notes' });
 
-    await user.click(screen.getByRole('button', { name: '导出笔记' }));
+    await user.click(screen.getByRole('button', { name: '导出文稿' }));
     await user.click(screen.getByRole('menuitem', { name: '只导出某一节…' }));
 
     // The dialog asks "which one?" with the note's own headings.
@@ -461,7 +461,7 @@ describe('a note and the graph around it', () => {
     );
 
     renderApp('/notes/reading');
-    await screen.findByLabelText('笔记正文');
+    await screen.findByLabelText('文稿正文');
     await user.click(await screen.findByRole('button', { name: '让 agent 找一找' }));
 
     const section = screen.getByRole('region', { name: '相关发现' });
@@ -509,7 +509,7 @@ describe('a note and the graph around it', () => {
     vi.stubGlobal('fetch', asked);
 
     const first = renderApp('/notes/reading');
-    await screen.findByLabelText('笔记正文');
+    await screen.findByLabelText('文稿正文');
     await user.click(await screen.findByRole('button', { name: '让 agent 找一找' }));
 
     const section = await screen.findByRole('region', { name: '相关发现' });
@@ -566,7 +566,7 @@ describe('a note and the graph around it', () => {
     );
 
     renderApp('/notes/reading');
-    await screen.findByLabelText('笔记正文');
+    await screen.findByLabelText('文稿正文');
 
     await user.click(await screen.findByRole('button', { name: '让 agent 找一找' }));
 
@@ -591,7 +591,7 @@ describe('a note and the graph around it', () => {
     const storage = createMemoryStorage({
       'notes/reading.org': '#+TITLE: Reading notes\n\nnothing yet\n',
       'journal/2026/2026-09-14.org':
-        '* 09:12 复盘\n:PROPERTIES:\n:ID: 2026-09-14-0912\n:CREATED: 2026-09-14T09:12:00.000Z\n:UPDATED: 2026-09-14T09:12:00.000Z\n:END:\n昨天想到 [[orgdown://note/reading][阅读笔记]] 里的那件事\n',
+        '* 09:12 复盘\n:PROPERTIES:\n:ID: 2026-09-14-0912\n:CREATED: 2026-09-14T09:12:00.000Z\n:UPDATED: 2026-09-14T09:12:00.000Z\n:END:\n昨天想到 [[orgdown://note/reading][阅读文稿]] 里的那件事\n',
     });
     workspaceRef.current = {
       storage,
@@ -645,7 +645,7 @@ describe('a note and the graph around it', () => {
     renderApp();
 
     await screen.findByRole('heading', { name: 'Reading notes' });
-    await user.click(screen.getByRole('button', { name: '删除笔记' }));
+    await user.click(screen.getByRole('button', { name: '删除文稿' }));
 
     // Deleting a file is not undoable, so it says what will happen first.
     expect(await screen.findByRole('status')).toHaveTextContent('引用它的地方会变成失效链接');
@@ -656,7 +656,7 @@ describe('a note and the graph around it', () => {
       await expect(storage.readText('notes/reading.org')).resolves.toBeNull();
     });
     // And the user lands on the list, which no longer holds it.
-    expect(await screen.findByRole('heading', { name: '笔记' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '文稿' })).toBeInTheDocument();
   });
 
   it('renames the note, and leaves the references to it where they were', async () => {
@@ -665,7 +665,7 @@ describe('a note and the graph around it', () => {
     renderApp();
 
     await user.click(await screen.findByRole('button', { name: 'Reading notes' }));
-    const title = await screen.findByLabelText('笔记标题');
+    const title = await screen.findByLabelText('文稿标题');
     await user.clear(title);
     await user.type(title, 'Better notes{Enter}');
 
@@ -697,15 +697,15 @@ describe('linking to another note while writing', () => {
     renderApp();
 
     // Nothing selected: the rows are there, and inert.
-    await user.click(await screen.findByRole('button', { name: '导出笔记' }));
+    await user.click(await screen.findByRole('button', { name: '导出文稿' }));
     expect(screen.getByRole('menuitem', { name: '选中的内容（Markdown）' })).toBeDisabled();
     await user.keyboard('{Escape}');
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     await user.click(editor);
     await user.keyboard('{Control>}a{/Control}');
 
-    await user.click(screen.getByRole('button', { name: '导出笔记' }));
+    await user.click(screen.getByRole('button', { name: '导出文稿' }));
     const row = screen.getByRole('menuitem', { name: '选中的内容（Markdown）' });
     expect(row).toBeEnabled();
     await user.click(row);
@@ -747,12 +747,12 @@ describe('linking to another note while writing', () => {
     const user = userEvent.setup();
     renderApp();
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     await user.click(editor);
     await user.keyboard('{Control>}a{/Control}');
     await user.paste('see [[重复');
 
-    await screen.findByRole('list', { name: '链接到笔记' });
+    await screen.findByRole('list', { name: '链接到文稿' });
     await user.keyboard('{Enter}');
 
     /*
@@ -788,7 +788,7 @@ describe('linking to another note while writing', () => {
     seedForOutline();
     renderApp('/notes/reading');
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const outline = await screen.findByRole('complementary', { name: '大纲' });
 
     /*
@@ -828,7 +828,7 @@ describe('linking to another note while writing', () => {
     const storage = seedForOutline();
     renderApp('/notes/reading');
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     /*
      * A draft: the editor owns the text while it is open, and the page holds it
      * in `body`, which is what makes a conflict worth telling somebody about.
@@ -868,7 +868,7 @@ describe('linking to another note while writing', () => {
     const storage = seedForOutline();
     renderApp('/notes/reading');
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     await user.click(editor);
     await user.keyboard('{Control>}a{/Control}');
     await user.paste('my own words\n');
@@ -906,12 +906,12 @@ describe('linking to another note while writing', () => {
     const user = userEvent.setup();
     renderApp();
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     await user.click(editor);
     await user.keyboard('{Control>}a{/Control}');
     await user.paste('see [[');
 
-    const menu = await screen.findByRole('list', { name: '链接到笔记' });
+    const menu = await screen.findByRole('list', { name: '链接到文稿' });
     // A note that links to itself would never show up in anyone's backlinks.
     expect(within(menu).queryByRole('button', { name: /Reading notes/ })).not.toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: /间隔重复/ })).toBeInTheDocument();
@@ -922,11 +922,11 @@ describe('linking to another note while writing', () => {
     const user = userEvent.setup();
     renderApp();
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     await user.click(editor);
     await user.keyboard('{Control>}a{/Control}');
     await user.paste('see [[间隔');
-    await screen.findByRole('list', { name: '链接到笔记' });
+    await screen.findByRole('list', { name: '链接到文稿' });
     await user.keyboard('{Enter}');
     await waitFor(() => {
       expect(editor.textContent).toContain('[[orgdown://note/interval-repetition][间隔重复]]');
@@ -956,7 +956,7 @@ describe('linking to another note while writing', () => {
       expect(document.querySelector('[data-highlighted="true"]')).toHaveTextContent('Summary');
       expect(document.querySelector('[data-highlighted="true"]')).not.toHaveTextContent('* Summary');
     });
-    expect(screen.queryByLabelText('笔记正文')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('文稿正文')).not.toBeInTheDocument();
   });
 
   it('lands on a named block, which shares the section namespace', async () => {
@@ -992,7 +992,7 @@ describe('linking to another note while writing', () => {
 
     // The reading surface is where a reference can be activated, so it is
     // entered first — the reference itself is still there to click.
-    await user.click(await screen.findByRole('button', { name: '阅读这篇笔记' }));
+    await user.click(await screen.findByRole('button', { name: '阅读这篇文稿' }));
     const reference = await screen.findByRole('button', { name: '间隔的那句话' });
     await user.click(reference);
 
@@ -1019,7 +1019,16 @@ describe('a document is an output', () => {
     renderApp();
 
     const panel = await screen.findByRole('region', { name: '来源' });
+    expect(panel).toHaveClass('border-t', 'border-border-toolbar');
+    expect(panel).not.toHaveClass('shadow-card');
+    expect(panel).not.toHaveClass('bg-quiet-surface');
     expect(within(panel).getByRole('button', { name: '09:15 关于间隔重复' })).toBeInTheDocument();
+    const editor = await screen.findByLabelText('文稿正文');
+    expect(editor.closest('[data-note-sheet]')).toHaveClass(
+      'border-y',
+      'border-border-toolbar',
+    );
+    expect(editor.closest('[data-note-sheet]')).not.toHaveClass('shadow-card');
   });
 
   it('claims no sources when there are none', async () => {
@@ -1086,7 +1095,7 @@ describe('a document is an output', () => {
     const user = userEvent.setup();
     renderWithChat();
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     await user.click(editor);
     await user.keyboard('{Control>}a{/Control}');
 
@@ -1326,7 +1335,7 @@ describe('the section this note may be missing', () => {
     seed('a thought with no tags at all');
     renderApp();
 
-    await screen.findByLabelText('笔记正文');
+    await screen.findByLabelText('文稿正文');
     expect(screen.queryByRole('region', { name: '可能缺的一节' })).not.toBeInTheDocument();
   });
 
@@ -1539,7 +1548,7 @@ describe('attachments in a note', () => {
     seed('第一段\n');
     renderApp();
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     act(() => {
       view.dispatch({ selection: { anchor: view.state.doc.length } });
@@ -1550,7 +1559,7 @@ describe('attachments in a note', () => {
     const paper = new File(['pages'], 'handout.pdf', { type: 'application/pdf' });
 
     fireEvent.dragEnter(page, { dataTransfer: droppedFiles() });
-    expect(await screen.findByText('松手，就把它们放进这篇笔记')).toBeInTheDocument();
+    expect(await screen.findByText('松手，就把它们放进这篇文稿')).toBeInTheDocument();
 
     fireEvent.drop(page, { dataTransfer: droppedFiles(paper) });
 
@@ -1559,14 +1568,14 @@ describe('attachments in a note', () => {
         /\[\[file:journal\/attachments\/.+\.pdf\]\[handout\.pdf\]\]/,
       );
     });
-    expect(screen.queryByText('松手，就把它们放进这篇笔记')).not.toBeInTheDocument();
+    expect(screen.queryByText('松手，就把它们放进这篇文稿')).not.toBeInTheDocument();
   });
 
   it('leaves a drag that carries no files to the editor', async () => {
     seed('第一段\n');
     renderApp();
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const page = editor.closest('div[class*="min-h-full"]') as HTMLElement;
 
     /*
@@ -1587,7 +1596,7 @@ describe('attachments in a note', () => {
     seed('第一段\n');
     renderApp();
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const page = editor.closest('div[class*="min-h-full"]') as HTMLElement;
     const huge = new File([new Uint8Array(1)], 'movie.mov', { type: 'video/quicktime' });
     Object.defineProperty(huge, 'size', { value: 40 * 1024 * 1024 });
@@ -1609,8 +1618,8 @@ describe('attachments in a note', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '阅读这篇笔记' }));
-    expect(screen.queryByLabelText('笔记正文')).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: '阅读这篇文稿' }));
+    expect(screen.queryByLabelText('文稿正文')).not.toBeInTheDocument();
 
     const page = document.querySelector('div[class*="min-h-full"]') as HTMLElement;
     fireEvent.drop(page, {
@@ -1619,7 +1628,7 @@ describe('attachments in a note', () => {
       ),
     });
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     await waitFor(() => {
       expect(view.state.doc.toString()).toContain('handout.pdf');
@@ -1640,7 +1649,7 @@ describe('attachments in a note', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '阅读这篇笔记' }));
+    await user.click(await screen.findByRole('button', { name: '阅读这篇文稿' }));
 
     // The accessible name is the words the note used; the caption keeps the
     // file's own name, which a viewer cannot show.
@@ -1694,7 +1703,7 @@ describe('attachments in a note', () => {
     });
 
     // Write something else, then ask for the milestone back.
-    const editor = screen.getByLabelText('笔记正文');
+    const editor = screen.getByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     act(() => {
       view.dispatch({
@@ -1710,7 +1719,7 @@ describe('attachments in a note', () => {
     });
     // The diff is of bodies too, so a version that differs only by its note's
     // own title line does not look like a change.
-    expect(screen.getByLabelText('笔记正文')).toHaveTextContent('原来的正文');
+    expect(screen.getByLabelText('文稿正文')).toHaveTextContent('原来的正文');
   });
 
   it('does not carry the draft into the note that replaces it', async () => {
@@ -1750,7 +1759,7 @@ describe('attachments in a note', () => {
       </CommandProvider>,
     );
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     // Type, so there is a draft to be carried.
     act(() => {
@@ -1775,7 +1784,7 @@ describe('attachments in a note', () => {
     const user = userEvent.setup();
     renderApp();
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
 
     /*
@@ -1807,7 +1816,7 @@ describe('attachments in a note', () => {
     const user = userEvent.setup();
     renderApp();
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
 
     const at = view.state.doc.length;
@@ -1842,7 +1851,7 @@ describe('attachments in a note', () => {
     seed('第一段\n');
     renderApp();
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     act(() => {
       view.dispatch({ selection: { anchor: view.state.doc.length } });
@@ -1865,7 +1874,7 @@ describe('attachments in a note', () => {
     seed('第一段\n');
     renderApp();
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     act(() => {
       view.dispatch({ selection: { anchor: view.state.doc.length } });
@@ -1907,7 +1916,7 @@ describe('attachments in a note', () => {
       const user = userEvent.setup();
       renderApp();
 
-      const editor = await screen.findByLabelText('笔记正文');
+      const editor = await screen.findByLabelText('文稿正文');
       const view = EditorView.findFromDOM(editor as HTMLElement)!;
       act(() => {
         view.dispatch({ selection: { anchor: view.state.doc.length } });
@@ -1966,7 +1975,7 @@ describe('attachments in a note', () => {
       </CommandProvider>,
     );
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     // The caret goes into the paragraph that is about to travel.
     act(() => {
@@ -2033,7 +2042,7 @@ describe('attachments in a note', () => {
       </CommandProvider>,
     );
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     const body = view.state.doc.toString();
     act(() => {
@@ -2089,7 +2098,7 @@ describe('attachments in a note', () => {
       </CommandProvider>,
     );
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     const shell = view.dom;
     await waitFor(() => expect(shell.querySelectorAll('.cm-org-grip').length).toBe(3));
@@ -2161,7 +2170,7 @@ describe('attachments in a note', () => {
       </CommandProvider>,
     );
 
-    const editor = await screen.findByLabelText('笔记正文');
+    const editor = await screen.findByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     const shell = view.dom;
     await waitFor(() => expect(shell.querySelectorAll('.cm-org-grip').length).toBe(3));
@@ -2242,7 +2251,7 @@ describe('attachments in a note', () => {
       </CommandProvider>,
     );
 
-    await screen.findByLabelText('笔记正文');
+    await screen.findByLabelText('文稿正文');
     await user.click(screen.getByRole('button', { name: '运行命令' }));
     await user.click(await screen.findByRole('button', { name: /Second/ }));
 
@@ -2250,7 +2259,7 @@ describe('attachments in a note', () => {
     expect(side).toHaveTextContent('Second');
     expect(side).toHaveTextContent('乙的正文。');
     // The note being written is untouched, and the pane is not an editor.
-    expect(within(side).queryByLabelText('笔记正文')).not.toBeInTheDocument();
+    expect(within(side).queryByLabelText('文稿正文')).not.toBeInTheDocument();
 
     await user.click(within(side).getByRole('button', { name: '关掉右栏' }));
     expect(screen.queryByRole('complementary', { name: '右栏' })).not.toBeInTheDocument();
@@ -2303,7 +2312,7 @@ describe('attachments in a note', () => {
       </CommandProvider>,
     );
 
-    await screen.findByLabelText('笔记正文');
+    await screen.findByLabelText('文稿正文');
     await user.click(screen.getByRole('button', { name: '运行命令' }));
     await user.click(await screen.findByRole('button', { name: /Second/ }));
 
@@ -2384,7 +2393,7 @@ describe('keeping a note at hand', () => {
     const user = userEvent.setup();
     const documents = renderWithDocuments();
 
-    const pin = await screen.findByRole('button', { name: '固定这篇笔记' });
+    const pin = await screen.findByRole('button', { name: '固定这篇文稿' });
     expect(pin).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(pin);
@@ -2399,7 +2408,7 @@ describe('keeping a note at hand', () => {
     const user = userEvent.setup();
     const documents = renderWithDocuments({ pinned: ['reading'] });
 
-    const unpin = await screen.findByRole('button', { name: '取消固定这篇笔记' });
+    const unpin = await screen.findByRole('button', { name: '取消固定这篇文稿' });
     expect(unpin).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(unpin);
@@ -2412,7 +2421,7 @@ describe('keeping a note at hand', () => {
     const documents = renderWithDocuments({ pinned: ['reading'] });
 
     await user.click(await screen.findByRole('button', { name: 'Reading notes' }));
-    const title = await screen.findByLabelText('笔记标题');
+    const title = await screen.findByLabelText('文稿标题');
     await user.clear(title);
     await user.type(title, 'Better notes{Enter}');
 
@@ -2431,7 +2440,7 @@ describe('keeping a note at hand', () => {
     const documents = renderWithDocuments({ pinned: ['reading'] });
 
     await screen.findByRole('heading', { name: 'Reading notes' });
-    await user.click(screen.getByRole('button', { name: '删除笔记' }));
+    await user.click(screen.getByRole('button', { name: '删除文稿' }));
     await user.click(await screen.findByRole('button', { name: '确认删除' }));
 
     // A favourite that opens nothing is the one thing a favourite list must not
@@ -2439,5 +2448,25 @@ describe('keeping a note at hand', () => {
     await waitFor(() => {
       expect(documents.forget).toHaveBeenCalledWith('reading');
     });
+  });
+});
+
+describe('one note, three readings', () => {
+  it('keeps the body, references and canvas at the same note address', async () => {
+    seed(['* Detail', 'the part being read'].join('\n'));
+    renderApp('/notes/reading?section=Detail');
+
+    const views = await screen.findByRole('group', { name: '文稿视图' });
+    const body = within(views).getByRole('link', { name: '正文' });
+    const references = within(views).getByRole('link', { name: '引用' });
+    const canvas = within(views).getByRole('link', { name: '画布' });
+
+    expect(body).toHaveAttribute('aria-current', 'page');
+    expect(body).toHaveAttribute('href', '/notes/reading?section=Detail');
+    expect(references).toHaveAttribute(
+      'href',
+      '/notes/reading?section=Detail&view=annotations',
+    );
+    expect(canvas).toHaveAttribute('href', '/notes/reading?section=Detail&view=canvas');
   });
 });

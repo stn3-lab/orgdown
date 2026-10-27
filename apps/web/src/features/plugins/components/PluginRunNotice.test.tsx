@@ -35,7 +35,7 @@ describe('PluginRunNotice', () => {
     const notice = await screen.findByRole('complementary', { name: '插件的结果' });
     expect(notice).toHaveTextContent('字数统计');
     expect(notice).toHaveTextContent('12 个字');
-    expect(notice).toHaveTextContent('已经替它写进时间线 1 条。');
+    expect(notice).toHaveTextContent('已经替它写进随记 1 条。');
     expect(notice).toHaveTextContent('它请求修改：notes/reading.org（没有替你改）');
   });
 

@@ -3,7 +3,11 @@ import { journalReference, toggleCheckboxOnLine } from '@orgdown/orgdown-core';
 import type { RelatedEntry } from '@orgdown/orgdown-index';
 import DocumentText from '@/shared/components/DocumentText';
 import OverflowMenu, { type OverflowMenuItem } from '@/shared/components/OverflowMenu';
-import { formatEntryStamp, formatJournalDay } from '@/shared/lib/date/format-captured-at';
+import {
+  formatEntryStamp,
+  formatJournalDay,
+  formatTimeOfDay,
+} from '@/shared/lib/date/format-captured-at';
 import { classifyLink } from '@/shared/lib/org/classify-link';
 import { useNoteNames } from '@/shared/lib/org/note-names';
 import type { JournalEntryRef } from '@/entities/journal-entry/api/journal-repository';
@@ -212,6 +216,13 @@ const JournalBlock = ({
   renderValues = false,
 }: JournalBlockProps) => {
   const { entry } = entryRef;
+  const isNextStep = /^(?:\s*[-+*]\s+\[[ xX-]\])/u.test(entry.content);
+  const entryKind =
+    captureSource !== undefined
+      ? { label: '读到这里', dot: 'bg-accents-teal' }
+      : isNextStep
+        ? { label: '下一步', dot: 'bg-accents-amber' }
+        : { label: '捕获', dot: 'bg-[#69829a]' };
   /** How the entry is named when a screen reader reads the choice. */
   const entryLabel = formatEntryStamp(entry.createdAt);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -495,9 +506,9 @@ const JournalBlock = ({
   ];
 
   /*
-   * While the journal is picking entries, the card is a choice and not an
-   * editor: the whole card chooses, and its own actions step out of the way so
-   * that nothing on it can be mistaken for a second meaning.
+   * While the journal is picking entries, the row is a choice and not an
+   * editor: the whole reading surface chooses, and its own actions step out of
+   * the way so that nothing on it can be mistaken for a second meaning.
    */
   const choose = isSelecting && onToggleSelect !== undefined;
 
@@ -506,33 +517,67 @@ const JournalBlock = ({
       ref={rootRef}
       {...entryAnchor}
       data-highlighted={isHighlighted ? 'true' : undefined}
+      data-entry-surface="stream"
+      data-journal-entry
       /*
-       * An entry is a card (`ADR-0122`): the same material as a note's card in
-       * the list — `rounded-card`, 16px of padding, a lift on hover — because
-       * that is what Apple's Journal puts around a day's writing, and because a
-       * card is what makes one entry separable from the next when both are the
-       * same length on the same background.
+       * An entry is a moment in a continuous stream, not a card. The time rail,
+       * dashed track and node give it a place; whitespace gives it room; the
+       * text remains part of the same reading surface as the entries around it.
+       * A fill appears only for selection or a link destination, never as the
+       * default container.
        */
-      className={`group relative rounded-card px-4 py-3 shadow-card transition-shadow ${
-        isSelected
-          ? 'bg-brand-primary/10 ring-1 ring-brand-primary/50'
-          : 'bg-bg-subtle hover:shadow-overlay'
-      } ${isHighlighted ? 'ring-2 ring-brand-primary/40' : ''}`}
+      className={`group relative grid grid-cols-1 gap-0 transition-colors sm:grid-cols-[61px_minmax(0,1fr)] sm:gap-3 ${
+        isSelected ? 'bg-brand-primary/5' : 'hover:bg-bg-ui/40'
+      } ${isHighlighted ? 'bg-brand-primary/10' : ''}`}
     >
-      {choose && (
-        <label className="mb-2 flex cursor-pointer items-center gap-2 text-label text-text-secondary">
-          <input
-          type="checkbox"
-          checked={isSelected}
-          onChange={() => onToggleSelect(entryRef.entry.id)}
-          aria-label={`选择这条记录：${entryLabel}`}
-          data-hit-target
-          className="h-3.5 w-3.5 accent-brand-primary [--hit-ring:-5px]"
+      <time
+        dateTime={entry.createdAt}
+        aria-label={entryLabel}
+        data-entry-time
+        className="mt-[-3px] hidden w-fit justify-self-start self-start rounded-full border border-dashed border-border-default bg-bg-content/40 px-1.5 py-1 text-[8.5px] leading-[10px] tracking-[0.02em] tabular-nums text-text-secondary sm:inline-flex"
+      >
+        {formatTimeOfDay(entry.createdAt)}
+      </time>
+      <div
+        data-entry-track
+        className="relative min-w-0 border-l border-dashed border-[rgba(81,101,121,0.21)] pb-6 pl-4 dark:border-border-subtle sm:pl-7"
+      >
+        <span
+          aria-hidden="true"
+          data-entry-node
+          className={`absolute -left-[3px] top-2 size-1.5 rounded-full ring-4 ring-bg-content transition-colors ${
+            isSelected || isHighlighted ? 'bg-brand-primary' : 'bg-text-disabled'
+          }`}
         />
-          {isSelected ? '已选' : '选择'}
-        </label>
-      )}
-      <div className="min-w-0">
+        <time
+          dateTime={entry.createdAt}
+          className="mb-2 block text-label tabular-nums text-text-secondary sm:hidden"
+        >
+          {formatEntryStamp(entry.createdAt)}
+        </time>
+        {choose && (
+          <label className="mb-2 flex cursor-pointer items-center gap-2 text-label text-text-secondary">
+            <input
+              type="checkbox"
+              checked={isSelected}
+              onChange={() => onToggleSelect(entryRef.entry.id)}
+              aria-label={`选择这条记录：${entryLabel}`}
+              data-hit-target
+              className="h-3.5 w-3.5 accent-brand-primary [--hit-ring:-5px]"
+            />
+            {isSelected ? '已选' : '选择'}
+          </label>
+        )}
+        {!isEditing && (
+          <div
+            data-entry-kind
+            className="mb-[7px] flex items-center gap-1.5 text-[9.5px] leading-none text-[#7a8896] dark:text-text-secondary"
+          >
+            <span aria-hidden="true" className={`size-[5px] rounded-full ${entryKind.dot}`} />
+            {entryKind.label}
+          </div>
+        )}
+        <div className="min-w-0 max-w-[620px] [--text-content:13.2px] [--text-content--line-height:22.7px] [&_[data-org-tag]]:rounded-[6px] [&_[data-org-tag]]:bg-[rgba(74,101,125,0.07)] [&_[data-org-tag]]:px-[7px] [&_[data-org-tag]]:py-[3px] [&_[data-org-tag]]:text-[9px] [&_[data-org-tag]]:text-[#546b7f] dark:[&_[data-org-tag]]:bg-white/[0.07] dark:[&_[data-org-tag]]:text-text-secondary">
         {isEditing ? (
           <div>
             <OrgEditor
@@ -619,13 +664,14 @@ const JournalBlock = ({
             className="cursor-text"
           >
             {/*
-              A card is a reading surface too: an entry that quoted another file
-              reads as that file's text, framed and read-only, and the entry's
-              own lines around it keep their checkboxes (`F-OE-006` US5).
+              The stream is a reading surface too: an entry that quoted another
+              file reads as that file's text, framed and read-only, and the
+              entry's own lines around it keep their checkboxes (`F-OE-006` US5).
             */}
             <DocumentText
               content={entry.content}
               renderValues={renderValues}
+              textClassName="text-[#293846] dark:text-text-primary"
               onTagClick={onTagClick}
               onOpenReference={(reference, name) =>
                 onOpenLink?.(
@@ -715,18 +761,20 @@ const JournalBlock = ({
       </div>
 
       {/*
-        The card's foot says when, and keeps the commands one deliberate step
-        away: the moment and what is known about it on the left, the way into
-        everything else on the right (`ADR-0122`).
+        The row's foot keeps the commands one deliberate step away: what is
+        known about the moment sits on the left, the way into everything else on
+        the right. The time rail carries the clock on a desk-width screen; a
+        phone keeps the full stamp here because it has no room for the rail.
 
-        Apple prints its moment in exactly this corner, and a permanent button
-        in the other one; we keep only the time permanent, because on a stream a
-        row of buttons on every entry turns reading into scanning a toolbar —
-        the rule `ADR-0034` wrote and this record keeps.
+        A permanent button on every entry would turn reading into scanning a
+        toolbar, so the actions still appear only on hover or focus
+        (`ADR-0034`).
       */}
       <div className="mt-2 flex items-end justify-between gap-2">
         <div className="flex flex-wrap items-center gap-x-2 text-label text-text-disabled">
-          <time dateTime={entry.createdAt}>{formatEntryStamp(entry.createdAt)}</time>
+          <time dateTime={entry.createdAt} className="tabular-nums sm:hidden">
+            {formatEntryStamp(entry.createdAt)}
+          </time>
           {captureSource !== undefined && (
             <button
               type="button"
@@ -760,7 +808,7 @@ const JournalBlock = ({
         </div>
 
         {/*
-          The commands appear when the pointer is on the card or the focus is in
+          The commands appear when the pointer is on the row or the focus is in
           it: a timeline is read, and a row of buttons on every entry turns
           reading into scanning a toolbar.
         */}
@@ -805,6 +853,7 @@ const JournalBlock = ({
             <OverflowMenu label="更多操作" items={actions} />
           )}
         </div>
+      </div>
       </div>
     </div>
   );

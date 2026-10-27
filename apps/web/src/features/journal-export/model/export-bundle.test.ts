@@ -46,7 +46,7 @@ describe('a bundle on its way out', () => {
      */
     const bundle: ExportBundle = {
       entries: [entryOf('今天读了一段。\n#+INCLUDE: "notes/间隔重复.org"\n就这样。')],
-      notes: [{ slug: 'a', title: 'A', body: '笔记开头。\n#+INCLUDE: "notes/片段.md"' }],
+      notes: [{ slug: 'a', title: 'A', body: '文稿开头。\n#+INCLUDE: "notes/片段.md"' }],
     };
 
     return withResolvedIncludes(
@@ -57,7 +57,7 @@ describe('a bundle on its way out', () => {
       }),
     ).then((resolved) => {
       expect(resolved.entries[0]?.entry.content).toBe('今天读了一段。\n忘记不是失败。\n就这样。');
-      expect(resolved.notes[0]?.body).toBe('笔记开头。\n一段话。');
+      expect(resolved.notes[0]?.body).toBe('文稿开头。\n一段话。');
       // The bundle is otherwise untouched: the exports still get the buckets and
       // the days they group by.
       expect(resolved.entries[0]?.bucket.id).toBe('2026-09-07');

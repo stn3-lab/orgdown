@@ -25,6 +25,8 @@ export interface OverflowMenuItem {
   readonly disabled?: boolean;
   /** Destructive rows are tinted, never hidden. */
   readonly tone?: 'default' | 'danger';
+  /** Whether this row is the current choice in a small set of mutually exclusive options. */
+  readonly checked?: boolean;
 }
 
 interface OverflowMenuProps {
@@ -33,6 +35,8 @@ interface OverflowMenuProps {
   readonly items: readonly OverflowMenuItem[];
   /** Glyph for the trigger; defaults to an ellipsis. */
   readonly icon?: ReactNode;
+  /** Surface classes for the trigger, so it can sit in a page toolbar. */
+  readonly triggerClassName?: string | undefined;
 }
 
 /**
@@ -47,7 +51,7 @@ interface OverflowMenuProps {
  * @param props - Component props.
  * @returns The rendered trigger and, when open, its menu.
  */
-const OverflowMenu = ({ label, items, icon }: OverflowMenuProps) => {
+const OverflowMenu = ({ label, items, icon, triggerClassName }: OverflowMenuProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -65,8 +69,8 @@ const OverflowMenu = ({ label, items, icon }: OverflowMenuProps) => {
     null,
   );
 
-  /** Width of the menu, matching `w-52`; a menu narrower than this is unreadable. */
-  const MENU_WIDTH = 176;
+  /** Width of the menu, matching `w-52` (13rem at the root font size). */
+  const MENU_WIDTH = 208;
 
   /** Puts the menu under its trigger, and above it when there is no room below. */
   const place = () => {
@@ -110,7 +114,7 @@ const OverflowMenu = ({ label, items, icon }: OverflowMenuProps) => {
 
   /** Moves focus through the rows, wrapping at both ends. */
   const moveFocus = (step: 1 | -1) => {
-    const rows = [...(menuRef.current?.querySelectorAll('button[role="menuitem"]') ?? [])];
+    const rows = [...(menuRef.current?.querySelectorAll('button[role^="menuitem"]') ?? [])];
     if (rows.length === 0) {
       return;
     }
@@ -195,7 +199,10 @@ const OverflowMenu = ({ label, items, icon }: OverflowMenuProps) => {
         aria-haspopup="menu"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((open) => !open)}
-        className="rounded-full p-1.5 text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+        className={
+          triggerClassName ??
+          'rounded-full p-1.5 text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary'
+        }
       >
         {icon ?? <MoreHorizontal size={16} />}
       </button>
@@ -218,7 +225,7 @@ const OverflowMenu = ({ label, items, icon }: OverflowMenuProps) => {
             tabIndex={-1}
             onKeyDown={handleMenuKeyDown}
             style={position === null ? undefined : { top: position.top, left: position.left }}
-            /* Wide enough for a label that names two things ("所有笔记（压缩包 · md）"),
+            /* Wide enough for a label that names two things ("所有文稿（压缩包 · md）"),
                  because a menu that truncates its own items is a menu that cannot be read. */
             className="fixed z-40 w-52 overflow-hidden rounded-card border border-border-default bg-bg-subtle py-1 shadow-overlay"
           >
@@ -226,7 +233,8 @@ const OverflowMenu = ({ label, items, icon }: OverflowMenuProps) => {
               <button
                 key={item.id}
                 type="button"
-                role="menuitem"
+                role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                aria-checked={item.checked}
                 disabled={item.disabled ?? false}
                 onClick={() => {
                   setIsOpen(false);

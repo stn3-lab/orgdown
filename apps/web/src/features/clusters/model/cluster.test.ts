@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  clusterHref,
   clusterQueries,
   clusterViews,
   membershipLabel,
@@ -39,9 +38,6 @@ describe('clusterQueries', () => {
     });
   });
 
-  it('addresses a cluster so it can be linked to', () => {
-    expect(clusterHref('工作/项目A')).toBe('/clusters?key=%E5%B7%A5%E4%BD%9C%2F%E9%A1%B9%E7%9B%AEA');
-  });
 });
 
 describe('mergeMembers', () => {
@@ -65,7 +61,7 @@ describe('mergeMembers', () => {
 
   it('says how a document belongs', () => {
     expect(membershipLabel('tag')).toBe('带这个标签');
-    expect(membershipLabel('link')).toBe('指到这篇笔记');
+    expect(membershipLabel('link')).toBe('指到这篇文稿');
     expect(membershipLabel('both')).toBe('标签 + 链接');
   });
 });

@@ -60,7 +60,8 @@ mirrors the page instead of being a second axis to learn.
   the reading line (about 40% of the scrollport) is drawn solid and a size larger
   for as long as it is the active one (`ACTIVE_SCALE`), with the transition
   carrying the eye from one tick to the next while the stream moves, and the
-  ruler follows the scrollport the shell actually scrolls (`Layout`'s `main`);
+  ruler follows the scrollport the shell actually scrolls
+  (`Layout`'s `[data-main-scroll]` content viewport);
 * **pointing at a graduation magnifies it and its neighbours** — the dock effect,
   by index distance rather than pixel distance, so a one-pixel mark becomes
   something a hand can aim at — **and opens a preview**: the day (or the range of

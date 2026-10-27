@@ -109,7 +109,7 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
   };
 
   return (
-    <Modal open={open} title="分享这篇笔记" onClose={onClose}>
+    <Modal open={open} title="分享这篇文稿" onClose={onClose}>
       <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">分享《{title}》</h2>
       <p className="mt-2 text-small text-text-secondary">
         分享出去的是一张<strong className="font-medium text-text-primary">只读</strong>网页，
@@ -138,7 +138,7 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
 
       {state !== null && link !== undefined && (
         <div className="mt-4">
-          <p className="text-label text-text-secondary">把它发给谁，谁就能读这篇笔记</p>
+          <p className="text-label text-text-secondary">把它发给谁，谁就能读这篇文稿</p>
           <div className="mt-1.5 flex items-center gap-2">
             <code className="min-w-0 flex-1 truncate rounded-control bg-bg-ui px-2.5 py-1.5 text-small text-text-primary">
               {address}

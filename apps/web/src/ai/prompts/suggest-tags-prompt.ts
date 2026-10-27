@@ -1,4 +1,4 @@
-// [时间线条目 / AI 助手] - 为一条捕捉到的内容建议标签。
+// [随记条目 / AI 助手] - 为一条捕捉到的内容建议标签。
 //
 // Inputs:
 //   - content: string - 条目文本。
@@ -42,7 +42,7 @@ export const suggestTagsPrompt: PromptModule<SuggestTagsInput> = {
 
   build: ({ content, vocabulary }) =>
     [
-      '你是一名整理笔记的助手。请为下面这条条目建议 1 到 4 个标签。',
+      '你是一名整理文稿的助手。请为下面这条条目建议 1 到 4 个标签。',
       '',
       '要求：',
       '1. 只输出一个 JSON 字符串数组，例如 ["工作","阅读"]。不要解释，不要代码围栏。',

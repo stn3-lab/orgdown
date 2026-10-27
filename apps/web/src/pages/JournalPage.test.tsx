@@ -95,6 +95,69 @@ describe('JournalPage', () => {
     expect(screen.getByLabelText('写点什么')).toHaveValue('');
   });
 
+  it('draws an entry as part of a continuous stream instead of its own card', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByLabelText('写点什么'));
+    await user.keyboard('买燕麦奶{Enter}');
+
+    const entry = await waitFor(() => {
+      const row = document.querySelector('[data-entry-surface="stream"]');
+      expect(row).not.toBeNull();
+      return row;
+    });
+    /*
+     * The default reading surface is continuous: the time rail and dashed track
+     * place the moment, but they never turn it into a raised content card. The
+     * legacy card classes are named here because this is the regression that
+     * matters: a future style pass must not quietly add them back.
+     */
+    expect(entry).not.toHaveClass('rounded-card');
+    expect(entry).not.toHaveClass('bg-bg-subtle');
+    expect(entry).not.toHaveClass('shadow-card');
+    expect(entry?.querySelector('[data-entry-time]')).toHaveTextContent(/^\d{2}:\d{2}$/);
+    expect(entry?.querySelector('[data-entry-node]')).not.toBeNull();
+    expect(entry?.querySelector('[data-entry-track]')).toHaveClass(
+      'border-l',
+      'border-dashed',
+    );
+  });
+
+  it('offers a next step after capture without forcing a decision', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const composer = await screen.findByLabelText('写点什么');
+    await user.click(composer);
+    await user.keyboard('买燕麦奶{Enter}');
+
+    const handoff = await screen.findByRole('region', { name: /刚记下的记录/ });
+    expect(handoff).toHaveTextContent('已记进随记');
+    expect(within(handoff).getByRole('button', { name: '成文稿' })).toBeInTheDocument();
+    expect(within(handoff).getByRole('button', { name: '成待办' })).toBeInTheDocument();
+
+    await user.click(within(handoff).getByRole('button', { name: '这次先留着' }));
+    expect(screen.queryByRole('region', { name: /刚记下的记录/ })).not.toBeInTheDocument();
+    expect(screen.getByText('买燕麦奶')).toBeInTheDocument();
+  });
+
+  it('turns a fresh capture into work in one deliberate action', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const composer = await screen.findByLabelText('写点什么');
+    await user.click(composer);
+    await user.keyboard('给妈妈打电话{Enter}');
+
+    const handoff = await screen.findByRole('region', { name: /刚记下的记录/ });
+    await user.click(within(handoff).getByRole('button', { name: '成待办' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('已提升为待办');
+    expect(screen.queryByRole('region', { name: /刚记下的记录/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole('checkbox')).not.toBeChecked();
+  });
+
   it('keeps Shift+Enter as a newline rather than submitting', async () => {
     const user = userEvent.setup();
     renderPage();

@@ -8,7 +8,7 @@
  * That is a written rule, and `OverflowMenu` implements it — but a rule about
  * *where focus goes* can only be judged where there is a real window, a real
  * portal and a real focus order. This probe opens the menus this application
- * actually draws (the note page's 导出笔记, an entry card's 更多操作, a task
+ * actually draws (the note page's 导出文稿, an entry card's 更多操作, a task
  * row's 更多：…) in the **packaged** application and asks three questions of
  * each:
  *
@@ -49,7 +49,7 @@ mkdirSync(join(workspace, 'notes'), { recursive: true });
 mkdirSync(join(workspace, 'journal', String(day.getFullYear())), { recursive: true });
 writeFileSync(
   join(workspace, 'notes/menu-note.org'),
-  ['#+TITLE: 菜单笔记', '', '* 摘要', '  一篇用来开菜单的笔记。', ''].join('\n'),
+  ['#+TITLE: 菜单文稿', '', '* 摘要', '  一篇用来开菜单的文稿。', ''].join('\n'),
 );
 writeFileSync(
   join(workspace, 'journal', String(day.getFullYear()), `${dayName}.org`),
@@ -81,9 +81,9 @@ writeFileSync(
 /** One menu: where it is, what opens it, and what has to be hovered first. */
 const CASES = [
   {
-    what: '笔记页的「导出笔记」',
+    what: '文稿页的「导出文稿」',
     route: '/notes/menu-note',
-    label: '导出笔记',
+    label: '导出文稿',
   },
   {
     what: '条目卡的「更多操作」',

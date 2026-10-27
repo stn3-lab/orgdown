@@ -43,8 +43,8 @@ describe('openDocument', () => {
 
   it('keeps the strip at its width instead of refusing the next note', () => {
     const full: OpenDocuments = {
-      tabs: Array.from({ length: MAX_OPEN_TABS }, (_, index) => `笔记 ${index}`),
-      active: '笔记 0',
+      tabs: Array.from({ length: MAX_OPEN_TABS }, (_, index) => `文稿 ${index}`),
+      active: '文稿 0',
     };
 
     const next = openDocument(full, '最新的');
@@ -52,7 +52,7 @@ describe('openDocument', () => {
     expect(next.tabs).toHaveLength(MAX_OPEN_TABS);
     expect(next.tabs.at(-1)).toBe('最新的');
     // The oldest tab is the one least likely to be needed.
-    expect(next.tabs).not.toContain('笔记 0');
+    expect(next.tabs).not.toContain('文稿 0');
     expect(next.active).toBe('最新的');
   });
 });
@@ -106,13 +106,13 @@ describe('pinning a note', () => {
   });
 
   it('lets a pin fall off the end rather than refusing the note just pinned', () => {
-    const full = Array.from({ length: MAX_PINNED_NOTES }, (_, index) => `笔记 ${index}`);
+    const full = Array.from({ length: MAX_PINNED_NOTES }, (_, index) => `文稿 ${index}`);
 
     const next = pinNote(full, '最新的');
 
     expect(next).toHaveLength(MAX_PINNED_NOTES);
     expect(next.at(-1)).toBe('最新的');
-    expect(next).not.toContain('笔记 0');
+    expect(next).not.toContain('文稿 0');
   });
 
   it('unpins only a note that is pinned', () => {
@@ -154,25 +154,25 @@ describe('tabOrder', () => {
 describe('the strip at its full width', () => {
   it('evicts an unpinned tab before a pinned one', () => {
     const full: OpenDocuments = {
-      tabs: Array.from({ length: MAX_OPEN_TABS }, (_, index) => `笔记 ${index}`),
-      active: '笔记 0',
+      tabs: Array.from({ length: MAX_OPEN_TABS }, (_, index) => `文稿 ${index}`),
+      active: '文稿 0',
     };
 
-    const next = openDocument(full, '打开的', ['笔记 5']);
+    const next = openDocument(full, '打开的', ['文稿 5']);
 
     /*
      * A pin is a promise that the note stays where the reader put it, so the
      * oldest tab that is *not* pinned is the one that goes (AC-OE-005.6).
      */
-    expect(next.tabs).toContain('笔记 5');
-    expect(next.tabs).not.toContain('笔记 0');
+    expect(next.tabs).toContain('文稿 5');
+    expect(next.tabs).not.toContain('文稿 0');
     expect(next.tabs).toHaveLength(MAX_OPEN_TABS);
   });
 
   it('gives up the oldest tab when every tab is pinned', () => {
     const full: OpenDocuments = {
-      tabs: Array.from({ length: MAX_OPEN_TABS }, (_, index) => `笔记 ${index}`),
-      active: '笔记 0',
+      tabs: Array.from({ length: MAX_OPEN_TABS }, (_, index) => `文稿 ${index}`),
+      active: '文稿 0',
     };
 
     const next = openDocument(full, '打开的', [...full.tabs]);
@@ -180,7 +180,7 @@ describe('the strip at its full width', () => {
     // The strip stays a strip: twenty pinned notes and a twenty-first open is a
     // scrollbar, and the oldest is still the one least likely to be needed.
     expect(next.tabs).toHaveLength(MAX_OPEN_TABS);
-    expect(next.tabs).not.toContain('笔记 0');
+    expect(next.tabs).not.toContain('文稿 0');
   });
 });
 
@@ -385,7 +385,7 @@ describe('resumePath', () => {
 
   it('leaves a place somebody chose alone', () => {
     /*
-     * Clicking 时间线 in the rail means the timeline, and an address that names
+     * Clicking 随记 in the rail means the timeline, and an address that names
      * a page is that page: only the application's own start address resumes.
      */
     expect(resumePath('/timeline', '读书')).toBeNull();

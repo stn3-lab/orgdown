@@ -55,9 +55,6 @@ export const parseClusterKey = (raw: string | null | undefined): string | null =
   return name === '' ? null : name;
 };
 
-/** Where a cluster's page lives. */
-export const clusterHref = (name: string): string => `/clusters?key=${encodeURIComponent(name)}`;
-
 /**
  * The two questions that find a cluster's members.
  *
@@ -118,7 +115,7 @@ export const mergeMembers = <T>(
 
 /** The words the page uses for how a document belongs. */
 export const membershipLabel = (via: ClusterMembership): string =>
-  via === 'tag' ? '带这个标签' : via === 'link' ? '指到这篇笔记' : '标签 + 链接';
+  via === 'tag' ? '带这个标签' : via === 'link' ? '指到这篇文稿' : '标签 + 链接';
 
 /**
  * The saved views that are about this cluster (`F-OE-014` US14.9).

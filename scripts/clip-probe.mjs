@@ -126,7 +126,7 @@ try {
   await page.waitForTimeout(3000);
   const shown = await page.getByText(PAGE.title, { exact: false }).count();
   if (shown === 0) {
-    throw new Error('时间线上没有这条剪藏');
+    throw new Error('随记上没有这条剪藏');
   }
 
   console.log(`设置里生成了一个书签，它带着工作区里的令牌（${token.slice(0, 8)}…）并指向 ${origin}/clip。`);
@@ -143,7 +143,7 @@ try {
       .map((line) => `  ${line.trim()}`)
       .join('\n'),
   );
-  console.log(`时间线上看得到它：${PAGE.title}`);
+  console.log(`随记上看得到它：${PAGE.title}`);
 
   /** Every `.org` file in the workspace, as one string. */
   function readBuckets() {

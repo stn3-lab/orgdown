@@ -3,7 +3,6 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { TagNode } from '@orgdown/orgdown-index';
 import OverflowMenu from '@/shared/components/OverflowMenu';
-import { clusterHref } from '@/features/clusters/model/cluster';
 
 interface TagVocabularyProps {
   /** Top-level tags, with the tags written under them. */
@@ -73,7 +72,7 @@ const TagRows = ({ nodes, onRename, onMerge, closed, onToggle, nested }: TagRows
                  * a ring around it would be cut off on the side the card ends
                  * (`ADR-0225`). The icon inside stays the size it was.
                  */
-                className="flex h-6 w-6 items-center justify-center rounded-control text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+                className="flex h-6 w-6 items-center justify-center rounded-control text-text-disabled transition-colors hover:bg-quiet-surface hover:text-text-primary"
               >
                 {isClosed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
               </button>
@@ -85,7 +84,7 @@ const TagRows = ({ nodes, onRename, onMerge, closed, onToggle, nested }: TagRows
             <Link
               to={`/?q=${encodeURIComponent(`tag:${node.name}`)}`}
               title={node.name}
-              className="flex min-w-0 flex-1 items-center justify-between px-3 py-2.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+              className="flex min-w-0 flex-1 items-center justify-between px-3 py-2.5 text-small text-text-secondary transition-colors hover:bg-quiet-surface hover:text-text-primary"
             >
               <span className="truncate">#{node.segment}</span>
               <span className="shrink-0 text-label tabular-nums text-text-disabled">
@@ -100,15 +99,10 @@ const TagRows = ({ nodes, onRename, onMerge, closed, onToggle, nested }: TagRows
             <OverflowMenu
               label={`标签操作：${node.name}`}
               items={[
-                /*
-                 * A cluster is a name the workspace already uses (`ADR-0126`),
-                 * and this page is where the names are looked at — so the way
-                 * into one belongs beside the two acts that change the name.
-                 */
                 {
-                  id: 'cluster',
-                  label: '打开这个簇',
-                  onSelect: () => navigate(clusterHref(node.name)),
+                  id: 'search',
+                  label: '用这个名字查找',
+                  onSelect: () => navigate(`/?q=${encodeURIComponent(`tag:${node.name}`)}`),
                 },
                 {
                   id: 'rename',

@@ -10,6 +10,8 @@ interface ExportMenuProps {
   readonly onBook: () => void;
   /** Opens the print dialog, which is how a PDF is produced. */
   readonly onPdf: () => void;
+  /** Surface classes for the toolbar trigger. */
+  readonly triggerClassName?: string | undefined;
 }
 
 /**
@@ -22,10 +24,17 @@ interface ExportMenuProps {
  * @param props - Component props.
  * @returns The rendered menu.
  */
-const ExportMenu = ({ onMarkdown, onHtml, onBook, onPdf }: ExportMenuProps) => (
+const ExportMenu = ({
+  onMarkdown,
+  onHtml,
+  onBook,
+  onPdf,
+  triggerClassName,
+}: ExportMenuProps) => (
   <OverflowMenu
     label="导出"
-    icon={<Download size={18} />}
+    icon={<Download size={16} />}
+    triggerClassName={triggerClassName}
     items={[
       { id: 'markdown', label: 'Markdown（.md）', onSelect: onMarkdown },
       { id: 'html', label: 'HTML（.html）', onSelect: onHtml },

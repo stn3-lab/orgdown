@@ -17,17 +17,19 @@ describe('TimelineRuler', () => {
     // scroll chain: the wheel over it has to be handed to the column by hand.
     const { container } = render(
       <main>
-        <TimelineRuler entries={entries} dayLabelOf={dayLabelOf} />
+        <div data-main-scroll>
+          <TimelineRuler entries={entries} dayLabelOf={dayLabelOf} />
+        </div>
       </main>,
     );
-    const main = container.querySelector('main');
-    if (main === null) {
-      throw new Error('the ruler belongs to a column');
+    const scrollport = container.querySelector('[data-main-scroll]');
+    if (scrollport === null) {
+      throw new Error('the ruler belongs to a content scrollport');
     }
 
     fireEvent.wheel(screen.getByRole('button', { name: /2026-09-02/ }), { deltaY: 240 });
 
-    expect(main.scrollTop).toBe(240);
+    expect(scrollport.scrollTop).toBe(240);
   });
 
   it('draws a graduation for every day of the span, and only the written ones as targets', () => {

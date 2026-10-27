@@ -72,7 +72,7 @@ try {
   console.log(
     `压缩包里有 ${listing.length} 个文件：notes/ 与 journal/ 的原文件（演示工作区里没有附件，规则里带上它们），没有 .orgdown/`,
   );
-  console.log('抽两份比对：笔记与日记桶都与工作区里的字节相同');
+  console.log('抽两份比对：文稿与日记桶都与工作区里的字节相同');
 } finally {
   await browser.close();
 }

@@ -72,7 +72,7 @@ const openWith = async (
   seed();
   renderApp();
 
-  const editor = await screen.findByLabelText('笔记正文');
+  const editor = await screen.findByLabelText('文稿正文');
   await user.click(editor);
   await user.keyboard('{Control>}a{/Control}');
   await user.paste(fragment);

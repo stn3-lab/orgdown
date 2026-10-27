@@ -197,6 +197,11 @@ describe('PluginsSection', () => {
      */
     const section = await screen.findByRole('region', { name: '插件' });
     expect(await within(section).findByText('字数统计')).toBeInTheDocument();
+    const pluginRow = within(section).getByText('字数统计').closest('li');
+    expect(pluginRow).not.toBeNull();
+    expect(pluginRow).not.toHaveClass('rounded-card');
+    expect(pluginRow).not.toHaveClass('bg-bg-ui');
+    expect(pluginRow?.closest('ul')).toHaveClass('border-y', 'border-border-toolbar');
     expect(within(section).getByText('1.0.0')).toBeInTheDocument();
     expect(within(section).getByText('读取工作区文件')).toBeInTheDocument();
     expect(within(section).getByText('捕捉之后自动跑')).toBeInTheDocument();
@@ -387,7 +392,7 @@ describe('PluginsSection', () => {
     expect(within(section).getByText('这次打开期间自动运行过')).toBeInTheDocument();
     expect(within(section).getByText('刚记下的这条有 3 个字。')).toBeInTheDocument();
     expect(
-      within(section).getByText(/它请求写入时间线 1 条，已经替你写了 1 条。/u),
+      within(section).getByText(/它请求写入随记 1 条，已经替你写了 1 条。/u),
     ).toBeInTheDocument();
   });
 

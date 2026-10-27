@@ -4,9 +4,11 @@
  * Single source of truth for every app in this monorepo. Import it *after*
  * `@import "tailwindcss";` so the generated utilities pick these values up.
  *
- * Visual language: Apple's system palette and materials. The page is a grouped
- * background, content sits on cards, and text uses the label hierarchy (primary
- * / secondary / tertiary) rather than a handful of arbitrary greys.
+ * Visual language: Da Vinci's mineral-blue application material. The host owns
+ * the window; the application fills its viewport with one continuous frosted
+ * surface. The rail is transparent, and the working surface is a rounded content
+ * card above that surface. Type still uses the system stack and the primary /
+ * secondary / tertiary label hierarchy.
  *
  * This file is the executable source of truth for values. `docs/design-system.md`
  * states the rules they encode and the reasoning behind them; when the two ever
@@ -23,39 +25,60 @@
 :root {
   color-scheme: light;
 
-  /* Backgrounds — systemGroupedBackground and the card surfaces above it. */
-  --app-bg-base: #f2f2f7;
+  /* Backgrounds — the application surface and the content card. */
+  --app-bg-base: #eef3f8;
   --app-bg-subtle: #ffffff;
-  --app-bg-ui: rgba(120, 120, 128, 0.12);
-  --app-bg-ui-hover: rgba(120, 120, 128, 0.2);
-  /* The window's left rail: a shade away from the content beside it. */
-  --app-bg-sidebar: #ececef;
+  --app-bg-ui: rgba(55, 78, 107, 0.08);
+  --app-bg-ui-hover: rgba(55, 78, 107, 0.14);
+  --app-bg-sidebar: rgba(237, 244, 250, 0.58);
+  --app-bg-content: rgba(249, 251, 253, 0.79);
+  --app-bg-nav-selected: rgba(55, 111, 211, 0.12);
+  --app-toolbar-surface: rgba(251, 253, 255, 0.42);
+  --app-panel-surface: rgba(255, 255, 255, 0.46);
+  --app-panel-strong: rgba(255, 255, 255, 0.68);
+  --app-quiet-surface: rgba(55, 78, 107, 0.055);
 
-  /* Lines — separator, opaqueSeparator. */
-  --app-border-subtle: rgba(60, 60, 67, 0.12);
-  --app-border-default: rgba(60, 60, 67, 0.29);
+  /*
+   * The application fills the window its host gives it. This is not a simulated
+   * desktop, floating window or outer shell.
+   */
+  --app-surface:
+    radial-gradient(circle at 20% 4%, rgba(237, 244, 250, 0.3), transparent 38%),
+    linear-gradient(125deg, rgba(219, 231, 242, 0.82), rgba(240, 246, 250, 0.76));
+
+  /* Lines — separators and the content card edge. */
+  --app-border-subtle: rgba(60, 72, 91, 0.12);
+  --app-border-default: rgba(60, 72, 91, 0.26);
+  --app-border-content: rgba(255, 255, 255, 0.9);
+  --app-border-panel: rgba(255, 255, 255, 0.72);
+  --app-border-toolbar: rgba(66, 87, 109, 0.09);
+
+  /* Scroll chrome stays quieter than a divider until the pointer reaches it. */
+  --app-scrollbar-thumb: rgba(46, 68, 93, 0.2);
+  --app-scrollbar-thumb-hover: rgba(46, 68, 93, 0.36);
+  --app-scrollbar-thumb-active: rgba(46, 68, 93, 0.48);
 
   /* Text — label, secondaryLabel, tertiaryLabel. */
-  --app-text-primary: #000000;
-  --app-text-secondary: rgba(60, 60, 67, 0.6);
-  --app-text-disabled: rgba(60, 60, 67, 0.3);
+  --app-text-primary: #172230;
+  --app-text-secondary: rgba(37, 55, 75, 0.68);
+  --app-text-disabled: rgba(45, 65, 88, 0.4);
 
-  /* Tints — systemBlue and the system colours that carry meaning. */
-  --app-brand-primary: #5856d6;
-  --app-ai-accent: #af52de;
+  /* Tints — mineral blue and the colours that carry meaning. */
+  --app-brand-primary: #376fd3;
+  --app-ai-accent: #367f8c;
   --app-functional-success: #34c759;
   --app-functional-error: #ff3b30;
   --app-functional-warning: #ff9500;
   --app-semantic-todo: #ff9500;
   --app-semantic-in-progress: #007aff;
   --app-semantic-done: #8e8e93;
-  --app-semantic-waiting: #af52de;
+  --app-semantic-waiting: #b47729;
   --app-semantic-canceled: #8e8e93;
   --app-semantic-priority-high: #ff3b30;
   --app-semantic-overdue: #ff3b30;
-  --app-accents-teal: #30b0c7;
-  --app-accents-amber: #ff9500;
-  --app-accents-pink: #ff2d55;
+  --app-accents-teal: #3d7470;
+  --app-accents-amber: #b47729;
+  --app-accents-pink: #c9425d;
 
   /*
    * Code, inside a `#+BEGIN_SRC` block. Six roles and no more: a code block is
@@ -78,6 +101,7 @@
    */
   --app-prompt-surface: #fff6e5;
 
+  --app-shadow-content: 0 18px 50px rgba(25, 47, 70, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.84);
   --app-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.05);
   --app-shadow-overlay: 0 12px 40px rgba(0, 0, 0, 0.16);
 }
@@ -85,35 +109,52 @@
 .dark {
   color-scheme: dark;
 
-  /* True black, like a grouped screen in dark mode; cards lift by colour. */
-  --app-bg-base: #000000;
-  --app-bg-subtle: #1c1c1e;
-  --app-bg-ui: rgba(120, 120, 128, 0.24);
-  --app-bg-ui-hover: rgba(120, 120, 128, 0.36);
-  --app-bg-sidebar: #171719;
+  /* Dark mineral glass: the surface and card separate by depth and edge, not black. */
+  --app-bg-base: #060a10;
+  --app-bg-subtle: #111923;
+  --app-bg-ui: rgba(133, 160, 190, 0.13);
+  --app-bg-ui-hover: rgba(133, 160, 190, 0.22);
+  --app-bg-sidebar: rgba(9, 16, 25, 0.72);
+  --app-bg-content: rgba(15, 23, 34, 0.8);
+  --app-bg-nav-selected: rgba(92, 143, 220, 0.18);
+  --app-toolbar-surface: rgba(255, 255, 255, 0.025);
+  --app-panel-surface: rgba(255, 255, 255, 0.045);
+  --app-panel-strong: rgba(255, 255, 255, 0.075);
+  --app-quiet-surface: rgba(133, 160, 190, 0.075);
 
-  --app-border-subtle: rgba(84, 84, 88, 0.45);
-  --app-border-default: rgba(84, 84, 88, 0.65);
+  --app-surface:
+    radial-gradient(circle at 18% 3%, rgba(66, 94, 126, 0.2), transparent 38%),
+    linear-gradient(125deg, rgba(18, 30, 44, 0.9), rgba(11, 19, 29, 0.84));
 
-  --app-text-primary: #ffffff;
-  --app-text-secondary: rgba(235, 235, 245, 0.6);
-  --app-text-disabled: rgba(235, 235, 245, 0.3);
+  --app-border-subtle: rgba(132, 156, 184, 0.16);
+  --app-border-default: rgba(142, 168, 197, 0.3);
+  --app-border-content: rgba(255, 255, 255, 0.11);
+  --app-border-panel: rgba(255, 255, 255, 0.075);
+  --app-border-toolbar: rgba(255, 255, 255, 0.07);
 
-  --app-brand-primary: #5e5ce6;
-  --app-ai-accent: #bf5af2;
+  --app-scrollbar-thumb: rgba(209, 225, 243, 0.16);
+  --app-scrollbar-thumb-hover: rgba(209, 225, 243, 0.29);
+  --app-scrollbar-thumb-active: rgba(209, 225, 243, 0.4);
+
+  --app-text-primary: #f5f8fc;
+  --app-text-secondary: rgba(224, 234, 245, 0.62);
+  --app-text-disabled: rgba(224, 234, 245, 0.32);
+
+  --app-brand-primary: #3d72d9;
+  --app-ai-accent: #58b7c4;
   --app-functional-success: #30d158;
   --app-functional-error: #ff453a;
   --app-functional-warning: #ff9f0a;
   --app-semantic-todo: #ff9f0a;
   --app-semantic-in-progress: #0a84ff;
   --app-semantic-done: #98989d;
-  --app-semantic-waiting: #bf5af2;
+  --app-semantic-waiting: #e8ac56;
   --app-semantic-canceled: #98989d;
   --app-semantic-priority-high: #ff453a;
   --app-semantic-overdue: #ff453a;
-  --app-accents-teal: #40c8e0;
-  --app-accents-amber: #ff9f0a;
-  --app-accents-pink: #ff375f;
+  --app-accents-teal: #58b7c4;
+  --app-accents-amber: #e8ac56;
+  --app-accents-pink: #e76b82;
 
   /* The same six roles, lifted for a black page. */
   --app-syntax-keyword: #ff7ab2;
@@ -125,9 +166,32 @@
 
   --app-prompt-surface: #2a2118;
 
-  /* Dark surfaces separate by colour, not by shadow. */
+  /* Inner dark surfaces separate by colour; the content card keeps depth. */
+  --app-shadow-content: 0 22px 58px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --app-shadow-card: none;
   --app-shadow-overlay: 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+
+/*
+ * Interface themes are orthogonal to light/dark.
+ *
+ * `data-ui-theme` names the visual language: material, shape, density and
+ * typographic proportions. `.dark` continues to name the appearance. A future
+ * theme can therefore provide its own geometry without duplicating every colour
+ * for both appearances, and a page never asks which theme it is in.
+ */
+:root,
+[data-ui-theme='da-vinci'] {
+  --app-content-radius: 24px;
+  --app-panel-radius: 16px;
+  --app-card-radius: 16px;
+  --app-control-radius: 10px;
+  --app-page-gutter: clamp(1rem, 2.4vw, 2.25rem);
+  --app-page-measure: 56rem;
+  --app-toolbar-height: 56px;
+  --app-shell-blur: 20px;
+  --app-shell-saturation: 108%;
+  --app-surface-grain-opacity: 0.045;
 }
 
 @theme {
@@ -139,8 +203,17 @@
   --color-bg-ui: var(--app-bg-ui);
   --color-bg-ui-hover: var(--app-bg-ui-hover);
   --color-bg-sidebar: var(--app-bg-sidebar);
+  --color-bg-content: var(--app-bg-content);
+  --color-bg-nav-selected: var(--app-bg-nav-selected);
+  --color-toolbar-surface: var(--app-toolbar-surface);
+  --color-panel-surface: var(--app-panel-surface);
+  --color-panel-strong: var(--app-panel-strong);
+  --color-quiet-surface: var(--app-quiet-surface);
   --color-border-subtle: var(--app-border-subtle);
   --color-border-default: var(--app-border-default);
+  --color-border-content: var(--app-border-content);
+  --color-border-panel: var(--app-border-panel);
+  --color-border-toolbar: var(--app-border-toolbar);
   --color-text-primary: var(--app-text-primary);
   --color-text-secondary: var(--app-text-secondary);
   --color-text-disabled: var(--app-text-disabled);
@@ -226,11 +299,13 @@
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
-  /* Radius — cards are the unit of content, so they get a named size. */
-  --radius-card: 16px;
-  --radius-control: 10px;
+  /* Radius — inner cards stay compact; the content card gets its own scale. */
+  --radius-card: var(--app-card-radius);
+  --radius-control: var(--app-control-radius);
+  --radius-content-card: var(--app-content-radius);
 
   /* Elevation */
+  --shadow-content: var(--app-shadow-content);
   --shadow-card: var(--app-shadow-card);
   --shadow-overlay: var(--app-shadow-overlay);
 }

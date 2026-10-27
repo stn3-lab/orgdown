@@ -30,7 +30,7 @@ describe('the quick switcher', () => {
   it('offers the notes it was given', () => {
     renderSwitcher();
 
-    const rows = screen.getByLabelText('笔记列表');
+    const rows = screen.getByLabelText('文稿列表');
     expect(rows).toHaveTextContent('间隔重复');
     expect(rows).toHaveTextContent('开始之前');
   });
@@ -59,9 +59,9 @@ describe('the quick switcher', () => {
     const user = userEvent.setup();
     renderSwitcher();
 
-    await user.type(screen.getByLabelText('跳转到笔记'), '周');
+    await user.type(screen.getByLabelText('跳转到文稿'), '周');
 
-    const rows = screen.getByLabelText('笔记列表');
+    const rows = screen.getByLabelText('文稿列表');
     expect(rows).toHaveTextContent('周回顾');
     expect(rows).not.toHaveTextContent('间隔重复');
   });
@@ -70,7 +70,7 @@ describe('the quick switcher', () => {
     const user = userEvent.setup();
     const { onOpen, onClose } = renderSwitcher();
 
-    const field = screen.getByLabelText('跳转到笔记');
+    const field = screen.getByLabelText('跳转到文稿');
     await user.type(field, '周');
     await user.keyboard('{Enter}');
 
@@ -83,7 +83,7 @@ describe('the quick switcher', () => {
     const user = userEvent.setup();
     const { onOpen } = renderSwitcher();
 
-    await user.click(screen.getByLabelText('跳转到笔记'));
+    await user.click(screen.getByLabelText('跳转到文稿'));
     await user.keyboard('{ArrowDown}{Enter}');
 
     expect(onOpen).toHaveBeenCalledWith(NOTES[1]);
@@ -102,14 +102,14 @@ describe('the quick switcher', () => {
     const user = userEvent.setup();
     renderSwitcher();
 
-    await user.type(screen.getByLabelText('跳转到笔记'), '游泳');
+    await user.type(screen.getByLabelText('跳转到文稿'), '游泳');
 
-    expect(screen.getByText('没有匹配的笔记。')).toBeInTheDocument();
+    expect(screen.getByText('没有匹配的文稿。')).toBeInTheDocument();
   });
 
   it('says it is still reading when the notes have not arrived', () => {
     renderSwitcher({ targets: [], loading: true });
 
-    expect(screen.getByText('正在读取笔记…')).toBeInTheDocument();
+    expect(screen.getByText('正在读取文稿…')).toBeInTheDocument();
   });
 });

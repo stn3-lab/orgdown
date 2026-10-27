@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PanelRightOpen } from 'lucide-react';
 import { tickMagnification } from '@/shared/lib/ruler/dock-scale';
+import { PAGE_PANEL_CLASS } from '@/shared/components/layouts/PageFrame';
 import type { OutlineEntry } from '../model/outline';
 import {
   BLOCK_WIDTH,
@@ -140,7 +141,7 @@ const OutlineRail = ({ entries, text, current, onOpen, onUnfold }: OutlineRailPr
      * same object drawn narrower, so it is a surface in the same corner rather
      * than a second kind of thing.
      */
-    <div className="flex h-[calc(100vh-3rem)] w-12 flex-col rounded-card bg-bg-subtle shadow-card">
+    <div className={`${PAGE_PANEL_CLASS} flex h-[calc(100vh-3rem)] w-12 flex-col`}>
       {/*
         The pane's own header row, drawn for a column this narrow: the same
         height, the same hairline in the same place, and the same two ends — the
@@ -149,14 +150,14 @@ const OutlineRail = ({ entries, text, current, onOpen, onUnfold }: OutlineRailPr
         the pane's row: the control the pointer just pressed is the control it
         lands on again, at the same height.
       */}
-      <div className="flex shrink-0 items-center justify-between border-b border-border-subtle py-2 pl-3 pr-2">
+      <div className="flex shrink-0 items-center justify-between border-b border-border-toolbar bg-toolbar-surface py-2 pl-3 pr-2">
         <span className="text-label tabular-nums text-text-disabled">{entries.length}</span>
         <button
           type="button"
           onClick={onUnfold}
           aria-expanded={false}
           aria-label="展开大纲"
-          className="rounded-control p-0.5 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className="rounded-control p-0.5 text-text-disabled transition-colors hover:bg-panel-strong hover:text-text-primary"
         >
           <PanelRightOpen size={14} />
         </button>
@@ -278,7 +279,7 @@ const OutlineRail = ({ entries, text, current, onOpen, onUnfold }: OutlineRailPr
                         previewShift(mark.at, band, PREVIEW_HEIGHT),
                       )}px))`,
                     }}
-                    className="pointer-events-none absolute right-full top-1/2 z-40 mr-3 flex w-56 items-center gap-2.5 rounded-card border border-border-subtle bg-bg-subtle px-3 py-2 shadow-overlay"
+                    className="pointer-events-none absolute right-full top-1/2 z-40 mr-3 flex w-56 items-center gap-2.5 rounded-[var(--app-panel-radius)] border border-border-panel bg-panel-strong px-3 py-2 shadow-overlay backdrop-blur-xl"
                   >
                     {/*
                       The card repeats the rail's own vocabulary: the same mark,
@@ -306,7 +307,7 @@ const OutlineRail = ({ entries, text, current, onOpen, onUnfold }: OutlineRailPr
                     {/* The card points at the rail it belongs to. */}
                     <span
                       aria-hidden="true"
-                      className="absolute -right-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-r border-t border-border-subtle bg-bg-subtle"
+                      className="absolute -right-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-r border-t border-border-panel bg-panel-strong"
                     />
                   </div>
                 )}

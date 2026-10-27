@@ -76,7 +76,7 @@ const WorkspaceAnswerCard = ({
   };
 
   return (
-    <section aria-label="问答" className="mb-6 rounded-card bg-bg-subtle p-4 shadow-card">
+    <section aria-label="问答" className="mb-6 border-y border-border-toolbar py-5">
       <div className="flex items-start gap-2">
         <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" className="mt-1 text-brand-primary" />
         <div className="min-w-0 flex-1">
@@ -165,7 +165,7 @@ const WorkspaceAnswerCard = ({
                   onClick={onSave}
                   className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
                 >
-                  存成笔记
+                  存成文稿
                 </button>
               )}
               {onAppend !== undefined && (
@@ -174,7 +174,7 @@ const WorkspaceAnswerCard = ({
                   onClick={onAppend}
                   className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
                 >
-                  追加到笔记
+                  追加到文稿
                 </button>
               )}
               {/*

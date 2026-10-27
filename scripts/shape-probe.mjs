@@ -124,7 +124,7 @@ try {
   });
 
   if (elevation.light.card === null) {
-    throw new Error('笔记列表里没有 .shadow-card 可以量——这一半量不到东西。');
+    throw new Error('文稿列表里没有 .shadow-card 可以量——这一半量不到东西。');
   }
   if (elevation.light.card === 'none') {
     throw new Error('浅色页面上卡片没有阴影：§5 说 shadow-card 把卡片从底色上抬起来。');

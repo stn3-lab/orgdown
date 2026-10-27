@@ -135,7 +135,8 @@ describe('importing a format a plugin reads', () => {
     const storage = seed();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: '导入笔记' }));
+    await user.click(await screen.findByRole('button', { name: '视图与文件' }));
+    await user.click(screen.getByRole('menuitem', { name: '导入文稿' }));
     // The picker accepts what the plugin offered, which is the only reason a
     // `.csv` can be chosen here at all.
     expect(screen.getByLabelText('选择要导入的文件').getAttribute('accept')).toContain('.csv');
@@ -150,7 +151,7 @@ describe('importing a format a plugin reads', () => {
      * The plan first (`ADR-0075`): the note the plugin's document describes, the
      * report it sent, and nothing on disk yet.
      */
-    expect(await screen.findByText(/会新建 1 篇笔记/)).toBeInTheDocument();
+    expect(await screen.findByText(/会新建 1 篇文稿/)).toBeInTheDocument();
     expect(screen.getByText('我的文库')).toBeInTheDocument();
     expect(screen.getByText(/HTML 原样保留/)).toBeInTheDocument();
     await expect(storage.readText('notes/我的文库.org')).resolves.toBeNull();
@@ -194,7 +195,8 @@ describe('importing a format a plugin reads', () => {
     seed();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: '导入笔记' }));
+    await user.click(await screen.findByRole('button', { name: '视图与文件' }));
+    await user.click(screen.getByRole('menuitem', { name: '导入文稿' }));
     await user.upload(
       screen.getByLabelText('选择要导入的文件'),
       csvFile('日期,金额\n2026-01-01,12\n', '账本.csv'),
@@ -203,6 +205,6 @@ describe('importing a format a plugin reads', () => {
     expect(await screen.findByText(/1 个读不了/)).toBeInTheDocument();
     expect(screen.getByText(/没有 Title 这一列/)).toBeInTheDocument();
     // And nothing was planned, so the import button has nothing to do.
-    expect(screen.getByText(/会新建 0 篇笔记/)).toBeInTheDocument();
+    expect(screen.getByText(/会新建 0 篇文稿/)).toBeInTheDocument();
   });
 });

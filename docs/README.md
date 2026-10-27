@@ -27,8 +27,11 @@ This documentation is typically organized into several key sections. Below is a 
     `product/zh-cn/backlog.md`: one row per idea, with the decision it rests on,
     what done looks like, and the order it is worth doing in. It is a register,
     not a second source of truth — every row points at the document that decides.
-* `design/`: Houses feature design documents: prototypes, mockups and user flow diagrams.
-  * See `design/README.md` for more details.
+* `design/`: Houses the design record: research and decisions, the interactive
+  rehearsal under `design/prototype/`, and the brand kit under `design/logo/`.
+  Screenshots and reports these tools generate go to a `.generated/` directory
+  and are never committed.
+  * See `design/README.md` for the directory rules.
 * `design-system.md`: The rules the interface follows — materials, colour, type,
   spacing, interaction and accessibility — with the values themselves living in
   `packages/design-tokens/src/tokens.css` and the states in Storybook.
@@ -40,6 +43,26 @@ This documentation is typically organized into several key sections. Below is a 
   decision. See `research/references.md`.
 
 We encourage you to familiarize yourself with these documents and maintain them as your project evolves.
+
+## Where project artifacts live
+
+The repository separates what ships, what explains, what acts, and what is
+generated. When adding something, place it by role rather than by convenience:
+
+* `apps/` and `packages/` — code the product loads and ships.
+* `docs/` — durable knowledge: product, design, architecture, guides, research.
+  A design artifact that has to be clicked lives in `docs/design/prototype/`;
+  the brand kit lives in `docs/design/logo/`.
+* `scripts/` — tools that act on the product: probes, generators, checks. A tool
+  that only serves a rehearsal lives beside that rehearsal, so it stays out of
+  the product probe register.
+* `**/.generated/` — anything a command can rebuild: screenshots, reports, PNG
+  matrices. It is gitignored, safe to delete, and never a review artifact;
+  attach a screenshot to the pull request instead.
+
+A binary is committed only when a build or tool requires it (the AppIcon PNGs)
+or when it cannot be regenerated. The rehearsal in `docs/design/prototype/` is a
+reference, not shipped code: it has no build step and never claims file I/O.
 
 ## Getting Started with the Project
 

@@ -150,20 +150,20 @@ describe('ChatPanel', () => {
     // A chip is a promise about what will be sent (`ADR-0026`).
     const context = await screen.findByRole('group', { name: '对话可以读到的东西' });
     const noteChip = await within(context).findByRole('button', {
-      name: '移除上下文：这篇笔记：Reading notes',
+      name: '移除上下文：这篇文稿：Reading notes',
     });
     expect(noteChip).toHaveTextContent('10 字');
 
     await user.click(noteChip);
 
     expect(
-      within(context).queryByRole('button', { name: /这篇笔记/ }),
+      within(context).queryByRole('button', { name: /这篇文稿/ }),
     ).not.toBeInTheDocument();
     expect(within(context).getByRole('button', { name: /当前页面/ })).toBeInTheDocument();
 
     await user.click(within(context).getByRole('button', { name: '恢复' }));
 
-    expect(within(context).getByRole('button', { name: /这篇笔记/ })).toBeInTheDocument();
+    expect(within(context).getByRole('button', { name: /这篇文稿/ })).toBeInTheDocument();
   });
 
   it('writes what the user asked to keep straight into the timeline', async () => {
@@ -179,7 +179,7 @@ describe('ChatPanel', () => {
       expect(buckets).toHaveLength(1);
       await expect(storage.readText(buckets[0] as string)).resolves.toContain('买燕麦奶');
     });
-    expect(await screen.findByRole('status')).toHaveTextContent('已记进时间线');
+    expect(await screen.findByRole('status')).toHaveTextContent('已记进随记');
     expect(box).toHaveValue('');
   });
 
@@ -219,7 +219,7 @@ describe('ChatPanel', () => {
     // The question is also the query the retrieval runs, so it asks for the
     // word that is actually in the workspace.
     await user.type(await screen.findByLabelText('对工作区说话'), '复盘{Enter}');
-    await user.click(await screen.findByRole('button', { name: '存成笔记' }));
+    await user.click(await screen.findByRole('button', { name: '存成文稿' }));
 
     /*
      * The note keeps the answer *and* the documents it was given (`F-IA-003`),
@@ -227,7 +227,7 @@ describe('ChatPanel', () => {
      * screen would be gone the moment the panel closed.
      */
     const status = await screen.findByRole('status');
-    expect(status).toHaveTextContent('已存成笔记：');
+    expect(status).toHaveTextContent('已存成文稿：');
     const saved = (await storage.list('notes')).find((path) => path.includes('复盘'));
     expect(saved).toBeDefined();
     await expect(storage.readText(saved as string)).resolves.toContain('复盘要跟日程表一起做 [1]');
@@ -245,7 +245,7 @@ describe('ChatPanel', () => {
     renderPanel('/');
 
     await user.type(await screen.findByLabelText('对工作区说话'), '复盘{Enter}');
-    await user.click(await screen.findByRole('button', { name: '追加到笔记' }));
+    await user.click(await screen.findByRole('button', { name: '追加到文稿' }));
     await user.click(await screen.findByRole('button', { name: /^Plan/ }));
 
     /*
@@ -298,7 +298,7 @@ describe('ChatPanel', () => {
 
     await user.type(await screen.findByLabelText('对工作区说话'), '改：标题短一点{Enter}');
 
-    expect(await screen.findByRole('status')).toHaveTextContent('先打开一篇笔记');
+    expect(await screen.findByRole('status')).toHaveTextContent('先打开一篇文稿');
   });
 
   it('drafts a new output from what the workspace holds', async () => {
@@ -332,7 +332,7 @@ describe('ChatPanel', () => {
      * carrying for this page.
      */
     const user = userEvent.setup();
-    stubBridge(['用了这篇笔记。', '', '```org', '* 间隔重复', '- 说法：比死记省时间', '```'].join('\n'));
+    stubBridge(['用了这篇文稿。', '', '```org', '* 间隔重复', '- 说法：比死记省时间', '```'].join('\n'));
     const storage = useWorkspaceWith({
       'notes/reading.org': '#+TITLE: Reading notes\n\n间隔重复比死记省时间\n',
     });
@@ -340,7 +340,7 @@ describe('ChatPanel', () => {
 
     await user.type(
       await screen.findByLabelText('对工作区说话'),
-      '写：把这篇笔记整理成一篇总结{Enter}',
+      '写：把这篇文稿整理成一篇总结{Enter}',
     );
 
     const status = await screen.findByRole('status');
@@ -371,7 +371,7 @@ describe('ChatPanel', () => {
     // The page's material has to be in the chips before there is anything to ask
     // about: the button is offered for what is actually on screen.
     const context = await screen.findByRole('group', { name: '对话可以读到的东西' });
-    await within(context).findByRole('button', { name: '移除上下文：这篇笔记：Reading notes' });
+    await within(context).findByRole('button', { name: '移除上下文：这篇文稿：Reading notes' });
     await user.click(await screen.findByRole('button', { name: '找相关材料' }));
 
     const panel = await screen.findByRole('region', { name: '相关材料' });
@@ -444,7 +444,7 @@ describe('ChatPanel', () => {
     renderPanel('/');
 
     expect(await screen.findByText(/在 9 月 7 日那条/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '存成笔记' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '存成文稿' })).toBeInTheDocument();
   });
 
   it('keeps a second conversation instead of overwriting the first', async () => {

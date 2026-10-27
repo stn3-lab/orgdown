@@ -63,6 +63,12 @@ interface JournalComposerProps {
    * value that changes is what an effect can react to.
    */
   readonly focusSignal?: number;
+  /**
+   * The inline journal prompt, or the compact floating capture rail drawn by
+   * the workbench (`docs/design/da-vinci-shell.md`). Inline remains the default
+   * so existing surfaces keep their writing area and menus.
+   */
+  readonly variant?: 'inline' | 'floating';
 }
 
 const MAX_HEIGHT_PX = 320;
@@ -93,6 +99,7 @@ const JournalComposer = ({
   isSaving,
   disabled = false,
   focusSignal = 0,
+  variant = 'inline',
 }: JournalComposerProps) => {
   const [draft, setDraft] = useState('');
   const [slashFragment, setSlashFragment] = useState<SlashFragment | null>(null);
@@ -510,15 +517,26 @@ const JournalComposer = ({
     <div
       ref={composerRef}
       data-field
-      className="flex items-start gap-3 rounded-card bg-prompt-surface px-4 py-3 shadow-card"
+      data-composer-variant={variant}
+      className={
+        variant === 'floating'
+          ? 'pointer-events-auto relative flex h-[43px] min-h-[43px] items-center gap-[9px] rounded-full border border-white/[0.9] bg-[rgba(247,250,253,0.72)] px-[13px] shadow-[0_14px_35px_rgba(31,55,78,0.16),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-[18px] dark:border-white/[0.11] dark:bg-[rgba(15,23,34,0.82)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.07)]'
+          : 'flex items-start gap-3 rounded-card bg-prompt-surface px-4 py-3 shadow-card'
+      }
     >
       <span
         aria-hidden="true"
-        className={`mt-[0.7rem] h-2 w-2 shrink-0 rounded-full transition-colors ${
-          draft === '' ? 'bg-text-disabled/50' : 'bg-brand-primary'
-        }`}
-      />
-      <div className="min-w-0 flex-1">
+        className={
+          variant === 'floating'
+            ? 'grid size-6 shrink-0 place-items-center rounded-full border border-[rgba(69,93,116,0.14)] bg-white/[0.44] text-[16px] leading-none text-[#526a7e] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-text-secondary'
+            : `mt-[0.7rem] h-2 w-2 shrink-0 rounded-full transition-colors ${
+                draft === '' ? 'bg-text-disabled/50' : 'bg-brand-primary'
+              }`
+        }
+      >
+        {variant === 'floating' ? '+' : null}
+      </span>
+      <div className={variant === 'floating' ? 'relative min-w-0 flex-1' : 'min-w-0 flex-1'}>
       <textarea
           ref={textareaRef}
           value={draft}
@@ -555,8 +573,16 @@ const JournalComposer = ({
           onClick={(event) => syncFragments(event.currentTarget)}
           rows={1}
           aria-label="写点什么"
-          placeholder="今天发生了什么？"
-          className="font-content w-full resize-none overflow-hidden bg-transparent text-body leading-relaxed text-text-primary outline-none placeholder:text-text-disabled"
+          placeholder={
+            variant === 'floating'
+              ? '随手记一句，也可以写很长…'
+              : '想到什么就写什么，短句和长段落都可以…'
+          }
+          className={
+            variant === 'floating'
+              ? 'font-content w-full resize-none overflow-hidden bg-transparent pr-[78px] text-[11px] leading-[18px] text-text-primary outline-none placeholder:text-[#8b96a1] dark:placeholder:text-text-disabled'
+              : 'font-content w-full resize-none overflow-hidden bg-transparent text-body leading-relaxed text-text-primary outline-none placeholder:text-text-disabled'
+          }
         />
         {showsSlashMenu && (
           <SlashMenu
@@ -629,7 +655,13 @@ const JournalComposer = ({
           The footer's two controls are the two things a template is for: bring
           one in, or say something out loud and let the words land here.
         */}
-        <div className="mt-1 flex items-center justify-end gap-1">
+        <div
+          className={
+            variant === 'floating'
+              ? 'absolute right-0 top-1/2 flex -translate-y-1/2 items-center gap-0.5'
+              : 'mt-1 flex items-center justify-end gap-1'
+          }
+        >
           <button
             type="button"
             aria-label="模板"
@@ -642,9 +674,9 @@ const JournalComposer = ({
             }`}
           >
             <LayoutTemplate aria-hidden="true" className="h-3.5 w-3.5" />
-            模板
+            <span className={variant === 'floating' ? 'sr-only' : undefined}>模板</span>
           </button>
-          <VoiceNoteButton voice={voice} />
+          <VoiceNoteButton voice={voice} variant={variant === 'floating' ? 'icon' : 'chip'} />
         </div>
       </div>
     </div>

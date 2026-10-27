@@ -2,6 +2,7 @@ import { Sparkles } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import DocumentEditReview from './DocumentEditReview';
 import type { DocumentEdit } from '../use-document-edit';
+import { PAGE_SECTION_CLASS } from '@/shared/components/layouts/PageFrame';
 
 interface DocumentEditPanelProps {
   /** The pass over this document. */
@@ -61,7 +62,7 @@ const DocumentEditPanel = ({
   return (
     <section
       aria-label={title}
-      className="mt-6 rounded-card border border-border-subtle bg-bg-subtle p-4 shadow-card"
+      className={`${PAGE_SECTION_CLASS} mt-8`}
     >
       <header className="flex items-start justify-between gap-3">
         <div>
@@ -90,7 +91,7 @@ const DocumentEditPanel = ({
         disabled={disabled}
         aria-label="修改要求"
         placeholder="例如：把所有三级标题提升为二级标题，列表项改成动词开头"
-        className="font-content mt-3 w-full resize-y rounded-xl border border-border-default bg-bg-base p-3 text-body text-text-primary outline-none focus:border-brand-primary"
+        className="font-content mt-3 w-full resize-y border-b border-border-toolbar bg-transparent px-1 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
       />
 
       <div className="mt-3 flex items-center justify-end gap-2">

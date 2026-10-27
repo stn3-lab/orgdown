@@ -100,7 +100,7 @@ const NoteHistoryDialog = ({
 
   return (
     <Modal open={open} title="历史版本" onClose={onClose}>
-      <h2 className="text-h3-d font-semibold text-text-primary">这篇笔记以前是什么样</h2>
+      <h2 className="text-h3-d font-semibold text-text-primary">这篇文稿以前是什么样</h2>
       <p className="mt-1 text-small text-text-secondary">
         每次保存前都会留下一版，最多 20 版；恢复走的是普通写入，所以一次 Cmd+Z 就能退回。
       </p>
@@ -138,7 +138,7 @@ const NoteHistoryDialog = ({
               void onCreate({ name, description })
                 .then((saved) => {
                   setStatus(
-                    saved ? `已保存版本：${name.trim()}` : '没能保存这一版，笔记本身没有变化。',
+                    saved ? `已保存版本：${name.trim()}` : '没能保存这一版，文稿本身没有变化。',
                   );
                   if (saved) {
                     setName('');

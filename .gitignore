@@ -59,7 +59,6 @@ coverage
 # Screens and reports live here, never in the tree.
 **/.generated/
 
-# Legacy probe output (four Da Vinci-era probes still write here).
 .tmp/
 
 # OS generated files

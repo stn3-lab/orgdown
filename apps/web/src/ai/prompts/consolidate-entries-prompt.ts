@@ -1,11 +1,11 @@
-// [时间线 / 把几条记录整理成一篇笔记] - 把用户选中的若干条记录合成一篇文档。
+// [随记 / 把几条记录整理成一篇文稿] - 把用户选中的若干条记录合成一篇文档。
 //
 // Inputs:
 //   - entries: readonly { day: string; text: string }[] - 选中的记录，按时间从前到后。
 //   - instruction: string - 用户额外的要求，没有时为空串。
 // Outputs:
 //   - 一段回答，其中包含一个 ``` 代码块，块内是**整篇文档**：第一行是 `#+TITLE: 标题`，
-//     其余是正文。界面从这一行取名、把其余作为笔记正文，并**由程序**在末尾附上来源链接。
+//     其余是正文。界面从这一行取名、把其余作为文稿正文，并**由程序**在末尾附上来源链接。
 //
 // IMPORTANT: If the underlying business logic, related UI, or data structures change,
 // this prompt and its header comment MUST be reviewed and updated accordingly.
@@ -38,7 +38,7 @@ export interface ConsolidateInput {
 export const MAX_CONSOLIDATED_ENTRIES = 30;
 
 const INSTRUCTIONS = [
-  '用户沿时间线记下了一些条目，想把选中的这几条整理成**一篇笔记**。这些记录按时间排列，彼此相关。',
+  '用户沿随记记下了一些条目，想把选中的这几条整理成**一篇文稿**。这些记录按时间排列，彼此相关。',
   '',
   '要求：',
   '1. 合成一篇连贯的文档：同一件事的说法合起来，重复的结论只留一次。',

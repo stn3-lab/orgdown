@@ -267,6 +267,12 @@ supersedes the old one.
 | [0257](0257-values-are-drawn-as-shapes-when-asked.md) | Values Are Drawn as Shapes When the Workspace Asks | Accepted |
 | [0258](0258-a-floating-notice-is-not-a-wall.md) | A Floating Notice Is Not a Wall | Accepted |
 | [0259](0259-the-capture-paths-are-walked-one-question-at-a-time.md) | The Capture Paths Are Walked, One Question at a Time | Accepted |
+| [0260](0260-interface-themes-are-orthogonal-to-appearance.md) | Interface Themes Are Orthogonal to Appearance | Accepted |
+| [0261](0261-a-workbench-reads-one-document-in-two-views.md) | A Workbench Reads One Document in Two Views | Accepted |
+| [0262](0262-the-note-holds-its-references-and-canvas.md) | A Note Holds Its References and Canvas | Accepted |
+| [0263](0263-today-is-the-home-the-record-stays-timeline.md) | Today Is the Home, the Record Stays Timeline | Superseded by ADR-0264 |
+| [0264](0264-the-record-is-the-home-and-review-is-one-surface.md) | The Record Is the Home, and Review Is One Surface | Accepted |
+| [0265](0265-one-fold-mark-across-browser-dock-and-menu-bar.md) | One Fold Mark Across Browser, Dock, and Menu Bar | Accepted |
 
 ## Pending
 

@@ -4,6 +4,10 @@ import { Plus } from 'lucide-react';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { useJournalRepository } from '@/app/providers/use-workspace-repositories';
 import {
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+} from '@/shared/components/layouts/PageFrame';
+import {
   removeTagRule,
   setTagRuleEnabled,
   upsertTagRule,
@@ -79,7 +83,7 @@ const TagRulesSection = () => {
   );
 
   return (
-    <div className="mt-2 rounded-card bg-bg-ui px-4 py-3">
+    <div data-settings-surface="tag-rules" className="mt-5 border-t border-border-subtle pt-4">
       <p className="text-small text-text-secondary">自动归类规则</p>
       <p className="mt-1 text-label text-text-disabled">
         写一条规则：条件符合的记录，之后每记下一条，就自己带上这些标签。条件就是搜索框的语法，
@@ -88,12 +92,12 @@ const TagRulesSection = () => {
       </p>
 
       {rules.length > 0 && (
-        <ul className="mt-3 space-y-2">
+        <ul className={`mt-3 ${PAGE_LEDGER_CLASS}`}>
           {rules.map((rule) => (
             <li
               key={rule.name}
               data-rule={rule.name}
-              className="rounded-control border border-border-subtle px-3 py-2"
+              className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-3`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">

@@ -69,10 +69,10 @@ for (let index = 1; index <= NOTES; index += 1) {
   writeFileSync(
     join(workspace, 'notes', `note-${pad(index)}.org`),
     [
-      `#+TITLE: 笔记 ${index}`,
+      `#+TITLE: 文稿 ${index}`,
       '',
       `* 摘要`,
-      `这是第 ${index} 篇笔记，关于间隔重复、读书与复盘。`,
+      `这是第 ${index} 篇文稿，关于间隔重复、读书与复盘。`,
       index === 777 ? `罕见的词：${NOTE_MARKER}` : '正文里没有别的特别之处。',
       '',
       `* 待办`,
@@ -144,14 +144,14 @@ try {
   })();
 
   await page.waitForTimeout(4000);
-  console.log(`工作区：${NOTES} 篇笔记 + ${ENTRIES} 条记录（一个桶文件），共 ${NOTES + ENTRIES} 份文档`);
+  console.log(`工作区：${NOTES} 篇文稿 + ${ENTRIES} 条记录（一个桶文件），共 ${NOTES + ENTRIES} 份文档`);
 
   const origin = 'http://127.0.0.1:4317';
 
   /* 1. The timeline: one bucket file with a thousand entries. */
   const timelineTook = await measure(
     page,
-    '时间线（1000 条）',
+    '随记（1000 条）',
     () => page.goto(`${origin}/timeline`, { waitUntil: 'domcontentloaded' }),
     ENTRY_MARKER,
   );
@@ -159,7 +159,7 @@ try {
   /* 2. The notes list: it reads one file per note to know their titles. */
   const notesTook = await measure(
     page,
-    '笔记列表（1000 篇）',
+    '文稿列表（1000 篇）',
     () => page.goto(`${origin}/notes`, { waitUntil: 'domcontentloaded' }),
     `${NOTES} 篇`,
   );
@@ -178,12 +178,12 @@ try {
       await page.getByLabel('搜索工作区').first().fill(NOTE_MARKER);
       await page.getByLabel('搜索工作区').first().press('Enter');
     },
-    '笔记 777',
+    '文稿 777',
   );
 
   const slowest = Math.max(timelineTook, notesTook, searchTook);
   console.log(
-    `最慢的一屏 ${slowest}ms（时间线 ${timelineTook}ms / 笔记 ${notesTook}ms / 搜索 ${searchTook}ms）` +
+    `最慢的一屏 ${slowest}ms（随记 ${timelineTook}ms / 文稿 ${notesTook}ms / 搜索 ${searchTook}ms）` +
       `，全部在 ${LIMIT_MS}ms 以内`,
   );
 } finally {

@@ -92,7 +92,7 @@ describe('linking to a note from an entry', () => {
     await user.keyboard('{Control>}a{/Control}');
     await user.paste('读完了 [[Reading n');
 
-    const menu = await screen.findByRole('list', { name: '链接到笔记' });
+    const menu = await screen.findByRole('list', { name: '链接到文稿' });
     expect(within(menu).getByRole('button', { name: /Reading notes/ })).toBeInTheDocument();
     await user.keyboard('{Enter}');
 

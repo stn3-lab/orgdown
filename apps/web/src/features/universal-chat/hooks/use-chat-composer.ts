@@ -85,7 +85,7 @@ export const useChatComposer = (
    */
   const capture = useMemoizedFn(async (text: string) => {
     const written = await repository.capture(text);
-    setNotice(written === null ? '没有记下：内容为空。' : '已记进时间线。');
+    setNotice(written === null ? '没有记下：内容为空。' : '已记进随记。');
   });
 
   const send = useMemoizedFn(async (attached: readonly WorkspaceAnswerSource[]) => {
@@ -118,7 +118,7 @@ export const useChatComposer = (
         // Changing needs something to change, and the chip row says whether
         // there is: a change request with nothing open explains itself rather
         // than failing quietly.
-        setNotice('改哪一篇？先打开一篇笔记，再说要改什么。');
+        setNotice('改哪一篇？先打开一篇文稿，再说要改什么。');
         return;
       }
       setNotice('');

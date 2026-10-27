@@ -1,7 +1,7 @@
 // [对话框 / 找相关材料] - 让 agent 从候选材料里挑出和眼前这份真正相关的几份。
 //
 // Inputs:
-//   - subject: { title: string; excerpt: string } - 眼前这份材料（正在写的那篇笔记，
+//   - subject: { title: string; excerpt: string } - 眼前这份材料（正在写的那篇文稿，
 //     或上下文里已有的材料），只有标题和开头一段。
 //   - candidates: readonly { id: string; label: string; day: string; excerpt: string }[]
 //     - 工作区里检索到的候选，最多 MAX_RELATED_CANDIDATES 份。

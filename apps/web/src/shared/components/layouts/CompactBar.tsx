@@ -13,8 +13,8 @@ import { taskViewHref, DEFAULT_TASK_VIEW } from '@/features/task-views/model/tas
  * the two shapes from becoming two navigations (`ADR-0123`).
  */
 const PRIMARY = [
-  { to: '/timeline', label: '时间线', icon: BookText },
-  { to: '/notes', label: '笔记', icon: NotebookPen },
+  { to: '/timeline', label: '随记', icon: BookText },
+  { to: '/notes', label: '文稿', icon: NotebookPen },
   { to: taskViewHref(DEFAULT_TASK_VIEW), label: '待办', icon: ListTodo },
   { to: '/calendar', label: '日历', icon: CalendarDays },
 ] as const;
@@ -60,7 +60,7 @@ const CompactBar = () => {
     <>
       <nav
         aria-label="主要去处"
-        className="fixed inset-x-0 bottom-0 z-30 flex items-stretch gap-0.5 border-t border-border-subtle bg-bg-sidebar/95 px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl lg:hidden"
+        className="app-material fixed inset-x-0 bottom-0 z-30 flex items-stretch gap-0.5 border-t border-border-content/60 px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl lg:hidden"
       >
         {PRIMARY.map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} end={to === '/timeline'} className={itemClass}>

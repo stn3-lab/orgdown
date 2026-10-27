@@ -1,4 +1,9 @@
 import { ChevronLeft, ChevronRight, Plus, Rss } from 'lucide-react';
+import {
+  PAGE_ICON_ACTION_CLASS,
+  PAGE_QUIET_PANEL_CLASS,
+  PageToolbar,
+} from '@/shared/components/layouts/PageFrame';
 import { CALENDAR_SCALES, type CalendarScale } from '../model/calendar';
 
 interface CalendarToolbarProps {
@@ -47,15 +52,15 @@ const CalendarToolbar = ({
    * flow under it — the shape a phone's calendar has — while a window with room
    * keeps the one line this was designed as.
    */
-  <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-subtle px-4 py-2.5">
+  <PageToolbar className="gap-x-2">
     <button
       type="button"
       aria-label="新建日程"
       title="新建日程"
       onClick={onCreate}
-      className="rounded-full p-1.5 text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+      className={PAGE_ICON_ACTION_CLASS}
     >
-      <Plus size={18} strokeWidth={1.75} />
+      <Plus size={16} strokeWidth={1.75} />
     </button>
 
     {/*
@@ -68,9 +73,9 @@ const CalendarToolbar = ({
       aria-label="订阅日历"
       title="订阅日历"
       onClick={onSubscribe}
-      className="rounded-full p-1.5 text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+      className={PAGE_ICON_ACTION_CLASS}
     >
-      <Rss size={18} strokeWidth={1.75} />
+      <Rss size={16} strokeWidth={1.75} />
     </button>
 
     {/*
@@ -78,23 +83,23 @@ const CalendarToolbar = ({
       *about*, and a title that may be squeezed to nothing is how this read as
       vertical text at 320px. It still truncates rather than pushing things out.
     */}
-    <h1 className="min-w-[6.5rem] flex-1 truncate text-center text-h3-d font-semibold tracking-tight text-text-primary">
+    <h1 className="min-w-[6.5rem] flex-1 truncate text-center text-[20px] font-[600] tracking-[-0.025em] text-text-primary">
       {title}
     </h1>
 
-    <div className="flex items-center gap-1">
+    <div className={`${PAGE_QUIET_PANEL_CLASS} flex items-center gap-0.5 p-0.5`}>
       <button
         type="button"
         aria-label="上一个"
         onClick={() => onStep(-1)}
-        className="rounded-full p-1.5 text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+        className="grid size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
       >
-        <ChevronLeft size={18} strokeWidth={1.75} />
+        <ChevronLeft size={16} strokeWidth={1.75} />
       </button>
       <button
         type="button"
         onClick={onToday}
-        className="rounded-full border border-border-default px-3 py-1 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+        className="h-7 rounded-[8px] px-2.5 text-[11px] text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
       >
         今天
       </button>
@@ -102,16 +107,16 @@ const CalendarToolbar = ({
         type="button"
         aria-label="下一个"
         onClick={() => onStep(1)}
-        className="rounded-full p-1.5 text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+        className="grid size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
       >
-        <ChevronRight size={18} strokeWidth={1.75} />
+        <ChevronRight size={16} strokeWidth={1.75} />
       </button>
     </div>
 
     <div
       role="group"
       aria-label="视图"
-      className="flex items-center gap-0.5 rounded-full bg-bg-ui p-0.5"
+      className={`${PAGE_QUIET_PANEL_CLASS} flex items-center gap-0.5 p-0.5`}
     >
       {CALENDAR_SCALES.map((option) => (
         <button
@@ -119,9 +124,9 @@ const CalendarToolbar = ({
           type="button"
           aria-pressed={scale === option.value}
           onClick={() => onScale(option.value)}
-          className={`rounded-full px-3 py-1 text-small transition-colors ${
+          className={`h-7 rounded-[8px] px-2.5 text-[11px] transition-colors ${
             scale === option.value
-              ? 'bg-brand-primary font-medium text-white'
+              ? 'bg-panel-strong font-medium text-text-primary'
               : 'text-text-secondary hover:text-text-primary'
           }`}
         >
@@ -129,7 +134,7 @@ const CalendarToolbar = ({
         </button>
       ))}
     </div>
-  </header>
+  </PageToolbar>
 );
 
 export default CalendarToolbar;

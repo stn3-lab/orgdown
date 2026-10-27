@@ -183,7 +183,7 @@ try {
     dropped.includes('drop-probe.png'),
     dropped.slice(-200),
   );
-  check('时间线上画得出来', (await page.locator('img').count()) > 0);
+  check('随记上画得出来', (await page.locator('img').count()) > 0);
 
   /* 3. A file the box will not take says so, and stores nothing. */
   const beforeRefusal = await workspaceFiles();

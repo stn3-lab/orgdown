@@ -19,7 +19,13 @@ import {
   tokenizeOrgLine,
   type OrgCheckbox,
 } from '@orgdown/orgdown-core';
-import { useContext, useMemo, type ReactNode } from 'react';
+import {
+  useContext,
+  useMemo,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react';
 import { classifyLink } from '@/shared/lib/org/classify-link';
 import { WorkspaceContext } from '@/app/providers/workspace-context';
 import { DEFAULT_PREVIEW_MODE } from '@/shared/lib/settings/preview-mode';
@@ -115,6 +121,14 @@ export interface OrgTextProps {
    */
   readonly scale?: 'content' | 'small' | undefined;
   /**
+   * Colour and surface classes applied to the rendered text block itself.
+   *
+   * Used by surfaces that need the same Org rendering with a different reading
+   * tone — the journal stream is quieter than a document page. Layout classes
+   * stay with the caller, so this only replaces the default text colour.
+   */
+  readonly textClassName?: string | undefined;
+  /**
    * Whether a moment is said in words rather than spelled (`ADR-0257`).
    *
    * The one value the reading surface had no shape for: a `TODO`, a `[#A]`, a
@@ -125,6 +139,16 @@ export interface OrgTextProps {
    * about when something happened.
    */
   readonly renderValues?: boolean | undefined;
+  /**
+   * Activates a line without turning the reading surface into an editor.
+   *
+   * Annotation views use this to select the material written on a line. Links,
+   * controls and form fields keep their own action; the callback only receives a
+   * tap on the line itself.
+   */
+  readonly onActivateLine?: ((lineIndex: number) => void) | undefined;
+  /** Lines with a meaningful line-level action, which become keyboard targets. */
+  readonly activatableLines?: ReadonlySet<number> | undefined;
 }
 
 /**
@@ -283,7 +307,30 @@ interface InlineProps {
    * when something happened.
    */
   readonly renderValues?: boolean | undefined;
+  readonly onActivateLine?: ((lineIndex: number) => void) | undefined;
+  readonly activatableLines?: ReadonlySet<number> | undefined;
 }
+
+/**
+ * Runs a line-level action unless the pointer hit an interactive descendant.
+ *
+ * @param event - Click on the rendered line.
+ * @param lineIndex - Zero-based line index.
+ * @param activate - The caller's line action, when it has one.
+ */
+const activateLine = (
+  event: ReactMouseEvent<HTMLElement>,
+  lineIndex: number,
+  activate: ((lineIndex: number) => void) | undefined,
+): void => {
+  if (
+    activate === undefined ||
+    (event.target as Element).closest('a, button, input, select, textarea') !== null
+  ) {
+    return;
+  }
+  activate(lineIndex);
+};
 
 /**
  * A tag, drawn as a chip.
@@ -309,11 +356,16 @@ const TagChip = ({
   readonly onTagClick?: ((tagToken: string) => void) | undefined;
 }) => {
   if (onTagClick === undefined) {
-    return <span className={ORG_TOKEN_CLASSES.tag}>{label}</span>;
+    return (
+      <span data-org-tag className={ORG_TOKEN_CLASSES.tag}>
+        {label}
+      </span>
+    );
   }
   return (
     <button
       type="button"
+      data-org-tag
       onClick={(event) => {
         // The block around this text is clickable; activating a tag must not
         // also drop the block into edit mode.
@@ -695,11 +747,36 @@ const inlineNodes = ({
  * @returns The rendered line.
  */
 const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
-  const { line, isHighlighted = false } = props;
-  const mark = isHighlighted ? ({ 'data-highlighted': 'true' } as const) : {};
+  const { line, lineIndex, onActivateLine, activatableLines, isHighlighted = false } = props;
+  const mark = {
+    'data-org-line': lineIndex,
+    ...(isHighlighted ? { 'data-highlighted': 'true' as const } : {}),
+  };
+  const activate = (event: ReactMouseEvent<HTMLElement>): void => {
+    activateLine(event, lineIndex, onActivateLine);
+  };
+  const interactions =
+    onActivateLine !== undefined && activatableLines?.has(lineIndex) === true
+      ? {
+          role: 'button' as const,
+          tabIndex: 0,
+          'aria-label': '定位这一行的资料',
+          onClick: activate,
+          onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onActivateLine(lineIndex);
+            }
+          },
+        }
+      : {};
 
   if (line === '') {
-    return <div {...mark}>{'\u00A0'}</div>;
+    return (
+      <div {...mark} {...interactions}>
+        {'\u00A0'}
+      </div>
+    );
   }
 
   /*
@@ -711,7 +788,11 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
   const facts = analyzeHeading(line);
   if (facts.isHeading) {
     return (
-      <div {...mark} className={isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : undefined}>
+      <div
+        {...mark}
+        {...interactions}
+        className={isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : undefined}
+      >
         <span className={headingClassFor(facts.level)}>
           {/*
            * The whole line is tokenized — the keyword, the priority and the tags
@@ -742,6 +823,7 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
     return (
       <div
         {...mark}
+        {...interactions}
         className={`my-1 flex flex-wrap items-center gap-2 text-label ${
           isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : ''
         }`}
@@ -756,7 +838,11 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
   }
 
   return (
-    <div {...mark} className={isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : undefined}>
+    <div
+      {...mark}
+      {...interactions}
+      className={isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : undefined}
+    >
       {inlineNodes(props)}
     </div>
   );
@@ -770,16 +856,36 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
  * indentation is kept as it was written, so nesting still reads as nesting.
  */
 const ListRow = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
-  const { line, isHighlighted = false } = props;
+  const { line, lineIndex, onActivateLine, activatableLines, isHighlighted = false } = props;
   const item = listItemOf(line);
 
   if (item === null) {
     return <OrgLine {...props} />;
   }
 
+  const interactions =
+    onActivateLine !== undefined && activatableLines?.has(lineIndex) === true
+      ? {
+          role: 'button' as const,
+          tabIndex: 0,
+          'aria-label': '定位这一行的资料',
+          onClick: (event: ReactMouseEvent<HTMLElement>) => {
+            activateLine(event, lineIndex, onActivateLine);
+          },
+          onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onActivateLine(lineIndex);
+            }
+          },
+        }
+      : {};
+
   return (
     <div
+      data-org-line={lineIndex}
       {...(isHighlighted ? ({ 'data-highlighted': 'true' } as const) : {})}
+      {...interactions}
       className={`flex items-start gap-1.5 ${
         isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : ''
       }`}
@@ -825,7 +931,10 @@ const OrgText = ({
   renderAttachment,
   highlightLine,
   scale = 'content',
+  textClassName,
   renderValues = false,
+  onActivateLine,
+  activatableLines,
 }: OrgTextProps) => {
   /*
    * How a video is drawn before anybody asks for it (`F-OE-006` AC9): the
@@ -866,6 +975,8 @@ const OrgText = ({
     resolvesBlock: (name: string) => names.has(name.trim().toLowerCase()),
     resolveName: notes.slugOf,
     renderAttachment,
+    onActivateLine,
+    activatableLines,
   };
 
   const propsFor = (lineIndex: number, line: string): InlineProps => ({
@@ -877,9 +988,9 @@ const OrgText = ({
 
   return (
     <div
-      className={`font-content whitespace-pre-wrap break-words text-text-primary ${
-        scale === 'small' ? 'text-small' : 'text-content'
-      }`}
+      className={`font-content whitespace-pre-wrap break-words ${
+        textClassName ?? 'text-text-primary'
+      } ${scale === 'small' ? 'text-small' : 'text-content'}`}
     >
       {blocks.map((block) => {
         if (block.kind === 'blank') {

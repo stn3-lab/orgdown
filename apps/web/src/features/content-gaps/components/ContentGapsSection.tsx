@@ -6,6 +6,12 @@ import { useInsightLimit } from '@/shared/hooks/use-insight-limit';
 import RejectedNotice from '@/features/suggestion-feedback/components/RejectedNotice';
 import type { SuggestionFeedback } from '@/features/suggestion-feedback/hooks/use-suggestion-feedback';
 import type { ContentGaps } from '../hooks/use-content-gaps';
+import {
+  PAGE_ACTION_CLASS,
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+  PAGE_SECTION_CLASS,
+} from '@/shared/components/layouts/PageFrame';
 
 /** How many sibling documents one row shows as evidence. */
 const EVIDENCE_SHOWN = 3;
@@ -66,7 +72,11 @@ const ContentGapsSection = ({
   }
 
   return (
-    <section aria-label="可能缺的一节" className="mt-10 border-t border-border-subtle pt-6">
+    <section
+      aria-label="可能缺的一节"
+      data-content-surface="content-gaps"
+      className={`${PAGE_SECTION_CLASS} mt-10`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
@@ -83,7 +93,7 @@ const ContentGapsSection = ({
           onClick={() => {
             void gaps.ask();
           }}
-          className="shrink-0 rounded-control bg-bg-ui px-3 py-1.5 text-small text-text-secondary transition-colors hover:text-text-primary disabled:opacity-60"
+          className={`${PAGE_ACTION_CLASS} shrink-0`}
         >
           {gaps.isAsking ? '正在比…' : gaps.isPicked ? '再比一次' : '让 agent 看一看'}
         </button>
@@ -117,9 +127,12 @@ const ContentGapsSection = ({
             : '这一处你已经标过不相关，不会再比了。'}
         </p>
       ) : (
-        <ul className="mt-3 space-y-2">
+        <ul className={`mt-4 ${PAGE_LEDGER_CLASS}`}>
           {gaps.items.map((item) => (
-            <li key={item.gap.title} className="rounded-card bg-bg-ui px-3 py-2">
+            <li
+              key={item.gap.title}
+              className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-3`}
+            >
               {item.topic !== null && item.why !== '' && (
                 <p className="mb-1 text-label text-text-secondary">{item.why}</p>
               )}
@@ -156,7 +169,7 @@ const ContentGapsSection = ({
                       void onAddSection(item.topic);
                     }
                   }}
-                  className="rounded-control bg-bg-subtle px-3 py-1 text-small text-text-secondary transition-colors hover:text-text-primary disabled:opacity-60"
+                  className="rounded-control bg-quiet-surface px-3 py-1 text-small text-text-secondary transition-colors hover:bg-panel-surface hover:text-text-primary disabled:opacity-60"
                 >
                   {item.topic !== null && written.has(item.topic) ? '已加进这篇' : '加一节'}
                 </button>
@@ -168,7 +181,7 @@ const ContentGapsSection = ({
                       void onAddTask(item.topic);
                     }
                   }}
-                  className="rounded-control bg-bg-subtle px-3 py-1 text-small text-text-secondary transition-colors hover:text-text-primary disabled:opacity-60"
+                  className="rounded-control bg-quiet-surface px-3 py-1 text-small text-text-secondary transition-colors hover:bg-panel-surface hover:text-text-primary disabled:opacity-60"
                 >
                   记成待办
                 </button>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useDebounceFn, useRequest } from 'ahooks';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, FileText, NotebookPen, Puzzle, Sparkles } from 'lucide-react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, FileText, Puzzle, Sparkles } from 'lucide-react';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import {
   useJournalRepository,
@@ -23,7 +23,15 @@ import ClusterCanvas, {
   type CanvasMaterial,
 } from '@/features/clusters/components/ClusterCanvas';
 import ClusterNeighbourPanel from '@/features/clusters/components/ClusterNeighbourPanel';
+import AnnotationWorkspace from '@/features/clusters/components/AnnotationWorkspace';
+import MaterialInspector, {
+  type InspectorSubject,
+} from '@/features/clusters/components/MaterialInspector';
+import NoteViewSwitch, {
+  type NoteView,
+} from '@/features/clusters/components/NoteViewSwitch';
 import { clusterEdges } from '@/features/clusters/model/cluster-edges';
+import { citationLabel } from '@/features/clusters/model/annotation-anchors';
 import { moveReference } from '@/features/clusters/model/cluster-filing';
 import { boardOutput, outputHref } from '@/features/clusters/model/cluster-output';
 import { neighboursOf } from '@/features/clusters/model/cluster-neighbours';
@@ -57,6 +65,14 @@ import {
 } from '@/features/clusters/model/cluster-layout';
 import { formatJournalDay } from '@/shared/lib/date/format-captured-at';
 import { previewOf } from '@/shared/lib/text/preview';
+import {
+  PAGE_ACTION_CLASS,
+  PAGE_ICON_ACTION_CLASS,
+  PageBody,
+  PageHeading,
+  PageShell,
+  PageToolbar,
+} from '@/shared/components/layouts/PageFrame';
 
 /** How many candidates the gathering row offers at once. */
 const SECTION_LIMIT = 30;
@@ -117,6 +133,7 @@ const sectionHref = (slug: string, anchor: string): string =>
  */
 const ClusterBoardPage = () => {
   const { slug = '' } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { storage } = useWorkspace();
   const repository = useJournalRepository();
   const noteRepository = useNoteRepository();
@@ -130,6 +147,20 @@ const ClusterBoardPage = () => {
    * gesture, and the file is written beside the workspace.
    */
   const [zoomed, setZoomed] = useState<number | null>(null);
+  /**
+   * Which reading of the same workbench is open (`ADR-0261`).
+   *
+   * The view lives in the address so a refresh, a shared link and the browser's
+   * back gesture all return to the same reading.
+   */
+  const view: NoteView = searchParams.get('view') === 'canvas' ? 'canvas' : 'annotations';
+  /**
+   * The material selected in both readings.
+   *
+   * A selection is view state, not workspace knowledge: it is remembered only
+   * while the page is mounted and never written beside the Org file.
+   */
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   /**
    * The name the gathering row is asking about (`ADR-0126`).
    *
@@ -256,6 +287,7 @@ const ClusterBoardPage = () => {
             key: id,
             kind: reference.kind,
             id: reference.id,
+            citedAs: citationLabel(reference.context, reference, reference.label),
             // A dangling reference is the user's own line, and it keeps its row.
             title: document?.label ?? reference.label,
             excerpt:
@@ -295,6 +327,7 @@ const ClusterBoardPage = () => {
         key: `file:${picture.path}`,
         kind: 'picture' as const,
         id: picture.path,
+        citedAs: picture.label,
         title: picture.label,
         excerpt: '',
         /*
@@ -420,6 +453,87 @@ const ClusterBoardPage = () => {
   const zoom = zoomed ?? data?.saved.zoom ?? 1;
   const boardId = documentId('note', slug);
   const outputId = output === null ? null : documentId('note', output.slug);
+  /*
+   * Nothing is selected until the user points at something. An automatic
+   * selection made the inspector claim attention before the person had asked
+   * for it, and filled the document with a highlight they did not choose.
+   */
+  const canvasSelection = selectedKey;
+  const selectedMaterial = materials.find((material) => material.key === canvasSelection) ?? null;
+  const inspectedSubject: InspectorSubject | null = (() => {
+    if (data?.note == null) {
+      return null;
+    }
+    if (canvasSelection === BOARD_KEY) {
+      return {
+        key: BOARD_KEY,
+        kind: 'board',
+        title: data.note.title,
+        excerpt: '这篇文稿的正文。正文里的引用，就是引用视图和画布共同使用的资料。',
+        href: `/notes/${encodeURIComponent(slug)}`,
+        line: null,
+        section: null,
+        usage: null,
+        missing: false,
+      };
+    }
+    if (canvasSelection === OUTPUT_KEY && output !== null) {
+      return {
+        key: OUTPUT_KEY,
+        kind: 'output',
+        title: output.title,
+        excerpt:
+          data.outputNote === null
+            ? '还没写。让 agent 编排一遍会创建它。'
+            : '由这篇文稿里的资料写出的产出物。',
+        href: outputHref(output.slug),
+        line: null,
+        section: null,
+        usage: null,
+        missing: data.outputNote === null,
+      };
+    }
+    if (selectedMaterial === null) {
+      return null;
+    }
+    return {
+      key: selectedMaterial.key,
+      kind: selectedMaterial.kind,
+      title: selectedMaterial.title,
+      excerpt: selectedMaterial.excerpt,
+      href: selectedMaterial.missing
+        ? null
+        : selectedMaterial.kind === 'note'
+          ? `/notes/${encodeURIComponent(selectedMaterial.id)}`
+          : selectedMaterial.kind === 'journal'
+            ? `/?entry=${encodeURIComponent(selectedMaterial.id)}`
+            : null,
+      line: selectedMaterial.line,
+      section: selectedMaterial.section,
+      usage: selectedMaterial.usage,
+      missing: selectedMaterial.missing,
+    };
+  })();
+
+  /** An address for one reading, with the rest of the note query intact. */
+  const viewHref = (next: NoteView): string => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'document') {
+      params.delete('view');
+    } else {
+      params.set('view', next);
+    }
+    const query = params.toString();
+    return `/notes/${encodeURIComponent(slug)}${query === '' ? '' : `?${query}`}`;
+  };
+
+  /** Changes reading while keeping the material selected in both. */
+  const showAnnotationsAt = (key: string): void => {
+    setSelectedKey(key);
+    const params = new URLSearchParams(searchParams);
+    params.set('view', 'annotations');
+    setSearchParams(params);
+  };
   /**
    * The card the canvas should highlight: the document the panel is reading,
    * when that document is one of the cards (`ADR-0138`).
@@ -758,32 +872,38 @@ const ClusterBoardPage = () => {
 
   if (data === null || (data !== undefined && data.note === null)) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-6 py-10">
-        <p className="text-small text-text-secondary">
-          找不到这篇笔记「{slug}」。工作台是围绕一篇笔记的，先写下它，再回来。
-        </p>
-        <Link to="/notes" className="mt-3 inline-block text-small text-brand-primary hover:underline">
-          回到笔记列表
-        </Link>
-      </div>
+      <PageShell className="pb-32">
+        <PageToolbar>
+          <Link to="/notes" aria-label="回到文稿列表" className={PAGE_ICON_ACTION_CLASS}>
+            <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+          <PageHeading title="文稿" description="同一篇文稿的正文、引用与画布。" />
+        </PageToolbar>
+        <PageBody className="pt-5">
+          <p className="border-y border-border-toolbar py-4 text-small text-text-secondary">
+            找不到这篇文稿「{slug}」。先写下它，再回来整理资料。
+          </p>
+          <Link to="/notes" className={`${PAGE_ACTION_CLASS} mt-3 w-fit`}>
+            回到文稿列表
+          </Link>
+        </PageBody>
+      </PageShell>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 py-6">
-      <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-border-subtle pb-3">
-        <div className="min-w-0">
-          <p className="text-label text-text-secondary">工作台</p>
-          <h1 className="mt-0.5 truncate text-h2-d font-semibold tracking-tight">
-            {data?.note?.title ?? slug}
-          </h1>
-          <p className="mt-1 text-small text-text-disabled">
-            {materials.length} 件物料
-            {usedCount > 0 ? ` · ${String(usedCount)} 件已经写进产出物` : ''}
-            {' · 物料是这张工作台自己引用到的，别的笔记不用改一个字'}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+    <PageShell className="min-h-full">
+      <PageToolbar>
+        <Link to="/notes" aria-label="回到文稿列表" className={PAGE_ICON_ACTION_CLASS}>
+          <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+        </Link>
+        <PageHeading
+          eyebrow="文稿 · 资料"
+          title={data?.note?.title ?? slug}
+          description={`${materials.length} 件资料${usedCount > 0 ? ` · ${String(usedCount)} 件已经写进产出物` : ''}`}
+        />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <NoteViewSwitch view={view} hrefFor={viewHref} />
           {output !== null && producer.state === 'agent' && (
             <button
               type="button"
@@ -792,18 +912,12 @@ const ClusterBoardPage = () => {
                 compose.reset();
               }}
               aria-expanded={isComposing}
-              className="flex items-center gap-1.5 rounded-full bg-brand-primary px-3 py-1.5 text-small font-semibold text-white transition-opacity hover:opacity-90"
+              className={PAGE_ACTION_CLASS}
             >
               <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
               让 agent 编排一遍
             </button>
           )}
-          {/*
-            A board that names a plugin gets that plugin's button instead, and a
-            board whose producer this machine cannot run gets no button at all:
-            the row below says why (`ADR-0141`). Falling back to the agent pass
-            would quietly make something other than what the file says.
-          */}
           {output !== null && producer.state === 'ready' && (
             <button
               type="button"
@@ -811,167 +925,120 @@ const ClusterBoardPage = () => {
               onClick={() => {
                 void runProducer();
               }}
-              className="flex items-center gap-1.5 rounded-full bg-brand-primary px-3 py-1.5 text-small font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              className={PAGE_ACTION_CLASS}
             >
               <Puzzle size={14} strokeWidth={1.75} aria-hidden="true" />
               {producing ? '正在产…' : `让「${producer.label}」产一遍`}
             </button>
           )}
-          <Link
-            to={`/notes/${encodeURIComponent(slug)}`}
-            className="flex items-center gap-1.5 rounded-full border border-border-default px-3 py-1.5 text-small text-text-primary transition-colors hover:bg-bg-ui"
-          >
-            <NotebookPen size={14} strokeWidth={1.75} aria-hidden="true" />
-            打开这张工作台
-          </Link>
-          <Link
-            to="/notes"
-            aria-label="回到笔记列表"
-            className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
-          >
-            <ArrowLeft size={16} />
-          </Link>
         </div>
-      </header>
+      </PageToolbar>
 
-      {/*
-        The output (`ADR-0132`): the thing this workbench is for, named in the
-        board's own preamble. A board that names none is a state, not an error —
-        it is a workbench for thinking — and naming one is one line.
-      */}
-      <section aria-label="产出物" className="mt-3 flex flex-wrap items-center gap-2 rounded-card bg-bg-ui px-3 py-2">
-        <span className="flex items-center gap-1.5 text-label text-text-secondary">
-          <FileText size={13} strokeWidth={1.75} aria-hidden="true" />
-          产出物
-        </span>
-        {output === null || isNamingOpen ? (
-          <>
-            <input
-              aria-label="产出物叫什么"
-              value={naming}
-              onChange={(event) => setNaming(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
+      <div
+        data-workbench-controls
+        className="border-b border-border-subtle px-[var(--app-page-gutter)] py-2"
+      >
+        <section
+          aria-label="产出物"
+          data-workbench-band="output"
+          className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1"
+        >
+          <span className="flex items-center gap-1.5 text-[9.5px] font-medium text-text-secondary">
+            <FileText size={12} strokeWidth={1.75} aria-hidden="true" />
+            产出物
+          </span>
+          {output === null || isNamingOpen ? (
+            <>
+              <input
+                aria-label="产出物叫什么"
+                value={naming}
+                onChange={(event) => setNaming(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    void nameOutput(naming);
+                  }
+                }}
+                placeholder={output?.title ?? '这篇文稿要写出什么？'}
+                className="w-56 border-b border-border-toolbar bg-transparent px-1 py-0.5 text-[10.5px] text-text-primary outline-none placeholder:text-text-disabled focus:border-brand-primary"
+              />
+              <button
+                type="button"
+                onClick={() => {
                   void nameOutput(naming);
-                }
-              }}
-              placeholder={output?.title ?? '这张工作台要写出什么？'}
-              className="w-56 rounded-control bg-bg-subtle px-2 py-1 text-small text-text-primary outline-none placeholder:text-text-disabled"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                void nameOutput(naming);
-              }}
-              className="rounded-full bg-bg-subtle px-2.5 py-1 text-label text-text-secondary transition-colors hover:text-text-primary"
-            >
-              就产出它
-            </button>
-            {output === null && (
-              <span className="text-label text-text-disabled">
-                写一个名字，它就写在这张工作台的 <code>#+OUTPUT:</code> 里
-              </span>
-            )}
-          </>
-        ) : (
-          <>
-            <Link
-              to={outputHref(output.slug)}
-              className="truncate text-small font-medium text-text-primary hover:underline"
-            >
-              {output.title}
-            </Link>
-            {data?.outputNote === null && (
-              <span className="text-label text-text-disabled">还没有写</span>
-            )}
-            {/*
-              Who produces it (`ADR-0141`). The three states are said out loud
-              rather than collapsed into "有插件" / "没插件": a producer that is
-              installed but switched off is not the same as one this machine does
-              not have, and a list that could not be read is neither.
-            */}
-            {producer.state !== 'agent' && (
-              <span className="rounded-full bg-bg-subtle px-2 py-0.5 text-label text-text-secondary">
-                由「{producer.label}」产出
-                {producer.state === 'off' && ' · 还没启用'}
-                {producer.state === 'absent' && ' · 这台机器上没装'}
-                {producer.state === 'unknown' && ' · 插件清单没读到'}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setNaming(output.title);
-                setIsNamingOpen(true);
-              }}
-              className="rounded-control px-1.5 py-0.5 text-label text-text-secondary transition-colors hover:text-text-primary"
-            >
-              换个名字
-            </button>
-            {/*
-              Who produces it is a select, like where a gathered reference is
-              written (`ADR-0131`): both are one choice out of a list the file
-              already defines, and a select says what the current answer is
-              without the user opening anything. `agent 编排` is the empty
-              option because it is what the *absence* of the line means.
-            */}
-            <label className="text-label text-text-secondary" htmlFor="output-by">
-              谁产它
-            </label>
-            <select
-              id="output-by"
-              value={output.producer ?? ''}
-              onChange={(event) => {
-                void nameProducer(event.target.value);
-              }}
-              className="max-w-[14rem] rounded-control bg-bg-subtle px-2 py-1 text-small text-text-primary outline-none"
-            >
-              <option value="">agent 编排（写成一篇笔记）</option>
-              {plugins.map((plugin) => (
-                <option key={plugin.id} value={plugin.id}>
-                  {plugin.name}（{plugin.id}）
-                </option>
-              ))}
-              {/*
-                A producer the file names that this machine cannot resolve stays
-                listed — whether it is not installed or the list could not be
-                read — so the select never shows another option as if it were the
-                answer, and choosing something else is how it changes.
-              */}
-              {(producer.state === 'absent' || producer.state === 'unknown') &&
-                output.producer !== null && (
-                  <option value={output.producer}>
-                    {output.producer}（{producer.state === 'absent' ? '没装' : '没读到'}）
+                }}
+                className="rounded-full bg-panel-strong px-2.5 py-1 text-[9px] text-text-secondary transition-colors hover:text-text-primary"
+              >
+                就产出它
+              </button>
+              {output === null && (
+                <span className="text-[9px] text-text-disabled">
+                  写一个名字，它就成为这份工作要去的地方。
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              <Link
+                to={outputHref(output.slug)}
+                className="max-w-64 truncate text-[10.5px] font-medium text-text-primary hover:underline"
+              >
+                {output.title}
+              </Link>
+              {data?.outputNote === null && (
+                <span className="text-[9px] text-text-disabled">还没有写</span>
+              )}
+              {producer.state !== 'agent' && (
+                <span className="rounded-full bg-panel-strong px-2 py-0.5 text-[9px] text-text-secondary">
+                  由「{producer.label}」产出
+                  {producer.state === 'off' && ' · 还没启用'}
+                  {producer.state === 'absent' && ' · 这台机器上没装'}
+                  {producer.state === 'unknown' && ' · 插件清单没读到'}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setNaming(output.title);
+                  setIsNamingOpen(true);
+                }}
+                className="rounded-control px-1.5 py-0.5 text-[9px] text-text-disabled transition-colors hover:text-text-primary"
+              >
+                换个名字
+              </button>
+              <label className="ml-2 text-[9px] text-text-disabled" htmlFor="output-by">
+                谁产它
+              </label>
+              <select
+                id="output-by"
+                value={output.producer ?? ''}
+                onChange={(event) => {
+                  void nameProducer(event.target.value);
+                }}
+                className="max-w-[14rem] rounded-control bg-panel-strong px-2 py-1 text-[9.5px] text-text-primary outline-none"
+              >
+                <option value="">agent 编排（写成一篇文稿）</option>
+                {plugins.map((plugin) => (
+                  <option key={plugin.id} value={plugin.id}>
+                    {plugin.name}（{plugin.id}）
                   </option>
-                )}
-            </select>
-          </>
-        )}
-      </section>
+                ))}
+                {(producer.state === 'absent' || producer.state === 'unknown') &&
+                  output.producer !== null && (
+                    <option value={output.producer}>
+                      {output.producer}（{producer.state === 'absent' ? '没装' : '没读到'}）
+                    </option>
+                  )}
+              </select>
+            </>
+          )}
+        </section>
 
-      {/*
-        What the producer answered (`ADR-0141`). The run was asked for from this
-        row, and a run that may have created a file owes the user the path — for
-        the same reason the corner notice exists for a command (`ADR-0134`).
-      */}
-      {production !== null && (
-        <div aria-label="产出的结果" className="mt-1 flex flex-col gap-0.5 px-1">
-          <p className="flex items-center gap-1.5 text-label text-text-secondary">
-            <Puzzle size={12} strokeWidth={1.75} aria-hidden="true" />
-            {production.name}
-          </p>
-          <PluginRunAnswer run={production} />
-        </div>
-      )}
-
-      {/*
-        The gathering row (`ADR-0126` + `ADR-0132`): a name finds candidates, and
-        taking one **writes a reference into the board** — there is no way onto
-        the canvas that the board does not say.
-      */}
-      <section aria-label="从名字收料" className="mt-3 rounded-card bg-bg-ui px-3 py-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="text-label text-text-secondary" htmlFor="gather-name">
+        <section
+          aria-label="从名字收料"
+          data-workbench-band="gather"
+          className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"
+        >
+          <label className="text-[9.5px] font-medium text-text-secondary" htmlFor="gather-name">
             从名字收料
           </label>
           <input
@@ -979,39 +1046,34 @@ const ClusterBoardPage = () => {
             value={gatherName}
             onChange={(event) => setGatherName(event.target.value)}
             placeholder={slug}
-            className="w-40 rounded-control bg-bg-subtle px-2 py-1 text-small text-text-primary outline-none placeholder:text-text-disabled"
+            className="w-40 border-b border-border-toolbar bg-transparent px-1 py-1 text-[10.5px] text-text-primary outline-none placeholder:text-text-disabled focus:border-brand-primary"
           />
-          {/*
-            Where the reference is written (`ADR-0131`). A select rather than a
-            row of chips, for the reason the settings dialog gives for its own
-            selects: every section of the board is a real answer, and a control
-            that offered the first few would be the product deciding which parts
-            of somebody's outline matter.
-          */}
           {sections.length > 0 && (
             <>
-              <label className="text-label text-text-secondary" htmlFor="gather-target">
+              <label className="text-[9px] text-text-disabled" htmlFor="gather-target">
                 收到
               </label>
               <select
                 id="gather-target"
                 value={gatherAt}
                 onChange={(event) => setGatherAt(event.target.value)}
-                className="max-w-[12rem] rounded-control bg-bg-subtle px-2 py-1 text-small text-text-primary outline-none"
+                className="max-w-[12rem] border-b border-border-toolbar bg-transparent px-1 py-1 text-[10px] text-text-primary outline-none focus:border-brand-primary"
               >
                 <option value="">文末（不指定小节）</option>
                 {sections.map((section) => (
                   <option key={section.anchor} value={section.anchor}>
                     {'　'.repeat(Math.max(0, section.level - 1))}
-                    {section.title === '' ? `第 ${String(section.line + 1)} 行的一节` : section.title}
+                    {section.title === ''
+                      ? `第 ${String(section.line + 1)} 行的一节`
+                      : section.title}
                   </option>
                 ))}
               </select>
             </>
           )}
-          {data !== undefined && data !== null && data.candidates.length === 0 ? (
-            <p className="text-label text-text-disabled">
-              这个名字下没有还没在工作台上的东西。
+          {(data?.candidates.length ?? 0) === 0 ? (
+            <p className="text-[9px] text-text-disabled">
+              这个名字下没有还没收进资料的文稿。
             </p>
           ) : (
             <ul className="flex flex-wrap items-center gap-1.5">
@@ -1023,8 +1085,8 @@ const ClusterBoardPage = () => {
                     onClick={() => {
                       void take([candidate]);
                     }}
-                    title={`把「${candidate.title}」引用进这张工作台`}
-                    className="rounded-full bg-bg-subtle px-2.5 py-1 text-label text-text-secondary transition-colors hover:text-text-primary disabled:opacity-50"
+                    title={`把「${candidate.title}」引用进这篇文稿`}
+                    className="rounded-full bg-panel-strong px-2.5 py-1 text-[9px] text-text-secondary transition-colors hover:bg-panel-surface hover:text-text-primary disabled:opacity-50"
                   >
                     + {candidate.title}
                   </button>
@@ -1032,43 +1094,68 @@ const ClusterBoardPage = () => {
               ))}
             </ul>
           )}
-        </div>
-        <p className="mt-1 text-label text-text-disabled">
-          收下的动作是
-          <strong className="font-medium">往这张工作台{targetLabel}记一条引用</strong>
-          （可 <code>Cmd+Z</code> 撤销）——画布因此永远与工作台一致，而"用了哪条"由产出物自己说。
-        </p>
-      </section>
+          <span className="text-[9px] text-text-disabled">
+            收下会向{targetLabel}写一条引用，可撤销。
+          </span>
+        </section>
 
-      {materials.length === 0 && (
-        <p className="mt-3 rounded-card bg-bg-ui px-3 py-2 text-small text-text-secondary">
-          还没有物料。在<strong className="font-medium">这张工作台</strong>的正文里写{' '}
-          <code className="text-text-primary">[[</code> 引用一条记录或一篇笔记，它就会出现在这里；
-          被引用的那篇笔记一个字都不会被改。
-        </p>
+        {materials.length === 0 && (
+          <p className="mt-1.5 text-[9px] text-text-disabled">
+            还没有资料。在这篇文稿里写 <code className="text-text-secondary">[[…]]</code>{' '}
+            引用一条随记或另一篇文稿，它会同时出现在引用和画布上。
+          </p>
+        )}
+      </div>
+
+      {production !== null && (
+        <div
+          aria-label="产出的结果"
+          data-workbench-band="production"
+          className="flex flex-col gap-0.5 border-b border-border-subtle px-[var(--app-page-gutter)] py-2"
+        >
+          <p className="flex items-center gap-1.5 text-[9.5px] text-text-secondary">
+            <Puzzle size={12} strokeWidth={1.75} aria-hidden="true" />
+            {production.name}
+          </p>
+          <PluginRunAnswer run={production} />
+        </div>
       )}
 
       {isComposing && output !== null && (
-        <DocumentEditPanel
-          edit={compose}
-          disabled={ai.isRunning}
-          title="让 agent 编排一遍"
-          hint={`说清这次要什么（例如“写成一篇 800 字的调研报告”），它会用台面上的 ${String(materials.length)} 件物料写「${output.title}」；写完你逐处决定要不要。`}
-          onClose={() => {
-            setIsComposing(false);
-            compose.reset();
-          }}
-        />
+        <div className="px-[var(--app-page-gutter)] pt-3">
+          <DocumentEditPanel
+            edit={compose}
+            disabled={ai.isRunning}
+            title="让 agent 编排一遍"
+            hint={`说清这次要什么（例如“写成一篇 800 字的调研报告”），它会用这篇文稿的 ${String(materials.length)} 件资料写「${output.title}」；写完你逐处决定要不要。`}
+            onClose={() => {
+              setIsComposing(false);
+              compose.reset();
+            }}
+          />
+        </div>
       )}
 
-      <div className="mt-4 flex flex-col lg:flex-row lg:items-stretch lg:gap-3">
-        <div className="min-w-0 flex-1">
-          {data?.note != null && (
+      {view === 'annotations' ? (
+        <AnnotationWorkspace
+          title={data?.note?.title ?? slug}
+          body={data?.note?.body ?? ''}
+          materials={materials}
+          selected={canvasSelection}
+          onSelect={setSelectedKey}
+        />
+      ) : (
+        <section
+          aria-label="画布工作区"
+          data-workbench-view="canvas"
+          className="grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_294px]"
+        >
+          <div className="min-w-0">
             <ClusterCanvas
               board={{
                 slug,
-                title: data.note.title,
-                note: '它的引用就是台面上的物料；被引用的笔记一个字都不用改。',
+                title: data?.note?.title ?? slug,
+                note: '它的引用就是画布上的资料；被引用的文稿一个字都不用改。',
               }}
               output={
                 output === null
@@ -1076,19 +1163,13 @@ const ClusterBoardPage = () => {
                   : {
                       slug: output.slug,
                       title: output.title,
-                      /*
-                       * The card says who makes it (`ADR-0141`): a board whose
-                       * output a plugin produces is a different arrangement from
-                       * one an agent writes, and the card is where somebody
-                       * looking at the canvas reads that.
-                       */
                       note:
                         output.producer === null
-                          ? data.outputNote === null
+                          ? data?.outputNote === null
                             ? '还没有写；让 agent 编排一遍就会建它。'
-                            : '由台面上的物料写出来，用到的每条都引用回物料。'
-                          : `由「${producer.label}」产出一个文件；这里的笔记还是你自己写。`,
-                      missing: data.outputNote === null,
+                            : '由这篇文稿的资料写出来，用到的每条都引用回资料。'
+                          : `由「${producer.label}」产出一个文件；这里的文稿还是你自己写。`,
+                      missing: data?.outputNote === null,
                     }
               }
               materials={materials}
@@ -1106,41 +1187,52 @@ const ClusterBoardPage = () => {
               }}
               expanded={expandedCardKey}
               onToggleExpand={expandCard}
+              selected={canvasSelection}
+              onSelect={setSelectedKey}
+            />
+          </div>
+
+          {neighbour.data !== null && neighbour.data !== undefined ? (
+            <ClusterNeighbourPanel
+              embedded
+              node={neighbour.data.node}
+              outgoing={neighbour.data.outgoing}
+              incoming={neighbour.data.incoming}
+              target={targetLabel}
+              busy={gathering !== null}
+              onTake={(candidate) => {
+                void take([candidate]);
+              }}
+              onTakeAll={(candidates) => {
+                void take(candidates);
+              }}
+              onExpand={(candidate) => {
+                setExploring({ kind: candidate.kind, id: candidate.id, title: candidate.title });
+              }}
+              onBack={
+                exploring !== null && documentId(exploring.kind, exploring.id) !== boardId
+                  ? () => {
+                      setExploring({
+                        kind: 'note',
+                        id: slug,
+                        title: data?.note?.title ?? slug,
+                      });
+                    }
+                  : null
+              }
+              onClose={() => {
+                setExploring(null);
+              }}
+            />
+          ) : (
+            <MaterialInspector
+              subject={inspectedSubject}
+              onLocateInAnnotations={showAnnotationsAt}
             />
           )}
-        </div>
-
-        {neighbour.data !== null && neighbour.data !== undefined && (
-          <ClusterNeighbourPanel
-            node={neighbour.data.node}
-            outgoing={neighbour.data.outgoing}
-            incoming={neighbour.data.incoming}
-            target={targetLabel}
-            busy={gathering !== null}
-            onTake={(candidate) => {
-              void take([candidate]);
-            }}
-            onTakeAll={(candidates) => {
-              void take(candidates);
-            }}
-            onExpand={(candidate) => {
-              /* Following a link is not taking it: the board is untouched. */
-              setExploring({ kind: candidate.kind, id: candidate.id, title: candidate.title });
-            }}
-            onBack={
-              exploring !== null && documentId(exploring.kind, exploring.id) !== boardId
-                ? () => {
-                    setExploring({ kind: 'note', id: slug, title: data?.note?.title ?? slug });
-                  }
-                : null
-            }
-            onClose={() => {
-              setExploring(null);
-            }}
-          />
-        )}
-      </div>
-    </div>
+        </section>
+      )}
+    </PageShell>
   );
 };
 

@@ -3,6 +3,12 @@ import { TEMPLATE_DIRECTORY } from '@orgdown/orgdown-core';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import OrgEditor from '@/features/org-editor/ui/OrgEditor';
 import { DEFAULT_EDITOR_MODE } from '@/shared/lib/settings/editor-mode';
+import {
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+  PAGE_NOTICE_CLASS,
+  PAGE_SETTINGS_SECTION_CLASS,
+} from '@/shared/components/layouts/PageFrame';
 import { useTemplates } from '../hooks/use-templates';
 import {
   deleteTemplate,
@@ -108,7 +114,11 @@ const TemplatesSection = () => {
   };
 
   return (
-    <section aria-label="模板" className="mt-6">
+    <section
+      aria-label="模板"
+      data-settings-surface="templates"
+      className={PAGE_SETTINGS_SECTION_CLASS}
+    >
       <h3 className="px-1 text-label font-semibold text-text-secondary">模板</h3>
       <p className="mt-2 px-1 text-label text-text-secondary">
         它们就是 <code className="font-mono">{TEMPLATE_DIRECTORY}/</code>
@@ -121,9 +131,9 @@ const TemplatesSection = () => {
         </p>
       )}
 
-      <ul className="mt-3 space-y-2">
+      <ul className={`mt-3 ${PAGE_LEDGER_CLASS}`}>
         {(templates ?? []).map((template) => (
-          <li key={template.path} className="rounded-card bg-bg-ui px-3 py-2">
+          <li key={template.path} className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-3`}>
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 {editing === template.path ? (
@@ -253,7 +263,7 @@ const TemplatesSection = () => {
             )}
 
             {removing === template.path && (
-              <div className="mt-2 rounded-card bg-bg-subtle px-3 py-2">
+              <div className={`${PAGE_NOTICE_CLASS} mt-2`}>
                 <p className="text-label text-functional-error">
                   删除会把 <code className="font-mono">{template.path}</code> 从工作区移除；已经用它写过的
                   东西不受影响，因为它用的时候就已经展开成文字了。

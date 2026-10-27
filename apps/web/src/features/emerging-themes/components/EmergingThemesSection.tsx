@@ -9,6 +9,12 @@ import type { SuggestionFeedback } from '@/features/suggestion-feedback/hooks/us
 import { useInsightLimit } from '@/shared/hooks/use-insight-limit';
 import { excerptAround } from '../model/emerging';
 import type { EmergingThemes, ThemeItem } from '../hooks/use-emerging-themes';
+import {
+  PAGE_ACTION_CLASS,
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+  PAGE_SECTION_CLASS,
+} from '@/shared/components/layouts/PageFrame';
 
 /** What one card hands back when the user says yes. */
 export interface ThemeDecision {
@@ -59,7 +65,11 @@ const EmergingThemesSection = ({ themes, onApply, feedback }: EmergingThemesSect
   }
 
   return (
-  <section aria-label="还没有名字的主题" className="mt-6 rounded-card bg-bg-subtle px-4 py-4 shadow-card">
+  <section
+    aria-label="还没有名字的主题"
+    data-content-surface="themes"
+    className={`${PAGE_SECTION_CLASS} mt-8`}
+  >
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
@@ -76,7 +86,7 @@ const EmergingThemesSection = ({ themes, onApply, feedback }: EmergingThemesSect
         onClick={() => {
           void themes.ask();
         }}
-        className="shrink-0 rounded-control bg-bg-ui px-3 py-1.5 text-small text-text-secondary transition-colors hover:text-text-primary disabled:opacity-60"
+        className={`${PAGE_ACTION_CLASS} shrink-0`}
       >
         {themes.isAsking ? '正在读…' : themes.isPicked ? '再想一次' : '让 agent 起个名字'}
       </button>
@@ -113,7 +123,7 @@ const EmergingThemesSection = ({ themes, onApply, feedback }: EmergingThemesSect
             : '最近一个月没有反复出现的词：写下的东西还各说各的。'}
       </p>
     ) : (
-      <ul className="mt-3 space-y-3">
+      <ul className={`mt-4 ${PAGE_LEDGER_CLASS}`}>
         {themes.items.map((item) => (
           <ThemeCard
             /*
@@ -167,7 +177,7 @@ const ThemeCard = ({
   };
 
   return (
-    <li className="rounded-card bg-bg-ui px-3 py-3">
+    <li className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-4`}>
       <p className="text-small text-text-primary">
         你反复写到「{item.theme.term}」，{item.theme.documents.length} 篇记录里都有它
       </p>
@@ -242,7 +252,7 @@ const ThemeCard = ({
               setDraft(event.target.value);
             }}
             aria-label={`「${item.theme.term}」的标签名`}
-            className="min-w-0 flex-1 rounded-control bg-bg-subtle px-2 py-1 text-small text-text-primary outline-none"
+            className="min-w-0 flex-1 border-b border-border-toolbar bg-transparent px-1 py-1 text-small text-text-primary outline-none focus:border-brand-primary"
           />
           <RejectSuggestionButton
             surface="emerging-themes"
@@ -263,7 +273,7 @@ const ThemeCard = ({
                 })),
               }).then((files) => setApplied({ name, files }));
             }}
-            className="shrink-0 rounded-control bg-bg-subtle px-3 py-1 text-small text-text-secondary transition-colors hover:text-text-primary disabled:opacity-60"
+            className={`${PAGE_ACTION_CLASS} shrink-0`}
           >
             打上标签
           </button>

@@ -40,7 +40,7 @@ const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 
 const makeNote = async (title, lines) => {
   await page.goto(`${base}/notes`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1000);
-  const field = page.getByLabel('新笔记标题');
+  const field = page.getByLabel('新文稿标题');
   await field.fill(title);
   await field.press('Enter');
   await page.waitForURL(/\/notes\/[^/]+$/u, { timeout: 30000 });
@@ -72,7 +72,7 @@ const exportMarkdown = async () => {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     (async () => {
-      await page.getByRole('button', { name: '导出笔记' }).click();
+      await page.getByRole('button', { name: '导出文稿' }).click();
       await page.getByRole('menuitem', { name: '整篇（Markdown）' }).click();
     })(),
   ]);

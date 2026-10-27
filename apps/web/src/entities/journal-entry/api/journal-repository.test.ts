@@ -1507,7 +1507,7 @@ describe('renaming a tag', () => {
   };
 
   const withTag = () =>
-    workspaceWith({ 'notes/projects.org': '#+TITLE: Projects\n\n#工作/项目A 的笔记\n' });
+    workspaceWith({ 'notes/projects.org': '#+TITLE: Projects\n\n#工作/项目A 的文稿\n' });
 
   it('rewrites every file that carries it, and nothing else', async () => {
     const { repository, storage } = withTag();
@@ -1720,7 +1720,7 @@ describe('tags', () => {
     const first = await repository.capture('买燕麦奶');
     current = at(2026, 9, 8);
     const second = await repository.capture('又买了豆浆\n- [ ] 记下牌子');
-    await storage.writeText('notes/reading.org', '#+TITLE: Reading\n\n一章笔记\n\n');
+    await storage.writeText('notes/reading.org', '#+TITLE: Reading\n\n一章文稿\n\n');
     const stepsBefore = history.depth;
 
     const changed = await repository.addTagTo(
@@ -1743,7 +1743,7 @@ describe('tags', () => {
     // The checkbox line and the properties drawer are untouched.
     expect(bucket).toContain('- [ ] 记下牌子');
     // A note's first line is a heading, so the tag goes at the end of the body.
-    await expect(storage.readText('notes/reading.org')).resolves.toContain('一章笔记 #购物');
+    await expect(storage.readText('notes/reading.org')).resolves.toContain('一章文稿 #购物');
     // One decision, one step: see ADR-0016.
     expect(history.depth).toBe(stepsBefore + 1);
   });

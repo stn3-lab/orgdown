@@ -80,8 +80,8 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
 
   return (
     <nav
-      aria-label="打开的笔记"
-      className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border-subtle bg-bg-base/85 px-2 py-1 backdrop-blur-xl"
+      aria-label="打开的文稿"
+      className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border-toolbar bg-toolbar-surface px-2 py-1 backdrop-blur-[var(--app-shell-blur)] backdrop-saturate-[var(--app-shell-saturation)]"
     >
       <ul className="flex items-center gap-1">
         {tabs.map(({ slug, pinned }, index) => {
@@ -162,8 +162,8 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
                 title={slug}
                 className={`flex max-w-[12rem] items-center rounded-control py-1 pl-2.5 pr-10 text-small transition-colors ${
                   isActive
-                    ? 'bg-bg-subtle text-text-primary shadow-card'
-                    : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                    ? 'bg-panel-strong text-text-primary'
+                    : 'text-text-secondary hover:bg-panel-surface hover:text-text-primary'
                 }`}
               >
                 <span className="truncate">{slug}</span>

@@ -57,13 +57,13 @@ const stubBridge = (): void => {
               id: 'page-mirror',
               name: '网页镜像',
               result: {
-                text: '取回了 项目笔记（3 行）。',
+                text: '取回了 项目文稿（3 行）。',
                 writes: [
-                  { path: 'journal/attachments/项目笔记.md', content: '#+TITLE: 项目笔记\n' },
+                  { path: 'journal/attachments/项目文稿.md', content: '#+TITLE: 项目文稿\n' },
                 ],
                 captures: [],
                 creates: [
-                  { path: 'journal/attachments/项目笔记.md', text: '#+TITLE: 项目笔记\n' },
+                  { path: 'journal/attachments/项目文稿.md', text: '#+TITLE: 项目文稿\n' },
                 ],
               },
             },
@@ -104,8 +104,8 @@ describe('the scheduled turn', () => {
 
     // The creation lands…
     await waitFor(async () => {
-      await expect(storage.readText('journal/attachments/项目笔记.md')).resolves.toContain(
-        '#+TITLE: 项目笔记',
+      await expect(storage.readText('journal/attachments/项目文稿.md')).resolves.toContain(
+        '#+TITLE: 项目文稿',
       );
     });
     /*
@@ -115,7 +115,7 @@ describe('the scheduled turn', () => {
      */
     await waitFor(async () => {
       await expect(storage.readText('.orgdown/plugins/page-mirror/produced.json')).resolves.toContain(
-        'journal/attachments/项目笔记.md',
+        'journal/attachments/项目文稿.md',
       );
     });
   });
@@ -140,7 +140,7 @@ describe('the scheduled turn', () => {
     // Nothing is asked yet: the carrier in hand is not the user's workspace.
     await new Promise((resolve) => setTimeout(resolve, 50));
     await expect(
-      provisional.readText('journal/attachments/项目笔记.md'),
+      provisional.readText('journal/attachments/项目文稿.md'),
     ).resolves.toBeNull();
 
     // The folder arrives; the turn happens against it, whole.
@@ -153,11 +153,11 @@ describe('the scheduled turn', () => {
     view.rerender(<PluginScheduler />);
 
     await waitFor(async () => {
-      await expect(folder.readText('journal/attachments/项目笔记.md')).resolves.toContain(
-        '#+TITLE: 项目笔记',
+      await expect(folder.readText('journal/attachments/项目文稿.md')).resolves.toContain(
+        '#+TITLE: 项目文稿',
       );
       await expect(folder.readText('.orgdown/plugins/page-mirror/produced.json')).resolves.toContain(
-        'journal/attachments/项目笔记.md',
+        'journal/attachments/项目文稿.md',
       );
     });
     // And the carrier that was about to be thrown away has nothing.

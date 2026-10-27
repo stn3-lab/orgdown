@@ -91,7 +91,7 @@ describe('ChatHome', () => {
 
     // Two numbers and a way out: a starting point, not a dashboard.
     expect(await screen.findByText(/今天 2 条记录 · 1 件待办/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '打开时间线' })).toHaveAttribute('href', '/timeline');
+    expect(screen.getByRole('link', { name: '打开随记' })).toHaveAttribute('href', '/timeline');
   });
 
   it('writes what the user asked to keep, without leaving the surface', async () => {
@@ -106,7 +106,7 @@ describe('ChatHome', () => {
       expect(buckets).toHaveLength(1);
       await expect(storage.readText(buckets[0] as string)).resolves.toContain('周三前交报告');
     });
-    expect(await screen.findByRole('status')).toHaveTextContent('已记进时间线');
+    expect(await screen.findByRole('status')).toHaveTextContent('已记进随记');
   });
 
   it('searches the workspace to answer, and shows what it read', async () => {

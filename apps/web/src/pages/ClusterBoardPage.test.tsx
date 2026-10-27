@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import {
   appendJournalEntry,
   createJournalEntry,
@@ -14,6 +14,7 @@ import type { PluginInfo } from '@/shared/api/plugin-bridge';
 import ClusterBoardPage from './ClusterBoardPage';
 
 const workspaceRef = vi.hoisted(() => ({ current: null as Workspace | null }));
+const locationRef = vi.hoisted(() => ({ current: '' }));
 
 vi.mock('@/app/providers/workspace-context', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/app/providers/workspace-context')>();
@@ -86,15 +87,22 @@ const seedFiles = (files: Record<string, string | Blob>): void => {
   };
 };
 
-const renderBoard = (board = '技术调研') =>
+const renderBoard = (board = '技术调研', view: 'annotations' | 'canvas' = 'canvas') =>
   render(
-    <MemoryRouter initialEntries={[`/clusters/${board}`]}>
+    <MemoryRouter initialEntries={[`/notes/${board}?view=${view}`]}>
+      <LocationProbe />
       <Routes>
-        <Route path="/clusters/:slug" element={<ClusterBoardPage />} />
-        <Route path="/notes/:slug" element={<p>这是被打开的笔记</p>} />
+        <Route path="/notes/:slug" element={<ClusterBoardPage />} />
       </Routes>
     </MemoryRouter>,
   );
+
+/** Records the address so navigation can be checked without rendering another page. */
+const LocationProbe = () => {
+  const location = useLocation();
+  locationRef.current = `${location.pathname}${location.search}${location.hash}`;
+  return null;
+};
 
 it('draws a picture the board points at, named the way the link named it', async () => {
   /*
@@ -233,6 +241,46 @@ const tap = (target: Element): void => {
 };
 
 describe('ClusterBoardPage', () => {
+  it('reads the main document with the same materials as the canvas', async () => {
+    seed();
+    renderBoard('技术调研', 'annotations');
+
+    const workspace = await screen.findByRole('region', { name: '引用工作区' });
+    expect(within(workspace).getByLabelText('资料引用')).toBeInTheDocument();
+    const material = within(workspace).getByRole('button', {
+      name: '定位到资料「那条记录」',
+    });
+
+    await userEvent.setup().click(material);
+    expect(material).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      workspace.querySelector('[data-org-line][data-highlighted="true"]'),
+    ).not.toBeNull();
+  });
+
+  it('selects a material by activating its line and switches to the canvas', async () => {
+    seed();
+    renderBoard('技术调研', 'annotations');
+
+    const workspace = await screen.findByRole('region', { name: '引用工作区' });
+    const line = within(workspace).getAllByRole('button', {
+      name: '定位这一行的资料',
+    })[0];
+    expect(line).toBeDefined();
+
+    await userEvent.setup().click(line as HTMLElement);
+    const selected = workspace.querySelector(
+      '[data-annotation-key][data-selected="true"] button',
+    );
+    expect(selected).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.setup().click(screen.getByRole('link', { name: '画布' }));
+    expect(
+      await screen.findByRole('application', { name: '画布' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('资料检查器')).toBeInTheDocument();
+  });
+
   it('reads a material card like writing, not like a file', async () => {
     seed();
     /*
@@ -261,7 +309,7 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     const card = within(canvas).getByRole('link', { name: '资料' }).closest('div');
 
     expect(card).not.toBeNull();
@@ -284,14 +332,14 @@ describe('ClusterBoardPage', () => {
      * article does — the workbench shows what it is working with, and the
      * article's own mentions are the article's business.
      */
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
-    expect(within(canvas).getByText('工作台')).toBeInTheDocument();
+    const canvas = await screen.findByRole('application', { name: '画布' });
+    expect(within(canvas).getAllByText('文稿')).toHaveLength(2);
     expect(within(canvas).getByText('产出物')).toBeInTheDocument();
     expect(within(canvas).getByRole('link', { name: '技术调研报告' })).toBeInTheDocument();
     expect(within(canvas).getByRole('link', { name: '资料' })).toBeInTheDocument();
     expect(within(canvas).getByRole('link', { name: /读《人月神话》/ })).toBeInTheDocument();
     expect(within(canvas).queryByRole('link', { name: '别人的做法' })).not.toBeInTheDocument();
-    expect(screen.getByText(/3 件物料/)).toBeInTheDocument();
+    expect(screen.getByText(/3 件资料/)).toBeInTheDocument();
   });
 
   it('says where the output used a material, and where the board only files it', async () => {
@@ -304,7 +352,7 @@ describe('ClusterBoardPage', () => {
      */
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     expect(await within(canvas).findByRole('link', { name: '用在「结论」' })).toHaveAttribute(
       'href',
       `/notes/${encodeURIComponent('技术调研报告')}?section=${encodeURIComponent('结论')}`,
@@ -332,7 +380,7 @@ describe('ClusterBoardPage', () => {
     seed();
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     const paths = [...canvas.querySelectorAll('path[data-edge]')].map((path) =>
       path.getAttribute('data-edge'),
     );
@@ -349,7 +397,7 @@ describe('ClusterBoardPage', () => {
     seed();
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
 
     // A link the user wrote does not silently disappear from the workbench; it
     // says the target is missing, which is the same promise the link graph makes.
@@ -357,13 +405,13 @@ describe('ClusterBoardPage', () => {
     expect(within(canvas).getByText('散失的资料')).toBeInTheDocument();
   });
 
-  it('says how materials get onto the canvas when there are none', async () => {
+  it('says how references reach the canvas when there are none', async () => {
     seed();
-    seedFiles({ 'notes/空工作台.org': '#+TITLE: 空工作台\n\n什么都没引用。\n' });
-    renderBoard('空工作台');
+    seedFiles({ 'notes/空文稿.org': '#+TITLE: 空文稿\n\n什么都没引用。\n' });
+    renderBoard('空文稿');
 
-    expect(await screen.findByText(/还没有物料/)).toBeInTheDocument();
-    expect(screen.getByRole('application', { name: '工作台画布' })).toBeInTheDocument();
+    expect(await screen.findByText(/还没有资料/)).toBeInTheDocument();
+    expect(screen.getByRole('application', { name: '画布' })).toBeInTheDocument();
   });
 
   it('gathers by name, and takes a candidate by writing it into the board', async () => {
@@ -402,7 +450,7 @@ describe('ClusterBoardPage', () => {
     await expect(workspaceRef.current?.storage.readText('notes/技术调研报告.org')).resolves.toBe(
       '#+TITLE: 技术调研报告\n\n还没写。\n',
     );
-    const canvas = screen.getByRole('application', { name: '工作台画布' });
+    const canvas = screen.getByRole('application', { name: '画布' });
     expect(await within(canvas).findByRole('link', { name: '补充资料' })).toBeInTheDocument();
   });
 
@@ -459,7 +507,9 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    expect(await screen.findByText(/这个名字下没有还没在工作台上的东西/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/这个名字下没有还没收进资料的文稿/),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '+ 技术调研' })).not.toBeInTheDocument();
   });
 
@@ -477,8 +527,8 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    expect(await screen.findByText(/1 件物料/)).toBeInTheDocument();
-    const canvas = screen.getByRole('application', { name: '工作台画布' });
+    expect(await screen.findByText(/1 件资料/)).toBeInTheDocument();
+    const canvas = screen.getByRole('application', { name: '画布' });
     expect(within(canvas).getAllByRole('link', { name: '资料' })).toHaveLength(1);
   });
 
@@ -496,7 +546,7 @@ describe('ClusterBoardPage', () => {
         '#+TITLE: 技术调研\n#+OUTPUT: 第三稿\n\n* 参考资料\n',
       );
     });
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     expect(await within(canvas).findByRole('link', { name: '第三稿' })).toBeInTheDocument();
   });
 
@@ -520,7 +570,7 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     tap(await within(canvas).findByRole('button', { name: '展开「资料」的引用' }));
 
     const panel = await screen.findByRole('complementary', { name: '这条的引用' });
@@ -561,7 +611,7 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     // One hop: the card's own references.
     tap(await within(canvas).findByRole('button', { name: '展开「资料」的引用' }));
     const panel = await screen.findByRole('complementary', { name: '这条的引用' });
@@ -578,7 +628,7 @@ describe('ClusterBoardPage', () => {
     await userEvent.setup().click(within(panel).getByLabelText('展开「别人的做法」的引用'));
 
     expect(await within(panel).findByText('别人的做法 的引用')).toBeInTheDocument();
-    expect(within(panel).getByText(/这篇还不在工作台上/u)).toBeInTheDocument();
+    expect(within(panel).getByText(/这篇还没收进资料/u)).toBeInTheDocument();
     // Following is not taking: nothing new on the canvas, and no card highlighted.
     expect(within(canvas).queryByRole('link', { name: '别人的做法' })).not.toBeInTheDocument();
     expect(
@@ -588,9 +638,9 @@ describe('ClusterBoardPage', () => {
     ).toBe(true);
 
     // And back to the workbench itself.
-    await userEvent.setup().click(within(panel).getByRole('button', { name: '回到工作台' }));
+    await userEvent.setup().click(within(panel).getByRole('button', { name: '回到画布' }));
     expect(await within(panel).findByText('技术调研 的引用')).toBeInTheDocument();
-    expect(within(panel).queryByRole('button', { name: '回到工作台' })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: '回到画布' })).not.toBeInTheDocument();
   });
 
   it('files a material into another section by moving its line', async () => {
@@ -616,7 +666,7 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     const trigger = await within(canvas).findByRole('button', { name: '把「资料」归到哪一节' });
     expect(trigger).toHaveTextContent('归在「参考资料」');
 
@@ -659,7 +709,7 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     const card = within(canvas).getByRole('button', { name: '展开「资料」的引用' });
 
     tap(card);
@@ -687,12 +737,14 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     const link = within(canvas).getByRole('link', { name: '资料' });
 
     fireEvent(link, pointerEvent('pointerdown', { x: 40, y: 40 }));
     fireEvent(link, pointerEvent('pointerup', { x: 40, y: 41 }));
-    expect(await screen.findByText('这是被打开的笔记')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(locationRef.current).toBe(`/notes/${encodeURIComponent('资料')}`),
+    );
   });
 
   it('moves a card when the pointer travels, which is not a tap', async () => {
@@ -703,7 +755,7 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     const link = within(canvas).getByRole('link', { name: '资料' });
 
     fireEvent(link, pointerEvent('pointerdown', { x: 40, y: 40, id: 2 }));
@@ -712,7 +764,7 @@ describe('ClusterBoardPage', () => {
 
     // The card moved rather than opened: the layout is view state, beside the
     // workspace (`ADR-0127`).
-    expect(screen.queryByText('这是被打开的笔记')).not.toBeInTheDocument();
+    expect(locationRef.current).toBe('/notes/技术调研?view=canvas');
     await waitFor(async () => {
       await expect(
         workspaceRef.current?.storage.readText('.orgdown/clusters/技术调研.json'),
@@ -729,7 +781,7 @@ describe('ClusterBoardPage', () => {
      */
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     const background = canvas.firstElementChild;
     expect(background).not.toBeNull();
     const surface = background as Element;
@@ -754,7 +806,7 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     const background = canvas.firstElementChild as Element;
     expect(await within(canvas).findByLabelText('回到 100%')).toHaveTextContent('100%');
 
@@ -789,7 +841,7 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
 
     expect(await within(canvas).findByLabelText('回到 100%')).toHaveTextContent('150%');
     expect((canvas.firstElementChild as Element).getAttribute('style')).toContain('scale(1.5)');
@@ -809,7 +861,7 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     tap(within(canvas).getByLabelText('放大'));
     const before = (canvas.firstElementChild as Element).getAttribute('style');
 
@@ -836,7 +888,7 @@ describe('ClusterBoardPage', () => {
     });
     renderBoard();
 
-    const canvas = await screen.findByRole('application', { name: '工作台画布' });
+    const canvas = await screen.findByRole('application', { name: '画布' });
     const link = within(canvas).getByRole('link', { name: '资料' });
     fireEvent(link, pointerEvent('pointerdown', { x: 40, y: 40, id: 6 }));
     fireEvent(link, pointerEvent('pointermove', { x: 160, y: 100, id: 6 }));

@@ -37,7 +37,7 @@ try {
   // Make the note the way a user does: type the title, press Enter.
   await page.goto(`${base}/notes`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
-  await page.getByLabel('新笔记标题').click();
+  await page.getByLabel('新文稿标题').click();
   await page.keyboard.type(LONG_TITLE);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(1500);

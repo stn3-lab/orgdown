@@ -51,9 +51,9 @@ try {
   const card = page.locator('[data-entry-id]', { hasText: VIDEO }).first();
   await card.waitFor({ timeout: 20000 });
   if ((await card.locator('iframe').count()) !== 0) {
-    throw new Error('默认设置下，打开时间线就请求了视频站点');
+    throw new Error('默认设置下，打开随记就请求了视频站点');
   }
-  console.log('默认：只有卡片，页面上没有任何 iframe（打开笔记不联络视频站点）');
+  console.log('默认：只有卡片，页面上没有任何 iframe（打开文稿不联络视频站点）');
 
   /* 常驻, the reader's own choice. */
   await page.getByRole('button', { name: '设置' }).first().click();

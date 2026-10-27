@@ -7,6 +7,12 @@ import RejectSuggestionButton from '@/features/suggestion-feedback/components/Re
 import RejectedNotice from '@/features/suggestion-feedback/components/RejectedNotice';
 import type { SuggestionFeedback } from '@/features/suggestion-feedback/hooks/use-suggestion-feedback';
 import type { OldKnowledgeList } from '../hooks/use-old-knowledge';
+import {
+  PAGE_ACTION_CLASS,
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+  PAGE_SECTION_CLASS,
+} from '@/shared/components/layouts/PageFrame';
 
 interface OldKnowledgeSectionProps {
   /** The list, and the action that asks which of it still counts. */
@@ -51,7 +57,11 @@ const OldKnowledgeSection = ({
   }
 
   return (
-  <section aria-label="旧知识" className="mt-10 border-t border-border-subtle pt-6">
+  <section
+    aria-label="旧知识"
+    data-content-surface="old-knowledge"
+    className={`${PAGE_SECTION_CLASS} mt-10`}
+  >
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
@@ -68,7 +78,7 @@ const OldKnowledgeSection = ({
         onClick={() => {
           void old.ask();
         }}
-        className="shrink-0 rounded-control bg-bg-ui px-3 py-1.5 text-small text-text-secondary transition-colors hover:text-text-primary disabled:opacity-60"
+        className={`${PAGE_ACTION_CLASS} shrink-0`}
       >
         {old.isAsking ? '正在翻…' : old.isPicked ? '再翻一次' : '让 agent 挑一挑'}
       </button>
@@ -102,9 +112,12 @@ const OldKnowledgeSection = ({
               : '还没有够旧的、又和这篇有共同标签或引用的记录。'}
       </p>
     ) : (
-      <ul className="mt-3 space-y-2">
+      <ul className={`mt-4 ${PAGE_LEDGER_CLASS}`}>
         {old.items.map((item) => (
-          <li key={item.knowledge.document.key} className="rounded-card bg-bg-ui px-3 py-2">
+          <li
+            key={item.knowledge.document.key}
+            className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-3`}
+          >
             {item.why !== '' && (
               <p className="mb-1 text-label text-text-secondary">{item.why}</p>
             )}
@@ -129,7 +142,7 @@ const OldKnowledgeSection = ({
                 onClick={() => {
                   void onCite(item.knowledge.document);
                 }}
-                className="shrink-0 rounded-control bg-bg-subtle px-3 py-1 text-small text-text-secondary transition-colors hover:text-text-primary disabled:opacity-60"
+                className="shrink-0 rounded-control bg-quiet-surface px-3 py-1 text-small text-text-secondary transition-colors hover:bg-panel-surface hover:text-text-primary disabled:opacity-60"
               >
                 {cited.has(item.knowledge.document.key) ? '已引到正文' : '引到正文'}
               </button>

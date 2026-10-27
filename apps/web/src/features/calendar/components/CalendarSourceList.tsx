@@ -52,7 +52,11 @@ const CalendarSourceList = ({
   timeByTag,
   period,
 }: CalendarSourceListProps) => (
-  <nav aria-label="日历来源" className="flex w-52 shrink-0 flex-col gap-0.5 border-r border-border-subtle px-3 py-3">
+  <nav
+    aria-label="日历来源"
+    data-calendar-surface="sources"
+    className="flex w-44 shrink-0 flex-col gap-0.5 border-t border-border-toolbar pr-5 pt-3"
+  >
     <p className="flex items-center gap-1.5 px-1 pb-1 text-label font-medium text-text-secondary">
       <CalendarCheck size={13} strokeWidth={1.75} aria-hidden="true" />
       日历
@@ -66,7 +70,7 @@ const CalendarSourceList = ({
           role="checkbox"
           aria-checked={isOn}
           onClick={() => onToggle(source)}
-          className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left text-small text-text-primary transition-colors hover:bg-bg-ui"
+          className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left text-small text-text-primary transition-colors hover:bg-panel-surface"
         >
           {/*
             Apple's checkbox is a coloured square with a tick, not a native box:
@@ -105,7 +109,7 @@ const CalendarSourceList = ({
       total, and a list that did not say so would look like a rounding error.
     */}
     {timeByTag.length > 0 && (
-      <div className="mt-4 border-t border-border-subtle pt-3">
+      <div className="mt-4 border-t border-border-toolbar pt-3">
         <div className="flex items-center justify-between gap-1">
           <p className="px-1 text-label font-medium text-text-secondary">时间去向</p>
           {/*

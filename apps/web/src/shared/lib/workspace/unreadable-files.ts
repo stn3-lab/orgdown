@@ -39,8 +39,8 @@ export const unreadableSentence = (
   const rest = files.length > NAMES_SHOWN ? `，另外还有 ${files.length - NAMES_SHOWN} 个` : '';
   const what =
     folder === 'journal'
-      ? '时间线读的是按日期命名的日记文件（journal/<年份>/<日期>.org）'
-      : '笔记是 notes/<名字>.org';
+      ? '随记读的是按日期命名的日记文件（journal/<年份>/<日期>.org）'
+      : '文稿是 notes/<名字>.org';
 
-  return `${folder === 'journal' ? '日记目录' : '笔记目录'}里还有 ${files.length} 个文件这里读不了：${names}${rest}。${what}，这些文件没有被读过、也没有被改过。`;
+  return `${folder === 'journal' ? '日记目录' : '文稿目录'}里还有 ${files.length} 个文件这里读不了：${names}${rest}。${what}，这些文件没有被读过、也没有被改过。`;
 };

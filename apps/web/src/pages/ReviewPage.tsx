@@ -1,6 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useMemoizedFn, useRequest } from 'ahooks';
-import { ArrowRight, CalendarClock, Sparkles } from 'lucide-react';
+import {
+  CalendarClock,
+  CalendarPlus,
+  CheckSquare,
+  Clock3,
+  NotebookPen,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { JournalEntryRef } from '@/entities/journal-entry/api/journal-repository';
 import {
@@ -9,9 +17,7 @@ import {
   useWorkspaceRevision,
 } from '@/app/providers/use-workspace-repositories';
 import { useMyDay } from '@/features/task-views/store/my-day-context';
-import PromoteDialog, {
-  type PromotionTarget,
-} from '@/features/promotion/components/PromoteDialog';
+import type { PromotionTarget } from '@/features/promotion/components/PromoteDialog';
 import { promote } from '@/features/promotion/model/promotion-writes';
 import { useAiAssist } from '@/features/ai-assist/use-ai-assist';
 import {
@@ -37,6 +43,17 @@ import { notesDueForReview, reviewLateness } from '@/features/review/model/due-n
 import { formatJournalDay, toLocalDay } from '@/shared/lib/date/format-captured-at';
 import { documentHref } from '@/shared/lib/org/document-href';
 import { startOfWeek } from '@/shared/lib/date/day-arithmetic';
+import {
+  PAGE_ACTION_CLASS,
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+  PAGE_NOTICE_CLASS,
+  PAGE_SECTION_CLASS,
+  PageBody,
+  PageHeading,
+  PageShell,
+  PageToolbar,
+} from '@/shared/components/layouts/PageFrame';
 
 /**
  * The review (`F-CI-001` US4, `ADR-0032`).
@@ -45,12 +62,14 @@ import { startOfWeek } from '@/shared/lib/date/day-arithmetic';
  * is clear that a log nothing ever comes of is where captures rot (R10, R11).
  * This is the other half of the answer: a place that says week by week how much
  * was written, how much of it something has come of, and which records are still
- * only records. Each one can be promoted from here with the same three
- * destinations the timeline offers, because both pages call the same writes.
+ * only records. Each row chooses one of the same three destinations the
+ * timeline offers, because both pages call the same writes, or asks this
+ * session to leave it in the queue for now.
  *
  * "Used" is derived, never stored: a record has been used if something points at
- * it or if it carries a task. A review that remembered its own state would be a
- * second place the truth lives (`ADR-0002`).
+ * it or if it carries a task. Deferring is view state only — it writes nothing
+ * and returns on reload — so review still has no second place the truth lives
+ * (`ADR-0002`).
  *
  * @returns The rendered page.
  */
@@ -106,28 +125,29 @@ const ReviewPage = () => {
     [entries, tasks, backlinks, weekStart],
   );
 
-  const groups = useMemo(() => groupByDay(review.unused), [review.unused]);
-
-  /** The record whose promotion dialog is open. */
-  const [promotion, setPromotion] = useState<{ readonly ref: JournalEntryRef } | null>(null);
+  /** Records the user asked this session to leave alone for now. */
+  const [deferredIds, setDeferredIds] = useState<ReadonlySet<string>>(() => new Set());
+  const visibleUnused = useMemo(
+    () => review.unused.filter((entry) => !deferredIds.has(entry.id)),
+    [deferredIds, review.unused],
+  );
+  const deferredCount = review.unused.filter((entry) => deferredIds.has(entry.id)).length;
+  const groups = useMemo(() => groupByDay(visibleUnused), [visibleUnused]);
   const [notice, setNotice] = useState('');
 
   /** Sends a record somewhere, with the same writes the timeline uses. */
-  const handlePromotion = useMemoizedFn(async (target: PromotionTarget) => {
-    const open = promotion;
-    if (open === null) {
-      return;
-    }
-    setPromotion(null);
-    const outcome = await promote(open.ref, null, target, {
+  const handlePromotion = useMemoizedFn(
+    async (ref: JournalEntryRef, target: PromotionTarget) => {
+      const outcome = await promote(ref, null, target, {
       repository,
       noteRepository,
       addToMyDay: myDay.add,
       openNote: (slug) => navigate(`/notes/${slug}`),
-    });
-    setNotice(outcome.message);
-    refreshReview();
-  });
+      });
+      setNotice(outcome.message);
+      refreshReview();
+    },
+  );
 
   /*
    * The agent half of the review (`ADR-0036`): the agent **proposes** groups, and
@@ -169,7 +189,7 @@ const ReviewPage = () => {
 
   /** Asks the agent which of the unused records look like one thing. */
   const askForGroups = useMemoizedFn(async () => {
-    const records = review.unused
+    const records = visibleUnused
       .slice(0, MAX_PROPOSED_RECORDS)
       .flatMap((row) => {
         const ref = (entries ?? []).find((candidate) => candidate.entry.id === row.id);
@@ -190,53 +210,92 @@ const ReviewPage = () => {
   });
 
   /** The row for one record that nothing has come of yet. */
-  const row = (entry: ReviewEntry) => (
-    <li key={entry.id} className="flex items-center gap-3 px-3 py-2">
-      <span className="w-16 shrink-0 text-label tabular-nums text-text-disabled">{entry.time}</span>
-      <Link
-        to={documentHref('journal', entry.id)}
-        title={entry.snippet === '' ? entry.headline : `${entry.headline}\n${entry.snippet}`}
-        className="min-w-0 flex-1 truncate font-content text-body text-text-primary hover:text-brand-primary"
+  const row = (entry: ReviewEntry) => {
+    const ref = (entries ?? []).find((candidate) => candidate.entry.id === entry.id);
+    return (
+      <li
+        key={entry.id}
+        className={`flex flex-wrap items-center gap-2 px-1 py-3 ${PAGE_LEDGER_ROW_CLASS}`}
       >
-        {entry.headline}
-      </Link>
-      <button
-        type="button"
-        onClick={() => {
-          const ref = (entries ?? []).find((candidate) => candidate.entry.id === entry.id);
-          if (ref !== undefined) {
-            setPromotion({ ref });
-          }
-        }}
-        className="flex shrink-0 items-center gap-1 rounded-full border border-border-default px-3 py-1 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
-      >
-        提升
-        <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
-      </button>
-    </li>
-  );
+        <span className="w-16 shrink-0 text-label tabular-nums text-text-disabled">{entry.time}</span>
+        <Link
+          to={documentHref('journal', entry.id)}
+          title={entry.snippet === '' ? entry.headline : `${entry.headline}\n${entry.snippet}`}
+          className="min-w-0 flex-1 basis-48 truncate font-content text-body text-text-primary hover:text-brand-primary"
+        >
+          {entry.headline}
+        </Link>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            disabled={ref === undefined}
+            onClick={() => {
+              if (ref !== undefined) {
+                void handlePromotion(ref, 'note');
+              }
+            }}
+            className="flex items-center gap-1 rounded-control bg-brand-primary px-2.5 py-1 text-label font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+          >
+            <NotebookPen size={13} strokeWidth={1.75} aria-hidden="true" />
+            成文稿
+          </button>
+          <button
+            type="button"
+            disabled={ref === undefined}
+            onClick={() => {
+              if (ref !== undefined) {
+                void handlePromotion(ref, 'task');
+              }
+            }}
+            className="flex items-center gap-1 rounded-control bg-bg-ui px-2.5 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-40"
+          >
+            <CheckSquare size={13} strokeWidth={1.75} aria-hidden="true" />
+            成待办
+          </button>
+          <button
+            type="button"
+            disabled={ref === undefined}
+            onClick={() => {
+              if (ref !== undefined) {
+                void handlePromotion(ref, 'today');
+              }
+            }}
+            className="flex items-center gap-1 rounded-control bg-bg-ui px-2.5 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-40"
+          >
+            <CalendarPlus size={13} strokeWidth={1.75} aria-hidden="true" />
+            今天
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeferredIds((current) => new Set(current).add(entry.id))}
+            className="flex items-center gap-1 rounded-control px-2.5 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+          >
+            <Clock3 size={13} strokeWidth={1.75} aria-hidden="true" />
+            这次先放着
+          </button>
+        </div>
+      </li>
+    );
+  };
 
   return (
-    <div className="min-h-full bg-bg-base pb-32 text-text-primary">
-      <div className="mx-auto w-full max-w-3xl px-6">
-        <header className="sticky top-0 z-30 -mx-6 mb-6 flex items-start justify-between gap-4 border-b border-border-subtle bg-bg-base/85 px-6 pb-3 pt-6 backdrop-blur-xl">
-          <div className="min-w-0">
-            <h1 className="text-h1-d font-semibold tracking-tight">回顾</h1>
-            <p className="mt-0.5 text-small text-text-disabled">
-              本周（{formatJournalDay(weekStart)} 起）记录 {review.thisWeek} 条 · 还没用过{' '}
-              {review.thisWeekUnused} 条
-            </p>
-          </div>
-          <Link
-            to="/timeline"
-            className="shrink-0 rounded-full border border-border-default px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
-          >
-            打开时间线
-          </Link>
-        </header>
+    <PageShell className="pb-32">
+      <PageToolbar>
+        <PageHeading
+          title="回顾"
+          description={`本周（${formatJournalDay(weekStart)} 起）记录 ${review.thisWeek} 条 · 还没用过 ${review.thisWeekUnused} 条${
+            deferredCount > 0 ? ` · 这次先放着 ${deferredCount} 条` : ''
+          }`}
+        />
+        <Link to="/timeline" className={`${PAGE_ACTION_CLASS} ml-auto shrink-0`}>
+          打开随记
+        </Link>
+      </PageToolbar>
+
+      <PageBody className="pb-24 pt-5">
 
         {notice !== '' && (
-          <p role="status" className="mb-4 rounded-card bg-bg-ui px-3 py-2 text-small text-text-secondary">
+          <p role="status" className={`${PAGE_NOTICE_CLASS} mb-5`}>
             {notice}
           </p>
         )}
@@ -246,24 +305,24 @@ const ReviewPage = () => {
           every read like everything else on this page: the line is in the file,
           and nothing here remembers whether a note was looked at.
         */}
-        <section aria-label="该重看的笔记" className="mb-5">
+        <section aria-label="该重看的文稿" data-content-surface="review-due" className="mb-8">
           <h2 className="mb-1 flex items-center gap-1.5 text-h3-d font-semibold tracking-tight">
             <CalendarClock size={16} strokeWidth={1.75} aria-hidden="true" className="text-text-secondary" />
-            该重看的笔记
+            该重看的文稿
             {due.length > 0 && <span className="text-small font-normal text-text-secondary">{due.length} 篇</span>}
           </h2>
           {due.length === 0 ? (
             <p className="text-small text-text-disabled">
-              在一篇笔记里写一行 <code className="font-mono">#+REVIEW: 2026-10-01</code>
+              在一篇文稿里写一行 <code className="font-mono">#+REVIEW: 2026-10-01</code>
               ，到了那天它就会出现在这里；写上之后不用再管，读过之后把日期改掉或删掉那一行就行。
             </p>
           ) : (
-            <ul className="flex flex-col gap-1">
+            <ul className={`mt-3 ${PAGE_LEDGER_CLASS}`}>
               {due.map((note) => (
-                <li key={note.slug}>
+                <li key={note.slug} className={PAGE_LEDGER_ROW_CLASS}>
                   <Link
                     to={`/notes/${encodeURIComponent(note.slug)}`}
-                    className="flex items-baseline gap-3 rounded-control px-2 py-1.5 transition-colors hover:bg-bg-ui"
+                    className="flex items-baseline gap-3 px-1 py-2.5 transition-colors"
                   >
                     <span className="min-w-0 flex-1 truncate text-small text-text-primary">{note.title}</span>
                     <span className="shrink-0 text-label text-text-disabled">
@@ -276,7 +335,11 @@ const ReviewPage = () => {
           )}
         </section>
 
-        <section aria-label="还没用过的记录">
+        <section
+          aria-label="还没用过的记录"
+          data-content-surface="review-unused"
+          className={PAGE_SECTION_CLASS}
+        >
           <div className="mb-1 flex items-center gap-3">
             <h2 className="flex min-w-0 flex-1 items-center gap-1.5 text-h3-d font-semibold tracking-tight">
               <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" className="text-text-secondary" />
@@ -317,12 +380,27 @@ const ReviewPage = () => {
           */}
           <p className="mb-3 text-small text-text-secondary">
             {review.total === 0
-              ? '还没有记录。去时间线写下第一条——之后这里会告诉你哪些还没被用起来。'
+              ? '还没有记录。去随记写下第一条——之后这里会告诉你哪些还没被用起来。'
               : UNUSED_EXPLANATION}
           </p>
+          {deferredCount > 0 && (
+            <div className={`${PAGE_NOTICE_CLASS} mb-3 flex flex-wrap items-center gap-2`}>
+              <span className="flex-1 text-small text-text-secondary">
+                这次先放着 {deferredCount} 条；它们没有被标记为已处理，下次还会回来。
+              </span>
+              <button
+                type="button"
+                onClick={() => setDeferredIds(new Set())}
+                className="flex items-center gap-1 rounded-control px-2.5 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
+              >
+                <RotateCcw size={13} strokeWidth={1.75} aria-hidden="true" />
+                恢复
+              </button>
+            </div>
+          )}
 
           {ai.error !== null && (
-            <p role="alert" className="mb-3 rounded-card bg-bg-ui px-3 py-2 text-small text-functional-error">
+            <p role="alert" className="mb-3 border-l-2 border-functional-error pl-3 text-small text-functional-error">
               {ai.error}
             </p>
           )}
@@ -337,11 +415,11 @@ const ReviewPage = () => {
                     : `${proposals.length} 组——由你本地的 agent 提的，是否采用由你决定`}
                 </span>
               </h3>
-              <ul className="flex flex-col gap-2">
+              <ul className={`mt-3 ${PAGE_LEDGER_CLASS}`}>
                 {proposals.map((group) => (
                   <li
                     key={group.ids.join(':')}
-                    className="rounded-card border border-border-subtle bg-bg-subtle p-3 shadow-card"
+                    className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-4`}
                   >
                     <p className="text-small font-medium text-text-primary">{group.title}</p>
                     {group.reason !== '' && (
@@ -368,7 +446,7 @@ const ReviewPage = () => {
                         onClick={() => setConsolidating(group)}
                         className="rounded-full bg-brand-primary px-3 py-1 text-small font-medium text-white transition-opacity hover:opacity-90"
                       >
-                        整理成笔记
+                        整理成文稿
                       </button>
                       <button
                         type="button"
@@ -389,8 +467,10 @@ const ReviewPage = () => {
           )}
 
           {review.total > 0 && groups.length === 0 ? (
-            <p className="rounded-card bg-bg-subtle px-4 py-3 text-small text-text-secondary shadow-card">
-              每一条记录都有了去处：要么被引用过，要么带着待办。
+            <p className="border-y border-border-toolbar py-4 text-small text-text-secondary">
+              {deferredCount > 0
+                ? '当前队列处理完了；这次先放着的记录会在恢复后重新出现。'
+                : '每一条记录都有了去处：要么被引用过，要么带着待办。'}
             </p>
           ) : groups.length === 0 ? null : (
             <div className="flex flex-col gap-4">
@@ -399,7 +479,7 @@ const ReviewPage = () => {
                   <h3 className="mb-1 px-1 text-label font-medium tracking-wide text-text-secondary">
                     {formatJournalDay(group.day)}
                   </h3>
-                  <ul className="divide-y divide-border-subtle overflow-hidden rounded-card bg-bg-subtle shadow-card">
+                  <ul className={`mt-2 ${PAGE_LEDGER_CLASS}`}>
                     {group.entries.map(row)}
                   </ul>
                 </div>
@@ -407,12 +487,8 @@ const ReviewPage = () => {
             </div>
           )}
         </section>
-      </div>
+      </PageBody>
 
-      {/*
-        One dialog for the page, opened by the row it is about: a promotion is
-        about a record, and the review's rows are records (`ADR-0032`).
-      */}
       {/*
         Consolidating a suggested group asks the agent once more — for the
         document itself this time — and shows it before anything is written, the
@@ -439,21 +515,7 @@ const ReviewPage = () => {
         }}
       />
 
-      <PromoteDialog
-        open={promotion !== null}
-        title={
-          promotion === null
-            ? ''
-            : (promotion.ref.entry.content.split('\n').find((line) => line.trim() !== '')?.trim() ??
-              '')
-        }
-        fromSelection={false}
-        onClose={() => setPromotion(null)}
-        onPromote={(target) => {
-          void handlePromotion(target);
-        }}
-      />
-    </div>
+    </PageShell>
   );
 };
 

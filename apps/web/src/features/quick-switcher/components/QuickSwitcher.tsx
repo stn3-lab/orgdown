@@ -39,7 +39,7 @@ interface QuickSwitcherProps {
  */
 const QuickSwitcher = ({
   open,
-  title = '跳到笔记',
+  title = '跳到文稿',
   targets,
   loading,
   onOpen,
@@ -104,14 +104,14 @@ const QuickSwitcher = ({
             setActiveIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          aria-label="跳转到笔记"
-          placeholder="输入笔记标题…"
+          aria-label="跳转到文稿"
+          placeholder="输入文稿标题…"
           data-field
           className="w-full rounded-control bg-transparent text-h3-d font-medium text-text-primary outline-none placeholder:text-text-disabled"
         />
       </div>
 
-      <ul aria-label="笔记列表" className="mt-2 max-h-80 overflow-y-auto">
+      <ul aria-label="文稿列表" className="mt-2 max-h-80 overflow-y-auto">
         {matches.map(({ target, match }, index) => (
           <li key={target.slug}>
             <button
@@ -157,7 +157,7 @@ const QuickSwitcher = ({
 
       {matches.length === 0 && (
         <p className="mt-2 px-3 py-2 text-small text-text-disabled">
-          {loading ? '正在读取笔记…' : '没有匹配的笔记。'}
+          {loading ? '正在读取文稿…' : '没有匹配的文稿。'}
         </p>
       )}
     </Modal>

@@ -130,7 +130,7 @@ try {
     ['被手工挪到别的年份文件夹的那份', MISFILED],
   ]) {
     if (!shown.includes(phrase)) {
-      throw new Error(`${what}没有出现在时间线上：\n${shown.slice(0, 1500)}`);
+      throw new Error(`${what}没有出现在随记上：\n${shown.slice(0, 1500)}`);
     }
   }
   if (shown.includes(NOT_A_DAY)) {
@@ -138,7 +138,7 @@ try {
   }
   const aboutJournal = '日记目录里还有 1 个文件这里读不了：journal/2026/scratch.org';
   if (!shown.includes(aboutJournal)) {
-    throw new Error(`时间线没有点名那个读不了的文件：\n${shown.slice(0, 1500)}`);
+    throw new Error(`随记没有点名那个读不了的文件：\n${shown.slice(0, 1500)}`);
   }
   for (const quiet of ['voice.m4a', '.DS_Store']) {
     if (shown.includes(quiet)) {
@@ -150,14 +150,14 @@ try {
   await page.goto('http://127.0.0.1:4317/notes', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(3000);
   const notes = await page.locator('body').innerText();
-  const aboutNotes = `笔记目录里还有 1 个文件这里读不了：${NOT_A_NOTE}`;
+  const aboutNotes = `文稿目录里还有 1 个文件这里读不了：${NOT_A_NOTE}`;
   if (!notes.includes(aboutNotes)) {
-    throw new Error(`笔记列表没有点名那个读不了的文件：\n${notes.slice(0, 1500)}`);
+    throw new Error(`文稿列表没有点名那个读不了的文件：\n${notes.slice(0, 1500)}`);
   }
 
-  console.log('时间线上读到了三份按天命名的日记文件（周三 / 周五 / 挪过文件夹的那份）');
+  console.log('随记上读到了三份按天命名的日记文件（周三 / 周五 / 挪过文件夹的那份）');
   console.log(`不叫日期的文件没有被当成桶，而是被点名：${aboutJournal}`);
-  console.log(`笔记列表同一句话：${aboutNotes}`);
+  console.log(`文稿列表同一句话：${aboutNotes}`);
   console.log('附件与 .DS_Store 不在那句话里（一个是别的面读的，一个是系统自己的）');
   console.log(`页面片段：${shown.split('\n').filter((line) => line.includes('phrase')).join(' | ')}`);
 } finally {

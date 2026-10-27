@@ -16,7 +16,7 @@ import type {
 const SORTS: readonly { readonly value: SavedQuerySort; readonly label: string; readonly hint: string }[] = [
   { value: 'document', label: '默认顺序', hint: '文件自己的顺序：越新的桶越靠前' },
   { value: 'oldest', label: '旧的在前', hint: '按日期与时间从早到晚——给「还没处理」这类视图' },
-  { value: 'title', label: '按标题', hint: '按条目第一行与笔记标题' },
+  { value: 'title', label: '按标题', hint: '按条目第一行与文稿标题' },
 ];
 
 /** The section sizes a view can be kept in. */

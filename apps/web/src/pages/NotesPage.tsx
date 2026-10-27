@@ -2,14 +2,16 @@ import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useMemoizedFn, useRequest } from 'ahooks';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
   ArrowDownWideNarrow,
   ArrowUpAZ,
+  Check,
   Download,
   LayoutGrid,
   List,
-  NotebookPen,
   Pin,
   PinOff,
+  SlidersHorizontal,
   Upload,
 } from 'lucide-react';
 import {
@@ -40,7 +42,7 @@ import {
 import NoteCard from '@/features/notes-grid/components/NoteCard';
 import { statusLabelOf } from '@/entities/note/model/note-status';
 import { sortNotes } from '@/features/notes-grid/model/sort-notes';
-import OverflowMenu from '@/shared/components/OverflowMenu';
+import OverflowMenu, { type OverflowMenuItem } from '@/shared/components/OverflowMenu';
 import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
 import ImportNotesDialog, {
   type ImportOutcome,
@@ -61,6 +63,15 @@ import type { TemplateSummary } from '@/features/templates/model/templates';
 import UnreadableFilesNotice from '@/shared/components/UnreadableFilesNotice';
 import type { NotesSort } from '@/shared/lib/settings/notes-sort';
 import type { NotesLayout } from '@/shared/lib/settings/workspace-settings';
+import {
+  PAGE_FLAT_FIELD_CLASS,
+  PAGE_ICON_ACTION_CLASS,
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+  PageBody,
+  PageShell,
+  PageToolbar,
+} from '@/shared/components/layouts/PageFrame';
 
 /**
  * The note list (`F-OE-005`).
@@ -318,12 +329,12 @@ const NotesPage = () => {
     if (format === 'html') {
       downloadText(
         'orgdown-notes.html',
-        exportToHtmlDocument(bundle, '笔记', settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT),
+        exportToHtmlDocument(bundle, '文稿', settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT),
         'text/html;charset=utf-8',
       );
       return;
     }
-    downloadText('orgdown-notes.md', exportToMarkdown(bundle, '笔记'), 'text/markdown;charset=utf-8');
+    downloadText('orgdown-notes.md', exportToMarkdown(bundle, '文稿'), 'text/markdown;charset=utf-8');
   });
 
   /**
@@ -355,7 +366,7 @@ const NotesPage = () => {
          * its entries — never from the clock, because the same notes exported
          * twice have to be the same bytes (`ADR-0085`).
          */
-        title: `笔记 · 共 ${ordered.length} 篇`,
+        title: `文稿 · 共 ${ordered.length} 篇`,
         chapters: ordered.map((note) => ({ title: note.title, body: note.body })),
       },
       /*
@@ -385,155 +396,125 @@ const NotesPage = () => {
     });
   });
 
+  const viewMenuItems: readonly OverflowMenuItem[] = [
+    {
+      id: 'layout-list',
+      label: '列表布局',
+      checked: layout === 'list',
+      icon: layout === 'list' ? <Check size={14} /> : <List size={14} />,
+      onSelect: () => switchLayout('list'),
+    },
+    {
+      id: 'layout-grid',
+      label: '网格布局',
+      checked: layout === 'grid',
+      icon: layout === 'grid' ? <Check size={14} /> : <LayoutGrid size={14} />,
+      onSelect: () => switchLayout('grid'),
+    },
+    {
+      id: 'sort-title',
+      label: '按标题排序',
+      checked: order === 'title',
+      icon: order === 'title' ? <Check size={14} /> : <ArrowUpAZ size={14} />,
+      onSelect: () => switchOrder('title'),
+    },
+    {
+      id: 'sort-recent',
+      label: '按最近更新排序',
+      checked: order === 'recent',
+      icon: order === 'recent' ? <Check size={14} /> : <ArrowDownWideNarrow size={14} />,
+      onSelect: () => switchOrder('recent'),
+    },
+    {
+      id: 'notes-import',
+      label: '导入文稿',
+      icon: <Upload size={14} />,
+      onSelect: () => setIsImporting(true),
+    },
+    {
+      id: 'notes-markdown',
+      label: '所有文稿（Markdown）',
+      icon: <Download size={14} />,
+      disabled: visible.length === 0,
+      onSelect: () => exportAllNotes('markdown'),
+    },
+    {
+      id: 'notes-html',
+      label: '所有文稿（HTML）',
+      icon: <Download size={14} />,
+      disabled: visible.length === 0,
+      onSelect: () => exportAllNotes('html'),
+    },
+    {
+      id: 'notes-book',
+      label: '所有文稿（一本 EPUB）',
+      icon: <Download size={14} />,
+      disabled: visible.length === 0,
+      onSelect: () => exportNotesAsBook(),
+    },
+    {
+      id: 'notes-zip-markdown',
+      label: '所有文稿（压缩包 · md）',
+      icon: <Download size={14} />,
+      disabled: visible.length === 0,
+      onSelect: () => exportNotesArchive('markdown'),
+    },
+    {
+      id: 'notes-zip-html',
+      label: '所有文稿（压缩包 · html）',
+      icon: <Download size={14} />,
+      disabled: visible.length === 0,
+      onSelect: () => exportNotesArchive('html'),
+    },
+  ];
+
   return (
-    <div className="min-h-full bg-bg-base pb-32 text-text-primary">
-      <div className={`mx-auto w-full px-6 ${layout === 'grid' ? 'max-w-5xl' : 'max-w-3xl'}`}>
+    <PageShell className="pb-32">
+      <PageToolbar>
         {/*
           `flex-wrap` on the header, and a title that keeps its own width: at
-          320px the seven controls do not fit beside the heading, and without
-          this the heading is squeezed into one character per line (`ADR-0142`,
-          the rule `ADR-0123` §4 set for the timeline).
+          320px even one secondary menu should not squeeze the heading into one
+          character per line (`ADR-0142`, the rule `ADR-0123` §4 set for the
+          timeline). Creation and filtering stay in the page; the menu owns only
+          lower-frequency view and file commands.
         */}
-        <header className="sticky top-0 z-30 -mx-6 mb-8 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border-subtle bg-bg-base/85 px-6 pb-3 pt-6 backdrop-blur-xl">
-          <div className="shrink-0">
-            <h1 className="text-h1-d font-semibold tracking-tight">笔记</h1>
+        <Link
+          to="/timeline"
+          aria-label="回到随记"
+          data-hit-target
+          className={PAGE_ICON_ACTION_CLASS}
+        >
+          <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+        </Link>
+        <div className="flex min-w-0 flex-1 items-baseline gap-2">
+          <h1 className="truncate text-[20px] font-[600] leading-[1.25] tracking-[-0.025em]">
+            文稿
+          </h1>
             {/*
               A count, not prose (`§9`): `text-label` with `tabular-nums`, so the
               number does not jitter as the list is filtered. The rail's own
               count reads the same way.
             */}
-            <p className="mt-1 text-label tabular-nums text-text-disabled">
-              {isFiltering(filter) ? `${visible.length} / ${notes.length} 篇` : `${notes.length} 篇`}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-end gap-1">
-            {/*
-              Two shapes for the same list, side by side: a name you are looking
-              for, or a workspace you are browsing.
-            */}
-            <div role="group" aria-label="布局" className="flex items-center gap-0.5 rounded-full bg-bg-ui p-0.5">
-              {(
-                [
-                  { value: 'list', label: '列表布局', Icon: List },
-                  { value: 'grid', label: '卡片布局', Icon: LayoutGrid },
-                ] as const
-              ).map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={layout === option.value}
-                  aria-label={option.label}
-                  title={option.label}
-                  onClick={() => switchLayout(option.value)}
-                  className={`rounded-full p-1.5 transition-colors ${
-                    layout === option.value
-                      ? 'bg-brand-primary text-white'
-                      : 'text-text-disabled hover:text-text-primary'
-                  }`}
-                >
-                  <option.Icon size={16} strokeWidth={1.75} />
-                </button>
-              ))}
-            </div>
-            {/*
-              An order, not a layout: by name for finding one note, by "what I
-              touched last" for coming back to work. Two more icon buttons
-              rather than a menu, so where you are is visible without a click.
-            */}
-            <div
-              role="group"
-              aria-label="排序"
-              className="flex items-center gap-0.5 rounded-full bg-bg-ui p-0.5"
-            >
-              {(
-                [
-                  { value: 'title', label: '按标题排序', Icon: ArrowUpAZ },
-                  { value: 'recent', label: '按最近更新排序', Icon: ArrowDownWideNarrow },
-                ] as const
-              ).map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={order === option.value}
-                  aria-label={option.label}
-                  title={option.label}
-                  onClick={() => switchOrder(option.value)}
-                  className={`rounded-full p-1.5 transition-colors ${
-                    order === option.value
-                      ? 'bg-brand-primary text-white'
-                      : 'text-text-disabled hover:text-text-primary'
-                  }`}
-                >
-                  <option.Icon size={16} strokeWidth={1.75} />
-                </button>
-              ))}
-            </div>
-            {/*
-              Bringing notes in belongs beside taking them out: both are about
-              this workspace's relationship with the rest of somebody's files
-              (`F-DP-006`).
-            */}
-            <button
-              type="button"
-              aria-label="导入笔记"
-              title="导入笔记"
-              onClick={() => setIsImporting(true)}
-              className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
-            >
-              <Upload size={18} />
-            </button>
-            <OverflowMenu
-              label="导出笔记"
-              icon={<Download size={18} />}
-              items={[
-                {
-                  id: 'notes-markdown',
-                  label: '所有笔记（Markdown）',
-                  disabled: visible.length === 0,
-                  onSelect: () => exportAllNotes('markdown'),
-                },
-                {
-                  id: 'notes-html',
-                  label: '所有笔记（HTML）',
-                  disabled: visible.length === 0,
-                  onSelect: () => exportAllNotes('html'),
-                },
-                {
-                  id: 'notes-book',
-                  label: '所有笔记（一本 EPUB）',
-                  disabled: visible.length === 0,
-                  onSelect: () => exportNotesAsBook(),
-                },
-                {
-                  id: 'notes-zip-markdown',
-                  label: '所有笔记（压缩包 · md）',
-                  disabled: visible.length === 0,
-                  onSelect: () => exportNotesArchive('markdown'),
-                },
-                {
-                  id: 'notes-zip-html',
-                  label: '所有笔记（压缩包 · html）',
-                  disabled: visible.length === 0,
-                  onSelect: () => exportNotesArchive('html'),
-                },
-              ]}
-            />
-            <Link
-              to="/timeline"
-              aria-label="回到时间线"
-              className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
-            >
-              <NotebookPen size={18} />
-            </Link>
-          </div>
-        </header>
+          <p className="shrink-0 text-label tabular-nums text-text-disabled">
+            {isFiltering(filter) ? `${visible.length} / ${notes.length} 篇` : `${notes.length} 篇`}
+          </p>
+        </div>
+        <OverflowMenu
+          label="视图与文件"
+          icon={<SlidersHorizontal size={16} />}
+          triggerClassName={PAGE_ICON_ACTION_CLASS}
+          items={viewMenuItems}
+        />
+      </PageToolbar>
+
+      <PageBody width={layout === 'grid' ? 'wide' : 'measure'} className="pb-24 pt-5">
 
         {/*
           `data-field` is on the surface rather than on the input: the rounded
           card is the shape somebody sees, so it is the shape the ring takes
           (`index.css`, "a ring takes the shape of the field").
         */}
-        <div data-field className="rounded-card bg-bg-subtle px-4 py-3 shadow-card">
+        <div data-field className={`${PAGE_FLAT_FIELD_CLASS} px-1 py-3`}>
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
@@ -543,9 +524,9 @@ const NotesPage = () => {
                 void createAndOpen();
               }
             }}
-            aria-label="新笔记标题"
-            placeholder="新笔记标题，回车创建…"
-            className="w-full bg-transparent text-h3-d font-medium text-text-primary outline-none placeholder:font-normal placeholder:text-text-disabled"
+            aria-label="新文稿标题"
+            placeholder="新文稿标题，回车创建…"
+            className="w-full bg-transparent text-h2-d font-[520] tracking-[-0.02em] text-text-primary outline-none placeholder:font-normal placeholder:text-text-disabled"
           />
           {/*
             Which shape the new note starts from (`F-OE-011`, `ADR-0195`): a
@@ -557,7 +538,7 @@ const NotesPage = () => {
             <label className="mt-2 flex items-center gap-1.5 text-label text-text-disabled">
               从模板
               <select
-                aria-label="新建笔记用的模板"
+                aria-label="新建文稿用的模板"
                 value={selectedTemplate}
                 onChange={(event) => setSelectedTemplate(event.target.value)}
                 className="rounded-control bg-bg-ui px-1.5 py-0.5 text-label text-text-secondary outline-none"
@@ -580,12 +561,12 @@ const NotesPage = () => {
         )}
 
         {notes.length > 0 && (
-          <div className="mt-4">
-            <div data-field className="flex items-center gap-2 rounded-card bg-bg-ui px-4 py-2">
+          <div className="mt-5">
+            <div data-field className={`${PAGE_FLAT_FIELD_CLASS} flex items-center gap-2 px-1 py-2`}>
               <input
                 value={filter.query}
                 onChange={(event) => setFilter({ ...filter, query: event.target.value })}
-                aria-label="筛选笔记"
+                aria-label="筛选文稿"
                 placeholder="筛选：标题、正文或标签…"
                 className="w-full bg-transparent text-small text-text-primary outline-none placeholder:text-text-disabled"
               />
@@ -670,13 +651,13 @@ const NotesPage = () => {
         */}
         {notes.length === 0 && error === undefined && (
           <p className="mt-8 text-small text-text-secondary">
-            还没有笔记。写个标题回车就能开始，或者把时间线里的条目「转为笔记」。
+            还没有文稿。写个标题回车就能开始，或者把随记里的条目「转为文稿」。
           </p>
         )}
 
         {notes.length > 0 && visible.length === 0 && (
           <p className="mt-8 text-small text-text-disabled">
-            没有匹配的笔记。换个词，或者清空筛选。
+            没有匹配的文稿。换个词，或者清空筛选。
           </p>
         )}
 
@@ -691,15 +672,18 @@ const NotesPage = () => {
               note that is not pinned wears no such control anywhere.
             */}
             {favourites.length > 0 && (
-              <section aria-label="固定的笔记" className="mt-6">
+              <section aria-label="固定的文稿" className="mt-8">
                 <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
                   <Pin size={12} aria-hidden="true" />
                   固定
                   <span className="tabular-nums text-text-disabled">{favourites.length}</span>
                 </h2>
-                <ul className="mt-2 space-y-3">
+                <ul className={`mt-2 ${PAGE_LEDGER_CLASS}`}>
                   {favouriteCards.map((note) => (
-                    <li key={note.slug} className="flex items-center gap-2">
+                    <li
+                      key={note.slug}
+                      className={`flex items-center gap-2 ${PAGE_LEDGER_ROW_CLASS}`}
+                    >
                       <Link
                         to={`/notes/${note.slug}`}
                         /*
@@ -709,7 +693,8 @@ const NotesPage = () => {
                           unusable (`ADR-0144`).
                         */
                         aria-label={note.title}
-                        className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-card bg-bg-subtle px-4 py-3 shadow-card transition-shadow hover:shadow-overlay"
+                        data-note-surface="list"
+                        className="-mx-3 flex min-w-0 flex-1 flex-col gap-1 px-3 py-4 transition-colors hover:bg-bg-ui/40"
                       >
                         <span className="flex items-center gap-2">
                           <span className="min-w-0 flex-1 truncate text-body font-medium text-text-primary">
@@ -734,7 +719,7 @@ const NotesPage = () => {
                         onClick={() => {
                           documents?.togglePin(note.slug);
                         }}
-                        className="shrink-0 rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-subtle hover:text-text-primary"
+                        className="shrink-0 rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
                       >
                         <PinOff size={16} />
                       </button>
@@ -743,45 +728,46 @@ const NotesPage = () => {
                 </ul>
               </section>
             )}
-            <ul className="mt-6 space-y-3">
+            <ul className={`mt-8 ${PAGE_LEDGER_CLASS}`}>
               {cards.map((note) => (
-              <li key={note.slug}>
-                <Link
-                  to={`/notes/${note.slug}`}
-                  // The row's name is the note's name; the preview is a
-                  // description, not part of the link's name (`ADR-0144`).
-                  aria-label={note.title}
-                  className="flex flex-col gap-0.5 rounded-card bg-bg-subtle px-4 py-3 shadow-card transition-shadow hover:shadow-overlay"
-                >
-                  <span className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-body font-medium text-text-primary">
-                      {note.title}
+                <li key={note.slug} className={PAGE_LEDGER_ROW_CLASS}>
+                  <Link
+                    to={`/notes/${note.slug}`}
+                    // The row's name is the note's name; the preview is a
+                    // description, not part of the link's name (`ADR-0144`).
+                    aria-label={note.title}
+                    data-note-surface="list"
+                    className="-mx-3 flex flex-col gap-1 px-3 py-4 transition-colors hover:bg-bg-ui/40"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-body font-medium text-text-primary">
+                        {note.title}
+                      </span>
+                      {/*
+                        Only when the file says: a note that declares nothing is not
+                        a draft, and inventing a chip for it would be a claim
+                        (`ADR-0027`).
+                      */}
+                      {note.status !== null && (
+                        <span className="shrink-0 rounded-full bg-bg-ui px-1.5 py-0.5 text-label font-normal text-text-secondary">
+                          {statusLabelOf(note.status)}
+                        </span>
+                      )}
                     </span>
                     {/*
-                      Only when the file says: a note that declares nothing is not
-                      a draft, and inventing a chip for it would be a claim
-                      (`ADR-0027`).
+                      What is *in* the note, not just what it is called: a list of
+                      names answers "which one" only for the notes somebody already
+                      remembers (`ADR-0144`). Same rule as the cards — one preview in
+                      the application — and two lines at most, because a list is
+                      scanned rather than read.
                     */}
-                    {note.status !== null && (
-                      <span className="shrink-0 rounded-full bg-bg-ui px-1.5 py-0.5 text-label font-normal text-text-secondary">
-                        {statusLabelOf(note.status)}
+                    {note.excerpt !== '' && (
+                      <span className="line-clamp-2 text-small font-normal text-text-secondary">
+                        {note.excerpt}
                       </span>
                     )}
-                  </span>
-                  {/*
-                    What is *in* the note, not just what it is called: a list of
-                    names answers "which one" only for the notes somebody already
-                    remembers (`ADR-0144`). Same rule as the cards — one preview in
-                    the application — and two lines at most, because a list is
-                    scanned rather than read.
-                  */}
-                  {note.excerpt !== '' && (
-                    <span className="line-clamp-2 text-small font-normal text-text-secondary">
-                      {note.excerpt}
-                    </span>
-                  )}
-                </Link>
-              </li>
+                  </Link>
+                </li>
               ))}
             </ul>
           </>
@@ -794,7 +780,7 @@ const NotesPage = () => {
               rather than inside it — one control, one target.
             */}
             {favourites.length > 0 && (
-              <section aria-label="固定的笔记" className="mt-6">
+              <section aria-label="固定的文稿" className="mt-6">
                 <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
                   <Pin size={12} aria-hidden="true" />
                   固定
@@ -832,7 +818,7 @@ const NotesPage = () => {
             </div>
           </>
         )}
-      </div>
+      </PageBody>
       <ImportNotesDialog
         open={isImporting}
         onClose={() => setIsImporting(false)}
@@ -858,7 +844,7 @@ const NotesPage = () => {
           }
         }}
       />
-    </div>
+    </PageShell>
   );
 };
 

@@ -85,7 +85,7 @@ describe('going back to an earlier version', () => {
       await expect(storage.readText('notes/plan.org')).resolves.toContain('第一版');
     });
     // Restoring is a write like any other, so it can be undone.
-    expect(await screen.findByLabelText('笔记正文')).toBeInTheDocument();
+    expect(await screen.findByLabelText('文稿正文')).toBeInTheDocument();
   });
 
   it('says so when there is nothing to go back to', async () => {

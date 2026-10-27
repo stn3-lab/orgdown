@@ -9,6 +9,7 @@ import { useHomeSummary } from '../hooks/use-home-summary';
 import { useSaveAnswer } from '../hooks/use-save-answer';
 import { useChatDraft } from '../hooks/use-chat-draft';
 import ConversationMenu from './ConversationMenu';
+import { PageShell } from '@/shared/components/layouts/PageFrame';
 
 /**
  * The chat as the app's opening surface (`F-IA-009`, `ADR-0026`).
@@ -46,8 +47,11 @@ const ChatHome = () => {
   }, []);
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col justify-center px-6 py-16">
-      <h1 className="text-h1-d font-semibold tracking-tight text-text-primary">
+    <PageShell className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center px-[var(--app-page-gutter)] py-16">
+      <p className="mb-2 text-[10.5px] font-medium tracking-[0.08em] text-text-secondary">
+        orgdown
+      </p>
+      <h1 className="text-[28px] font-[600] leading-[1.2] tracking-[-0.035em] text-text-primary">
         有什么想法？丢给我就好。
       </h1>
       <p className="mt-2 text-small text-text-secondary">
@@ -63,7 +67,10 @@ const ChatHome = () => {
         <ConversationMenu conversations={answer.conversations} />
       </div>
 
-      <div data-field className="mt-6 rounded-card bg-bg-subtle px-4 py-3 shadow-card">
+      <div
+        data-field
+        className="mt-6 rounded-[var(--app-panel-radius)] border border-border-panel bg-panel-surface px-4 py-3 shadow-card backdrop-blur-xl"
+      >
         <textarea
           ref={inputRef}
           value={composer.draft}
@@ -81,7 +88,7 @@ const ChatHome = () => {
         />
         <div className="mt-2 flex items-center justify-between gap-3">
           <p className="text-label text-text-disabled">
-            Enter 发送，Shift+Enter 换行；写下的直接进时间线，对文档的改动要逐处确认。
+            Enter 发送，Shift+Enter 换行；写下的直接进随记，对文档的改动要逐处确认。
           </p>
           <button
             type="button"
@@ -125,7 +132,7 @@ const ChatHome = () => {
       <p className="mt-4 text-small text-text-disabled">
         今天 {summary.today} 条记录 · {summary.open} 件待办 ·{' '}
         <Link to="/timeline" className="underline decoration-dotted underline-offset-2 hover:text-text-secondary">
-          打开时间线
+          打开随记
         </Link>
       </p>
 
@@ -146,7 +153,7 @@ const ChatHome = () => {
           />
           {saver.outcome !== null && (
             <p role="status" className="mt-2 text-small text-text-secondary">
-              {saver.outcome.kind === 'created' ? '已存成笔记：' : '已追加到：'}
+              {saver.outcome.kind === 'created' ? '已存成文稿：' : '已追加到：'}
               <Link
                 to={`/notes/${encodeURIComponent(saver.outcome.slug)}`}
                 className="underline decoration-dotted underline-offset-2 hover:text-text-primary"
@@ -165,7 +172,7 @@ const ChatHome = () => {
           void saver.appendTo(slug, title, answer.turns);
         }}
       />
-    </div>
+    </PageShell>
   );
 };
 

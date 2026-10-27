@@ -61,7 +61,7 @@ describe('linking to a note while writing', () => {
     await user.click(composer);
     await user.keyboard('昨天又读了 [[[[');
 
-    const menu = await screen.findByRole('list', { name: '链接到笔记' });
+    const menu = await screen.findByRole('list', { name: '链接到文稿' });
     expect(within(menu).getByRole('button', { name: /Reading notes/ })).toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: /家务/ })).toBeInTheDocument();
   });
@@ -74,7 +74,7 @@ describe('linking to a note while writing', () => {
     await user.click(composer);
     await user.keyboard('see [[[[Reading n');
 
-    const menu = await screen.findByRole('list', { name: '链接到笔记' });
+    const menu = await screen.findByRole('list', { name: '链接到文稿' });
     expect(within(menu).getAllByRole('button')).toHaveLength(1);
     expect(within(menu).getByRole('button', { name: /Reading notes/ })).toBeInTheDocument();
   });
@@ -86,7 +86,7 @@ describe('linking to a note while writing', () => {
 
     await user.click(composer);
     await user.keyboard('see [[[[Reading n');
-    await screen.findByRole('list', { name: '链接到笔记' });
+    await screen.findByRole('list', { name: '链接到文稿' });
     await user.keyboard('{Enter}');
 
     /*
@@ -106,7 +106,7 @@ describe('linking to a note while writing', () => {
     await user.click(composer);
     await user.keyboard('see [[[[zzz');
 
-    const menu = await screen.findByRole('list', { name: '链接到笔记' });
+    const menu = await screen.findByRole('list', { name: '链接到文稿' });
     expect(within(menu).getByText(/没有匹配/)).toBeInTheDocument();
 
     // Enter belongs to the menu while it is open, even when it is empty.
@@ -122,13 +122,13 @@ describe('linking to a note while writing', () => {
 
     await user.click(composer);
     await user.keyboard('see [[[[Reading');
-    await screen.findByRole('list', { name: '链接到笔记' });
+    await screen.findByRole('list', { name: '链接到文稿' });
 
     await user.keyboard('{Escape}');
 
     // Escape puts the menu away, not the thought: the text stays as it was.
     await waitFor(() => {
-      expect(screen.queryByRole('list', { name: '链接到笔记' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: '链接到文稿' })).not.toBeInTheDocument();
     });
     expect(composer).toHaveValue('see [[Reading');
   });

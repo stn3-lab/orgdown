@@ -38,8 +38,8 @@ if (base === undefined) {
 
 /** Each route, and the destination in the rail that should say "you are here". */
 const ROUTES = [
-  { route: '/timeline', destination: '时间线' },
-  { route: '/notes', destination: '笔记' },
+  { route: '/timeline', destination: '随记' },
+  { route: '/notes', destination: '文稿' },
   { route: '/tasks', destination: '待办' },
   { route: '/calendar', destination: '日历' },
   { route: '/insights', destination: '洞察' },
@@ -153,9 +153,9 @@ try {
   await page.waitForTimeout(1800);
   const located = await page.locator('[aria-current="location"]').count();
   if (located === 0) {
-    throw new Error('笔记页的大纲里没有一行写着 aria-current="location"：读到哪里没有被说出来。');
+    throw new Error('文稿页的大纲里没有一行写着 aria-current="location"：读到哪里没有被说出来。');
   }
-  console.log(`笔记大纲    ✓ ${located} 行标着 aria-current="location"`);
+  console.log(`文稿大纲    ✓ ${located} 行标着 aria-current="location"`);
 } finally {
   await browser.close();
 }

@@ -7,13 +7,13 @@ describe('parseRelatedSuggestions', () => {
   it('keeps what was sent, in the order the agent named it', () => {
     const answer = JSON.stringify({
       related: [
-        { id: 'note:reading', why: '同一本书的笔记' },
+        { id: 'note:reading', why: '同一本书的文稿' },
         { id: 'journal:abc', why: '那条记录补上了缺的一半' },
       ],
     });
 
     expect(parseRelatedSuggestions(answer, KNOWN)).toEqual([
-      { id: 'note:reading', why: '同一本书的笔记' },
+      { id: 'note:reading', why: '同一本书的文稿' },
       { id: 'journal:abc', why: '那条记录补上了缺的一半' },
     ]);
   });

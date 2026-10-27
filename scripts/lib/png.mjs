@@ -1,7 +1,7 @@
 /**
  * Reading PNG images, for the two places that have to look inside one.
  *
- * The gate reads the `.icns` inside the packaged application (`ADR-0242`) and
+ * The gate reads the `.icns` inside the packaged application (`ADR-0265`) and
  * the shell's own test reads the icons the generator writes, and both need the
  * same three questions answered: what are this file's pixels, what images does
  * an icon container hold, and how much of one is a given colour. `zlib` is in

@@ -84,7 +84,7 @@ const ExportSectionDialog = ({ open, onClose, body, onExport }: ExportSectionDia
 
       {headings.length === 0 ? (
         <p className="mt-4 text-small text-text-secondary">
-          这篇笔记还没有标题行，没有可以单独导出的一节。写一行 <code>* 标题</code> 之后再来。
+          这篇文稿还没有标题行，没有可以单独导出的一节。写一行 <code>* 标题</code> 之后再来。
         </p>
       ) : (
         <ul className="mt-4 max-h-[50vh] space-y-0.5 overflow-y-auto">

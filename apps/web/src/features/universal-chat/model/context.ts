@@ -31,11 +31,11 @@ export interface ChatContextItem {
 
 /** The pages the chat can be standing on, and what each is called. */
 const PAGE_LABELS: readonly { readonly match: RegExp; readonly label: string }[] = [
-  { match: /^\/notes\/[^/]+$/u, label: '一篇笔记' },
-  { match: /^\/notes$/u, label: '笔记列表' },
+  { match: /^\/notes\/[^/]+$/u, label: '一篇文稿' },
+  { match: /^\/notes$/u, label: '文稿列表' },
   { match: /^\/tasks$/u, label: '待办' },
-  { match: /^\/insights$/u, label: '统计' },
-  { match: /^\/$/u, label: '时间线' },
+  { match: /^\/insights$/u, label: '洞察' },
+  { match: /^\/$/u, label: '随记' },
 ];
 
 /**
@@ -86,7 +86,7 @@ export const chatContextOf = (input: ChatContextInput): readonly ChatContextItem
     page,
     {
       id: `note:${note.slug}`,
-      label: `这篇笔记：${note.title}`,
+      label: `这篇文稿：${note.title}`,
       size: note.body.replace(/\s/gu, '').length,
       sources: [
         {

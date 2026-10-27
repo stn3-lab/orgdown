@@ -75,26 +75,33 @@ const renderSidebar = (path = '/') =>
   );
 
 describe('AppSidebar', () => {
-  it('summarises the workspace, counting entries, days and characters', async () => {
+  it('puts the next action before workspace output totals', async () => {
     seed();
     renderSidebar();
 
-    // Two entries on one day, plus a note: the numbers are what the snapshot
-    // already knows, not a second pass over the files.
-    const insights = await screen.findByRole('link', { name: /统计/ });
-    expect(within(insights).getByText('记录天数')).toBeInTheDocument();
-    expect(within(insights).getByText('2')).toBeInTheDocument();
-    expect(within(insights).getByText('1')).toBeInTheDocument();
+    const next = await screen.findByRole('region', { name: '下一步' });
+    expect(within(next).getByRole('link', { name: /记下此刻/ })).toHaveAttribute(
+      'href',
+      '/timeline?compose=1',
+    );
+    // One action, not a split control: the task destinations are rows below.
+    expect(within(next).queryByRole('link', { name: '看今天' })).not.toBeInTheDocument();
+
+    // The count remains live, but it follows the action instead of becoming the
+    // rail's opening promise.
+    const insights = await screen.findByRole('link', { name: /洞察/ });
+    expect(insights).toHaveAccessibleName(/洞察\s*1/);
+    expect(next.compareDocumentPosition(insights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('counts each destination and marks the current one', async () => {
     seed();
     renderSidebar('/notes');
 
-    // The first row is the timeline (`ADR-0025`): the place everything was
-    // captured into, whatever kind of thing it turned out to be.
-    const timeline = await screen.findByRole('link', { name: /时间线/ });
-    const notes = screen.getByRole('link', { name: /笔记/ });
+    // The first row is the quick record (`ADR-0025`): the place everything was
+    // written down, whatever kind of thing it turned out to be.
+    const timeline = await screen.findByRole('link', { name: /随记/ });
+    const notes = screen.getByRole('link', { name: /文稿/ });
     const tasks = screen.getByRole('link', { name: /待办/ });
 
     expect(timeline).not.toHaveAttribute('aria-current');
@@ -103,18 +110,28 @@ describe('AppSidebar', () => {
     expect(tasks).toBeInTheDocument();
   });
 
-  it('offers the statistics page, counted in days written', async () => {
+  it('keeps references and the canvas inside a note instead of the rail', async () => {
+    seed();
+    renderSidebar();
+
+    expect(screen.queryByRole('link', { name: /工作台|引用|画布/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '收集' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '整理' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '产出' })).not.toBeInTheDocument();
+  });
+
+  it('offers the insights page, counted in days written', async () => {
     seed();
     renderSidebar('/insights');
 
-    const stats = await screen.findByRole('link', { name: /统计/ });
+    const stats = await screen.findByRole('link', { name: /洞察/ });
 
     // The seed writes two entries on one day, so the count is one.
     expect(stats).toHaveTextContent('1');
     expect(stats).toHaveAttribute('aria-current', 'page');
-    // The insight card *is* the way there: a second row for the same
+    // The compact insight row *is* the way there: a second row for the same
     // destination was a separate idea of the same place.
-    expect(screen.getAllByRole('link', { name: /统计/ })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: /洞察/ })).toHaveLength(1);
   });
 
   it('keeps the task lists in the rail, each with a count and an address', async () => {
@@ -150,7 +167,7 @@ describe('AppSidebar', () => {
     // Position is stated once: by the list, not by the group above it.
     expect(row(/^计划/)).toHaveAttribute('aria-current', 'page');
     expect(row(/^我的一天/)).not.toHaveAttribute('aria-current');
-    expect(screen.getByRole('link', { name: '待办' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: /^待办/ })).not.toHaveAttribute('aria-current');
   });
 
   it('shows the same today\u2019s list the task page is editing', async () => {
@@ -183,6 +200,7 @@ describe('AppSidebar', () => {
     // An undated task is never a suggestion, so the count can only come from
     // the decision the user just made.
     expect(today()).toHaveTextContent('1');
+    expect(screen.getByRole('region', { name: '下一步' })).toHaveTextContent('今天还有 1 件事');
     await expect(workspaceRef.current?.storage.readText('.orgdown/my-day.json')).resolves.toContain(
       'note:plan:',
     );
@@ -238,6 +256,42 @@ describe('AppSidebar', () => {
     expect(updateSettings).toHaveBeenCalledWith({ savedQueries: [{ name: '读书', query: 'tag:读书' }] });
   });
 
+  it.each([
+    {
+      appearance: 'dark' as const,
+      name: '当前为深色，切换到浅色',
+      pressed: 'true',
+      next: 'light' as const,
+    },
+    {
+      appearance: 'light' as const,
+      name: '当前为浅色，切换到深色',
+      pressed: 'false',
+      next: 'dark' as const,
+    },
+  ])(
+    'toggles from the rail when the workspace is $appearance',
+    async ({ appearance, name, pressed, next }) => {
+      const user = userEvent.setup();
+      const updateSettings = vi.fn(async () => undefined);
+      setWorkspaceFiles({});
+      workspaceRef.current = {
+        ...(workspaceRef.current as Workspace),
+        settings: { journalGranularity: 'weekly', appearance },
+        updateSettings,
+      };
+      renderSidebar();
+
+      expect(await screen.findByText('orgdown')).toBeInTheDocument();
+      const toggle = screen.getByRole('button', { name });
+      expect(toggle).toHaveAttribute('aria-pressed', pressed);
+
+      await user.click(toggle);
+
+      expect(updateSettings).toHaveBeenCalledWith({ appearance: next });
+    },
+  );
+
   it('keeps settings at the foot of the rail, and opens them from there', async () => {
     const user = userEvent.setup();
     setWorkspaceFiles({});
@@ -261,6 +315,8 @@ describe('AppSidebar', () => {
      */
     expect(rail).toHaveClass('lg:h-full');
     expect(rail).not.toHaveClass('lg:sticky');
+    expect(rail).not.toHaveClass('border-r');
+    expect(rail).not.toHaveClass('bg-bg-sidebar');
     expect(within(rail).getByRole('navigation')).toHaveClass('overflow-y-auto');
 
     await user.click(trigger);
@@ -292,7 +348,12 @@ describe('AppSidebar', () => {
      * it is started on the task list and has to stay on screen while the user
      * goes back to writing, which is what the rail is for.
      */
-    const indicator = await screen.findByRole('status');
+    const taskName = await screen.findByText('write the report');
+    const indicator = taskName.closest('[role="status"]') as HTMLElement | null;
+    expect(indicator).not.toBeNull();
+    if (indicator === null) {
+      throw new Error('The running clock is not a status.');
+    }
     expect(indicator).toHaveTextContent('write the report');
     expect(indicator).toHaveTextContent('计时中');
 
@@ -302,7 +363,7 @@ describe('AppSidebar', () => {
     await waitFor(async () =>
       expect(await workspaceRef.current?.storage.readText(bucket.path)).toContain('--['),
     );
-    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('write the report')).not.toBeInTheDocument());
   });
 
   it('offers the chat from the rail, and marks whether it is open', async () => {

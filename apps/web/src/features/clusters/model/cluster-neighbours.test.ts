@@ -16,7 +16,7 @@ describe('documentHref', () => {
 describe('neighboursOf', () => {
   it('keeps a document that is already on the canvas, and says so', () => {
     /*
-     * Hiding it would look like a link that went nowhere; saying "已经在工作台上"
+     * Hiding it would look like a link that went nowhere; saying "已经在资料里"
      * is the honest row (`ADR-0133`).
      */
     const rows = neighboursOf(found, new Set(['note:乙']));

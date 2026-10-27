@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ListTree, PanelRightClose } from 'lucide-react';
+import { PAGE_PANEL_CLASS } from '@/shared/components/layouts/PageFrame';
 import { revealOffset } from '../model/reveal';
 import type { OutlineEntry } from '../model/outline';
 import NoteOutline from './NoteOutline';
@@ -105,8 +106,8 @@ const OutlinePane = ({ entries, current, text, onOpen, folded, onFold }: Outline
      * first row — it does not scroll with the tree, which is what keeps the name
      * and the way out on screen in a note with fifty headings.
      */
-    <div className="flex h-[calc(100vh-3rem)] w-52 flex-col rounded-card bg-bg-subtle shadow-card">
-      <div className="flex shrink-0 items-center gap-1.5 border-b border-border-subtle py-2 pl-3 pr-2">
+    <div className={`${PAGE_PANEL_CLASS} flex h-[calc(100vh-3rem)] w-52 flex-col`}>
+      <div className="flex shrink-0 items-center gap-1.5 border-b border-border-toolbar bg-toolbar-surface py-2 pl-3 pr-2">
         <ListTree size={14} className="shrink-0 text-text-disabled" />
         <p className="text-label font-medium text-text-secondary">大纲</p>
         {/*
@@ -125,7 +126,7 @@ const OutlinePane = ({ entries, current, text, onOpen, folded, onFold }: Outline
           aria-expanded
           aria-label="折叠大纲"
           title="折叠"
-          className="rounded-control p-0.5 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className="rounded-control p-0.5 text-text-disabled transition-colors hover:bg-panel-strong hover:text-text-primary"
         >
           <PanelRightClose size={14} />
         </button>

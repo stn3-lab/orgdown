@@ -129,7 +129,7 @@ describe('what the timeline offers the chat', () => {
 
     const chips = await context();
     // The route still names the place; no page material is attached.
-    expect(within(chips).getByRole('button', { name: /当前页面：时间线/ })).toBeInTheDocument();
+    expect(within(chips).getByRole('button', { name: /当前页面：随记/ })).toBeInTheDocument();
     expect(within(chips).queryByRole('button', { name: /检索结果/ })).not.toBeInTheDocument();
     expect(within(chips).queryByRole('button', { name: /选中的/ })).not.toBeInTheDocument();
   });

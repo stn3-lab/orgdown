@@ -23,7 +23,7 @@ describe('PromoteDialog', () => {
     const user = userEvent.setup();
     const onPromote = renderDialog();
 
-    // One word for one act: 变成待办 / 加进今天 / 整理成笔记 all live here rather
+    // One word for one act: 变成待办 / 加进今天 / 整理成文稿 all live here rather
     // than being three verbs in three corners of the interface.
     await user.click(screen.getByRole('button', { name: /变成待办/ }));
     expect(onPromote).toHaveBeenCalledWith('task');
@@ -31,7 +31,7 @@ describe('PromoteDialog', () => {
     await user.click(screen.getByRole('button', { name: /加进今天/ }));
     expect(onPromote).toHaveBeenCalledWith('today');
 
-    await user.click(screen.getByRole('button', { name: /整理成笔记/ }));
+    await user.click(screen.getByRole('button', { name: /整理成文稿/ }));
     expect(onPromote).toHaveBeenCalledWith('note');
   });
 

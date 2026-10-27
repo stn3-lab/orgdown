@@ -100,7 +100,7 @@ try {
   })();
 
   await page.waitForTimeout(5000);
-  await page.getByRole('link', { name: '时间线' }).first().click();
+  await page.getByRole('link', { name: '随记' }).first().click();
   await page.waitForTimeout(2500);
 
   /*
@@ -173,7 +173,7 @@ try {
    * affordance rather than about a caption invented here.
    */
   const cardText = await page.locator('main').innerText();
-  check('时间线上看得到它，并且能走回去', /捕捉自/u.test(cardText), cardText.slice(0, 200));
+  check('随记上看得到它，并且能走回去', /捕捉自/u.test(cardText), cardText.slice(0, 200));
 } finally {
   await application.close();
 }

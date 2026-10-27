@@ -35,6 +35,15 @@ import {
   TagGroupsSection,
   useTagGroups,
 } from '@/features/tag-groups';
+import {
+  PAGE_ICON_ACTION_CLASS,
+  PAGE_LEDGER_CLASS,
+  PAGE_SECTION_CLASS,
+  PageBody,
+  PageHeading,
+  PageShell,
+  PageToolbar,
+} from '@/shared/components/layouts/PageFrame';
 
 /*
  * Shade per level, written as whole class names: Tailwind reads the source, so
@@ -58,7 +67,7 @@ const StatCard = ({
   readonly label: string;
   readonly hint?: string;
 }) => (
-  <div className="rounded-card bg-bg-subtle px-4 py-3 shadow-card">
+  <div className="min-w-0 border-t border-border-subtle px-3 py-4 first:border-t-0 [&:nth-child(2)]:border-t-0 [&:nth-child(even)]:border-l md:border-l md:border-t-0 md:first:border-l-0">
     <p className="text-h1-m font-semibold tabular-nums text-text-primary">{value}</p>
     <p className="mt-0.5 text-label text-text-secondary">{label}</p>
     {hint !== undefined && <p className="mt-1 text-label text-text-disabled">{hint}</p>}
@@ -192,20 +201,13 @@ const InsightsPage = () => {
   const isEmpty = insights !== null && insights.totals.entries === 0;
 
   return (
-    <div className="min-h-full bg-bg-base pb-32 text-text-primary">
-      <div className="mx-auto w-full max-w-3xl px-6">
-        <header className="sticky top-0 z-30 -mx-6 mb-6 flex items-start justify-between gap-4 border-b border-border-subtle bg-bg-base/85 px-6 pb-3 pt-6 backdrop-blur-xl">
-          <div>
-            {/*
-              The page is where the rail's 洞察 card leads, and it now says
-              something before it counts something (`F-IA-005` US5) — so it is
-              named for what it is rather than for the half that is arithmetic.
-            */}
-            <h1 className="text-h1-d font-semibold tracking-tight">洞察</h1>
-            <p className="mt-1 text-small text-text-disabled">
-              值得回头看的，和你写下的量。
-            </p>
-          </div>
+    <PageShell className="pb-32">
+      <PageToolbar>
+        <PageHeading
+          title="洞察"
+          description="值得回头看的，和你写下的量。"
+        />
+        <div className="ml-auto">
           {/*
             The way in is the insight card, which lives in the rail — and the
             rail is hidden on a narrow screen, so the page carries its own way
@@ -213,12 +215,20 @@ const InsightsPage = () => {
           */}
           <Link
             to="/timeline"
-            aria-label="回到时间线"
-            className="shrink-0 rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+            aria-label="回到随记"
+            className={PAGE_ICON_ACTION_CLASS}
           >
-            <ArrowLeft size={18} />
+            <ArrowLeft size={16} />
           </Link>
-        </header>
+        </div>
+      </PageToolbar>
+
+      <PageBody className="pb-24 pt-5">
+            {/*
+              The page is where the rail's 洞察 card leads, and it now says
+              something before it counts something (`F-IA-005` US5) — so it is
+              named for what it is rather than for the half that is arithmetic.
+            */}
 
         {!isReady && <p className="text-small text-text-disabled">正在读取…</p>}
 
@@ -273,7 +283,11 @@ const InsightsPage = () => {
             */}
             <EmergingThemesSection themes={emerging} onApply={applyTheme} feedback={feedback} />
 
-            <section aria-label="累计" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <section
+              aria-label="累计"
+              data-content-surface="metrics"
+              className="grid grid-cols-2 border-y border-border-toolbar md:grid-cols-4"
+            >
               <StatCard value={insights.totals.entries.toLocaleString('zh-CN')} label="条目" />
               <StatCard value={insights.totals.days.toLocaleString('zh-CN')} label="记录天数" />
               <StatCard
@@ -295,7 +309,8 @@ const InsightsPage = () => {
             */}
             <section
               aria-label="时间花在哪"
-              className="mt-6 rounded-card bg-bg-subtle px-4 py-4 shadow-card"
+              data-content-surface="time-report"
+              className={`${PAGE_SECTION_CLASS} mt-8`}
             >
               <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
                 <Clock size={14} />
@@ -312,7 +327,11 @@ const InsightsPage = () => {
               The grid is one image to a screen reader, because 140 labelled
               squares are noise — the summary says what it shows.
             */}
-            <section className="mt-6 rounded-card bg-bg-subtle px-4 py-4 shadow-card">
+            <section
+              aria-label="写作热力图"
+              data-content-surface="activity"
+              className={`${PAGE_SECTION_CLASS} mt-8`}
+            >
               <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
                 <Flame size={14} />
                 最近 {DEFAULT_WEEKS} 周
@@ -387,7 +406,7 @@ const InsightsPage = () => {
                   are the ones the page shows — how many of them is `TOP_TAG_LIMIT`
                   — and everything written under one travels with it.
                 */}
-                <div className="mt-2 overflow-hidden rounded-card bg-bg-subtle shadow-card">
+                <div data-content-surface="tag-vocabulary" className={`mt-3 ${PAGE_LEDGER_CLASS}`}>
                   <TagVocabulary
                     nodes={insights.tagTree.slice(0, TOP_TAG_LIMIT)}
                     onRename={setRenaming}
@@ -428,7 +447,7 @@ const InsightsPage = () => {
             />
           </>
         )}
-      </div>
+      </PageBody>
 
       <MergeTagDialog
         from={merging}
@@ -462,7 +481,7 @@ const InsightsPage = () => {
           })();
         }}
       />
-    </div>
+    </PageShell>
   );
 };
 

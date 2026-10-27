@@ -63,7 +63,7 @@ const TYPED = '新写的一句';
 
 /** One long note of ordinary Org, the kind a research file grows into. */
 const buildNote = () => {
-  const lines = ['#+TITLE: 长篇研究笔记', ''];
+  const lines = ['#+TITLE: 长篇研究文稿', ''];
   for (let index = 1; index <= LINES; index += 1) {
     if (index % 25 === 1) {
       lines.push(`${'*'.repeat((Math.floor(index / 25) % 3) + 1)} 小节 ${index}`);
@@ -119,14 +119,14 @@ try {
   })();
 
   await page.waitForTimeout(4000);
-  console.log(`工作区：一篇 ${LINES} 行的笔记（${Math.round(buildNote().length / 1024)} KB）`);
+  console.log(`工作区：一篇 ${LINES} 行的文稿（${Math.round(buildNote().length / 1024)} KB）`);
 
   /* 1. Opening it: the page is asked for, and the text is on screen. */
   const openedAt = Date.now();
   await page.goto(`${origin}/notes/big-note`, { waitUntil: 'domcontentloaded' });
   await page.getByText(FIRST_MARKER, { exact: false }).first().waitFor({ timeout: LIMIT_MS });
   const opened = Date.now() - openedAt;
-  console.log(`打开长笔记${' '.repeat(18)} ${String(opened).padStart(6)}ms`);
+  console.log(`打开长文稿${' '.repeat(18)} ${String(opened).padStart(6)}ms`);
 
   /* 2. Typing at the end of it: the caret goes to the last line, then a burst. */
   /*

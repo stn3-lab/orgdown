@@ -53,6 +53,16 @@ import { isStaleClock } from '@/features/time-tracking/model/stale-clock';
 import { newIntervalDraft } from '@/features/time-tracking/model/clock-input';
 import ClockRecordsDialog from '@/features/time-tracking/components/ClockRecordsDialog';
 import type { OrgClockInterval } from '@orgdown/orgdown-core';
+import {
+  PAGE_FLAT_FIELD_CLASS,
+  PAGE_ICON_ACTION_CLASS,
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+  PageBody,
+  PageHeading,
+  PageShell,
+  PageToolbar,
+} from '@/shared/components/layouts/PageFrame';
 import { taskClockKey } from '@/entities/journal-entry/api/journal-repository';
 import { documentHref } from '@/shared/lib/org/document-href';
 import OverflowMenu from '@/shared/components/OverflowMenu';
@@ -69,7 +79,7 @@ const emptyMessage = (view: TaskListView, openTasks: number): string => {
   switch (view) {
     case 'my-day':
       return openTasks === 0
-        ? '今天还没有安排，工作区里也还没有待办。在时间线或笔记里写 - [ ] 待办内容，或者在这里加一条。'
+        ? '今天还没有安排，工作区里也还没有待办。在随记或文稿里写 - [ ] 待办内容，或者在这里加一条。'
         : '今天还没有安排，也没有到期的事。去「全部」里挑几件，或者写点新东西。';
     case 'planned':
       return '没有带日期的事。在标题下加一行 DEADLINE: <2026-09-20 Sun> 就会出现。';
@@ -80,11 +90,11 @@ const emptyMessage = (view: TaskListView, openTasks: number): string => {
        * that way yet" — and the sentence has to say how to spell it
        * (`ADR-0146`).
        */
-      return '没有等待中的事。文档里在「进行中」之后多声明一个关键词（笔记页的「关键词」，例如 #+TODO: TODO DOING WAIT | DONE），标题任务标上它就收在这里。';
+      return '没有等待中的事。文档里在「进行中」之后多声明一个关键词（文稿页的「关键词」，例如 #+TODO: TODO DOING WAIT | DONE），标题任务标上它就收在这里。';
     case 'important':
       return '没有标为重要的事。标题加 [#A] 就是重要。';
     case 'all':
-      return '没有未完成的待办。在时间线或笔记里写 - [ ] 待办内容 就会出现在这里。';
+      return '没有未完成的待办。在随记或文稿里写 - [ ] 待办内容 就会出现在这里。';
   }
 };
 
@@ -710,8 +720,12 @@ const TasksPage = () => {
     const areStepsOpen = openSteps.has(key);
 
     return (
-      <li key={`${key}:${item.task.done ? 'done' : 'open'}`}>
-        <div className="flex items-start gap-3 px-4 py-3 hover:bg-bg-ui">
+      <li
+        key={`${key}:${item.task.done ? 'done' : 'open'}`}
+        data-task-surface="row"
+        className={PAGE_LEDGER_ROW_CLASS}
+      >
+        <div className="flex items-start gap-3 px-1 py-3.5">
           {/*
             The step count is To Do's "1/3": enough to see how much of the work
             is left without opening anything, and the only thing about a task
@@ -910,7 +924,7 @@ const TasksPage = () => {
   };
 
   return (
-    <div className="flex min-h-full bg-bg-base text-text-primary">
+    <PageShell className="flex">
       {/*
         The list and its panel stand side by side (`ADR-0124`): the point of the
         panel is deciding something *about* a task while looking at what else is
@@ -918,69 +932,62 @@ const TasksPage = () => {
         it is a sheet, where there is no room for a second column.
       */}
       <div className={`min-w-0 flex-1 pb-32 ${panelFor !== null ? 'lg:max-w-none' : ''}`}>
-      {/* A board needs the room three columns take; a list does not. */}
-      <div className={`mx-auto w-full px-6 ${layout === 'board' ? 'max-w-6xl' : 'max-w-3xl'}`}>
         {/*
           The page is only what the list contains. Which list it is lives in the
           rail, together with every other destination (`F-TPM-001`), so nothing
           here repeats the application's navigation — the header states what is
           open and how much of it there is.
         */}
-        <header className="sticky top-0 z-30 -mx-6 mb-6 border-b border-border-subtle bg-bg-base/85 px-6 pb-2 pt-6 backdrop-blur-xl">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h1 className="text-h1-d font-semibold tracking-tight">{current?.label ?? '待办'}</h1>
-              <p className="mt-1 text-small text-text-disabled">
-                {sections.reduce((total, section) => total + section.items.length, 0)} 项未完成 ·
-                共 {data?.total ?? 0} 项
-              </p>
-            </div>
+        <PageToolbar>
+          <PageHeading
+            title={current?.label ?? '待办'}
+            description={`${sections.reduce((total, section) => total + section.items.length, 0)} 项未完成 · 共 ${data?.total ?? 0} 项`}
+          />
+          {/*
+            The rail is gone below `md`, so the page keeps its own way back —
+            and only there: beside a rail it would be a second navigation.
+          */}
+          <div className="ml-auto flex items-center gap-2">
             {/*
-              The rail is gone below `md`, so the page keeps its own way back —
-              and only there: beside a rail it would be a second navigation.
+              Two shapes for the same list: a list to work through, a board to
+              see where everything is standing. The choice lives with the
+              workspace, like the note list's layout.
             */}
-            <div className="flex items-center gap-1">
-              {/*
-                Two shapes for the same list: a list to work through, a board to
-                see where everything is standing. The choice lives with the
-                workspace, like the note list's layout.
-              */}
-              <div
-                role="group"
-                aria-label="布局"
-                className="flex items-center gap-0.5 rounded-full bg-bg-ui p-0.5"
-              >
-                {(
-                  [
-                    { value: 'list', label: '列表布局', Icon: List },
-                    { value: 'board', label: '看板布局', Icon: KanbanSquare },
-                  ] as const
-                ).map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={layout === option.value}
-                    aria-label={option.label}
-                    title={option.label}
-                    onClick={() => switchLayout(option.value)}
-                    className={`rounded-full p-1.5 transition-colors ${
-                      layout === option.value
-                        ? 'bg-brand-primary text-white'
-                        : 'text-text-disabled hover:text-text-primary'
-                    }`}
-                  >
-                    <option.Icon size={16} strokeWidth={1.75} />
-                  </button>
-                ))}
-              </div>
-              <Link
-                to="/timeline"
-                aria-label="回到时间线"
-                className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary md:hidden"
-              >
-                <NotebookPen size={18} />
-              </Link>
+            <div
+              role="group"
+              aria-label="布局"
+              className="flex items-center gap-0.5 rounded-[9px] bg-bg-ui p-0.5"
+            >
+              {(
+                [
+                  { value: 'list', label: '列表布局', Icon: List },
+                  { value: 'board', label: '看板布局', Icon: KanbanSquare },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={layout === option.value}
+                  aria-label={option.label}
+                  title={option.label}
+                  onClick={() => switchLayout(option.value)}
+                  className={`grid size-7 place-items-center rounded-[8px] transition-colors ${
+                    layout === option.value
+                      ? 'bg-panel-strong text-text-primary'
+                      : 'text-text-disabled hover:text-text-primary'
+                  }`}
+                >
+                  <option.Icon size={15} strokeWidth={1.75} />
+                </button>
+              ))}
             </div>
+            <Link
+              to="/timeline"
+              aria-label="回到随记"
+              className={`${PAGE_ICON_ACTION_CLASS} md:hidden`}
+            >
+              <NotebookPen size={16} />
+            </Link>
           </div>
 
           {/*
@@ -991,7 +998,7 @@ const TasksPage = () => {
           <div
             role="group"
             aria-label="切换清单"
-            className="mt-3 flex gap-1.5 overflow-x-auto pb-2 md:hidden"
+            className="flex w-full gap-1.5 overflow-x-auto pt-1 md:hidden"
           >
             {TASK_VIEWS.map((option) => {
               const Icon = TASK_VIEW_ICONS[option.value];
@@ -1005,8 +1012,8 @@ const TasksPage = () => {
                   onClick={() => chooseView(option.value)}
                   className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-small transition-colors ${
                     isActive
-                      ? 'bg-brand-primary font-medium text-white'
-                      : 'bg-bg-ui text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary'
+                      ? 'bg-brand-primary/15 font-medium text-brand-primary'
+                      : 'bg-quiet-surface text-text-secondary hover:bg-panel-surface hover:text-text-primary'
                   }`}
                 >
                   <Icon size={14} strokeWidth={1.75} />
@@ -1018,18 +1025,20 @@ const TasksPage = () => {
               );
             })}
           </div>
-        </header>
+        </PageToolbar>
 
-        {/*
-          A clock left running across a restart is asked about, not silently
-          closed (`F-TPM-007`, `ADR-0028`): the three answers are the three
-          things that could have happened, and only the user knows which.
-        */}
-        {staleClock && clock.running !== null && (
-          <div
-            role="status"
-            className="mb-6 rounded-card border border-border-default bg-bg-subtle px-4 py-3 shadow-card"
-          >
+        {/* A board needs the room three columns take; a list does not. */}
+        <PageBody width={layout === 'board' ? 'wide' : 'measure'} className="pb-24 pt-5">
+          {/*
+            A clock left running across a restart is asked about, not silently
+            closed (`F-TPM-007`, `ADR-0028`): the three answers are the three
+            things that could have happened, and only the user knows which.
+          */}
+          {staleClock && clock.running !== null && (
+            <div
+              role="status"
+              className="mb-6 border-y border-border-toolbar bg-quiet-surface px-3 py-3"
+            >
             <p className="text-small text-text-primary">
               「{clock.running.task.text}」的计时还开着：从{' '}
               {clock.running.clock.startedAt.toLocaleString('zh-CN', {
@@ -1072,19 +1081,19 @@ const TasksPage = () => {
                 继续计时
               </button>
             </div>
-          </div>
-        )}
+            </div>
+          )}
 
         {/*
           To Do's most-used gesture: the list has somewhere to type, so a task
           never needs a dialog. It sits above the list rather than in the header
           because it belongs to the list, not to the page.
         */}
-        {currentView !== 'waiting' && (
-          <div
-            data-field
-            className="mb-6 flex items-center gap-3 rounded-card bg-bg-subtle px-4 py-3 shadow-card"
-          >
+          {currentView !== 'waiting' && (
+            <div
+              data-field
+              className={`${PAGE_FLAT_FIELD_CLASS} mb-7 flex items-center gap-3 px-1 py-3`}
+            >
             <Plus size={16} strokeWidth={1.75} className="shrink-0 text-text-disabled" />
             <input
               value={draft}
@@ -1099,36 +1108,39 @@ const TasksPage = () => {
               placeholder={ADD_PLACEHOLDERS[currentView]}
               className="w-full bg-transparent text-body text-text-primary outline-none placeholder:text-text-disabled"
             />
-          </div>
-        )}
+            </div>
+          )}
 
-        {!isReady && <p className="text-small text-text-disabled">正在读取…</p>}
+          {!isReady && <p className="text-small text-text-disabled">正在读取…</p>}
 
-        {error !== undefined && (
-          <p role="alert" className="text-small text-functional-error">
-            读取失败：{error.message}
-          </p>
-        )}
+          {error !== undefined && (
+            <p role="alert" className="text-small text-functional-error">
+              读取失败：{error.message}
+            </p>
+          )}
 
-        {isReady && layout === 'list' && sections.length === 0 && (
-          <p className="text-small text-text-secondary">
-            {emptyMessage(currentView, counts.all)}
-          </p>
-        )}
+          {isReady && layout === 'list' && sections.length === 0 && (
+            <p className="text-small text-text-secondary">
+              {emptyMessage(currentView, counts.all)}
+            </p>
+          )}
 
         {/*
           What the last move did, or why it could not do it. A card changing
           column is a write to a file, and a write that did not happen has to
           say so — otherwise the card springs back with no explanation.
         */}
-        {notice !== '' && (
-          <p role="status" className="mb-4 rounded-card bg-bg-subtle px-4 py-2 text-small text-text-secondary shadow-card">
-            {notice}
-          </p>
-        )}
+          {notice !== '' && (
+            <p
+              role="status"
+              className="mb-4 border-b border-border-toolbar px-1 pb-2 text-small text-text-secondary"
+            >
+              {notice}
+            </p>
+          )}
 
-        {layout === 'board' ? (
-          <TaskBoard
+          {layout === 'board' ? (
+            <TaskBoard
             columns={board}
             today={today}
             warningDays={warningDays}
@@ -1146,11 +1158,11 @@ const TasksPage = () => {
                 void clock.start(item);
               },
             }}
-          />
-        ) : (
-          <div className="space-y-6">
-            {sections.map((section) => (
-              <section key={section.key}>
+            />
+          ) : (
+            <div className="space-y-6">
+              {sections.map((section) => (
+                <section key={section.key}>
                 {/*
                   A day section with no day is "未标注日期"; a text section with
                   no title is a list whose name is already the page's
@@ -1170,17 +1182,17 @@ const TasksPage = () => {
                       : section.title}
                   </h2>
                 )}
-                <ul className="divide-y divide-border-subtle overflow-hidden rounded-card bg-bg-subtle shadow-card">
+                <ul data-task-surface="ledger" className={PAGE_LEDGER_CLASS}>
                   {section.items.map(renderRow)}
                 </ul>
-              </section>
-            ))}
-          </div>
-        )}
+                </section>
+              ))}
+            </div>
+          )}
 
-        {layout === 'list' && done.length > 0 && (
-          <section className="mt-12">
-            <h2 className="mb-2">
+          {layout === 'list' && done.length > 0 && (
+            <section className="mt-12">
+              <h2 className="mb-2">
               <button
                 type="button"
                 aria-expanded={isDoneOpen}
@@ -1191,20 +1203,20 @@ const TasksPage = () => {
                 {isDoneOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 <span>已完成 · {done.length} 条</span>
               </button>
-            </h2>
-            {isDoneOpen && (
-              <ul className="divide-y divide-border-subtle overflow-hidden rounded-card bg-bg-subtle shadow-card">
-                {done.map(renderRow)}
-              </ul>
-            )}
-          </section>
-        )}
-      </div>
+              </h2>
+              {isDoneOpen && (
+                <ul data-task-surface="ledger" className={PAGE_LEDGER_CLASS}>
+                  {done.map(renderRow)}
+                </ul>
+              )}
+            </section>
+          )}
+        </PageBody>
 
-      {/*
-        One dialog for the whole page, opened by the row it is about: the dates
-        live in a file, and a dialog per row would be a form per row.
-      */}
+        {/*
+          One dialog for the whole page, opened by the row it is about: the dates
+          live in a file, and a dialog per row would be a form per row.
+        */}
       </div>
 
       {panelFor !== null && (
@@ -1340,7 +1352,7 @@ const TasksPage = () => {
         onDismissRecorded={(key) => void clock.dismissRecorded(key)}
         onClose={closeClockRecords}
       />
-    </div>
+    </PageShell>
   );
 };
 

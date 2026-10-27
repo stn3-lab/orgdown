@@ -1,5 +1,6 @@
 import { useWorkspace } from '@/app/providers/workspace-context';
 import Segmented from '@/shared/components/Segmented';
+import { PAGE_SETTINGS_SECTION_CLASS } from '@/shared/components/layouts/PageFrame';
 import {
   DEFAULT_INSIGHT_BUDGET,
   INSIGHT_BUDGET_MAX,
@@ -42,7 +43,11 @@ const InsightsSection = () => {
   };
 
   return (
-    <section aria-label="洞察" className="mt-6">
+    <section
+      aria-label="洞察"
+      data-settings-surface="insights"
+      className={PAGE_SETTINGS_SECTION_CLASS}
+    >
       <h3 className="px-1 text-label font-semibold text-text-secondary">洞察</h3>
       <p className="mt-2 px-1 text-label text-text-secondary">
         每一种建议最多给你几条。<span className="text-text-primary">关</span>

@@ -77,7 +77,7 @@ try {
   await page.goto(`${base}/notes`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
 
-  const title = page.getByLabel('新笔记标题');
+  const title = page.getByLabel('新文稿标题');
   await title.fill(NOTE);
   await title.press('Enter');
   await page.waitForURL(/\/notes\/[^/]+$/u, { timeout: 30000 });
@@ -93,7 +93,7 @@ try {
     box = await editor.boundingBox({ timeout: 1000 }).catch(() => null);
   }
   if (box === null) {
-    throw new Error('笔记页没有能落光标的地方');
+    throw new Error('文稿页没有能落光标的地方');
   }
   await page.mouse.click(box.x + box.width / 2, box.y + 12);
   await page.keyboard.insertText('正文里也有一张图：');
@@ -120,7 +120,7 @@ try {
     return match === null ? null : match[1];
   });
   if (attachment === null) {
-    throw new Error('贴图之后笔记里没有出现图片链接');
+    throw new Error('贴图之后文稿里没有出现图片链接');
   }
 
   /* The cover line names the same picture, with the author's own label. */
@@ -133,7 +133,7 @@ try {
   const [single] = await Promise.all([
     page.waitForEvent('download'),
     (async () => {
-      await page.getByRole('button', { name: '导出笔记' }).click();
+      await page.getByRole('button', { name: '导出文稿' }).click();
       await page.getByRole('menuitem', { name: '整篇（EPUB）' }).click();
     })(),
   ]);
@@ -173,8 +173,8 @@ try {
   const [book] = await Promise.all([
     page.waitForEvent('download'),
     (async () => {
-      await page.getByRole('button', { name: '导出笔记' }).click();
-      await page.getByRole('menuitem', { name: '所有笔记（一本 EPUB）' }).click();
+      await page.getByRole('button', { name: '导出文稿' }).click();
+      await page.getByRole('menuitem', { name: '所有文稿（一本 EPUB）' }).click();
     })(),
   ]);
   const bookBytes = new Uint8Array(readFileSync(await book.path()));

@@ -134,7 +134,7 @@ export interface WorkspaceAnswerOptions {
  * searches for its own material when a retriever was given (`B5`, `ADR-0177`),
  * because a conversation moves on; one that names nothing keeps what it has.
  * And nothing is **stored** by this hook: the exchange lives while the card is on
- * screen, and keeping it is a decision the user makes by pressing "存成笔记"
+ * screen, and keeping it is a decision the user makes by pressing "存成文稿"
  * (the dock keeps its own copy of it, `ADR-0040`).
  *
  * @param run - Runs a prompt through the local agent bridge (`ADR-0008`).

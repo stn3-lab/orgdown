@@ -45,6 +45,11 @@ import TemplatesSection from '@/features/templates/components/TemplatesSection';
 import { clientEnv } from '@/shared/config/env';
 import type { AppearancePreference } from '@/shared/lib/settings/appearance';
 import {
+  DEFAULT_INTERFACE_THEME,
+  INTERFACE_THEMES,
+  type InterfaceThemeId,
+} from '@/shared/theme/interface-theme';
+import {
   DEFAULT_READING_WIDTH,
   type ReadingWidth,
 } from '@/shared/lib/settings/reading-width';
@@ -52,6 +57,11 @@ import { DEFAULT_TEXT_SIZE, type TextSize } from '@/shared/lib/settings/text-siz
 import type { ChatPlacement } from '@/shared/lib/settings/workspace-settings';
 import Modal from '@/shared/components/Modal';
 import Segmented from '@/shared/components/Segmented';
+import {
+  PAGE_SETTINGS_GROUP_CLASS,
+  PAGE_SETTINGS_ROW_CLASS,
+  PAGE_SETTINGS_SECTION_CLASS,
+} from '@/shared/components/layouts/PageFrame';
 
 const GRANULARITY_OPTIONS: readonly { readonly value: JournalGranularity; readonly label: string }[] =
   [
@@ -69,6 +79,12 @@ const APPEARANCE_OPTIONS: readonly {
   { value: 'light', label: '浅色' },
   { value: 'dark', label: '深色' },
 ];
+
+/** The visual languages this build can use. */
+const INTERFACE_THEME_OPTIONS: readonly {
+  readonly value: InterfaceThemeId;
+  readonly label: string;
+}[] = INTERFACE_THEMES.map((theme) => ({ value: theme.id, label: theme.name }));
 
 /** How wide a document is drawn (`ADR-0059`), in the words the user reads. */
 const READING_WIDTH_OPTIONS: readonly { readonly value: ReadingWidth; readonly label: string }[] = [
@@ -282,10 +298,10 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         Appearance first: it is the setting people look for before the others,
         and it is the one whose effect is immediately visible behind the dialog.
       */}
-      <section className="mt-6">
+      <section data-settings-surface="appearance" className="mt-5">
         <h3 className="px-1 text-label font-medium text-text-secondary">外观</h3>
         <Segmented
-          label="主题"
+          label="明暗"
           options={APPEARANCE_OPTIONS}
           value={settings.appearance ?? 'system'}
           onChange={(appearance) => {
@@ -297,6 +313,18 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         </p>
 
         <Segmented
+          label="界面主题"
+          options={INTERFACE_THEME_OPTIONS}
+          value={settings.interfaceTheme ?? DEFAULT_INTERFACE_THEME}
+          onChange={(interfaceTheme) => {
+            void updateSettings({ interfaceTheme });
+          }}
+        />
+        <p className="mt-2 px-1 text-label text-text-secondary">
+          主题决定材质、圆角与排版密度；明暗选择独立生效。这里以后可以继续增加更多工作界面主题。
+        </p>
+
+        <Segmented
           label="正文行宽"
           options={READING_WIDTH_OPTIONS}
           value={settings.readingWidth ?? DEFAULT_READING_WIDTH}
@@ -305,7 +333,7 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
           }}
         />
         <p className="mt-2 px-1 text-label text-text-secondary">
-          只影响显示文档的地方——时间线与笔记；卡片墙和看板按各自布局需要宽度。
+          只影响显示文档的地方——随记与文稿；多列网格和看板按各自布局需要宽度。
         </p>
 
         <Segmented
@@ -321,7 +349,7 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         </p>
 
         <Segmented
-          label="时间线分组"
+          label="随记分组"
           options={GROUPING_OPTIONS}
           value={settings.groupEntriesBy ?? 'day'}
           onChange={(groupEntriesBy) => {
@@ -388,7 +416,7 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         />
         <p className="mt-2 px-1 text-label text-text-secondary">
           卡片：先给一个播放按钮，**按下才去请求视频站点**（默认，什么都不播就不会联络谁）。
-          常驻：打开笔记就把播放器画出来——方便，但每篇带视频的笔记一打开就会请求那个站点。
+          常驻：打开文稿就把播放器画出来——方便，但每篇带视频的文稿一打开就会请求那个站点。
         </p>
 
         {/*
@@ -447,7 +475,7 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         </div>
         <p className="mt-2 px-1 text-label text-text-secondary">
           到点后，窗口里会出现一句提醒，点一下就打开那一周的回顾；另外，<strong className="font-medium text-text-primary">任务完成一周后</strong>也会提醒你回顾它——
-          两件事共用这一个开关。关掉窗口就不再提醒，什么也不会写到你的笔记里。
+          两件事共用这一个开关。关掉窗口就不再提醒，什么也不会写到你的文稿里。
         </p>
 
         <Segmented
@@ -468,7 +496,7 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         preferences because an export is the workspace leaving the house: the
         choice travels with the notes rather than with this machine.
       */}
-      <section className="mt-6">
+      <section data-settings-surface="export" className={PAGE_SETTINGS_SECTION_CLASS}>
         <h3 className="px-1 text-label font-medium text-text-secondary">导出排版</h3>
         <Segmented
           label="导出主题"
@@ -545,14 +573,14 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
             className="mx-auto mt-1 max-h-[26rem] w-full max-w-[19rem] rounded-card border border-border-default bg-white"
           />
           <p className="mt-1 text-label text-text-disabled">
-            这是示例内容，用来看纸张、页边距、字号与主题；导出你自己的笔记时是同一套排版。
+            这是示例内容，用来看纸张、页边距、字号与主题；导出你自己的文稿时是同一套排版。
           </p>
         </div>
       </section>
 
-      <section className="mt-6">
+      <section data-settings-surface="storage" className={PAGE_SETTINGS_SECTION_CLASS}>
         <h3 className="px-1 text-label font-medium text-text-secondary">存放位置</h3>
-        <div className="mt-2 rounded-card bg-bg-ui px-4 py-3">
+        <div className="mt-2 border-y border-border-subtle px-1 py-3">
         {isSovereign ? (
           <>
             <p className="text-small text-text-secondary">
@@ -621,11 +649,11 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         </div>
       </section>
 
-      <section className="mt-6">
+      <section data-settings-surface="journal-period" className={PAGE_SETTINGS_SECTION_CLASS}>
         <label className="block px-1 text-label font-medium text-text-secondary" htmlFor="journal-period">
           文件周期
         </label>
-        <div className="mt-2 rounded-card bg-bg-ui px-4 py-3">
+        <div className="mt-2 border-y border-border-subtle px-1 py-3">
         <select
           id="journal-period"
           value={settings.journalGranularity}
@@ -658,9 +686,9 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         the reading surface. The list comes from the bridge, which is the only
         part of OrgDown that can see what this machine has installed.
       */}
-      <section className="mt-6">
+      <section data-settings-surface="intelligence" className={PAGE_SETTINGS_SECTION_CLASS}>
         <h3 className="px-1 text-label font-medium text-text-secondary">智能</h3>
-        <div className="mt-2 rounded-card bg-bg-ui px-4 py-3">
+        <div className="mt-2 border-y border-border-subtle px-1 py-3">
         {isDetecting ? (
           <p className="text-small text-text-secondary">正在检测本地 agent…</p>
         ) : catalogue.error !== undefined ? (
@@ -751,7 +779,7 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
             <span className="mt-0.5 block text-label text-text-disabled">
               窗口开着时，每半小时悄悄问一次本地 agent，把还没问过的条目一次补三条；问过的记在
               <code>.orgdown/suggestions.json</code>（保留 30 天），所以刷新、重开都还在。
-              什么都不会写进笔记——建议只是芯片，点选才落笔。
+              什么都不会写进文稿——建议只是芯片，点选才落笔。
             </span>
           </span>
         </label>
@@ -786,7 +814,7 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         not type here, so it is off until asked for, and the copy says what it
         does rather than reassuring in the abstract (`F-CI-004.5`).
       */}
-      <section className="mt-6">
+      <section data-settings-surface="capture" className={PAGE_SETTINGS_SECTION_CLASS}>
         <h3 className="px-1 text-label font-medium text-text-secondary">捕获</h3>
         {/*
           The shell's chords are editable here (`F-CI-004`): they used to live in
@@ -836,43 +864,44 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
           <span className="font-mono text-label"> org-deadline-warning-days </span>
           来；选「不提醒」就只有日期。
         </p>
-        <div className="mt-2 rounded-card bg-bg-ui px-4 py-3">
-          <label className="flex items-start gap-2 text-small text-text-secondary">
-            <input
-              type="checkbox"
-              aria-label="到期时说一声"
-              checked={settings.remindDueItems !== false}
-              onChange={(event) => {
-                void updateSettings({ remindDueItems: event.target.checked });
-              }}
-              className="mt-1 h-3.5 w-3.5 cursor-pointer accent-brand-primary"
-            />
-            <span>
-              到期时说一声
-              <span className="mt-0.5 block text-label text-text-disabled">
-                今天到期的截止日、以及十分钟内要开始的日程，会在窗口右下角出现一行。只看时间戳，不落盘、不发系统通知；
-                关掉应用就不再提醒，这条开关是让你安静下来的那个。
+        <div className={`${PAGE_SETTINGS_GROUP_CLASS} mt-2`}>
+          <div className={`${PAGE_SETTINGS_ROW_CLASS} px-1`}>
+            <label className="flex items-start gap-2 text-small text-text-secondary">
+              <input
+                type="checkbox"
+                aria-label="到期时说一声"
+                checked={settings.remindDueItems !== false}
+                onChange={(event) => {
+                  void updateSettings({ remindDueItems: event.target.checked });
+                }}
+                className="mt-1 h-3.5 w-3.5 cursor-pointer accent-brand-primary"
+              />
+              <span>
+                到期时说一声
+                <span className="mt-0.5 block text-label text-text-disabled">
+                  今天到期的截止日、以及十分钟内要开始的日程，会在窗口右下角出现一行。只看时间戳，不落盘、不发系统通知；
+                  关掉应用就不再提醒，这条开关是让你安静下来的那个。
+                </span>
               </span>
-            </span>
-          </label>
-        </div>
-        <div className="mt-2 rounded-card bg-bg-ui px-4 py-3">
-          <label className="flex items-start gap-2 text-small text-text-secondary">
-            <input
-              type="checkbox"
-              aria-label="允许上下文捕捉读取剪贴板"
-              checked={settings.clipboardCapture === true}
-              onChange={(event) => {
-                void updateSettings({ clipboardCapture: event.target.checked });
-              }}
-              className="mt-1 h-3.5 w-3.5 cursor-pointer accent-brand-primary"
-            />
-            <span>
-              捕捉时带上剪贴板
-              <span className="mt-0.5 block text-label text-text-disabled">
-                开启后，按下「捕捉选中的内容」而当前没有选中文字时，会把剪贴板里的内容预填进捕捉框，并在框里标明它来自剪贴板。
-                剪贴板只在那一刻读取，不做后台监听，也不保存历史；内容要你确认提交才会写入。
-              </span>
+            </label>
+          </div>
+          <div className={`${PAGE_SETTINGS_ROW_CLASS} px-1`}>
+            <label className="flex items-start gap-2 text-small text-text-secondary">
+              <input
+                type="checkbox"
+                aria-label="允许上下文捕捉读取剪贴板"
+                checked={settings.clipboardCapture === true}
+                onChange={(event) => {
+                  void updateSettings({ clipboardCapture: event.target.checked });
+                }}
+                className="mt-1 h-3.5 w-3.5 cursor-pointer accent-brand-primary"
+              />
+              <span>
+                捕捉时带上剪贴板
+                <span className="mt-0.5 block text-label text-text-disabled">
+                  开启后，按下「捕捉选中的内容」而当前没有选中文字时，会把剪贴板里的内容预填进捕捉框，并在框里标明它来自剪贴板。
+                  剪贴板只在那一刻读取，不做后台监听，也不保存历史；内容要你确认提交才会写入。
+                </span>
               </span>
             </label>
           </div>
@@ -883,7 +912,7 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
             being recorded right now — has to be readable from the switch itself,
             not from a file the user would have to go and open.
           */}
-          <div className="mt-2 rounded-card bg-bg-ui px-4 py-3">
+          <div className={`${PAGE_SETTINGS_ROW_CLASS} px-1`}>
             <label className="flex items-start gap-2 text-small text-text-secondary">
               <input
                 type="checkbox"
@@ -907,6 +936,7 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
               {activityStatus}
             </p>
           </div>
+        </div>
         </section>
 
       {/*

@@ -9,6 +9,12 @@ import type {
   PluginSchedule,
   PluginTrigger,
 } from '@/shared/api/plugin-bridge';
+import {
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+  PAGE_NOTICE_CLASS,
+  PAGE_SETTINGS_SECTION_CLASS,
+} from '@/shared/components/layouts/PageFrame';
 import { runPluginNow } from '../model/run-plugin';
 import { appPluginStore, usePluginStore, type PluginRunRecord } from '../store/plugin-store';
 
@@ -22,7 +28,7 @@ const PERMISSION_LABELS: Readonly<Record<string, string>> = {
    * its own — the wrong promise to show somebody about to flip the switch.
    */
   'workspace:write': '请求写入工作区',
-  'journal:capture': '请求写入时间线',
+  'journal:capture': '请求写入随记',
   /*
    * The machine's own record of a day, which is not workspace text
    * (`ADR-0244`): the label says what it is about, not where it is kept,
@@ -246,7 +252,7 @@ const PluginConfigEditor = ({ plugin }: { readonly plugin: PluginInfo }) => {
 
 /** What one run has to show, in the words a row uses. */
 const RunReport = ({ run }: { readonly run: PluginRunRecord }) => (
-  <div className="mt-2 rounded-control bg-bg-subtle px-2 py-1.5">
+  <div className="mt-2 border-l-2 border-border-subtle py-0.5 pl-2">
     <p className="text-label text-text-primary">{run.error ?? run.result?.text}</p>
     {/*
       A plugin does not write. What it asked for comes back here, and lands
@@ -257,8 +263,8 @@ const RunReport = ({ run }: { readonly run: PluginRunRecord }) => (
     {run.result !== undefined && run.result.captures.length > 0 && (
       <p className="mt-1 text-label text-text-secondary">
         {run.written !== undefined && run.written > 0
-          ? `它请求写入时间线 ${String(run.result.captures.length)} 条，已经替你写了 ${String(run.written)} 条。`
-          : `它请求写入时间线：${String(run.result.captures.length)} 条`}
+          ? `它请求写入随记 ${String(run.result.captures.length)} 条，已经替你写了 ${String(run.written)} 条。`
+          : `它请求写入随记：${String(run.result.captures.length)} 条`}
       </p>
     )}
     {(run.created ?? []).length > 0 && (
@@ -453,7 +459,11 @@ const PluginsSection = () => {
   const automatic = runs.filter((run) => run.via === 'capture' || run.via === 'schedule');
 
   return (
-    <section aria-label="插件" className="mt-8 border-t border-border-subtle pt-5">
+    <section
+      aria-label="插件"
+      data-settings-surface="plugins"
+      className={PAGE_SETTINGS_SECTION_CLASS}
+    >
       <h3 className="flex items-center gap-1.5 px-1 text-label font-medium text-text-secondary">
         <Puzzle size={14} />
         插件
@@ -467,7 +477,7 @@ const PluginsSection = () => {
       </p>
 
       {trouble !== null && (
-        <p className="mt-2 rounded-control bg-bg-ui px-2 py-1 text-label text-functional-error">
+        <p className={`${PAGE_NOTICE_CLASS} mt-2 text-functional-error`}>
           {trouble}
         </p>
       )}
@@ -481,11 +491,11 @@ const PluginsSection = () => {
               : '还没有安装插件。'}
         </p>
       ) : (
-        <ul className="mt-3 flex flex-col gap-2">
+        <ul className={`mt-3 flex flex-col ${PAGE_LEDGER_CLASS}`}>
           {plugins.map((plugin) => {
             const answer = runs.find((one) => one.id === plugin.id && one.via === 'manual');
             return (
-              <li key={plugin.id} className="rounded-card bg-bg-ui px-3 py-2">
+              <li key={plugin.id} className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-3`}>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0">
                     <span className="truncate text-small text-text-primary">{plugin.name}</span>
@@ -683,9 +693,12 @@ const PluginsSection = () => {
         The sentence is the host's own, the same one `pnpm plugin:check` prints.
       */}
       {unreadable.length > 0 && (
-        <ul className="mt-3 flex flex-col gap-2" aria-label="读不了的插件文件夹">
+        <ul
+          className={`mt-3 flex flex-col ${PAGE_LEDGER_CLASS}`}
+          aria-label="读不了的插件文件夹"
+        >
           {unreadable.map((entry) => (
-            <li key={entry.folder} className="rounded-card bg-bg-ui px-3 py-2">
+            <li key={entry.folder} className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-3`}>
               <span className="truncate text-small text-text-primary">{entry.folder}</span>
               <p className="mt-0.5 text-label text-functional-warning">
                 这个文件夹没有读成插件：{entry.error}
@@ -707,9 +720,12 @@ const PluginsSection = () => {
             store for a log (`ADR-0002`'s test, applied to a log).
           */}
           <h4 className="text-label text-text-secondary">这次打开期间自动运行过</h4>
-          <ul className="mt-1 flex flex-col gap-1">
+          <ul className={`mt-1 flex flex-col ${PAGE_LEDGER_CLASS}`}>
             {automatic.map((run) => (
-              <li key={`${run.id}-${String(run.at)}`} className="rounded-card bg-bg-ui px-3 py-2">
+              <li
+                key={`${run.id}-${String(run.at)}`}
+                className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-3`}
+              >
                 <p className="text-label text-text-primary">{run.name}</p>
                 <RunReport run={run} />
               </li>

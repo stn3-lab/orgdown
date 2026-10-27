@@ -166,10 +166,10 @@ try {
   /* 3. The note is untouched, and the card lives beside the workspace. */
   const written = readFileSync(bucket, 'utf8');
   if (written.includes('本地测试页')) {
-    throw new Error('取回的标题被写进了笔记（ADR-0002：作者写的地址才是那份文件的内容）。');
+    throw new Error('取回的标题被写进了文稿（ADR-0002：作者写的地址才是那份文件的内容）。');
   }
   if (!written.includes(address('/with-title'))) {
-    throw new Error('笔记里原来的地址不见了。');
+    throw new Error('文稿里原来的地址不见了。');
   }
   const memory = JSON.parse(readFileSync(join(workspace, '.orgdown/link-cards.json'), 'utf8'));
   if (memory.entries?.[address('/with-title')]?.title !== '本地测试页') {
@@ -200,9 +200,9 @@ try {
   await affordance('开关之外').click();
   await page.getByText('开关之外的一页').waitFor({ timeout: 20000 });
 
-  console.log(`渲染整条笔记之后，服务器上的请求数：${JSON.stringify(onRender)}`);
+  console.log(`渲染整条文稿之后，服务器上的请求数：${JSON.stringify(onRender)}`);
   console.log(`按下「取标题：这篇报道」之后：/with-title 被取了 ${asked('/with-title')} 次，画出来的是「本地测试页」`);
-  console.log(`笔记文件仍然是作者写的那几行；标题记在 .orgdown/link-cards.json 里`);
+  console.log(`文稿文件仍然是作者写的那几行；标题记在 .orgdown/link-cards.json 里`);
   console.log(`刷新后再按一次：仍然是 ${asked('/with-title')} 次——先读的是记住的那张卡`);
   console.log(`没有标题的那一页画出的是「那个页面没有标题。」`);
   console.log(`局域网的开关关掉之后，第三个地址照旧被取回来了（那个开关答的是入站的问题）`);

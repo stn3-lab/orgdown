@@ -11,8 +11,8 @@ import {
 const candidate = (index: number): GapCandidateLine => ({
   id: `小节 ${index}`,
   evidence: [
-    { title: `旧笔记 ${index}`, day: '2026-03-04', excerpt: '- 谁来验收' },
-    { title: `旧笔记 ${index} 之二`, day: '2026-04-11', excerpt: '- 什么时候回看' },
+    { title: `旧文稿 ${index}`, day: '2026-03-04', excerpt: '- 谁来验收' },
+    { title: `旧文稿 ${index} 之二`, day: '2026-04-11', excerpt: '- 什么时候回看' },
   ],
 });
 

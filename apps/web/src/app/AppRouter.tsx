@@ -1,17 +1,23 @@
 import { useState } from 'react';
 import { useRequest } from 'ahooks';
-import { Routes, Route, Outlet, Navigate, useNavigate } from 'react-router-dom';
+import {
+  Routes,
+  Route,
+  Outlet,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
 import Layout from '@/shared/components/layouts/Layout';
 import JournalPage from '@/pages/JournalPage';
 import HomePage from '@/pages/HomePage';
 import NotesPage from '@/pages/NotesPage';
-import NotePage from '@/pages/NotePage';
+import NoteSurfacePage from '@/pages/NoteSurfacePage';
 import TasksPage from '@/pages/TasksPage';
 import CalendarPage from '@/pages/CalendarPage';
 import ReviewPage from '@/pages/ReviewPage';
 import InsightsPage from '@/pages/InsightsPage';
-import ClusterPage from '@/pages/ClusterPage';
-import ClusterBoardPage from '@/pages/ClusterBoardPage';
 import { useCommand } from '@/features/commands';
 import { useSettingsDialog } from '@/features/journal-settings/store/settings-dialog-context';
 import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
@@ -44,7 +50,7 @@ function AppLayout() {
    */
   useCommand({
     id: 'app.nextTab',
-    title: '下一篇打开的笔记',
+    title: '下一篇打开的文稿',
     keywords: ['next', 'tab', 'document', '下一个标签', '下一篇'],
     shortcut: 'Mod+Alt+ArrowRight',
     inEditor: true,
@@ -58,7 +64,7 @@ function AppLayout() {
 
   useCommand({
     id: 'app.previousTab',
-    title: '上一篇打开的笔记',
+    title: '上一篇打开的文稿',
     keywords: ['previous', 'tab', 'document', '上一个标签', '上一篇'],
     shortcut: 'Mod+Alt+ArrowLeft',
     inEditor: true,
@@ -80,7 +86,7 @@ function AppLayout() {
    */
   useCommand({
     id: 'app.togglePinNote',
-    title: '固定或取消固定当前笔记',
+    title: '固定或取消固定当前文稿',
     keywords: ['pin', 'favourite', '固定', '收藏', '取消固定'],
     run: () => {
       if (documents?.active != null) {
@@ -152,7 +158,7 @@ function AppLayout() {
    */
   useCommand({
     id: 'app.reopenClosedNote',
-    title: '重新打开刚关掉的笔记',
+    title: '重新打开刚关掉的文稿',
     keywords: ['reopen', 'closed', 'tab', '重新打开', '关闭', '刚才'],
     shortcut: 'Mod+Shift+T',
     run: () => {
@@ -206,8 +212,8 @@ function AppLayout() {
    */
   useCommand({
     id: 'app.openJournal',
-    title: '打开时间线',
-    keywords: ['journal', 'inbox', 'timeline', '日记', '时间线'],
+    title: '打开随记',
+    keywords: ['journal', 'inbox', 'timeline', '日记', '随记'],
     shortcut: 'Mod+1',
     // Always the timeline, whatever the start address happens to show
     // (`ADR-0026`): the command says which place, not which route is first.
@@ -224,8 +230,8 @@ function AppLayout() {
 
   useCommand({
     id: 'app.openNotes',
-    title: '打开笔记',
-    keywords: ['notes', 'notes', '笔记', '文档'],
+    title: '打开文稿',
+    keywords: ['notes', 'notes', '文稿', '文档'],
     shortcut: 'Mod+3',
     run: () => navigate('/notes'),
   });
@@ -287,8 +293,8 @@ function AppLayout() {
    */
   useCommand({
     id: 'app.quickSwitcher',
-    title: '跳到笔记…',
-    keywords: ['switcher', 'quick', 'open', 'note', '跳转', '笔记', '快速'],
+    title: '跳到文稿…',
+    keywords: ['switcher', 'quick', 'open', 'note', '跳转', '文稿', '快速'],
     shortcut: 'Mod+P',
     inEditor: true,
     run: () => {
@@ -325,6 +331,24 @@ function AppLayout() {
 }
 
 /**
+ * Keeps old cluster links working while the note owns those views.
+ *
+ * The query is preserved so an old citation or canvas address still opens the
+ * reading it named.
+ */
+const LegacyClusterNoteRedirect = () => {
+  const { slug = '' } = useParams();
+  const location = useLocation();
+
+  return (
+    <Navigate
+      to={`/notes/${encodeURIComponent(slug)}${location.search}${location.hash}`}
+      replace
+    />
+  );
+};
+
+/**
  * Defines the main application routes.
  * It uses a shared AppLayout for routes that require it.
  * @returns {JSX.Element} The configured application routes.
@@ -350,21 +374,15 @@ const AppRoutes = () => (
       */}
       <Route path="review" element={<ReviewPage />} />
       <Route path="notes" element={<NotesPage />} />
-      <Route path="notes/:slug" element={<NotePage />} />
+      <Route path="notes/:slug" element={<NoteSurfacePage />} />
       <Route path="insights" element={<InsightsPage />} />
       {/*
-        A cluster is a place, not a record (`ADR-0126`): the page derives its
-        members from the tag namespace and the link graph, so its address can be
-        typed, shared or opened from the vocabulary.
+        References and the canvas are readings of one note (`ADR-0262`), not a
+        second destination. The old cluster addresses remain redirects so links
+        written before the model was clarified still arrive.
       */}
-      <Route path="clusters" element={<ClusterPage />} />
-      {/*
-        One workbench (`ADR-0132`): the note is the **board** — its own citations
-        are the materials, drawn on a canvas — and the output it is for is named
-        in the board's preamble (`#+OUTPUT:`). Opening a note here is how a note
-        becomes a workbench; nothing is converted.
-      */}
-      <Route path="clusters/:slug" element={<ClusterBoardPage />} />
+      <Route path="clusters" element={<Navigate to="/notes" replace />} />
+      <Route path="clusters/:slug" element={<LegacyClusterNoteRedirect />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
   </Routes>

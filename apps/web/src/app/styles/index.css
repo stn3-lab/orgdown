@@ -54,7 +54,115 @@ html[data-text-size='large'] {
 body {
   font-family: var(--font-sans);
   min-height: 100vh;
+  /* A fallback only. `.app-canvas` fills the host viewport on every route. */
+  background: var(--app-bg-base);
   transition: background-color 0.3s, color 0.3s;
+}
+
+/*
+ * The application is one continuous surface inside the window that owns it
+ * (`docs/design/da-vinci-shell.md`).
+ *
+ * Electron and the browser each own the outer viewport. The application must
+ * not draw a second desktop, window edge or traffic-light row inside either
+ * one. The frosted material fills the host viewport; the transparent rail sits
+ * on it, and the content card is lifted above it.
+ *
+ * This belongs in global CSS rather than in a component because it is the one
+ * material every route shares, and because its layered gradients are not
+ * expressible as one Tailwind colour utility. Colours still come from the
+ * semantic tokens.
+ */
+.app-canvas {
+  position: relative;
+  isolation: isolate;
+  padding: 0;
+  background: var(--app-surface);
+}
+
+/* The prototype's faint mineral grain sits on the window, never on text. */
+.app-canvas::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--app-surface-grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+}
+
+.app-material {
+  background: var(--app-surface);
+  -webkit-backdrop-filter: blur(36px) saturate(118%);
+  backdrop-filter: blur(36px) saturate(118%);
+}
+
+/*
+ * Scrollbars are a quiet part of the material, not a second piece of OS chrome
+ * laid over the content card. The track is transparent, the visible thumb is
+ * six pixels wide at every density, and the full hit area stays large enough to
+ * grab. `*` is deliberate: the content card, rail, dialogs and every inner
+ * list share one scroll language.
+ */
+*::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  min-height: 40px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: var(--app-scrollbar-thumb);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--app-scrollbar-thumb-hover);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: var(--app-scrollbar-thumb-active);
+}
+
+/* Firefox has no scrollbar pseudo-elements; this is the equivalent language. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--app-scrollbar-thumb) transparent;
+  }
+}
+
+/*
+ * macOS's hiddenInset title bar puts the real traffic lights inside the content
+ * viewport. Reserve their strip only in that host; browsers and other desktop
+ * platforms must not be given a fake one.
+ */
+.window-drag-row {
+  display: none;
+}
+
+html[data-host='electron'][data-platform='darwin'] .window-drag-row {
+  display: block;
+  height: 38px;
+  flex: 0 0 38px;
+  -webkit-app-region: drag;
+}
+
+html[data-host='electron'][data-platform='darwin'] [data-window-drag] {
+  -webkit-app-region: drag;
+}
+
+html[data-host='electron'][data-platform='darwin']
+  [data-window-drag]
+  :is(button, a, input, textarea, select, [role='button']) {
+  -webkit-app-region: no-drag;
 }
 
 /*
@@ -63,7 +171,7 @@ body {
  * attribute lucide sets, so one rule covers every icon.
  */
 svg.lucide {
-  stroke-width: 1.75;
+  stroke-width: 1.55;
 }
 
 /*

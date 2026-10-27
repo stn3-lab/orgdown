@@ -5,7 +5,7 @@ ordinary Org files — editable, linkable and searchable the moment they land.
 
 ## What to do
 
-1. Open **笔记** and press **导入笔记**.
+1. Open **文稿** and press **导入文稿**.
 2. Choose Markdown (`.md`, `.markdown`), HTML (`.html`), OPML (`.opml`) or plain
    text (`.txt`) files — several at once is fine — or choose a **folder**, which
    is what a vault is. A line under the buttons says where the work has got to

@@ -279,7 +279,7 @@ describe('previewSpans with values drawn as shapes', () => {
 
 describe('previewBlocks with values drawn as shapes', () => {
   it('offers a property drawer as the metadata it is', () => {
-    const content = ['* 一篇笔记', ':PROPERTIES:', ':ID: 42', ':SOURCE_URL: https://a.example', ':END:'].join(
+    const content = ['* 一篇文稿', ':PROPERTIES:', ':ID: 42', ':SOURCE_URL: https://a.example', ':END:'].join(
       '\n',
     );
 
@@ -300,7 +300,7 @@ describe('previewBlocks with values drawn as shapes', () => {
   });
 
   it('offers nothing for a drawer with no pairs in it', () => {
-    expect(previewBlocks(['* 笔记', ':PROPERTIES:', ':END:'].join('\n'), true)).toEqual([]);
+    expect(previewBlocks(['* 文稿', ':PROPERTIES:', ':END:'].join('\n'), true)).toEqual([]);
   });
 });
 

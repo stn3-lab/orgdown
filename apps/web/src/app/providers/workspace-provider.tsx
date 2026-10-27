@@ -28,6 +28,11 @@ import {
   cacheAppearancePreference,
   resolveAppearance,
 } from '@/shared/lib/settings/appearance';
+import {
+  applyInterfaceTheme,
+  cacheInterfaceTheme,
+  DEFAULT_INTERFACE_THEME,
+} from '@/shared/theme/interface-theme';
 import { applyReadingWidth } from '@/shared/lib/settings/reading-width';
 import { applyTextSize } from '@/shared/lib/settings/text-size';
 import { clientEnv } from '@/shared/config/env';
@@ -134,6 +139,16 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
     query.addEventListener('change', apply);
     return () => query.removeEventListener('change', apply);
   }, [settings.appearance]);
+
+  /*
+   * The visual language is a second axis: selecting a theme does not decide
+   * light or dark, and changing appearance does not replace the theme.
+   */
+  useEffect(() => {
+    const theme = settings.interfaceTheme ?? DEFAULT_INTERFACE_THEME;
+    applyInterfaceTheme(document.documentElement, theme);
+    cacheInterfaceTheme(theme);
+  }, [settings.interfaceTheme]);
 
   /*
    * The document's own type, applied in the same place and for the same reason:

@@ -1,5 +1,11 @@
 import { Sparkles } from 'lucide-react';
 import type { TagGroupProposal } from '../model/tag-groups';
+import {
+  PAGE_ACTION_CLASS,
+  PAGE_LEDGER_CLASS,
+  PAGE_LEDGER_ROW_CLASS,
+  PAGE_SECTION_CLASS,
+} from '@/shared/components/layouts/PageFrame';
 
 interface TagGroupsSectionProps {
   /** What the agent proposed, or `null` before anybody asked. */
@@ -37,8 +43,12 @@ const TagGroupsSection = ({
   onAsk,
   onApply,
 }: TagGroupsSectionProps) => (
-  <section className="mt-6" aria-label="层级建议">
-    <div className="flex items-start justify-between gap-3 px-1">
+  <section
+    className={`${PAGE_SECTION_CLASS} mt-8`}
+    aria-label="层级建议"
+    data-content-surface="tag-groups"
+  >
+    <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-label font-semibold text-text-secondary">还没有归类的标签</h2>
         <p className="mt-1 text-label text-text-disabled">
@@ -51,7 +61,7 @@ const TagGroupsSection = ({
           type="button"
           disabled={isAsking}
           onClick={onAsk}
-          className="flex shrink-0 items-center gap-1.5 rounded-full border border-border-default px-3 py-1.5 text-small font-semibold text-text-primary transition-colors hover:bg-bg-subtle disabled:opacity-50"
+          className={`${PAGE_ACTION_CLASS} shrink-0`}
         >
           <Sparkles size={14} aria-hidden="true" />
           {isAsking ? '正在看…' : '提一提层级'}
@@ -62,21 +72,21 @@ const TagGroupsSection = ({
     {error !== null && <p className="mt-2 px-1 text-label text-text-secondary">{error}</p>}
 
     {proposals !== null && proposals.length === 0 && (
-      <p className="mt-3 rounded-card bg-bg-subtle px-4 py-3 text-small text-text-disabled shadow-card">
+      <p className="mt-3 border-b border-border-subtle py-3 text-small text-text-disabled">
         这一眼没看出哪几个是一类——那就先这样，标签是你自己的说法。
       </p>
     )}
 
     {proposals !== null && proposals.length > 0 && (
       <>
-        <ul className="mt-3 space-y-2">
+        <ul className={`mt-4 ${PAGE_LEDGER_CLASS}`}>
           {proposals.map((proposal) => (
             <li
               key={proposal.name}
-              className="rounded-card bg-bg-subtle px-4 py-3 shadow-card"
+              className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-3`}
             >
               <p className="text-small text-text-primary">
-                <code className="rounded bg-bg-ui px-1">#{proposal.name}</code>
+                <code className="rounded bg-panel-strong px-1">#{proposal.name}</code>
                 <span className="ml-2 text-text-disabled">
                   ← {proposal.tags.map((tag) => `#${tag}`).join('、')}
                 </span>
