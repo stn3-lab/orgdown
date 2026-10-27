@@ -1,24 +1,52 @@
 # Design Documentation
 
-This directory contains all design-related artifacts for the project. The primary goal is to provide clear, version-controlled documentation of the application's design, from initial concepts to detailed specifications.
+This directory holds the design record: the reasoning, the interactive rehearsal,
+and the brand kit. Product rules are not here — they live in
+`docs/design-system.md`, their values in `packages/design-tokens/src/tokens.css`,
+and their states in Storybook.
 
 ## Contents
 
-Files in this directory should cover:
+* **`prototype/`** — the interactive design rehearsal: static `HTML`/`CSS`/`JS`,
+  no build, opens offline. It is a reference, not shipped code; its `README.md`
+  explains how to open it and how to reproduce its checks. Its screenshots and
+  reports are written to `prototype/.generated/` and are not committed.
+* **`logo/`** — the approved brand kit: SVG masters, construction drawing, Icon
+  Composer source and the Xcode asset catalog. Start with `logo/README.md`.
+  Generated PNG matrices and preview boards go to `logo/.generated/`.
+* **`*.md`** — design research and decisions: `action-led-redesign.md`,
+  `da-vinci-shell.md`, `obsidian-alignment.md`, `org-markup-rendering.md`,
+  `typography.md`, `universal-chat.md`, `values-as-shapes.md`.
+* **Typography** — `typography.md` defines readable type sizes, measures,
+  contrast and zoom requirements for interface and prototype work.
 
-* **`UI/UX` Prototypes**: Interactive or static mockups demonstrating user flows and interface layouts (e.g., `prototype.md`). These can be described in Markdown, or link to external tools like `Figma`, `Sketch`, etc.
-* **Visual Mockups**: High-fidelity representations of the user interface, showcasing the visual appearance, branding, and style. These are typically image files (`PNG`, `JPG`, `SVG`) or links to design tool files.
-* **User Flow Diagrams**: Visual representations of the paths users take through the application to complete tasks. These can be created using tools that export to images/`SVG` or described using Markdown with diagramming tools like `Mermaid.js`.
-* **Visual Design Specifications**: not here. The interface's rules live in `docs/design-system.md`, its values in `packages/design-tokens/src/tokens.css`, and its component states in `Storybook`.
+## Generated artifacts
 
-## File Formats
+Anything a command can rebuild lives in a dot-directory named `.generated/`
+inside the artifact that owns it, and is never committed:
 
-* **Markdown (`.md`)**: Preferred for textual descriptions, low-fidelity prototypes, and linking to other resources.
-* **Images (`.png`, `.jpg`, `.svg`)**: For visual mockups and diagrams.
-* **Links**: To external design tools or platforms where interactive prototypes or large design files are hosted.
+```text
+docs/design/prototype/.generated/
+  screens/     # what a person inspects
+  reports/     # what a check reads
+docs/design/logo/.generated/
+  png/         # the exact-size matrix
+  previews/    # preview boards
+```
 
-## Example
+`**/.generated/` is in `.gitignore`. Delete the directory at any time and rebuild
+it with the command named in the owning README. When a reviewer needs to see a
+screenshot, attach it to the pull request rather than the tree.
 
-* `prototype.md`: Describes the application's key screen prototypes and interaction details in Markdown format.
+A binary is committed only when a build or tool requires it (the three AppIcon
+PNGs in the asset catalog) or when it cannot be regenerated.
 
-Remember to keep this documentation synchronized with any changes in the application's design.
+## File formats
+
+* **Markdown (`.md`)**: preferred for reasoning, decisions and low-fidelity
+  flows.
+* **HTML/CSS/JS**: for a rehearsal that has to be clicked.
+* **SVG**: for drawings, diagrams and brand masters.
+* **PNG/JPG**: only under the rule above; otherwise it belongs in `.generated/`.
+
+Remember to keep this documentation synchronized with the design it records.

@@ -1,0 +1,178 @@
+# Typography Rules
+
+> Status: Normative for the prototype and future interface work.
+>
+> Companion to `docs/design-system.md`. The application's runtime values remain
+> in `packages/design-tokens/src/tokens.css`; this document explains how to use
+> them and what must remain true when the interface changes.
+
+## 1. Purpose
+
+OrgDown is a writing and reading tool before it is a dashboard. Typography must
+make sustained work comfortable without turning every screen into a poster.
+
+The interface follows four rules:
+
+1. Body text has a readable floor; it does not shrink to make a layout fit.
+2. A larger window adds space, not proportionally larger text.
+3. Hierarchy comes from scale, weight, spacing and colour before opacity.
+4. Text must survive the user's own font-size preference and browser zoom.
+
+## 2. Type scale
+
+The root font size stays at the browser default (`100%`). Interface sizes are
+expressed in `rem`, so changing the root size remains effective.
+
+| Token | Size / line height | Use |
+| :--- | :--- | :--- |
+| `text-reading` | `17 / 1.76` | Long-form editor and reading prose. |
+| `text-body` | `16 / 1.65` | Primary prose, timeline entries, document summaries. |
+| `text-small` | `15 / 1.6` | Secondary prose and explanatory copy. |
+| `text-ui` | `14 / 1.45` | Navigation, buttons, forms and primary controls. |
+| `text-meta` | `13 / 1.5` | Sources, timestamps, counts and secondary metadata. |
+| `text-caption` | `12 / 1.45` | Uppercase labels and the smallest meaningful annotation. |
+
+`12px` is the minimum for meaningful interface text. This is OrgDown's project
+rule, not a universal minimum prescribed by WCAG. Text at `8–11px` is not an
+acceptable solution to density. If a surface no longer fits, change its
+geometry, reduce the information shown, or move detail into an existing
+disclosure surface. Do not make the words unreadable.
+
+### Display scale
+
+Large titles use bounded `rem` and `clamp()` values:
+
+| Role | Range | Rule |
+| :--- | :--- | :--- |
+| Screen statement | `40–44px` | One editorial statement per screen. |
+| Document title | `40–48px` | The workbench's single document title. |
+| Compact screen title | `28–34px` | Narrow windows and short viewports; at most two lines. |
+| Compact document title | `28–34px` | Narrow windows and short viewports; do not preserve desktop scale. |
+| Welcome display | `48–64px` | Onboarding only; never functional-page prose. |
+
+Display type may use a controlled viewport contribution, for example
+`clamp(2.5rem, 2.15rem + 1.25vw, 2.75rem)`. It must reach a hard upper bound.
+The compact range is an explicit override, not the result of shrinking a desktop
+value until it happens to fit. Body copy, labels and controls never use `vw` for
+font sizing.
+
+Chinese display headings must wrap from the available measure. Do not insert a
+hard line break to make a desktop composition look balanced; that same break
+becomes a four-line poster in a narrow window.
+
+## 3. Reading measure
+
+Use relative measures rather than a fixed pixel column.
+
+| Context | Measure |
+| :--- | :--- |
+| Default prose | `max-width: 40rem` |
+| Long-form document | `max-width: 42rem` |
+| Latin text target | `45–75` characters per line; about `66` is comfortable |
+| CJK working target | about `30–40` Han characters per line |
+
+The measure must remain able to average 80 characters or fewer at `200%` text
+size. A wider monitor creates margins or room for a margin/inspector; it does not
+stretch prose indefinitely.
+
+## 4. Contrast
+
+Normal text must reach at least `4.5:1` against its effective surface. Large
+text may use `3:1`, but that exception must not be used for metadata, controls or
+anything a user needs to read carefully.
+
+The prototype's declared token pairs are checked against:
+
+* light content `#f9fbfc` and panel `#f4f7f9`;
+* dark content `#111d29` and panel `#182838`.
+
+`--muted` and `--faint` are semantic text colours, not decorative disabled
+states. If their contrast fails, change the token rather than compensating with
+font weight or a larger size.
+
+## 5. Responsive and zoom behaviour
+
+* At `1440`, `1920` and `2560` CSS-pixel widths, body and metadata text compute
+  to the same size. Only layout width and available whitespace grow.
+* At `200%` browser zoom, content may reflow and the mobile composition may
+  appear. No horizontal overflow, clipped action or unreachable content is
+  acceptable.
+* A zoomed or short viewport must expose the primary working object in its first
+  screen: document prose, a task, or at least one canvas node. Chrome and
+  metadata may collapse; the work itself may not be pushed below a stack of
+  titles, view switchers and toolbars. Remove duplicate context before reducing
+  type.
+* At `760px` or less, page and document titles stop at `34px`. At `520px` or
+  less, a page title stops at `28px`. When viewport height is `600px` or less,
+  the compact range applies even if the viewport is wide.
+* At `1160px` or less, move the right margin/inspector below the document before
+  shrinking type or hiding navigation. At `1024px`, the workbench should still
+  keep about `672px` of reading width; at `960px`, about `636px`. If those
+  working widths cannot be preserved, let the user collapse the rail from its
+  panel-toggle button before reducing the `17px` reading size.
+* At `900px` or less, the rail becomes a drawer and the bottom navigation may
+  appear. The content stays single-column and the reading size does not change
+  merely because the navigation model changed.
+* `text-wrap: balance` may be used on headings; it must not be used to hide an
+  overlong heading that needs a real size or content change.
+* The user's text-size setting may enlarge document prose independently of the
+  interface scale. Metadata may remain stable, but it may not become smaller.
+
+## 6. Component rules
+
+### Navigation and controls
+
+* Navigation, command rows, button labels and form text use `text-ui`.
+* Keyboard shortcuts use `text-meta` or `text-caption`, never a tiny decorative
+  face.
+* Control height grows with the type scale. A `14px` label does not belong in a
+  `24px` pointer target.
+
+### Timeline and annotations
+
+* Timeline prose uses `text-body`.
+* Supporting source copy uses `text-small`; source identifiers may use
+  `text-meta`.
+* Annotation quotes use at least `text-ui`; an annotation is reading material,
+  not a tooltip.
+
+### Workbench and document
+
+* Reading and editing prose use `text-reading`.
+* The document title uses the document-title range, then stops growing.
+* Source lists and inspector metadata use `text-meta`; no inspector copy may be
+  smaller than `text-caption`.
+
+### Dense surfaces
+
+Calendar cells, settings rows and canvas nodes still obey the floor. Prefer
+shorter labels, more row height, or progressive disclosure over microtype.
+
+## 7. Implementation checklist
+
+Before merging an interface change:
+
+1. All visible text computes to at least `12px` at the default root size.
+2. Body, timeline and document prose meet their assigned token.
+3. Text columns use the documented relative measure.
+4. `--muted` and `--faint` meet `4.5:1` on every declared surface.
+5. Layout and typography pass at `1440`, `1920`, `2560` and at a `200%` zoom
+   proxy.
+6. At the `200%` proxy, the first viewport exposes the primary working object;
+   a screen containing only chrome fails.
+7. The browser can enlarge text without horizontal page overflow or hidden
+   actions.
+
+For the standalone prototype, `node docs/design/prototype/scripts/render.mjs`
+performs these checks and writes the measurements to
+`docs/design/prototype/.generated/reports/layout-report.json` (not committed).
+
+## 8. Sources
+
+* [WCAG 1.4.4: Resize Text](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html)
+* [WCAG 1.4.3: Contrast Minimum](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+* [WCAG C20: Allow text to be resized without loss of content or functionality](https://www.w3.org/WAI/WCAG22/Techniques/css/C20)
+* [web.dev: Typography](https://web.dev/learn/design/typography)
+* [Material 3: Applying type](https://m3.material.io/styles/typography/applying-type)
+* [Microsoft Windows: Typography](https://learn.microsoft.com/en-us/windows/apps/design/style/typography)
+* [Ant Design: Font](https://ant.design/docs/spec/font)
