@@ -9,7 +9,7 @@
   `apps/web/src/app/providers/workspace-provider.tsx`,
   `apps/web/index.html`, `packages/design-tokens/src/tokens.css`,
   `scripts/theme-toggle-probe.mjs`, `docs/design-system.md`,
-  `docs/design/da-vinci-shell.md`
+  `docs/design/prototype/notes/design-system.md`
 
 ## Context
 

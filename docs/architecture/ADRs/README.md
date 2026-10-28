@@ -273,6 +273,8 @@ supersedes the old one.
 | [0263](0263-today-is-the-home-the-record-stays-timeline.md) | Today Is the Home, the Record Stays Timeline | Superseded by ADR-0264 |
 | [0264](0264-the-record-is-the-home-and-review-is-one-surface.md) | The Record Is the Home, and Review Is One Surface | Accepted |
 | [0265](0265-one-fold-mark-across-browser-dock-and-menu-bar.md) | One Fold Mark Across Browser, Dock, and Menu Bar | Accepted |
+| [0266](0266-mist-replaces-da-vinci.md) | Mist Replaces Da Vinci | Accepted |
+| [0267](0267-demo-dates-follow-today.md) | Demo Dates Follow Today, and the Dataset Reports from the Rail | Accepted |
 
 ## Pending
 

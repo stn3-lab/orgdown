@@ -11,7 +11,7 @@
   `apps/web/src/features/clusters/components/MaterialInspector.tsx`,
   `apps/web/src/features/clusters/model/annotation-anchors.ts`,
   `scripts/cluster-workbench-probe.mjs`, `docs/product/zh-cn/features/F-OE-013.md`,
-  `docs/design-system.md`, `docs/design/da-vinci-shell.md`
+  `docs/design-system.md`, `docs/design/prototype/notes/design-system.md`
 
 ## Context
 

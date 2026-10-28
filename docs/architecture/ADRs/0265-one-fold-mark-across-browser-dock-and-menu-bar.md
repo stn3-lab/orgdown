@@ -53,9 +53,11 @@ The desktop bundle gate reads `mark-rounded.svg` and checks that the delivered
 `.icns` is dominated by its brand blue. `icons.test.ts` still compares the
 committed PNGs byte-for-byte with a fresh run of the generator.
 
-**`da-vinci` is not renamed.** It is an interface-theme identifier, not the
-product name, and interface themes remain orthogonal to appearance
-(`ADR-0260`).
+**`da-vinci` is not renamed by this decision.** It is an interface-theme
+identifier, not the product name, and interface themes remain orthogonal to
+appearance (`ADR-0260`). `ADR-0266` later replaced the identifier with `mist`
+when the Mist language entered the application; this record keeps the sentence
+as it was decided here.
 
 ## Consequences
 

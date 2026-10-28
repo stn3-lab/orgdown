@@ -8,7 +8,7 @@
   `apps/web/src/features/clusters/components/NoteViewSwitch.tsx`,
   `apps/web/src/widgets/app-sidebar/AppSidebar.tsx`,
   `scripts/cluster-workbench-probe.mjs`, `scripts/content-surface-probe.mjs`,
-  `docs/design-system.md`, `docs/design/da-vinci-shell.md`,
+  `docs/design-system.md`, `docs/design/prototype/notes/design-system.md`,
   `docs/product/zh-cn/features/F-OE-013.md`
 
 ## Context

@@ -21,14 +21,23 @@ The app then:
 2. opens `orgdown-workspace-demo` (a browser database of its own) — or memory when
    there is no IndexedDB;
 3. writes the dataset into it **once**, and remembers that it did;
-4. shows a banner saying the workspace is a copy, with a **重置** button.
+4. shows the dataset's name in the rail's foot, beside 设置, with a **重置**
+   button.
 
-That banner is **ordinary page content**: it sits at the top of the content column
-and scrolls away with it (`ADR-0162`). It used to stick at `z-40`, which put it
-over the controls of everything else that sticks — the task panel's close button
-on a scroll, measured with `scripts/layer-probe.mjs`. It is read on arrival, which
-is what "must not be missable" needs; a strip that stays forever fights every
-surface in the window.
+That row is **the session's, not the page's** (`ADR-0267`). It used to be a strip
+at the head of the content column (`ADR-0162`), where it pushed every page's first
+record down and made the demo read as a debug build. It now sits with the other
+window-level facts — the clock, the chat, appearance and settings — and never
+covers a control. On a phone the rail is a drawer, so the row is closed with it;
+`重置演示数据` stays in the command palette.
+
+The demo's dates are moved when it is seeded, so its newest journal day is
+today: a demo of "a week somebody actually had" is not one that ended weeks ago.
+The committed files keep their own dates, because the same folder is opened by
+hand and by the VS Code extension (`ADR-0267`). One task in the demo falls due on
+that moved day, so a session that opens it shows the agenda reminder once and has
+an item in 我的一天; without it the day's list reads as empty on the day the demo
+is supposed to be about.
 
 Leaving the variable unset is the normal mode: the app resolves your workspace
 exactly as it always did (`ADR-0002`).
@@ -44,7 +53,7 @@ shared fixture package, because the same workspace is what the VS Code extension
 opens (`ADR-0031`) — and is nothing but a workspace:
 
 ```
-journal/2026/2026-09-14.org     a weekly bucket, entries and all
+journal/2026/2026-09-14.org     a weekly bucket, entries and all (seeded as today)
 notes/间隔重复.org               a note, with headings and links
 notes/周回顾.org
 notes/开始之前.org

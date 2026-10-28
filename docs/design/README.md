@@ -15,7 +15,7 @@ and their states in Storybook.
   Composer source and the Xcode asset catalog. Start with `logo/README.md`.
   Generated PNG matrices and preview boards go to `logo/.generated/`.
 * **`*.md`** — design research and decisions: `action-led-redesign.md`,
-  `da-vinci-shell.md`, `obsidian-alignment.md`, `org-markup-rendering.md`,
+  `obsidian-alignment.md`, `org-markup-rendering.md`,
   `typography.md`, `universal-chat.md`, `values-as-shapes.md`.
 * **Typography** — `typography.md` defines readable type sizes, measures,
   contrast and zoom requirements for interface and prototype work.

@@ -430,6 +430,7 @@ The redesign removed, and must not reintroduce:
   rendered paragraph positions; the visual rules stay in CSS.
 - The prototype is plain HTML, CSS and JavaScript, with no build and no
   dependency. `docs/` is descriptive, not generated.
-- If this interface enters the product, the token file and the web application
-  should share one source. The prototype currently proves behaviour and
-  proportion, not a production token pipeline.
+- This language has entered the product (`ADR-0266`): `apps/web` renders Mist,
+  and `packages/design-tokens/src/tokens.css` is the shared source. Product
+  rules now live in `docs/design-system.md`; this note describes the prototype
+  as it stands and is not the authority when the two disagree.

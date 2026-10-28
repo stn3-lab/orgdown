@@ -1,6 +1,6 @@
 # Typography Rules
 
-> Status: Normative for the prototype and future interface work.
+> Status: Normative for the application and the prototype (`ADR-0266`).
 >
 > Companion to `docs/design-system.md`. The application's runtime values remain
 > in `packages/design-tokens/src/tokens.css`; this document explains how to use
@@ -25,12 +25,19 @@ expressed in `rem`, so changing the root size remains effective.
 
 | Token | Size / line height | Use |
 | :--- | :--- | :--- |
-| `text-reading` | `17 / 1.76` | Long-form editor and reading prose. |
-| `text-body` | `16 / 1.65` | Primary prose, timeline entries, document summaries. |
-| `text-small` | `15 / 1.6` | Secondary prose and explanatory copy. |
-| `text-ui` | `14 / 1.45` | Navigation, buttons, forms and primary controls. |
-| `text-meta` | `13 / 1.5` | Sources, timestamps, counts and secondary metadata. |
-| `text-caption` | `12 / 1.45` | Uppercase labels and the smallest meaningful annotation. |
+| `text-doc-title` | `34 / 37` | A document's title, in the reading face. |
+| `text-content` | `17 / 30.6` | Long-form editor and reading prose, in the reading face. |
+| `text-record` | `14.5 / 24` | A record in the stream; interface face. |
+| `text-body` | `16 / 26.4` | Interface prose, task and calendar copy. |
+| `text-small` | `15 / 24` | Secondary prose and explanatory copy. |
+| `text-ui` | `14 / 20.3` | Navigation, buttons, forms and primary controls. |
+| `text-label` | `13 / 19.5` | Sources, timestamps, counts and secondary metadata. |
+| `text-caption` | `12 / 16.8` | The smallest meaningful annotation. |
+
+Documents use `font-content-serif` (New York, Songti SC, Source Han Serif SC,
+Noto Serif SC, Georgia); records and chrome use the interface face. No webfont
+is loaded, so the preference for Alibaba PuHuiTi only applies where it is
+installed.
 
 `12px` is the minimum for meaningful interface text. This is OrgDown's project
 rule, not a universal minimum prescribed by WCAG. Text at `8–11px` is not an
@@ -66,8 +73,8 @@ Use relative measures rather than a fixed pixel column.
 
 | Context | Measure |
 | :--- | :--- |
-| Default prose | `max-width: 40rem` |
-| Long-form document | `max-width: 42rem` |
+| Default page column | `max-width: 50.75rem` (812px) |
+| Long-form document | `max-width: 42rem` (窄 36rem / 宽 52rem) |
 | Latin text target | `45–75` characters per line; about `66` is comfortable |
 | CJK working target | about `30–40` Han characters per line |
 
@@ -83,8 +90,8 @@ anything a user needs to read carefully.
 
 The prototype's declared token pairs are checked against:
 
-* light content `#f9fbfc` and panel `#f4f7f9`;
-* dark content `#111d29` and panel `#182838`.
+* light work card `#fcfdff` and the neutral wash a panel adds over it;
+* dark work card `#191d25` and the same wash over it.
 
 `--muted` and `--faint` are semantic text colours, not decorative disabled
 states. If their contrast fails, change the token rather than compensating with
@@ -107,11 +114,11 @@ font weight or a larger size.
   the compact range applies even if the viewport is wide.
 * At `1160px` or less, move the right margin/inspector below the document before
   shrinking type or hiding navigation. At `1024px`, the workbench should still
-  keep about `672px` of reading width; at `960px`, about `636px`. If those
+  keep about `672px` of reading width; the chat dock gives back 40px there
+  (`--app-chat-width: 320px`). If those
   working widths cannot be preserved, let the user collapse the rail from its
   panel-toggle button before reducing the `17px` reading size.
-* At `900px` or less, the rail becomes a drawer and the bottom navigation may
-  appear. The content stays single-column and the reading size does not change
+* Below `1024px`, the 176px rail becomes a drawer and the compact bar appears. The content stays single-column and the reading size does not change
   merely because the navigation model changed.
 * `text-wrap: balance` may be used on headings; it must not be used to hide an
   overlong heading that needs a real size or content change.
@@ -123,7 +130,7 @@ font weight or a larger size.
 ### Navigation and controls
 
 * Navigation, command rows, button labels and form text use `text-ui`.
-* Keyboard shortcuts use `text-meta` or `text-caption`, never a tiny decorative
+* Keyboard shortcuts use `text-label` or `text-caption`, never a tiny decorative
   face.
 * Control height grows with the type scale. A `14px` label does not belong in a
   `24px` pointer target.
@@ -132,15 +139,15 @@ font weight or a larger size.
 
 * Timeline prose uses `text-body`.
 * Supporting source copy uses `text-small`; source identifiers may use
-  `text-meta`.
+  `text-label`.
 * Annotation quotes use at least `text-ui`; an annotation is reading material,
   not a tooltip.
 
 ### Workbench and document
 
-* Reading and editing prose use `text-reading`.
+* Reading and editing prose use `text-content` in the reading face.
 * The document title uses the document-title range, then stops growing.
-* Source lists and inspector metadata use `text-meta`; no inspector copy may be
+* Source lists and inspector metadata use `text-label`; no inspector copy may be
   smaller than `text-caption`.
 
 ### Dense surfaces

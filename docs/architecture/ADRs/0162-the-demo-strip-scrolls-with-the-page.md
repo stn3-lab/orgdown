@@ -1,6 +1,6 @@
 # ADR-0162: The Demo Strip Scrolls With the Page
 
-* **Status**: Accepted
+* **Status**: Accepted; the placement is revised by `ADR-0267`
 * **Date**: 2026-09-16
 * **Deciders**: OrgDown maintainers (the backlog's `G2`)
 * **Scope**: `apps/web` (`app/components/SeedBanner.tsx`), `docs/design-system.md`
@@ -39,10 +39,14 @@ because the strip would then cover the panel's own header while *it* was on
 screen; the two cannot both hold the same rows, and the panel's close button is a
 control the user needs while the strip is a notice the user has already read.
 
+`ADR-0267` later moved the strip out of the content column entirely: it is now a
+status row in the rail's foot. The overlap argument above still governs anything
+placed in the page's own top rows; it no longer has a demo strip to argue about.
+
 ### 2. The shell has three layers, written down
 
 `docs/design-system.md` §5 now carries the ladder: **30** a page's own sticky
-header (and the demo strip while it is on screen), **40** a floating card, a menu,
+header, **40** a floating card, a menu,
 a panel showing full-screen on a phone, **50** a dialog (the modal, the compact
 drawer, the quick-capture lid). Before this the numbers existed only in the
 components, so "which of these two wins" could be answered only by rendering both.
@@ -53,6 +57,10 @@ components, so "which of these two wins" could be answered only by rendering bot
 shape), scrolls the content column, and asks the browser two questions: did the
 strip go with the page, and is the panel's close button still what the pointer
 reaches? It failed on the old class (2 failures) and passes on the new one.
+
+Since `ADR-0267`, the same probe asks the current question instead: is the
+dataset row outside `main` and in the rail, and does the pointer still reach the
+panel's close button.
 
 ## Consequences
 
