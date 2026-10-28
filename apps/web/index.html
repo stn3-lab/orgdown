@@ -1,16 +1,15 @@
 <!doctype html>
-<html lang="zh-CN" data-host="web" data-ui-theme="da-vinci">
+<html lang="zh-CN" data-host="web" data-ui-theme="mist">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>orgdown</title>
-    <!-- Type follows the system stack; see docs/design-system.md, section 4. -->
+    <!-- Type prefers an installed Alibaba PuHuiTi, then the system stack. -->
     <!--
-      No web fonts: the interface uses the system stack (SF on Apple hardware,
-      the platform's own face elsewhere). That keeps the app local-first — no
-      third-party request on load — and matches the reference interface, which
-      is set in the system font.
+      No web fonts: the interface asks for an installed PuHuiTi and otherwise
+      falls back to SF on Apple hardware and the platform's own face elsewhere.
+      That keeps the app local-first — no third-party request on load.
     -->
     <script>
       /*
@@ -30,7 +29,7 @@
           var interfaceTheme = localStorage.getItem('orgdown.interfaceTheme');
           document.documentElement.setAttribute(
             'data-ui-theme',
-            interfaceTheme === 'da-vinci' ? interfaceTheme : 'da-vinci',
+            interfaceTheme === 'mist' ? interfaceTheme : 'mist',
           );
         } catch (error) {
           // A browser that blocks storage still gets the system default: light.

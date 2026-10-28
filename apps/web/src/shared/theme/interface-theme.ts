@@ -7,12 +7,19 @@
  * component rules.
  */
 
-/** Every interface theme this build can render. */
+/**
+ * Every interface theme this build can render.
+ *
+ * Mist is the product's language (`ADR-0266`): one neutral stage, one white
+ * work card, a bare rail and a single indigo accent. The registry keeps the
+ * `data-ui-theme` contract from `ADR-0260` so a second language is added here
+ * plus a token block, never by rewriting pages.
+ */
 export const INTERFACE_THEMES = [
   {
-    id: 'da-vinci',
-    name: '达芬奇',
-    description: '矿物蓝磨砂表面、轻盈分层与紧凑的文稿排版。',
+    id: 'mist',
+    name: '薄雾',
+    description: '中性纸面、靛蓝强调与克制的层次。',
   },
 ] as const;
 
@@ -20,7 +27,7 @@ export const INTERFACE_THEMES = [
 export type InterfaceThemeId = (typeof INTERFACE_THEMES)[number]['id'];
 
 /** The theme used until a workspace chooses another one. */
-export const DEFAULT_INTERFACE_THEME: InterfaceThemeId = 'da-vinci';
+export const DEFAULT_INTERFACE_THEME: InterfaceThemeId = 'mist';
 
 /** Attribute on the document element that selects the interface theme. */
 export const INTERFACE_THEME_ATTRIBUTE = 'data-ui-theme';

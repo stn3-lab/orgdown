@@ -48,11 +48,11 @@ const AppearanceToggle = ({ onToggle }: AppearanceToggleProps) => {
       onClick={() => {
         void updateSettings({ appearance: next }).then(() => onToggle?.());
       }}
-      className="flex h-[31px] w-full items-center gap-[9px] rounded-[9px] px-[9px] text-[12px] text-text-secondary transition-colors hover:bg-white/25 hover:text-text-primary dark:hover:bg-white/[0.06]"
+      className="flex h-8 w-full items-center gap-[9px] rounded-[8px] px-[9px] text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
     >
-      <Icon size={15} strokeWidth={1.55} aria-hidden="true" />
+      <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
       <span className="flex-1 truncate text-left">外观</span>
-      <span className="text-[9.5px] tabular-nums text-text-disabled">{isDark ? '深色' : '浅色'}</span>
+      <span className="text-caption tabular-nums text-text-disabled">{isDark ? '深色' : '浅色'}</span>
     </button>
   );
 };

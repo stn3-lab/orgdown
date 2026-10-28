@@ -22,15 +22,15 @@ html {
  * move, because it is not prose.
  */
 html {
-  --app-measure: 48rem;
+  --app-measure: 42rem;
 }
 
 html[data-reading-width='compact'] {
-  --app-measure: 40rem;
+  --app-measure: 36rem;
 }
 
 html[data-reading-width='wide'] {
-  --app-measure: 64rem;
+  --app-measure: 52rem;
 }
 
 html[data-text-size='small'] {
@@ -56,17 +56,18 @@ body {
   min-height: 100vh;
   /* A fallback only. `.app-canvas` fills the host viewport on every route. */
   background: var(--app-bg-base);
-  transition: background-color 0.3s, color 0.3s;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
 }
 
 /*
- * The application is one continuous surface inside the window that owns it
- * (`docs/design/da-vinci-shell.md`).
+ * The application is one plane with one card on it (`docs/design-system.md`).
  *
  * Electron and the browser each own the outer viewport. The application must
  * not draw a second desktop, window edge or traffic-light row inside either
- * one. The frosted material fills the host viewport; the transparent rail sits
- * on it, and the content card is lifted above it.
+ * one. The stage fills the host viewport; the transparent rail sits on it, and
+ * the white work card is lifted above it.
  *
  * This belongs in global CSS rather than in a component because it is the one
  * material every route shares, and because its layered gradients are not
@@ -80,7 +81,7 @@ body {
   background: var(--app-surface);
 }
 
-/* The prototype's faint mineral grain sits on the window, never on text. */
+/* The stage's faint grain sits under the chrome, never on text. */
 .app-canvas::after {
   content: '';
   position: absolute;
@@ -89,25 +90,32 @@ body {
   pointer-events: none;
   opacity: var(--app-surface-grain-opacity);
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E");
-  mix-blend-mode: soft-light;
+  mix-blend-mode: overlay;
 }
 
+/* The drawer and overlay material. The work card does not use it. */
 .app-material {
   background: var(--app-surface);
-  -webkit-backdrop-filter: blur(36px) saturate(118%);
-  backdrop-filter: blur(36px) saturate(118%);
+  -webkit-backdrop-filter: blur(var(--app-shell-blur)) saturate(var(--app-shell-saturation));
+  backdrop-filter: blur(var(--app-shell-blur)) saturate(var(--app-shell-saturation));
 }
 
 /*
- * Scrollbars are a quiet part of the material, not a second piece of OS chrome
- * laid over the content card. The track is transparent, the visible thumb is
- * six pixels wide at every density, and the full hit area stays large enough to
- * grab. `*` is deliberate: the content card, rail, dialogs and every inner
- * list share one scroll language.
+ * Scrollbars are not furniture (`ADR-0266`).
+ *
+ * A permanent thumb plus a visible track is a control surface living in the
+ * reading column. The thumb appears only while a surface is actually scrolling
+ * and fades 700ms after it stops; hover is deliberately not the trigger,
+ * because the pointer rests over the column most of the time and a
+ * hover-revealed thumb would never be hidden.
+ *
+ * The visual thumb is 8px inside a 12px hit area. `*` is deliberate: the work
+ * card, rail, dialogs and every inner list share one scroll language, and the
+ * `[data-scrolling]` flag is written by `use-auto-hide-scrollbar`.
  */
 *::-webkit-scrollbar {
-  width: 12px;
-  height: 12px;
+  width: 8px;
+  height: 8px;
 }
 
 *::-webkit-scrollbar-track,
@@ -117,24 +125,25 @@ body {
 
 *::-webkit-scrollbar-thumb {
   min-height: 40px;
-  border: 3px solid transparent;
+  border: 2px solid transparent;
   border-radius: 999px;
+  background-color: transparent;
+  background-clip: content-box;
+  transition: background-color 240ms ease;
+}
+
+[data-scrolling='true']::-webkit-scrollbar-thumb {
   background-color: var(--app-scrollbar-thumb);
-  background-clip: padding-box;
-}
-
-*::-webkit-scrollbar-thumb:hover {
-  background-color: var(--app-scrollbar-thumb-hover);
-}
-
-*::-webkit-scrollbar-thumb:active {
-  background-color: var(--app-scrollbar-thumb-active);
 }
 
 /* Firefox has no scrollbar pseudo-elements; this is the equivalent language. */
 @supports not selector(::-webkit-scrollbar) {
   * {
     scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  [data-scrolling='true'] {
     scrollbar-color: var(--app-scrollbar-thumb) transparent;
   }
 }
@@ -171,7 +180,7 @@ html[data-host='electron'][data-platform='darwin']
  * attribute lucide sets, so one rule covers every icon.
  */
 svg.lucide {
-  stroke-width: 1.55;
+  stroke-width: 1.6;
 }
 
 /*

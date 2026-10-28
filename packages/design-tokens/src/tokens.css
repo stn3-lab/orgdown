@@ -4,11 +4,11 @@
  * Single source of truth for every app in this monorepo. Import it *after*
  * `@import "tailwindcss";` so the generated utilities pick these values up.
  *
- * Visual language: Da Vinci's mineral-blue application material. The host owns
- * the window; the application fills its viewport with one continuous frosted
- * surface. The rail is transparent, and the working surface is a rounded content
- * card above that surface. Type still uses the system stack and the primary /
- * secondary / tertiary label hierarchy.
+ * Visual language: Mist. One plane, one work card, a bare rail and one indigo
+ * accent. The host owns the window; the application fills its viewport with a
+ * soft neutral stage. The rail paints nothing, and the working surface is a
+ * white card resting above that stage. Type uses the system stack with an
+ * installed Alibaba PuHuiTi preferred, and documents are read in a serif face.
  *
  * This file is the executable source of truth for values. `docs/design-system.md`
  * states the rules they encode and the reasoning behind them; when the two ever
@@ -25,60 +25,69 @@
 :root {
   color-scheme: light;
 
-  /* Backgrounds — the application surface and the content card. */
-  --app-bg-base: #eef3f8;
-  --app-bg-subtle: #ffffff;
-  --app-bg-ui: rgba(55, 78, 107, 0.08);
-  --app-bg-ui-hover: rgba(55, 78, 107, 0.14);
-  --app-bg-sidebar: rgba(237, 244, 250, 0.58);
-  --app-bg-content: rgba(249, 251, 253, 0.79);
-  --app-bg-nav-selected: rgba(55, 111, 211, 0.12);
-  --app-toolbar-surface: rgba(251, 253, 255, 0.42);
-  --app-panel-surface: rgba(255, 255, 255, 0.46);
-  --app-panel-strong: rgba(255, 255, 255, 0.68);
-  --app-quiet-surface: rgba(55, 78, 107, 0.055);
+  /* Backgrounds — the stage and the paper that rests on it. */
+  --app-bg-base: #dde5f0;
+  --app-bg-subtle: #fcfdff;
+  --app-bg-ui: rgba(17, 24, 39, 0.045);
+  --app-bg-ui-hover: rgba(17, 24, 39, 0.075);
+  --app-bg-sidebar: transparent;
+  --app-bg-content: #fcfdff;
+  --app-bg-nav-selected: rgba(17, 24, 39, 0.075);
+  --app-bg-active-pill: rgba(255, 255, 255, 0.94);
+  --app-bg-rail-card: rgba(255, 255, 255, 0.42);
+  --app-bg-rail-card-hover: rgba(255, 255, 255, 0.66);
+  --app-toolbar-surface: rgba(252, 253, 255, 0.72);
+  --app-panel-surface: rgba(17, 24, 39, 0.045);
+  --app-panel-strong: rgba(17, 24, 39, 0.075);
+  --app-quiet-surface: rgba(17, 24, 39, 0.03);
 
   /*
    * The application fills the window its host gives it. This is not a simulated
-   * desktop, floating window or outer shell.
+   * desktop, floating window or outer shell; the stage is the plane the host
+   * window shows, lit by three large soft fields so the white card has
+   * something to sit above.
    */
   --app-surface:
-    radial-gradient(circle at 20% 4%, rgba(237, 244, 250, 0.3), transparent 38%),
-    linear-gradient(125deg, rgba(219, 231, 242, 0.82), rgba(240, 246, 250, 0.76));
+    radial-gradient(680px 520px at 8% 2%, rgba(255, 255, 255, 0.95), transparent 58%),
+    radial-gradient(760px 620px at 74% 12%, rgba(120, 156, 216, 0.5), transparent 62%),
+    radial-gradient(620px 560px at 96% 62%, rgba(196, 154, 190, 0.4), transparent 64%),
+    radial-gradient(820px 700px at 22% 96%, rgba(96, 130, 176, 0.42), transparent 68%),
+    linear-gradient(150deg, #dde5f0 0%, #cdd8e7 42%, #c2cfe1 100%);
 
-  /* Lines — separators and the content card edge. */
-  --app-border-subtle: rgba(60, 72, 91, 0.12);
-  --app-border-default: rgba(60, 72, 91, 0.26);
-  --app-border-content: rgba(255, 255, 255, 0.9);
-  --app-border-panel: rgba(255, 255, 255, 0.72);
-  --app-border-toolbar: rgba(66, 87, 109, 0.09);
+  /* Lines — separators and the work card edge. */
+  --app-border-subtle: rgba(17, 24, 39, 0.08);
+  --app-border-default: rgba(17, 24, 39, 0.14);
+  --app-border-content: rgba(17, 24, 39, 0.05);
+  --app-border-panel: rgba(17, 24, 39, 0.06);
+  --app-border-toolbar: rgba(17, 24, 39, 0.06);
+  --app-border-active-ring: rgba(255, 255, 255, 0.7);
 
-  /* Scroll chrome stays quieter than a divider until the pointer reaches it. */
-  --app-scrollbar-thumb: rgba(46, 68, 93, 0.2);
-  --app-scrollbar-thumb-hover: rgba(46, 68, 93, 0.36);
-  --app-scrollbar-thumb-active: rgba(46, 68, 93, 0.48);
+  /* Scroll chrome appears only while a surface is scrolling. */
+  --app-scrollbar-thumb: rgba(17, 24, 39, 0.2);
 
-  /* Text — label, secondaryLabel, tertiaryLabel. */
-  --app-text-primary: #172230;
-  --app-text-secondary: rgba(37, 55, 75, 0.68);
-  --app-text-disabled: rgba(45, 65, 88, 0.4);
+  /* Text — ink, ink-soft, muted, faint. */
+  --app-text-primary: #161a21;
+  --app-text-soft: #3b4453;
+  --app-text-secondary: #515b6b;
+  --app-text-disabled: #59626f;
 
-  /* Tints — mineral blue and the colours that carry meaning. */
-  --app-brand-primary: #376fd3;
-  --app-ai-accent: #367f8c;
-  --app-functional-success: #34c759;
-  --app-functional-error: #ff3b30;
-  --app-functional-warning: #ff9500;
-  --app-semantic-todo: #ff9500;
-  --app-semantic-in-progress: #007aff;
-  --app-semantic-done: #8e8e93;
-  --app-semantic-waiting: #b47729;
-  --app-semantic-canceled: #8e8e93;
-  --app-semantic-priority-high: #ff3b30;
-  --app-semantic-overdue: #ff3b30;
-  --app-accents-teal: #3d7470;
-  --app-accents-amber: #b47729;
-  --app-accents-pink: #c9425d;
+  /* Tints — one indigo accent and the colours that carry meaning. */
+  --app-brand-primary: #4f5bd5;
+  --app-brand-text: #3f49b8;
+  --app-ai-accent: #2f6f63;
+  --app-functional-success: #2f6f63;
+  --app-functional-error: #b3261e;
+  --app-functional-warning: #8a5a12;
+  --app-semantic-todo: #8a5a12;
+  --app-semantic-in-progress: #4f5bd5;
+  --app-semantic-done: #59626f;
+  --app-semantic-waiting: #8a5a12;
+  --app-semantic-canceled: #59626f;
+  --app-semantic-priority-high: #b3261e;
+  --app-semantic-overdue: #b3261e;
+  --app-accents-teal: #2f6f63;
+  --app-accents-amber: #8a5a12;
+  --app-accents-pink: #b3261e;
 
   /*
    * Code, inside a `#+BEGIN_SRC` block. Six roles and no more: a code block is
@@ -96,65 +105,75 @@
   --app-syntax-type: #0f6674;
 
   /*
-   * The writing prompt's warmth, and nothing else's: Journal marks the place
-   * where a thought begins, not the whole screen.
+   * The writing prompt is a quiet panel, not a second warm surface. Mist has one
+   * neutral ramp; the prompt is marked by its place on the page, not by hue.
    */
-  --app-prompt-surface: #fff6e5;
+  --app-prompt-surface: #f6f8fc;
 
-  --app-shadow-content: 0 18px 50px rgba(25, 47, 70, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.84);
-  --app-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.05);
-  --app-shadow-overlay: 0 12px 40px rgba(0, 0, 0, 0.16);
+  --app-shadow-content:
+    0 20px 46px -30px rgba(24, 38, 62, 0.42),
+    0 2px 6px -3px rgba(24, 38, 62, 0.1),
+    inset 0 0 0 1px rgba(17, 24, 39, 0.045);
+  --app-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --app-shadow-overlay: 0 24px 64px rgba(24, 38, 62, 0.18);
 }
 
 .dark {
   color-scheme: dark;
 
-  /* Dark mineral glass: the surface and card separate by depth and edge, not black. */
-  --app-bg-base: #060a10;
-  --app-bg-subtle: #111923;
-  --app-bg-ui: rgba(133, 160, 190, 0.13);
-  --app-bg-ui-hover: rgba(133, 160, 190, 0.22);
-  --app-bg-sidebar: rgba(9, 16, 25, 0.72);
-  --app-bg-content: rgba(15, 23, 34, 0.8);
-  --app-bg-nav-selected: rgba(92, 143, 220, 0.18);
-  --app-toolbar-surface: rgba(255, 255, 255, 0.025);
-  --app-panel-surface: rgba(255, 255, 255, 0.045);
-  --app-panel-strong: rgba(255, 255, 255, 0.075);
-  --app-quiet-surface: rgba(133, 160, 190, 0.075);
+  /* Dark stage: the card is the lit surface, not a hole cut in the window. */
+  --app-bg-base: #0a0d12;
+  --app-bg-subtle: #191d25;
+  --app-bg-ui: rgba(255, 255, 255, 0.05);
+  --app-bg-ui-hover: rgba(255, 255, 255, 0.08);
+  --app-bg-sidebar: transparent;
+  --app-bg-content: #191d25;
+  --app-bg-nav-selected: rgba(255, 255, 255, 0.07);
+  --app-bg-active-pill: rgba(255, 255, 255, 0.08);
+  --app-bg-rail-card: rgba(255, 255, 255, 0.045);
+  --app-bg-rail-card-hover: rgba(255, 255, 255, 0.08);
+  --app-toolbar-surface: rgba(25, 29, 37, 0.72);
+  --app-panel-surface: rgba(255, 255, 255, 0.05);
+  --app-panel-strong: rgba(255, 255, 255, 0.08);
+  --app-quiet-surface: rgba(255, 255, 255, 0.035);
 
   --app-surface:
-    radial-gradient(circle at 18% 3%, rgba(66, 94, 126, 0.2), transparent 38%),
-    linear-gradient(125deg, rgba(18, 30, 44, 0.9), rgba(11, 19, 29, 0.84));
+    radial-gradient(880px 620px at 16% 6%, rgba(88, 112, 158, 0.26), transparent 64%),
+    radial-gradient(720px 560px at 86% 14%, rgba(46, 60, 92, 0.5), transparent 66%),
+    radial-gradient(760px 620px at 82% 96%, rgba(96, 74, 88, 0.22), transparent 68%),
+    radial-gradient(900px 700px at 6% 100%, rgba(30, 44, 66, 0.6), transparent 70%),
+    linear-gradient(158deg, #0d1118 0%, #0a0d13 50%, #080a0e 100%);
 
-  --app-border-subtle: rgba(132, 156, 184, 0.16);
-  --app-border-default: rgba(142, 168, 197, 0.3);
-  --app-border-content: rgba(255, 255, 255, 0.11);
-  --app-border-panel: rgba(255, 255, 255, 0.075);
-  --app-border-toolbar: rgba(255, 255, 255, 0.07);
+  --app-border-subtle: rgba(255, 255, 255, 0.08);
+  --app-border-default: rgba(255, 255, 255, 0.14);
+  --app-border-content: rgba(255, 255, 255, 0.07);
+  --app-border-panel: rgba(255, 255, 255, 0.06);
+  --app-border-toolbar: rgba(255, 255, 255, 0.06);
+  --app-border-active-ring: rgba(255, 255, 255, 0.12);
 
-  --app-scrollbar-thumb: rgba(209, 225, 243, 0.16);
-  --app-scrollbar-thumb-hover: rgba(209, 225, 243, 0.29);
-  --app-scrollbar-thumb-active: rgba(209, 225, 243, 0.4);
+  --app-scrollbar-thumb: rgba(255, 255, 255, 0.2);
 
-  --app-text-primary: #f5f8fc;
-  --app-text-secondary: rgba(224, 234, 245, 0.62);
-  --app-text-disabled: rgba(224, 234, 245, 0.32);
+  --app-text-primary: #f2f4f8;
+  --app-text-soft: #c3cbd8;
+  --app-text-secondary: #a8b1bf;
+  --app-text-disabled: #98a2b1;
 
-  --app-brand-primary: #3d72d9;
-  --app-ai-accent: #58b7c4;
-  --app-functional-success: #30d158;
-  --app-functional-error: #ff453a;
-  --app-functional-warning: #ff9f0a;
-  --app-semantic-todo: #ff9f0a;
-  --app-semantic-in-progress: #0a84ff;
-  --app-semantic-done: #98989d;
-  --app-semantic-waiting: #e8ac56;
-  --app-semantic-canceled: #98989d;
-  --app-semantic-priority-high: #ff453a;
-  --app-semantic-overdue: #ff453a;
-  --app-accents-teal: #58b7c4;
-  --app-accents-amber: #e8ac56;
-  --app-accents-pink: #e76b82;
+  --app-brand-primary: #8b93ff;
+  --app-brand-text: #a2a9ff;
+  --app-ai-accent: #8fbdb2;
+  --app-functional-success: #8fbdb2;
+  --app-functional-error: #f0a08f;
+  --app-functional-warning: #d8a05a;
+  --app-semantic-todo: #d8a05a;
+  --app-semantic-in-progress: #8b93ff;
+  --app-semantic-done: #98a2b1;
+  --app-semantic-waiting: #d8a05a;
+  --app-semantic-canceled: #98a2b1;
+  --app-semantic-priority-high: #f0a08f;
+  --app-semantic-overdue: #f0a08f;
+  --app-accents-teal: #8fbdb2;
+  --app-accents-amber: #d8a05a;
+  --app-accents-pink: #f0a08f;
 
   /* The same six roles, lifted for a black page. */
   --app-syntax-keyword: #ff7ab2;
@@ -164,12 +183,13 @@
   --app-syntax-function: #b281eb;
   --app-syntax-type: #6bdfff;
 
-  --app-prompt-surface: #2a2118;
+  --app-prompt-surface: #1f242d;
 
-  /* Inner dark surfaces separate by colour; the content card keeps depth. */
-  --app-shadow-content: 0 22px 58px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --app-shadow-card: none;
-  --app-shadow-overlay: 0 12px 40px rgba(0, 0, 0, 0.6);
+  --app-shadow-content:
+    0 20px 46px -30px rgba(0, 0, 0, 0.8),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --app-shadow-card: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --app-shadow-overlay: 0 30px 90px rgba(0, 0, 0, 0.56);
 }
 
 /*
@@ -179,24 +199,60 @@
  * typographic proportions. `.dark` continues to name the appearance. A future
  * theme can therefore provide its own geometry without duplicating every colour
  * for both appearances, and a page never asks which theme it is in.
+ *
+ * Mist is the only theme this build renders, and it is the default. The
+ * attribute contract remains because a second language is added here plus a
+ * registry entry, not by rewriting pages (`ADR-0260`, `ADR-0266`).
  */
 :root,
-[data-ui-theme='da-vinci'] {
-  --app-content-radius: 24px;
-  --app-panel-radius: 16px;
-  --app-card-radius: 16px;
-  --app-control-radius: 10px;
-  --app-page-gutter: clamp(1rem, 2.4vw, 2.25rem);
-  --app-page-measure: 56rem;
-  --app-toolbar-height: 56px;
-  --app-shell-blur: 20px;
-  --app-shell-saturation: 108%;
-  --app-surface-grain-opacity: 0.045;
+[data-ui-theme='mist'] {
+  --app-shell-radius: 26px;
+  --app-content-radius: 18px;
+  --app-panel-radius: 13px;
+  --app-card-radius: 13px;
+  --app-control-radius: 8px;
+  --app-overlay-radius: 12px;
+  --app-rail-width: 176px;
+  --app-context-width: 288px;
+  --app-chat-width: 360px;
+  --app-page-gutter: 36px;
+  --app-page-measure: 50.75rem;
+  --app-toolbar-height: 46px;
+  --app-shell-blur: 24px;
+  --app-shell-saturation: 120%;
+  --app-surface-grain-opacity: 0.035;
+}
+
+@media (max-width: 1180px) {
+  :root,
+  [data-ui-theme='mist'] {
+    --app-page-gutter: 32px;
+  }
+}
+
+@media (max-width: 760px) {
+  :root,
+  [data-ui-theme='mist'] {
+    --app-page-gutter: 20px;
+  }
+}
+
+/*
+ * The chat dock is a column only once the window can hold one (1024px). At the
+ * narrower end of that range it gives back some width so the work card keeps a
+ * readable measure beside it.
+ */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  :root,
+  [data-ui-theme='mist'] {
+    --app-chat-width: 320px;
+  }
 }
 
 @theme {
   /* Color */
   --color-brand-primary: var(--app-brand-primary);
+  --color-brand-text: var(--app-brand-text);
   --color-ai-accent: var(--app-ai-accent);
   --color-bg-base: var(--app-bg-base);
   --color-bg-subtle: var(--app-bg-subtle);
@@ -205,6 +261,9 @@
   --color-bg-sidebar: var(--app-bg-sidebar);
   --color-bg-content: var(--app-bg-content);
   --color-bg-nav-selected: var(--app-bg-nav-selected);
+  --color-bg-active-pill: var(--app-bg-active-pill);
+  --color-rail-card: var(--app-bg-rail-card);
+  --color-rail-card-hover: var(--app-bg-rail-card-hover);
   --color-toolbar-surface: var(--app-toolbar-surface);
   --color-panel-surface: var(--app-panel-surface);
   --color-panel-strong: var(--app-panel-strong);
@@ -214,7 +273,9 @@
   --color-border-content: var(--app-border-content);
   --color-border-panel: var(--app-border-panel);
   --color-border-toolbar: var(--app-border-toolbar);
+  --color-border-active-ring: var(--app-border-active-ring);
   --color-text-primary: var(--app-text-primary);
+  --color-text-soft: var(--app-text-soft);
   --color-text-secondary: var(--app-text-secondary);
   --color-text-disabled: var(--app-text-disabled);
   --color-prompt-surface: var(--app-prompt-surface);
@@ -241,24 +302,20 @@
   /*
    * Font family
    *
-   * The system stack first, so macOS and iOS render SF and PingFang — the two
-   * faces the reference interface is built from. The named families after it
-   * are for platforms that have neither.
+   * The interface prefers an installed Alibaba PuHuiTi, then the system stack,
+   * so macOS and iOS still render SF and PingFang. No webfont is loaded: the
+   * application must open offline and make no third-party request.
+   *
+   * Documents are read in a serif face (`--font-content-serif`); records,
+   * tasks and chrome stay in the interface face. That separation is a reading
+   * decision, not two competing systems (`ADR-0266`).
    */
   --font-sans:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Helvetica Neue', 'Noto Sans SC',
-    system-ui, sans-serif;
-  /*
-   * The reading and writing face is the interface's face. It used to be a
-   * second, slightly different stack — the same families in another order, with
-   * `Helvetica Neue` dropped — which resolved to a different font in a real
-   * browser (measured 207px for a sample string against the interface's 196px),
-   * so the writing surface did not look like the interface it lives in
-   * (`ADR-0055`).
-   */
+    'Alibaba PuHuiTi 3.0', 'Alibaba PuHuiTi', 'SF Pro Text', -apple-system, BlinkMacSystemFont,
+    'PingFang SC', 'Helvetica Neue', 'Noto Sans SC', system-ui, sans-serif;
   --font-content: var(--font-sans);
-  --font-content-serif: 'New York', 'Source Han Serif', 'Noto Serif SC', serif;
-  --font-content-mono: 'SF Mono', ui-monospace, 'JetBrains Mono', monospace;
+  --font-content-serif: 'New York', 'Songti SC', 'Source Han Serif SC', 'Noto Serif SC', Georgia, serif;
+  --font-content-mono: 'SFMono-Regular', 'SF Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
 
   /*
    * Font size (with line height), following the iOS text styles.
@@ -268,30 +325,41 @@
    * reaches the browser as an invalid `font-size` and is dropped, so the whole
    * scale silently does nothing. `--text-*--line-height` is the form that
    * produces both declarations.
+   *
+   * Seven steps, and every one has a consumer: `type-scale-probe` fails on a
+   * declared pair that nothing uses.
    */
-  --text-h1-m: 28px;
-  --text-h1-m--line-height: 34px;
-  --text-h1-d: 34px;
-  --text-h1-d--line-height: 41px;
-  --text-h2-d: 22px;
-  --text-h2-d--line-height: 28px;
-  --text-h3-d: 20px;
-  --text-h3-d--line-height: 25px;
-  --text-body: 17px;
-  --text-body--line-height: 26px;
+  --text-h1-m: 30px;
+  --text-h1-m--line-height: 36px;
+  --text-h1-d: 26px;
+  --text-h1-d--line-height: 30px;
+  --text-doc-title: 34px;
+  --text-doc-title--line-height: 37px;
+  --text-h2-d: 20px;
+  --text-h2-d--line-height: 25px;
+  --text-h3-d: 16px;
+  --text-h3-d--line-height: 22px;
+  --text-body: 16px;
+  --text-body--line-height: 26.4px;
   /*
    * The size of a **document** — the text somebody reads and writes — as opposed
-   * to the interface around it (`ADR-0059`). It starts as the body size, and a
-   * workspace setting may move it; the reading surface and the editor read this
-   * one, while chrome keeps `text-body`, so "make the text bigger" does not also
-   * enlarge every dialog.
+   * to the interface around it. It is larger and looser than body text and is
+   * drawn in the reading face; `--text-content` is the historical name the
+   * existing content surfaces already use.
    */
-  --text-content: var(--text-body);
-  --text-content--line-height: var(--text-body--line-height);
+  --text-content: 17px;
+  --text-content--line-height: 30.6px;
+  /* A record in the stream: smaller than body, because a log is scanned. */
+  --text-record: 14.5px;
+  --text-record--line-height: 24px;
   --text-small: 15px;
-  --text-small--line-height: 22px;
+  --text-small--line-height: 24px;
+  --text-ui: 14px;
+  --text-ui--line-height: 20.3px;
   --text-label: 13px;
-  --text-label--line-height: 18px;
+  --text-label--line-height: 19.5px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16.8px;
 
   /* Font weight */
   --font-weight-regular: 400;
@@ -299,9 +367,12 @@
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
-  /* Radius — inner cards stay compact; the content card gets its own scale. */
+  /* Radius — the work card, the material cards, controls and overlays. */
+  --radius-shell: var(--app-shell-radius);
   --radius-card: var(--app-card-radius);
+  --radius-panel: var(--app-panel-radius);
   --radius-control: var(--app-control-radius);
+  --radius-overlay: var(--app-overlay-radius);
   --radius-content-card: var(--app-content-radius);
 
   /* Elevation */
