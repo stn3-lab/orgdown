@@ -34,10 +34,11 @@ covers a control. On a phone the rail is a drawer, so the row is closed with it;
 The demo's dates are moved when it is seeded, so its newest journal day is
 today: a demo of "a week somebody actually had" is not one that ended weeks ago.
 The committed files keep their own dates, because the same folder is opened by
-hand and by the VS Code extension (`ADR-0267`). One task in the demo falls due on
-that moved day, so a session that opens it shows the agenda reminder once and has
-an item in 我的一天; without it the day's list reads as empty on the day the demo
-is supposed to be about.
+hand and by the VS Code extension (`ADR-0267`). Tasks fall due on that moved day
+— the day's three-item entry, the repeating review task and an open checkbox or
+two — so a session that opens the demo shows the agenda reminder and has items in
+我的一天; without them the day's list reads as empty on the day the demo is
+supposed to be about.
 
 Leaving the variable unset is the normal mode: the app resolves your workspace
 exactly as it always did (`ADR-0002`).
@@ -53,18 +54,43 @@ shared fixture package, because the same workspace is what the VS Code extension
 opens (`ADR-0031`) — and is nothing but a workspace:
 
 ```
-journal/2026/2026-09-14.org     a weekly bucket, entries and all (seeded as today)
-notes/间隔重复.org               a note, with headings and links
-notes/周回顾.org
-notes/开始之前.org
+journal/2026/2026-05-04.org … 2026-09-14.org   twenty weekly buckets, May to September
+notes/周回顾.org                  the weekly review, its checklist and its links
+notes/间隔重复.org                a method note with a table, code and a repeating task
 notes/技术调研.org               a note that holds references and names its output
 notes/技术调研报告.org            the output that note is for, with a section citing a reference
+notes/缓存迁移.org …              a project note, its output, and the on-call log
+notes/每日启动.org …              the routines, the inbox, sleep, reading, ideas
+notes/关于我.org                  a hub note that points at most of the others
 ```
 
-The last two form one note canvas (`ADR-0132`, `ADR-0262`): 技术调研 owns the
-references shown on its canvas, and `#+OUTPUT: 技术调研报告` names the note it is for.
-Opening `/notes/技术调研?view=canvas` in the seeded workspace is how a screen
-that used to need a hand-built fixture is now one the dataset ships.
+The workspace is written as **one person's week, twenty times over**: a backend
+developer with ADHD who is migrating a cache layer, carrying an on-call week,
+keeping a reading list, and using files as the external part of their working
+memory. That is a deliberate choice rather than decoration — the screens that
+were hardest to judge from a unit test are the ones that need a history:
+
+* **the timeline** needs days that are actually different, not seven copies of a
+  review entry;
+* **Review → Discover** needs twenty weeks of journal days for the heatmap, a
+  streak ending today, and clocks inside the last seven days;
+* **Review → Organise** needs old entries that nothing came of, and one note that
+  asked to be looked at again (`#+REVIEW:`);
+* **Tasks** needs a task due today, an overdue one, a `[#A]`, a `WAIT`, nested
+  steps, and recorded time;
+* **the canvas** needs a note with references and an output note that links back.
+
+Two pairs form note canvases (`ADR-0132`, `ADR-0262`): 技术调研 owns the
+references shown on its canvas and `#+OUTPUT: 技术调研报告` names the note it is for;
+缓存迁移 does the same for 缓存迁移方案. Opening
+`/notes/技术调研?view=canvas` in the seeded workspace is how a screen that used to
+need a hand-built fixture is now one the dataset ships.
+
+The newest committed day is still **2026-09-14**, and the date shift is anchored
+to it (`relative-dates.ts`). Add history *before* it — another weekly bucket, more
+entries in an existing week — and the whole workspace moves together. Adding a
+bucket *after* it re-anchors every date in the dataset, including the task that is
+supposed to fall due on the seeded day.
 
 Because it is a workspace, it is also a test fixture you can open in Emacs, and
 the loader reads it as text rather than as a fixture object — a dataset written

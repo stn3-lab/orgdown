@@ -40,7 +40,7 @@ import {
   type ReviewEntry,
 } from '@/features/review/model/review';
 import { notesDueForReview, reviewLateness } from '@/features/review/model/due-notes';
-import { formatJournalDay, toLocalDay } from '@/shared/lib/date/format-captured-at';
+import { formatCardDay, formatJournalDay, toLocalDay } from '@/shared/lib/date/format-captured-at';
 import { documentHref } from '@/shared/lib/org/document-href';
 import { startOfWeek } from '@/shared/lib/date/day-arithmetic';
 import {
@@ -324,7 +324,9 @@ const OrganisePanel = () => {
                   >
                     <span className="min-w-0 flex-1 truncate text-small text-text-primary">{note.title}</span>
                     <span className="shrink-0 text-label text-text-disabled">
-                      {note.review === null ? '' : `约的是 ${note.review} · ${reviewLateness(note.review, today)}`}
+                      {note.review === null
+                        ? ''
+                        : `约的是 ${formatCardDay(note.review)} · ${reviewLateness(note.review, today)}`}
                     </span>
                   </Link>
                 </li>

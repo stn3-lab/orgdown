@@ -1,0 +1,31 @@
+#+TITLE: 关于我
+#+STATUS: published
+#+ALIASES: 索引, 导航
+
+* 在做什么
+  后端开发，最近在 [[orgdown://note/缓存迁移][缓存迁移]]。
+  同时在练一件事：把注意力当作有限预算，而不是无限资源。
+
+* 常用
+  - [[orgdown://note/每日启动][每日启动]]
+  - [[orgdown://note/每日收尾][每日收尾]]
+  - [[orgdown://note/周回顾][周回顾]]
+  - [[orgdown://note/收件箱][收件箱]]
+
+* 项目
+  - [[orgdown://note/缓存迁移][缓存迁移]] → [[orgdown://note/缓存迁移方案][缓存迁移方案]]
+  - [[orgdown://note/技术调研][技术调研]] → [[orgdown://note/技术调研报告][技术调研报告]]
+  - [[orgdown://note/值班记录][值班记录]]
+
+* 读与写
+  - [[orgdown://note/阅读清单][阅读清单]]
+  - [[orgdown://note/间隔重复][间隔重复]]
+  - [[orgdown://note/灵感][灵感]]
+
+* 最近
+  - [[orgdown://journal/demo-2026-09-14-a][复盘（第二周）]]
+  - [[orgdown://journal/demo-2026-09-13-a][周回顾准备]]
+
+* 这张纸的用法
+  它是入口，不是目录。每篇笔记都可以从这里走一次，但不要求保持完整。
+  #方法

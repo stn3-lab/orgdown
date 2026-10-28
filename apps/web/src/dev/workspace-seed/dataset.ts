@@ -1,7 +1,8 @@
 /**
  * The demo workspace that ships with the app (`docs/guides/dev-datasets.md`).
  *
- * Its files are **real Org files**, committed under `apps/web/fixtures/`, and
+ * Its files are **real Org files**, committed under
+ * `packages/orgdown-fixtures/workspaces/demo/`, and
  * they are loaded here as text rather than written as a fixture object: a
  * dataset that is not a workspace on disk drifts away from the one the app
  * actually reads. Being ordinary files also means the dataset can be opened in

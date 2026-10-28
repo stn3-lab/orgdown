@@ -136,6 +136,24 @@ describe('OrganisePanel', () => {
     vi.unstubAllGlobals();
   });
 
+  it('speaks the day a note asked to be reviewed, instead of spelling it', async () => {
+    /*
+     * §9: the ISO spelling is a file name, not a label. The date is still the
+     * author's — only its spelling changes — so the row says "9月21日", not
+     * "2026-09-21" (`spoken-dates-probe` found this the first time a dataset
+     * carried a `#+REVIEW:` line).
+     */
+    const today = toLocalDay(at(0));
+    useWorkspaceWith({
+      'notes/due.org': [`#+REVIEW: ${today}`, '#+TITLE: 到期的一篇', '', '还有一句话。', ''].join('\n'),
+    });
+    renderPage();
+
+    const label = await screen.findByText(/约的是 \d+月\d+日 · 今天/u);
+    expect(label).toBeInTheDocument();
+    expect(label.textContent).not.toContain(today);
+  });
+
   it('collects the records nothing has come of, and says why', async () => {
     useSeededWorkspace();
     renderPage();

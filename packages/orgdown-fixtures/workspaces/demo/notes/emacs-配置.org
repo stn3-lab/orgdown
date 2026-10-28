@@ -1,0 +1,37 @@
+#+TITLE: Emacs 配置
+#+STATUS: draft
+#+TODO: TODO | DONE
+
+* 启动
+  先求能启动，再求好用。启动配置只有三段：包管理、键位、org。
+
+  #+BEGIN_SRC emacs-lisp
+  (setq inhibit-startup-screen t)
+  (menu-bar-mode -1)
+  (scroll-bar-mode -1)
+
+  (use-package org
+    :config
+    (setq org-startup-indented t
+          org-log-done 'time))
+  #+END_SRC
+
+* 常用键
+  | 键 | 作用 | 频率 |
+  |----+------+------|
+  | C-c a | 日程 | 每天 |
+  | C-c c | 捕获 | 每天 |
+  | C-c t | 任务列表 | 有时 |
+  | M-x org-agenda | 同上，记不住时用 | 新手期 |
+
+* 待整理
+  - [ ] 把启动配置拆成模块
+  - [ ] 把 capture 模板和 [[orgdown://note/每日启动][每日启动]] 对齐
+  - [ ] 去掉三个月没用过的键位
+
+* TODO [#C] 把 org-journal 的 capture 模板同步过来
+  SCHEDULED: <2026-09-16 Wed>
+
+* 相关
+  [[orgdown://note/间隔重复][间隔重复]]
+  #工具/emacs #工具
