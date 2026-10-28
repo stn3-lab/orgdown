@@ -8,6 +8,9 @@
  * Emacs to see whether it is any good.
  */
 
+import { toLocalDay } from '@/shared/lib/date/format-captured-at';
+import { relativizeDemoDates } from './relative-dates';
+
 /** The files of one dataset, ready to be written into a carrier. */
 export interface WorkspaceDataset {
   /** Short name, used for the database and for the banner. */
@@ -154,7 +157,18 @@ export const DATASETS: Readonly<Record<string, WorkspaceDataset>> = {
  * variable is typed by hand, and a typo that opened an empty workspace would look
  * like a broken application rather than like a typo.
  *
+ * The demo's dates are moved so its newest day is today
+ * (`relative-dates.ts`). The corpus keeps the dates it was written with: it is
+ * a parser's casebook, not a week somebody had.
+ *
  * @param name - The value of `VITE_WORKSPACE_SEED`.
+ * @param today - Local day the demo should end on; tests pass a fixed one.
  * @returns The dataset to seed.
  */
-export const datasetFor = (name: string): WorkspaceDataset => DATASETS[name] ?? DEMO_DATASET;
+export const datasetFor = (
+  name: string,
+  today: string = toLocalDay(new Date()),
+): WorkspaceDataset => {
+  const dataset = DATASETS[name] ?? DEMO_DATASET;
+  return dataset.name === 'demo' ? relativizeDemoDates(dataset, today) : dataset;
+};

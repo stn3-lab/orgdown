@@ -50,13 +50,25 @@ describe('the corpus dataset', () => {
 
 describe('choosing a dataset', () => {
   it('reads the name the development server was started with', () => {
-    expect(datasetFor('demo')).toBe(DEMO_DATASET);
-    expect(datasetFor('corpus')).toBe(CORPUS_DATASET);
+    /*
+     * The demo's dates are moved to the day it is seeded (`ADR-0267`), so the
+     * dataset is the fixtures with today's day at the end, not the object.
+     */
+    const demo = datasetFor('demo', '2026-10-28');
+    expect(demo.name).toBe('demo');
+    expect(demo.files.map((file) => file.path)).toContain('journal/2026/2026-10-28.org');
+    expect(demo.files.find((file) => file.path === 'journal/2026/2026-10-28.org')?.text).toContain(
+      '#+TITLE: 2026-10-28',
+    );
+    expect(demo).not.toBe(DEMO_DATASET);
+
+    // The corpus is a parser's casebook, not a week: its dates are its own.
+    expect(datasetFor('corpus', '2026-10-28')).toBe(CORPUS_DATASET);
     /*
      * `empty` is the third one (`ADR-0181`): the state a new user meets, which
      * before this was reached by deleting the carrier by hand (`F5`).
      */
-    expect(datasetFor('empty')).toBe(EMPTY_DATASET);
+    expect(datasetFor('empty', '2026-10-28')).toBe(EMPTY_DATASET);
     expect(EMPTY_DATASET.files).toEqual([]);
     expect(Object.keys(DATASETS).sort()).toEqual(['corpus', 'demo', 'empty']);
   });
@@ -64,6 +76,8 @@ describe('choosing a dataset', () => {
   it('falls back to the demo when the name is a typo', () => {
     // The variable is typed by hand; an empty workspace would look like a broken
     // application rather than like a typo.
-    expect(datasetFor('dmeo')).toBe(DEMO_DATASET);
+    const fallback = datasetFor('dmeo', '2026-10-28');
+    expect(fallback.name).toBe('demo');
+    expect(fallback.files.map((file) => file.path)).toContain('journal/2026/2026-10-28.org');
   });
 });

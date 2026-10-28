@@ -31,8 +31,9 @@ describe('starting with a dataset', () => {
      */
     expect(await screen.findByText(/复盘（第二周）/)).toBeInTheDocument();
     const banner = document.querySelector('[data-seed-banner]');
-    expect(banner).toHaveTextContent('演示数据「demo」');
-    expect(banner).toHaveTextContent('改动只写进这份副本');
+    expect(banner).toHaveTextContent('演示 · demo');
+    // The short row keeps the full sentence as its accessible name.
+    expect(banner).toHaveAttribute('aria-label', expect.stringContaining('改动只写进这份副本'));
   });
 
   it('puts the dataset back when the user asks for it', async () => {

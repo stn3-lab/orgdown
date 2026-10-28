@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FlaskConical } from 'lucide-react';
+import { FlaskConical, RotateCcw } from 'lucide-react';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { useCommand } from '@/features/commands';
 
@@ -32,7 +32,14 @@ const SeedResetCommand = ({ onReset }: { readonly onReset: () => void }) => {
  * to get the starting point back is one click. Everything else about the mode
  * is meant to look exactly like the real thing — that is what makes it useful.
  *
- * @returns The rendered banner, or nothing when no dataset is in use.
+ * It sits in the rail's foot rather than at the head of the page. The page's
+ * first screen belongs to the work; a strip above the toolbar pushed every
+ * record down and made the demo read as a debug build. The rail is where the
+ * session's own facts live (who this workspace is, what is running, where
+ * settings are), so the dataset is one more line there. The full sentence is
+ * kept as the status line's name for anybody who needs it spelled out.
+ *
+ * @returns The rendered status line, or nothing when no dataset is in use.
  */
 const SeedBanner = () => {
   const { seed, resetSeed } = useWorkspace();
@@ -54,31 +61,33 @@ const SeedBanner = () => {
     <>
       <SeedResetCommand onReset={reset} />
       {/*
-        A corner notice, not a second toolbar row (`docs/design-system.md` §5).
-        The dataset is a fact about this session, so it floats over the content
-        card without changing the page's 56px topbar or its first content row.
+        A row in the rail's foot, beside the other window-level facts.
 
-        It used to be a full-width strip in document flow. Measured with
-        `scripts/layer-probe.mjs`: that row moved every page down by 37px and
-        made the rebuilt shell stop matching its prototype before the content
-        even began.
+        It used to be a strip at the head of the card. That strip was always in
+        the way of the first screen — the record stream began a toolbar and a
+        banner lower than it needed to — while the rail already carries the
+        session's identity, its clock and its settings. Here it is still always
+        on screen on the desktop, never covers a control, and costs the page
+        nothing.
       */}
       <div
         role="status"
         data-seed-banner
-        className="absolute right-[22px] top-[64px] z-40 flex max-w-[calc(100%-44px)] sm:max-w-[420px] items-center gap-2 rounded-[11px] border border-white/[0.72] bg-[rgba(247,250,253,0.86)] px-3 py-1.5 text-[10px] text-text-secondary shadow-[0_8px_22px_rgba(31,55,78,0.1)] backdrop-blur-[16px] dark:border-white/[0.09] dark:bg-[rgba(15,23,34,0.88)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.3)]"
+        aria-label={`演示数据「${seed}」 · 改动只写进这份副本`}
+        title={`演示数据「${seed}」 · 改动只写进这份副本`}
+        className="mt-1 flex h-7 items-center gap-1.5 rounded-[8px] px-[9px] text-caption text-text-disabled"
       >
-        <FlaskConical size={12} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-brand-primary" />
-        <span className="min-w-0 truncate">
-          演示数据「{seed}」 · 改动只写进这份副本
-        </span>
+        <FlaskConical size={12} strokeWidth={1.6} aria-hidden="true" className="shrink-0 text-brand-primary" />
+        <span className="min-w-0 flex-1 truncate">演示 · {seed}</span>
         <button
           type="button"
           onClick={reset}
           disabled={isResetting}
-          className="ml-auto shrink-0 rounded-[7px] border border-border-default px-2 py-0.5 transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-50"
+          aria-label="重置"
+          title="重置演示数据"
+          className="grid size-6 shrink-0 place-items-center rounded-[8px] transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-50"
         >
-          {isResetting ? '重置中…' : '重置'}
+          <RotateCcw size={12} strokeWidth={1.6} aria-hidden="true" />
         </button>
       </div>
     </>
