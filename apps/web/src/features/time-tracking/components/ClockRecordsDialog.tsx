@@ -284,7 +284,7 @@ export const ClockRecords = ({
                     disabled={isBusy}
                     onClick={() => save(interval)}
                     aria-label={`保存第 ${String(place)} 条`}
-                    className="rounded-full bg-brand-primary px-3 py-1 text-label font-semibold text-white disabled:opacity-50"
+                    className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
                   >
                     保存
                   </button>
@@ -345,7 +345,7 @@ export const ClockRecords = ({
                         disabled={isBusy}
                         onClick={() => saveSplit(interval)}
                         aria-label={`保存拆开后的两条：第 ${String(place)} 条`}
-                        className="rounded-full bg-brand-primary px-3 py-1 text-label font-semibold text-white disabled:opacity-50"
+                        className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
                       >
                         保存
                       </button>
@@ -534,7 +534,7 @@ export const ClockRecords = ({
                 disabled={isBusy}
                 onClick={saveAdded}
                 aria-label="保存补记的那一条"
-                className="rounded-full bg-brand-primary px-3 py-1 text-label font-semibold text-white disabled:opacity-50"
+                className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
               >
                 保存
               </button>

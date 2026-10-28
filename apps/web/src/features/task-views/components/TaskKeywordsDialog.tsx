@@ -137,7 +137,7 @@ const TaskKeywordsDialog = ({ open, body, onSave, onClose }: TaskKeywordsDialogP
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
         >
           取消
         </button>
@@ -148,7 +148,7 @@ const TaskKeywordsDialog = ({ open, body, onSave, onClose }: TaskKeywordsDialogP
             onSave(draft);
             onClose();
           }}
-          className="rounded-full bg-brand-primary px-4 py-1.5 text-small font-semibold text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
         >
           保存
         </button>

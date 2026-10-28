@@ -48,7 +48,7 @@ const LinkMenu = ({
   onSelect,
   onHover,
 }: LinkMenuProps) => (
-  <div className="mt-2 overflow-hidden rounded-xl border border-border-subtle bg-bg-subtle shadow-overlay">
+  <div className="mt-2 overflow-hidden rounded-[12px] border border-border-subtle bg-bg-subtle shadow-overlay">
     <ul aria-label="链接到文稿" className="max-h-64 overflow-y-auto py-1">
       {rows.length === 0 ? (
         <li className="px-3 py-1.5 text-small text-text-disabled">

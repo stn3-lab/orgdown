@@ -285,7 +285,7 @@ const CalendarSubscriptionDialog = ({
             <button
               type="button"
               onClick={() => onPublish({ enabled: true })}
-              className="mt-2 rounded-full bg-brand-primary px-4 py-1.5 text-small font-semibold text-white"
+              className="mt-2 inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
             >
               打开发布
             </button>
@@ -305,7 +305,7 @@ const CalendarSubscriptionDialog = ({
               onSave(null);
               onClose();
             }}
-            className="mr-auto rounded-full px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-functional-error"
+            className="mr-auto inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-functional-error"
           >
             解除订阅
           </button>
@@ -313,14 +313,14 @@ const CalendarSubscriptionDialog = ({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
         >
           取消
         </button>
         <button
           type="button"
           onClick={commit}
-          className="rounded-full bg-brand-primary px-4 py-1.5 text-small font-semibold text-white"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
         >
           保存
         </button>

@@ -2,12 +2,12 @@ import { inflateRawSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import { toLocalDay } from '@/shared/lib/date/format-captured-at';
 import JournalPage from './JournalPage';
+import SettingsPage from './SettingsPage';
 
 /**
  * Renders the page inside the providers it depends on.
@@ -19,11 +19,12 @@ const renderPage = () =>
   render(
     <WorkspaceProvider>
       <CommandProvider>
-        <SettingsDialogProvider>
           <MemoryRouter>
-            <JournalPage />
+            <Routes>
+              <Route path="*" element={<JournalPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+            </Routes>
           </MemoryRouter>
-        </SettingsDialogProvider>
       </CommandProvider>
     </WorkspaceProvider>,
   );

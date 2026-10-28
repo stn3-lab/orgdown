@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 export type NoteView = 'document' | 'annotations' | 'canvas';
 
 const tabClass = (active: boolean): string =>
-  `flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[9.5px] transition-colors ${
+  `flex h-7 items-center gap-1.5 rounded-[8px] px-2.5 text-caption transition-colors ${
     active
       ? 'bg-panel-strong font-semibold text-text-primary shadow-card'
       : 'text-text-secondary hover:text-text-primary'
@@ -38,7 +38,7 @@ const NoteViewSwitch = ({
   <div
     role="group"
     aria-label="文稿视图"
-    className="flex items-center rounded-[10px] border border-border-panel bg-quiet-surface p-[3px] shadow-[inset_0_1px_2px_rgba(54,78,102,0.04)]"
+    className="flex items-center rounded-[8px] border border-border-panel bg-quiet-surface p-[3px]"
   >
     {VIEWS.map(({ id, label, icon: Icon }) => (
       <Link
@@ -47,7 +47,7 @@ const NoteViewSwitch = ({
         aria-current={view === id ? 'page' : undefined}
         className={tabClass(view === id)}
       >
-        <Icon size={12} strokeWidth={1.75} aria-hidden="true" />
+        <Icon size={12} strokeWidth={1.6} aria-hidden="true" />
         {label}
       </Link>
     ))}

@@ -108,7 +108,7 @@ const TagRuleDialog = ({
         onChange={(event: ChangeEvent<HTMLInputElement>) => setName(event.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="例如：会议跟进"
-        className="mt-1.5 w-full rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
+        className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
       />
 
       <label className="mt-3 block text-label font-medium text-text-secondary" htmlFor="rule-query">
@@ -120,7 +120,7 @@ const TagRuleDialog = ({
         onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="例如：tag:会议"
-        className="mt-1.5 w-full rounded-xl border border-border-default bg-bg-subtle px-3 py-2 font-mono text-small text-text-primary outline-none focus:border-brand-primary"
+        className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 font-mono text-small text-text-primary outline-none focus:border-brand-primary"
       />
       <p className="mt-1.5 text-label text-text-disabled">
         {query.trim() === ''
@@ -139,7 +139,7 @@ const TagRuleDialog = ({
         onChange={(event: ChangeEvent<HTMLInputElement>) => setTags(event.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="例如：#会议 #待跟进"
-        className="mt-1.5 w-full rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
+        className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
       />
       {chosen.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -158,7 +158,7 @@ const TagRuleDialog = ({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full border border-border-default px-4 py-2 text-small font-semibold text-text-primary"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] border border-border-default px-4 text-ui font-medium text-text-primary"
         >
           取消
         </button>
@@ -166,7 +166,7 @@ const TagRuleDialog = ({
           type="button"
           onClick={submit}
           disabled={!ready}
-          className="rounded-full bg-brand-primary px-6 py-2 text-small font-semibold text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
         >
           {existing === null ? '添加' : '保存'}
         </button>

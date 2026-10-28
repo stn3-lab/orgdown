@@ -7,7 +7,6 @@ import { appendJournalEntry, createJournalEntry, resolveJournalBucket } from '@o
 import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import JournalPage from './JournalPage';
 
 /**
@@ -76,14 +75,12 @@ const useWorkspaceWithEntry = (content: string): StoragePort => {
 const renderJournal = () =>
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <MemoryRouter initialEntries={['/']}>
           <Routes>
             <Route path="/" element={<JournalPage />} />
             <Route path="/notes/:slug" element={<NotePage />} />
           </Routes>
         </MemoryRouter>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
 

@@ -50,7 +50,7 @@ const RenameTagDialog = ({ tag, onClose, onRename }: RenameTagDialogProps) => {
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full px-4 py-2 text-small text-text-secondary transition-colors hover:bg-bg-ui"
+          className="inline-flex h-8 items-center rounded-[8px] px-4 text-ui text-text-secondary transition-colors hover:bg-bg-ui"
         >
           取消
         </button>
@@ -62,7 +62,7 @@ const RenameTagDialog = ({ tag, onClose, onRename }: RenameTagDialogProps) => {
               onRename(tag, next);
             }
           }}
-          className="rounded-full bg-brand-primary px-6 py-2 text-small font-semibold text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
         >
           改写
         </button>

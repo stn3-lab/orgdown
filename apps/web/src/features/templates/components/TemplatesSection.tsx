@@ -147,7 +147,7 @@ const TemplatesSection = () => {
                     aria-label="模板新名字"
                     onChange={(event: ChangeEvent<HTMLInputElement>) => setTyped(event.target.value)}
                     onKeyDown={(event) => keyDown(event, template)}
-                    className="w-full rounded-xl border border-border-default bg-bg-subtle px-2 py-1 text-small text-text-primary outline-none focus:border-brand-primary"
+                    className="w-full rounded-[8px] border border-border-default bg-bg-subtle px-2 py-1 text-small text-text-primary outline-none focus:border-brand-primary"
                   />
                 ) : (
                   <span className="block truncate text-small text-text-primary">{template.name}</span>
@@ -251,7 +251,7 @@ const TemplatesSection = () => {
                     onClick={() => {
                       keep(template, draft);
                     }}
-                    className="rounded-full bg-brand-primary px-3 py-1 text-label font-semibold text-white"
+                    className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
                   >
                     保存模板
                   </button>

@@ -25,7 +25,7 @@ interface TemplateMenuProps {
 const TemplateMenu = ({ templates, onSelect }: TemplateMenuProps) => (
   <ul
     aria-label="模板"
-    className="mt-2 max-h-64 overflow-y-auto rounded-xl border border-border-subtle bg-bg-subtle py-1 shadow-overlay"
+    className="mt-2 max-h-64 overflow-y-auto rounded-[12px] border border-border-subtle bg-bg-subtle py-1 shadow-overlay"
   >
     {templates.length === 0 ? (
       <li className="px-3 py-2 text-small text-text-disabled">
@@ -42,7 +42,7 @@ const TemplateMenu = ({ templates, onSelect }: TemplateMenuProps) => (
             onClick={() => onSelect(template)}
             className="flex w-full items-baseline gap-3 px-3 py-1.5 text-left text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
           >
-            <LayoutTemplate aria-hidden="true" size={14} strokeWidth={1.75} />
+            <LayoutTemplate aria-hidden="true" size={14} strokeWidth={1.6} />
             <span className="font-medium text-text-primary">{template.name}</span>
             {template.title !== null && (
               <span className="min-w-0 flex-1 truncate text-text-disabled">{template.title}</span>

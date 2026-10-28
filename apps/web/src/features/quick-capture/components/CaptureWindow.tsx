@@ -213,7 +213,7 @@ const CaptureWindow = ({ request }: CaptureWindowProps) => {
         data-window-drag
         className="window-drag-row -mx-5 -mt-5"
       />
-      <div className="mx-auto w-full max-w-[520px]">
+      <div className="mx-auto w-full max-w-[560px] rounded-content-card border border-border-content bg-bg-content p-6 shadow-content">
         {isReady ? (
           <CaptureForm
             seed={seed}

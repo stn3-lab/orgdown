@@ -222,7 +222,7 @@ const JournalBlock = ({
       ? { label: '读到这里', dot: 'bg-accents-teal' }
       : isNextStep
         ? { label: '下一步', dot: 'bg-accents-amber' }
-        : { label: '捕获', dot: 'bg-[#69829a]' };
+        : { label: '捕获', dot: 'bg-text-disabled' };
   /** How the entry is named when a screen reader reads the choice. */
   const entryLabel = formatEntryStamp(entry.createdAt);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -526,7 +526,13 @@ const JournalBlock = ({
        * A fill appears only for selection or a link destination, never as the
        * default container.
        */
-      className={`group relative grid grid-cols-1 gap-0 transition-colors sm:grid-cols-[61px_minmax(0,1fr)] sm:gap-3 ${
+      /*
+       * The band reaches the stream's own gutters, not the text's: hover and
+       * selection are a stretch of the page rather than a rectangle around a
+       * paragraph (`docs/design-system.md` §2). Negative margin plus matching
+       * padding moves the background out and leaves the text where it was.
+       */
+      className={`group relative grid grid-cols-1 gap-0 pt-[7px] transition-colors sm:-mx-[var(--app-page-gutter)] sm:grid-cols-[54px_minmax(0,1fr)] sm:gap-4 sm:px-[var(--app-page-gutter)] ${
         isSelected ? 'bg-brand-primary/5' : 'hover:bg-bg-ui/40'
       } ${isHighlighted ? 'bg-brand-primary/10' : ''}`}
     >
@@ -534,13 +540,13 @@ const JournalBlock = ({
         dateTime={entry.createdAt}
         aria-label={entryLabel}
         data-entry-time
-        className="mt-[-3px] hidden w-fit justify-self-start self-start rounded-full border border-dashed border-border-default bg-bg-content/40 px-1.5 py-1 text-[8.5px] leading-[10px] tracking-[0.02em] tabular-nums text-text-secondary sm:inline-flex"
+        className="mt-[-3px] hidden w-fit justify-self-start self-start rounded-full border border-dashed border-border-default px-1.5 py-1 font-mono text-caption leading-none tabular-nums text-text-secondary sm:inline-flex"
       >
         {formatTimeOfDay(entry.createdAt)}
       </time>
       <div
         data-entry-track
-        className="relative min-w-0 border-l border-dashed border-[rgba(81,101,121,0.21)] pb-6 pl-4 dark:border-border-subtle sm:pl-7"
+        className="relative min-w-0 border-l border-dashed border-border-default pb-2 pl-4 sm:pl-4"
       >
         <span
           aria-hidden="true"
@@ -556,7 +562,7 @@ const JournalBlock = ({
           {formatEntryStamp(entry.createdAt)}
         </time>
         {choose && (
-          <label className="mb-2 flex cursor-pointer items-center gap-2 text-label text-text-secondary">
+          <label className="mb-2 flex min-h-6 cursor-pointer items-center gap-2 text-label text-text-secondary">
             <input
               type="checkbox"
               checked={isSelected}
@@ -571,13 +577,13 @@ const JournalBlock = ({
         {!isEditing && (
           <div
             data-entry-kind
-            className="mb-[7px] flex items-center gap-1.5 text-[9.5px] leading-none text-[#7a8896] dark:text-text-secondary"
+            className="mb-1 flex items-center gap-1.5 text-caption leading-none text-text-secondary"
           >
             <span aria-hidden="true" className={`size-[5px] rounded-full ${entryKind.dot}`} />
             {entryKind.label}
           </div>
         )}
-        <div className="min-w-0 max-w-[620px] [--text-content:13.2px] [--text-content--line-height:22.7px] [&_[data-org-tag]]:rounded-[6px] [&_[data-org-tag]]:bg-[rgba(74,101,125,0.07)] [&_[data-org-tag]]:px-[7px] [&_[data-org-tag]]:py-[3px] [&_[data-org-tag]]:text-[9px] [&_[data-org-tag]]:text-[#546b7f] dark:[&_[data-org-tag]]:bg-white/[0.07] dark:[&_[data-org-tag]]:text-text-secondary">
+        <div className="min-w-0 [--text-content:14.5px] [--text-content--line-height:24px] [&_[data-org-tag]]:rounded-[3px] [&_[data-org-tag]]:bg-bg-ui [&_[data-org-tag]]:px-[7px] [&_[data-org-tag]]:py-[3px] [&_[data-org-tag]]:text-caption [&_[data-org-tag]]:text-text-secondary">
         {isEditing ? (
           <div>
             <OrgEditor
@@ -671,7 +677,7 @@ const JournalBlock = ({
             <DocumentText
               content={entry.content}
               renderValues={renderValues}
-              textClassName="text-[#293846] dark:text-text-primary"
+              textClassName="text-text-soft"
               onTagClick={onTagClick}
               onOpenReference={(reference, name) =>
                 onOpenLink?.(
@@ -824,7 +830,7 @@ const JournalBlock = ({
               aria-expanded={isRelatedOpen}
               onClick={() => setIsRelatedOpen((open) => !open)}
               data-hit-target
-              className="rounded px-1.5 py-0.5 text-label text-brand-primary hover:bg-bg-ui"
+              className="rounded-[3px] px-1.5 py-0.5 text-label text-brand-primary hover:bg-bg-ui"
             >
               相关 {related.length}
             </button>
@@ -837,14 +843,14 @@ const JournalBlock = ({
                 onClick={() => {
                   void onDelete(entryRef);
                 }}
-                className="rounded px-1.5 py-0.5 text-label font-medium text-functional-error hover:bg-bg-ui"
+                className="rounded-[3px] px-1.5 py-0.5 text-label font-medium text-functional-error hover:bg-bg-ui"
               >
                 确认删除
               </button>
               <button
                 type="button"
                 onClick={() => setIsConfirmingDelete(false)}
-                className="rounded px-1.5 py-0.5 text-label text-text-secondary hover:bg-bg-ui"
+                className="rounded-[3px] px-1.5 py-0.5 text-label text-text-secondary hover:bg-bg-ui"
               >
                 取消
               </button>

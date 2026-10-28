@@ -6,7 +6,6 @@ import { appendJournalEntry, createJournalEntry, resolveJournalBucket } from '@o
 import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import { ChatPanelProvider } from '@/features/universal-chat/store/ChatPanelProvider';
 import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
 import ChatPanel from '@/features/universal-chat/components/ChatPanel';
@@ -63,7 +62,6 @@ const OpenTheDock = () => {
 const renderWithChat = () =>
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <ChatPanelProvider>
           <MemoryRouter initialEntries={['/']}>
             <OpenTheDock />
@@ -73,7 +71,6 @@ const renderWithChat = () =>
             <ChatPanel />
           </MemoryRouter>
         </ChatPanelProvider>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
 

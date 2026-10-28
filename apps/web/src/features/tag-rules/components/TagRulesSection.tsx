@@ -167,7 +167,7 @@ const TagRulesSection = () => {
         onClick={() => setIsAdding(true)}
         className="mt-3 flex items-center gap-1.5 rounded-full border border-border-default px-3 py-1.5 text-small font-semibold text-text-primary transition-colors hover:bg-bg-ui-hover"
       >
-        <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+        <Plus size={14} strokeWidth={1.6} aria-hidden="true" />
         添加规则
       </button>
 

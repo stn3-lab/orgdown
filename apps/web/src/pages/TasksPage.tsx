@@ -747,7 +747,7 @@ const TasksPage = () => {
                   return next;
                 })
               }
-              className="mt-[0.15rem] flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-label tabular-nums text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
+              className="mt-[0.15rem] flex shrink-0 items-center gap-0.5 rounded-[3px] px-1 py-0.5 text-label tabular-nums text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
             >
               {areStepsOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
               {stepsDone}/{item.steps.length}
@@ -796,7 +796,7 @@ const TasksPage = () => {
               void openPanel(item);
             }}
             aria-expanded={isPanelTask(item)}
-            className={`min-w-0 flex-1 truncate text-left font-content text-body transition-colors hover:text-brand-primary ${
+            className={`min-w-0 flex-1 truncate text-left text-small transition-colors hover:text-brand-primary ${
               item.task.done ? 'text-text-disabled line-through' : 'text-text-primary'
             }`}
           >
@@ -805,7 +805,7 @@ const TasksPage = () => {
           {item.task.priority !== null && (
             <span
               title="优先级"
-              className="shrink-0 rounded bg-bg-ui px-1.5 py-0.5 text-label font-medium text-text-secondary"
+              className="shrink-0 rounded-[3px] bg-bg-ui px-1.5 py-0.5 text-label font-medium text-text-secondary"
             >
               #{item.task.priority}
             </span>
@@ -818,7 +818,7 @@ const TasksPage = () => {
           {item.task.parked && (
             <span
               title="文档把这个状态声明在「进行中」之后，因此它不是一个现在要做的动作"
-              className="shrink-0 rounded bg-bg-ui px-1.5 py-0.5 text-label font-medium text-text-secondary"
+              className="shrink-0 rounded-[3px] bg-bg-ui px-1.5 py-0.5 text-label font-medium text-text-secondary"
             >
               {item.task.keyword}
             </span>
@@ -956,7 +956,7 @@ const TasksPage = () => {
             <div
               role="group"
               aria-label="布局"
-              className="flex items-center gap-0.5 rounded-[9px] bg-bg-ui p-0.5"
+              className="flex items-center gap-0.5 rounded-[8px] bg-bg-ui p-0.5"
             >
               {(
                 [
@@ -977,7 +977,7 @@ const TasksPage = () => {
                       : 'text-text-disabled hover:text-text-primary'
                   }`}
                 >
-                  <option.Icon size={15} strokeWidth={1.75} />
+                  <option.Icon size={16} strokeWidth={1.6} />
                 </button>
               ))}
             </div>
@@ -1016,7 +1016,7 @@ const TasksPage = () => {
                       : 'bg-quiet-surface text-text-secondary hover:bg-panel-surface hover:text-text-primary'
                   }`}
                 >
-                  <Icon size={14} strokeWidth={1.75} />
+                  <Icon size={14} strokeWidth={1.6} />
                   <span>{option.label}</span>
                   <span className="text-label tabular-nums opacity-70">
                     {counts[option.value]}
@@ -1059,7 +1059,7 @@ const TasksPage = () => {
                 onClick={() => {
                   void clock.closeAt(new Date());
                 }}
-                className="rounded-full bg-brand-primary px-3 py-1.5 text-small font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 结束于现在
               </button>
@@ -1076,7 +1076,7 @@ const TasksPage = () => {
               <button
                 type="button"
                 onClick={() => setSettledClock(runningKey)}
-                className="rounded-full px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
               >
                 继续计时
               </button>
@@ -1094,7 +1094,7 @@ const TasksPage = () => {
               data-field
               className={`${PAGE_FLAT_FIELD_CLASS} mb-7 flex items-center gap-3 px-1 py-3`}
             >
-            <Plus size={16} strokeWidth={1.75} className="shrink-0 text-text-disabled" />
+            <Plus size={16} strokeWidth={1.6} className="shrink-0 text-text-disabled" />
             <input
               value={draft}
               onChange={(event) => setDraft(event.target.value)}

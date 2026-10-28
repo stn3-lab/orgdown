@@ -8,7 +8,6 @@ import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { conversationPath } from '@/features/ai-assist/model/conversation-store';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import JournalPage from './JournalPage';
 
 /**
@@ -96,11 +95,9 @@ const stubBridge = (answer: string) => {
 const renderPage = () =>
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <MemoryRouter>
           <JournalPage />
         </MemoryRouter>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
 

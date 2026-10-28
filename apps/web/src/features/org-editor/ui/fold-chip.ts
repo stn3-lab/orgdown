@@ -22,7 +22,7 @@ import type { EditorView } from '@codemirror/view';
 export const foldChip = (_view: EditorView, onclick: (event: Event) => void): HTMLElement => {
   const chip = document.createElement('span');
   chip.className =
-    'cm-org-fold-chip mx-0.5 cursor-pointer rounded bg-bg-ui px-1.5 text-small ' +
+    'cm-org-fold-chip mx-0.5 cursor-pointer rounded-[3px] bg-bg-ui px-1.5 text-small ' +
     'text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary';
   chip.textContent = '…';
   // Screen readers get the state and the way out; the visual is a chip.

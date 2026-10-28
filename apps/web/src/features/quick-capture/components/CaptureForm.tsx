@@ -176,7 +176,7 @@ const CaptureForm = ({
                 type="button"
                 onClick={() => setOrigin(null)}
                 aria-label="不关联来源"
-                className="rounded px-1.5 py-0.5 text-label text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary"
+                className="rounded-[3px] px-1.5 py-0.5 text-label text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary"
               >
                 取消关联
               </button>
@@ -194,7 +194,7 @@ const CaptureForm = ({
                 type="button"
                 onClick={() => setContent('')}
                 aria-label="清空内容"
-                className="rounded px-1.5 py-0.5 text-label text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary"
+                className="rounded-[3px] px-1.5 py-0.5 text-label text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary"
               >
                 清空
               </button>
@@ -213,7 +213,7 @@ const CaptureForm = ({
             type="button"
             onClick={() => setDropsShellContext((dropped) => !dropped)}
             aria-label={keepShellContext ? '不记录来源应用' : '记录来源应用'}
-            className="rounded px-1.5 py-0.5 text-label text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary"
+            className="rounded-[3px] px-1.5 py-0.5 text-label text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary"
           >
             {keepShellContext ? '不记录' : '记录'}
           </button>
@@ -228,7 +228,7 @@ const CaptureForm = ({
         rows={6}
         aria-label="捕捉内容"
         placeholder="例如：读到一个关于间隔重复的观点……"
-        className="font-content mt-4 w-full resize-y rounded-xl border border-border-default bg-bg-subtle p-3 text-body text-text-primary outline-none focus:border-brand-primary"
+        className="mt-4 w-full resize-y rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2.5 font-content-serif text-body text-text-primary outline-none focus:border-brand-primary"
       />
 
       <div className="mt-4 flex items-center gap-2">
@@ -246,7 +246,7 @@ const CaptureForm = ({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-full border border-border-default px-4 py-2 text-small font-semibold text-text-primary"
+          className="inline-flex h-8 items-center rounded-[8px] border border-border-default px-4 text-ui font-medium text-text-primary transition-colors hover:bg-bg-ui"
         >
           取消
         </button>
@@ -254,7 +254,7 @@ const CaptureForm = ({
           type="button"
           onClick={submit}
           disabled={content.trim() === '' || isSaving}
-          className="rounded-full bg-brand-primary px-6 py-2 text-small font-semibold text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
         >
           {isSaving ? '保存中…' : '记下来'}
         </button>

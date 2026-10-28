@@ -9,7 +9,6 @@ import { MemoryRouter } from 'react-router-dom';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import JournalPage from './JournalPage';
 
 /*
@@ -71,11 +70,9 @@ const seed = (settings: Partial<Workspace['settings']> = {}): Workspace['storage
 const renderPage = (entry = '/?q=in%3Ajournal') =>
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <MemoryRouter initialEntries={[entry]}>
           <JournalPage />
         </MemoryRouter>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
 

@@ -58,7 +58,7 @@ const CalendarSourceList = ({
     className="flex w-44 shrink-0 flex-col gap-0.5 border-t border-border-toolbar pr-5 pt-3"
   >
     <p className="flex items-center gap-1.5 px-1 pb-1 text-label font-medium text-text-secondary">
-      <CalendarCheck size={13} strokeWidth={1.75} aria-hidden="true" />
+      <CalendarCheck size={13} strokeWidth={1.6} aria-hidden="true" />
       日历
     </p>
     {CALENDAR_SOURCES.map((source) => {
@@ -79,7 +79,7 @@ const CalendarSourceList = ({
           */}
           <span
             aria-hidden="true"
-            className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[4px] ${
+            className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] ${
               isOn ? CALENDAR_COLORS[source].dot : 'border border-border-default'
             }`}
           >

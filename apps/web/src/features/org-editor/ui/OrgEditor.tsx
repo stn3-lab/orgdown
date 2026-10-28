@@ -508,7 +508,7 @@ const OrgEditor = ({
          * journal's.
          */
         data-org-editor="true"
-        className="font-content min-h-[3rem] text-body text-text-primary"
+        className="font-content-serif min-h-[3rem] text-text-primary"
       />
       {/*
         Attachments, drawn by the host into the elements the widgets left for

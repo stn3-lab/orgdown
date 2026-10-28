@@ -137,20 +137,21 @@ describe('the keys a text field has', () => {
 });
 
 describe('the editor’s own theme', () => {
-  it('draws the writing in the interface’s face, at the document’s own size', () => {
+  it('draws the writing in the reading face, at the document’s own size', () => {
     /*
      * CodeMirror's base theme draws `.cm-content` in `monospace`, which is a
      * default nobody chose: measured in the running app, the same sentence
      * changed face and rhythm when the note was opened for writing
-     * (`ADR-0055`). The rule is asserted here, not in a screenshot, because it
-     * is a decision about the text rather than about a pixel.
+     * (`ADR-0055`). Mist gives the document itself the reading face, so writing
+     * looks like reading. The rule is asserted here, not in a screenshot,
+     * because it is a decision about the text rather than about a pixel.
      */
     const content = (ORG_EDITOR_THEME as Record<string, Record<string, string>>)['.cm-content'];
 
-    expect(content?.fontFamily).toBe('var(--font-content)');
+    expect(content?.fontFamily).toBe('var(--font-content-serif)');
     expect(content?.fontSize).toBe('var(--text-content)');
-    // Unitless on purpose: a ratio keeps scaling with a heading's own size.
-    expect(content?.lineHeight).toBe('1.529');
+    // The document's own leading, not the interface's: reading is looser.
+    expect(content?.lineHeight).toBe('var(--text-content--line-height)');
   });
 });
 

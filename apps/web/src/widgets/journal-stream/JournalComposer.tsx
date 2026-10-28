@@ -65,8 +65,8 @@ interface JournalComposerProps {
   readonly focusSignal?: number;
   /**
    * The inline journal prompt, or the compact floating capture rail drawn by
-   * the workbench (`docs/design/da-vinci-shell.md`). Inline remains the default
-   * so existing surfaces keep their writing area and menus.
+   * the timeline (`docs/design-system.md`). Inline remains the default so
+   * existing surfaces keep their writing area and menus.
    */
   readonly variant?: 'inline' | 'floating';
 }
@@ -511,8 +511,10 @@ const JournalComposer = ({
 
   return (
     /*
-     * The writing prompt is the one warm surface in the journal: it marks where
-     * a thought begins, rather than tinting the whole screen.
+     * The writing prompt is a field on the paper, not a floating capsule: where
+     * a thought begins is said by its place at the end of the stream, and the
+     * composer only lifts off the page when the reader has scrolled away from
+     * it (`docs/design-system.md` §4).
      */
     <div
       ref={composerRef}
@@ -520,7 +522,7 @@ const JournalComposer = ({
       data-composer-variant={variant}
       className={
         variant === 'floating'
-          ? 'pointer-events-auto relative flex h-[43px] min-h-[43px] items-center gap-[9px] rounded-full border border-white/[0.9] bg-[rgba(247,250,253,0.72)] px-[13px] shadow-[0_14px_35px_rgba(31,55,78,0.16),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-[18px] dark:border-white/[0.11] dark:bg-[rgba(15,23,34,0.82)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.07)]'
+          ? 'pointer-events-auto relative flex h-11 min-h-11 items-center gap-2.5 rounded-[12px] border border-border-subtle bg-bg-content px-3.5 shadow-overlay'
           : 'flex items-start gap-3 rounded-card bg-prompt-surface px-4 py-3 shadow-card'
       }
     >
@@ -528,7 +530,7 @@ const JournalComposer = ({
         aria-hidden="true"
         className={
           variant === 'floating'
-            ? 'grid size-6 shrink-0 place-items-center rounded-full border border-[rgba(69,93,116,0.14)] bg-white/[0.44] text-[16px] leading-none text-[#526a7e] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-text-secondary'
+            ? 'grid size-6 shrink-0 place-items-center rounded-[3px] bg-bg-ui text-ui text-text-secondary'
             : `mt-[0.7rem] h-2 w-2 shrink-0 rounded-full transition-colors ${
                 draft === '' ? 'bg-text-disabled/50' : 'bg-brand-primary'
               }`
@@ -580,7 +582,7 @@ const JournalComposer = ({
           }
           className={
             variant === 'floating'
-              ? 'font-content w-full resize-none overflow-hidden bg-transparent pr-[78px] text-[11px] leading-[18px] text-text-primary outline-none placeholder:text-[#8b96a1] dark:placeholder:text-text-disabled'
+              ? 'w-full resize-none overflow-hidden bg-transparent pr-[78px] text-record text-text-primary outline-none placeholder:text-text-disabled'
               : 'font-content w-full resize-none overflow-hidden bg-transparent text-body leading-relaxed text-text-primary outline-none placeholder:text-text-disabled'
           }
         />
@@ -667,7 +669,7 @@ const JournalComposer = ({
             aria-label="模板"
             aria-expanded={isTemplateMenuOpen}
             onClick={() => setIsTemplateMenuOpen((open) => !open)}
-            className={`flex items-center gap-1 rounded-full px-2 py-1 text-label transition-colors ${
+            className={`flex h-7 items-center gap-1 rounded-[8px] px-2 text-label transition-colors ${
               isTemplateMenuOpen
                 ? 'bg-bg-ui text-text-primary'
                 : 'text-text-disabled hover:bg-bg-ui hover:text-text-primary'

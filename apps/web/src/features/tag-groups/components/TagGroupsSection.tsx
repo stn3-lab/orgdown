@@ -86,7 +86,7 @@ const TagGroupsSection = ({
               className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-3`}
             >
               <p className="text-small text-text-primary">
-                <code className="rounded bg-panel-strong px-1">#{proposal.name}</code>
+                <code className="rounded-[3px] bg-panel-strong px-1">#{proposal.name}</code>
                 <span className="ml-2 text-text-disabled">
                   ← {proposal.tags.map((tag) => `#${tag}`).join('、')}
                 </span>
@@ -98,7 +98,7 @@ const TagGroupsSection = ({
                 <button
                   type="button"
                   onClick={() => onApply(proposal)}
-                  className="rounded-full bg-brand-primary px-3 py-1 text-label font-semibold text-white"
+                  className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
                 >
                   就这样
                 </button>

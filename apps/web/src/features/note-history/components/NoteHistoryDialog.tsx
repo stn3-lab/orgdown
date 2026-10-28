@@ -274,7 +274,7 @@ const NoteHistoryDialog = ({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full border border-border-default px-4 py-2 text-small font-semibold text-text-primary"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] border border-border-default px-4 text-ui font-medium text-text-primary"
         >
           关闭
         </button>
@@ -286,7 +286,7 @@ const NoteHistoryDialog = ({
               onRestore(snapshot.body);
             }
           }}
-          className="rounded-full bg-brand-primary px-6 py-2 text-small font-semibold text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
         >
           恢复这一版
         </button>

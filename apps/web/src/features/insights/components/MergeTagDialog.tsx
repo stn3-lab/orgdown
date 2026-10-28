@@ -85,7 +85,7 @@ const MergeTagDialog = ({ from, candidates, onClose, onMerge }: MergeTagDialogPr
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full bg-brand-primary px-6 py-2 text-small font-semibold text-white"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
         >
           取消
         </button>

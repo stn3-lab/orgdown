@@ -48,10 +48,10 @@ const ChatHome = () => {
 
   return (
     <PageShell className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center px-[var(--app-page-gutter)] py-16">
-      <p className="mb-2 text-[10.5px] font-medium tracking-[0.08em] text-text-secondary">
+      <p className="mb-2 text-caption font-medium tracking-[0.08em] text-text-secondary">
         orgdown
       </p>
-      <h1 className="text-[28px] font-[600] leading-[1.2] tracking-[-0.035em] text-text-primary">
+      <h1 className="text-h1-m font-semibold leading-[1.2] tracking-[-0.035em] text-text-primary">
         有什么想法？丢给我就好。
       </h1>
       <p className="mt-2 text-small text-text-secondary">

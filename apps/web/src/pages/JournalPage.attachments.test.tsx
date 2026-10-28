@@ -5,7 +5,6 @@ import { MemoryRouter } from 'react-router-dom';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import type { StoragePort } from '@/shared/lib/storage';
 import JournalPage from './JournalPage';
 
@@ -21,12 +20,10 @@ const renderPage = () =>
   render(
     <WorkspaceProvider>
       <CommandProvider>
-        <SettingsDialogProvider>
           <MemoryRouter>
             <CarrierProbe />
             <JournalPage />
           </MemoryRouter>
-        </SettingsDialogProvider>
       </CommandProvider>
     </WorkspaceProvider>,
   );

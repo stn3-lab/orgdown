@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MessageCircle, Send, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import WorkspaceAnswerCard from '@/features/ai-search/components/WorkspaceAnswerCard';
@@ -15,6 +15,7 @@ import { useSaveAnswer } from '../hooks/use-save-answer';
 import { useChatRevise } from '../hooks/use-chat-revise';
 import { useChatDraft } from '../hooks/use-chat-draft';
 import { useRelatedMaterial } from '../hooks/use-related-material';
+import { useAutoHideScrollbar } from '@/shared/hooks/use-auto-hide-scrollbar';
 import ConversationMenu from './ConversationMenu';
 import { useChatPanel } from '../store/chat-panel-context';
 
@@ -50,6 +51,9 @@ const ChatPanel = () => {
   );
   const saver = useSaveAnswer();
   const related = useRelatedMaterial();
+  /** The transcript scrolls; the chips, notices and composer stay put. */
+  const transcript = useRef<HTMLDivElement | null>(null);
+  useAutoHideScrollbar(transcript);
   /** Stable, so the reset below runs when the page changes and not on every search. */
   const clearRelated = related.clear;
 
@@ -92,21 +96,24 @@ const ChatPanel = () => {
     <aside
       aria-label="对话"
       /*
-       * A window column like the rail: the shell gives it the window's height
-       * and the transcript is what scrolls inside it, so the composer stays
-       * where the user last wrote.
-       */
-      /*
+       * A dock, not a second card (`docs/design-system.md` §2). The work card
+       * is the only raised surface in the window; beside it the chat is a
+       * column of the same plane, separated by a hairline, so opening it adds a
+       * place to talk rather than a competing object.
+       *
+       * The shell gives it the window's height and the transcript is what
+       * scrolls inside it, so the composer stays where the user last wrote.
+       *
        * A column while there is room for one, a sheet when there is not
        * (`ADR-0123`): on a narrow window the chat covers the page it is talking
        * about rather than shrinking it to nothing, and its own close button is
        * the way back. It used not to be drawn below `md` at all, which left the
        * command's state on with nothing on screen to show for it.
        */
-      className="fixed inset-0 z-40 flex w-full flex-col bg-bg-content lg:static lg:z-auto lg:my-2 lg:mr-2 lg:h-auto lg:w-80 lg:shrink-0 lg:rounded-content-card lg:border lg:border-border-content lg:shadow-content"
+      className="fixed inset-0 z-40 flex w-full flex-col bg-bg-content lg:static lg:z-auto lg:h-auto lg:w-[var(--app-chat-width)] lg:shrink-0 lg:border-l lg:border-border-toolbar lg:bg-transparent"
     >
       <header className="flex items-center gap-2 border-b border-border-subtle px-4 py-3">
-        <MessageCircle size={16} strokeWidth={1.75} className="shrink-0 text-text-secondary" />
+        <MessageCircle size={16} strokeWidth={1.6} className="shrink-0 text-text-secondary" />
         <h2 className="flex-1 text-h3-d font-semibold tracking-tight text-text-primary">对话</h2>
         {/*
           Which conversation this box writes into (`ADR-0040`). One file per
@@ -253,7 +260,7 @@ const ChatPanel = () => {
         </section>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4">
+      <div ref={transcript} className="min-h-0 flex-1 overflow-y-auto px-4">
         {/*
           A draft (`F-IA-009` US-IA-009.4): the one verb that writes something
           new out of the user's own material. A file appears only when the agent

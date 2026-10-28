@@ -105,7 +105,7 @@ const ApplyRuleDialog = ({ rule, repository, isBusy, onApply, onClose }: ApplyRu
               onClick={() =>
                 onApply(current.changes.map((change) => ({ kind: change.kind, id: change.id })))
               }
-              className="rounded-full bg-brand-primary px-3 py-1.5 text-small font-semibold text-white disabled:opacity-50"
+              className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
             >
               就这样
             </button>

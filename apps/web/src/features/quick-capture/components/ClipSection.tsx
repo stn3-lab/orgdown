@@ -85,7 +85,7 @@ const ClipSection = () => {
 
       {status === 'ready' && bookmarklet === null && (
         <div className={`${PAGE_NOTICE_CLASS} mt-3`}>
-          <p className="text-small text-text-primary">还没有剪藏书签。</p>
+          <p className="text-small text-text-secondary">还没有剪藏书签。</p>
           <button
             type="button"
             onClick={() => {

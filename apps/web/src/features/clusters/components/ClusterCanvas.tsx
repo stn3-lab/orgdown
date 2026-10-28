@@ -217,7 +217,7 @@ const ExpandControl = ({
         : 'text-text-disabled hover:text-text-primary'
     }`}
   >
-    <Network size={13} strokeWidth={1.75} aria-hidden="true" />
+    <Network size={13} strokeWidth={1.6} aria-hidden="true" />
   </button>
 );
 
@@ -719,7 +719,7 @@ const ClusterCanvas = ({
           nodeKey={BOARD_KEY}
           node={board}
           label="文稿"
-          glyph={<PenLine size={13} strokeWidth={1.75} aria-hidden="true" />}
+          glyph={<PenLine size={13} strokeWidth={1.6} aria-hidden="true" />}
           point={pointOf(BOARD_KEY)}
           expanded={expanded}
           onToggleExpand={onToggleExpand}
@@ -731,7 +731,7 @@ const ClusterCanvas = ({
             nodeKey={OUTPUT_KEY}
             node={output}
             label="产出物"
-            glyph={<FileText size={13} strokeWidth={1.75} aria-hidden="true" />}
+            glyph={<FileText size={13} strokeWidth={1.6} aria-hidden="true" />}
             point={pointOf(OUTPUT_KEY)}
             expanded={expanded}
             onToggleExpand={onToggleExpand}
@@ -766,13 +766,13 @@ const ClusterCanvas = ({
             >
               <p className="flex items-center gap-1.5 text-label text-text-disabled">
                 {material.missing ? (
-                  <TriangleAlert size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <TriangleAlert size={13} strokeWidth={1.6} aria-hidden="true" />
                 ) : material.kind === 'note' ? (
-                  <NotebookPen size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <NotebookPen size={13} strokeWidth={1.6} aria-hidden="true" />
                 ) : material.kind === 'picture' ? (
-                  <ImageIcon size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <ImageIcon size={13} strokeWidth={1.6} aria-hidden="true" />
                 ) : (
-                  <FileText size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <FileText size={13} strokeWidth={1.6} aria-hidden="true" />
                 )}
                 {material.missing
                   ? '找不到这篇了'
@@ -847,7 +847,7 @@ const ClusterCanvas = ({
                       label={`把「${material.title}」归到哪一节`}
                       icon={
                         <span className="flex items-center gap-1 truncate">
-                          <FolderInput size={12} strokeWidth={1.75} aria-hidden="true" />
+                          <FolderInput size={12} strokeWidth={1.6} aria-hidden="true" />
                           {material.section === null
                             ? '归在文末'
                             : `归在「${material.section.title}」`}
@@ -910,7 +910,7 @@ const ClusterCanvas = ({
           }}
           className="rounded-control p-1 transition-colors hover:text-text-primary"
         >
-          <Minus size={13} strokeWidth={1.75} aria-hidden="true" />
+          <Minus size={13} strokeWidth={1.6} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -929,7 +929,7 @@ const ClusterCanvas = ({
           }}
           className="rounded-control p-1 transition-colors hover:text-text-primary"
         >
-          <Plus size={13} strokeWidth={1.75} aria-hidden="true" />
+          <Plus size={13} strokeWidth={1.6} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -938,7 +938,7 @@ const ClusterCanvas = ({
           onClick={fit}
           className="flex items-center gap-1 rounded-control px-1.5 py-0.5 transition-colors hover:text-text-primary"
         >
-          <Maximize2 size={13} strokeWidth={1.75} aria-hidden="true" />
+          <Maximize2 size={13} strokeWidth={1.6} aria-hidden="true" />
           适应
         </button>
       </div>

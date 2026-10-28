@@ -27,14 +27,14 @@ const NoteCard = ({ card }: NoteCardProps) => (
     className="group mb-8 block break-inside-avoid"
   >
     {card.cover !== null && (
-      <div className="relative mb-3 aspect-[4/3] w-full overflow-hidden rounded-[10px] bg-bg-ui">
+      <div className="relative mb-3 aspect-[4/3] w-full overflow-hidden rounded-[8px] bg-bg-ui">
         <AttachmentMedia path={card.cover} label={card.title} variant="cover" />
       </div>
     )}
 
     <div className="border-t border-border-subtle pt-2.5">
       <div className="flex items-start gap-2">
-        <h2 className="min-w-0 flex-1 line-clamp-2 text-body font-medium leading-snug text-text-primary transition-colors group-hover:text-brand-primary">
+        <h2 className="min-w-0 flex-1 line-clamp-2 font-content-serif text-h2-d font-normal leading-snug text-text-primary transition-colors group-hover:text-brand-primary">
           {card.title}
         </h2>
         {card.status !== null && (

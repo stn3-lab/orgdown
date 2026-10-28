@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import { ChatPanelProvider } from '@/features/universal-chat/store/ChatPanelProvider';
 import {
   OpenDocumentsContext,
@@ -91,7 +90,6 @@ const renderStart = (
   };
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <ChatPanelProvider>
           <OpenDocumentsContext.Provider value={value}>
             <MemoryRouter initialEntries={[path]}>
@@ -104,7 +102,6 @@ const renderStart = (
             </MemoryRouter>
           </OpenDocumentsContext.Provider>
         </ChatPanelProvider>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
   return value;

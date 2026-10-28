@@ -18,7 +18,6 @@ import {
   OpenDocumentsContext,
   type OpenDocumentsHost,
 } from '@/features/open-documents';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import { ChatPanelProvider } from '@/features/universal-chat/store/ChatPanelProvider';
 import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
 import ChatPanel from '@/features/universal-chat/components/ChatPanel';
@@ -87,7 +86,6 @@ const seed = (noteBody = 'what I kept'): StoragePort => {
 const renderApp = (path = '/notes/reading') =>
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <ChatPanelProvider>
           <MemoryRouter initialEntries={[path]}>
             <Routes>
@@ -98,7 +96,6 @@ const renderApp = (path = '/notes/reading') =>
             </Routes>
           </MemoryRouter>
         </ChatPanelProvider>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
 
@@ -130,7 +127,6 @@ const OpenTheDock = () => {
 const renderWithChat = (path = '/notes/reading') =>
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <ChatPanelProvider>
           <MemoryRouter initialEntries={[path]}>
             <OpenTheDock />
@@ -140,7 +136,6 @@ const renderWithChat = (path = '/notes/reading') =>
             <ChatPanel />
           </MemoryRouter>
         </ChatPanelProvider>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
 
@@ -1746,7 +1741,6 @@ describe('attachments in a note', () => {
     const user = userEvent.setup();
     render(
       <CommandProvider>
-        <SettingsDialogProvider>
           <ChatPanelProvider>
             <MemoryRouter initialEntries={['/notes/first']}>
               <Link to="/notes/second">去第二篇</Link>
@@ -1755,7 +1749,6 @@ describe('attachments in a note', () => {
               </Routes>
             </MemoryRouter>
           </ChatPanelProvider>
-        </SettingsDialogProvider>
       </CommandProvider>,
     );
 
@@ -1961,7 +1954,6 @@ describe('attachments in a note', () => {
     const user = userEvent.setup();
     render(
       <CommandProvider>
-        <SettingsDialogProvider>
           <ChatPanelProvider>
             <MemoryRouter initialEntries={['/notes/first']}>
               <RunCommand id="note.moveBlock" />
@@ -1971,7 +1963,6 @@ describe('attachments in a note', () => {
               </Routes>
             </MemoryRouter>
           </ChatPanelProvider>
-        </SettingsDialogProvider>
       </CommandProvider>,
     );
 
@@ -2029,7 +2020,6 @@ describe('attachments in a note', () => {
     const user = userEvent.setup();
     render(
       <CommandProvider>
-        <SettingsDialogProvider>
           <ChatPanelProvider>
             <MemoryRouter initialEntries={['/notes/first']}>
               <RunCommand id="note.moveBlock" />
@@ -2038,7 +2028,6 @@ describe('attachments in a note', () => {
               </Routes>
             </MemoryRouter>
           </ChatPanelProvider>
-        </SettingsDialogProvider>
       </CommandProvider>,
     );
 
@@ -2086,7 +2075,6 @@ describe('attachments in a note', () => {
     };
     render(
       <CommandProvider>
-        <SettingsDialogProvider>
           <ChatPanelProvider>
             <MemoryRouter initialEntries={['/notes/first']}>
               <Routes>
@@ -2094,7 +2082,6 @@ describe('attachments in a note', () => {
               </Routes>
             </MemoryRouter>
           </ChatPanelProvider>
-        </SettingsDialogProvider>
       </CommandProvider>,
     );
 
@@ -2158,7 +2145,6 @@ describe('attachments in a note', () => {
     };
     render(
       <CommandProvider>
-        <SettingsDialogProvider>
           <ChatPanelProvider>
             <MemoryRouter initialEntries={['/notes/first']}>
               <Routes>
@@ -2166,7 +2152,6 @@ describe('attachments in a note', () => {
               </Routes>
             </MemoryRouter>
           </ChatPanelProvider>
-        </SettingsDialogProvider>
       </CommandProvider>,
     );
 
@@ -2238,7 +2223,6 @@ describe('attachments in a note', () => {
     const user = userEvent.setup();
     render(
       <CommandProvider>
-        <SettingsDialogProvider>
           <ChatPanelProvider>
             <MemoryRouter initialEntries={['/notes/first']}>
               <RunCommand id="note.openBeside" />
@@ -2247,7 +2231,6 @@ describe('attachments in a note', () => {
               </Routes>
             </MemoryRouter>
           </ChatPanelProvider>
-        </SettingsDialogProvider>
       </CommandProvider>,
     );
 
@@ -2298,7 +2281,6 @@ describe('attachments in a note', () => {
     };
     render(
       <CommandProvider>
-        <SettingsDialogProvider>
           <ChatPanelProvider>
             <MemoryRouter initialEntries={['/notes/first']}>
               <RunCommand id="note.openBeside" />
@@ -2308,7 +2290,6 @@ describe('attachments in a note', () => {
               </Routes>
             </MemoryRouter>
           </ChatPanelProvider>
-        </SettingsDialogProvider>
       </CommandProvider>,
     );
 
@@ -2370,7 +2351,6 @@ const renderWithDocuments = (host: Partial<OpenDocumentsHost> = {}): OpenDocumen
   };
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <ChatPanelProvider>
           <OpenDocumentsContext.Provider value={value}>
             <MemoryRouter initialEntries={['/notes/reading']}>
@@ -2381,7 +2361,6 @@ const renderWithDocuments = (host: Partial<OpenDocumentsHost> = {}): OpenDocumen
             </MemoryRouter>
           </OpenDocumentsContext.Provider>
         </ChatPanelProvider>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
   return value;

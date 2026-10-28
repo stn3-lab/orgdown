@@ -39,7 +39,7 @@ const CaptureNextStep = ({ entry, onPromote, onDismiss }: CaptureNextStepProps) 
           onClick={() => onPromote('note')}
           className="flex items-center gap-1.5 rounded-control bg-brand-primary px-2.5 py-1.5 text-label font-medium text-white transition-opacity hover:opacity-90"
         >
-          <NotebookPen size={14} strokeWidth={1.75} aria-hidden="true" />
+          <NotebookPen size={14} strokeWidth={1.6} aria-hidden="true" />
           成文稿
         </button>
         <button
@@ -47,7 +47,7 @@ const CaptureNextStep = ({ entry, onPromote, onDismiss }: CaptureNextStepProps) 
           onClick={() => onPromote('task')}
           className="flex items-center gap-1.5 rounded-control bg-bg-ui px-2.5 py-1.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
         >
-          <CheckSquare size={14} strokeWidth={1.75} aria-hidden="true" />
+          <CheckSquare size={14} strokeWidth={1.6} aria-hidden="true" />
           成待办
         </button>
         <button
@@ -55,7 +55,7 @@ const CaptureNextStep = ({ entry, onPromote, onDismiss }: CaptureNextStepProps) 
           onClick={() => onPromote('today')}
           className="flex items-center gap-1.5 rounded-control bg-bg-ui px-2.5 py-1.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
         >
-          <CalendarPlus size={14} strokeWidth={1.75} aria-hidden="true" />
+          <CalendarPlus size={14} strokeWidth={1.6} aria-hidden="true" />
           加进今天
         </button>
         <button
@@ -63,7 +63,7 @@ const CaptureNextStep = ({ entry, onPromote, onDismiss }: CaptureNextStepProps) 
           onClick={onDismiss}
           className="flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
         >
-          <Clock3 size={14} strokeWidth={1.75} aria-hidden="true" />
+          <Clock3 size={14} strokeWidth={1.6} aria-hidden="true" />
           这次先留着
         </button>
         <button
@@ -72,7 +72,7 @@ const CaptureNextStep = ({ entry, onPromote, onDismiss }: CaptureNextStepProps) 
           onClick={onDismiss}
           className="rounded-control p-1.5 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
         >
-          <X size={14} strokeWidth={1.75} />
+          <X size={14} strokeWidth={1.6} />
         </button>
       </div>
     </section>

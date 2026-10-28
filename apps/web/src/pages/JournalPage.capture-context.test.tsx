@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { resolveJournalBucket } from '@orgdown/orgdown-core';
 import type { StoragePort } from '@/shared/lib/storage';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import JournalPage from './JournalPage';
+import SettingsPage from './SettingsPage';
 
 /**
  * Holds the carrier the page is actually writing to.
@@ -28,12 +28,13 @@ const renderPage = () =>
   render(
     <WorkspaceProvider>
       <CommandProvider>
-        <SettingsDialogProvider>
           <MemoryRouter>
             <StorageProbe />
-            <JournalPage />
+            <Routes>
+              <Route path="*" element={<JournalPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+            </Routes>
           </MemoryRouter>
-        </SettingsDialogProvider>
       </CommandProvider>
     </WorkspaceProvider>,
   );

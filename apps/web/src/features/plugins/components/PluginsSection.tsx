@@ -161,7 +161,7 @@ const PluginConfigEditor = ({ plugin }: { readonly plugin: PluginInfo }) => {
     <div className="mt-2">
       <p className="text-label text-text-secondary">
         配置 · 写在工作区的{' '}
-        <code className="rounded bg-bg-subtle px-1">{plugin.configFile}</code>
+        <code className="rounded-[3px] bg-bg-subtle px-1">{plugin.configFile}</code>
         ，随工作区走、可以手改；键是什么意思由插件自己解释。
       </p>
 
@@ -215,7 +215,7 @@ const PluginConfigEditor = ({ plugin }: { readonly plugin: PluginInfo }) => {
               }}
               className="shrink-0 rounded-control p-1 text-text-disabled transition-colors hover:text-text-primary"
             >
-              <X size={12} strokeWidth={1.75} aria-hidden="true" />
+              <X size={12} strokeWidth={1.6} aria-hidden="true" />
             </button>
           </li>
         ))}
@@ -229,7 +229,7 @@ const PluginConfigEditor = ({ plugin }: { readonly plugin: PluginInfo }) => {
           }}
           className="flex items-center gap-1 rounded-control px-1.5 py-0.5 text-label text-text-secondary transition-colors hover:text-text-primary"
         >
-          <Plus size={12} strokeWidth={1.75} aria-hidden="true" />
+          <Plus size={12} strokeWidth={1.6} aria-hidden="true" />
           加一项
         </button>
         <button
@@ -470,10 +470,10 @@ const PluginsSection = () => {
       </h3>
       <p className="mt-1 px-1 text-label text-text-disabled">
         插件是这台机器上的一个程序，放在工作区的{' '}
-        <code className="rounded bg-bg-ui px-1">.orgdown/plugins/&lt;id&gt;/</code>{' '}
+        <code className="rounded-[3px] bg-bg-ui px-1">.orgdown/plugins/&lt;id&gt;/</code>{' '}
         里。启用只是允许应用去问它——它自己不能碰你的文件，写入永远由应用落笔。
         仓库里有一个能直接抄的 {' '}
-        <code className="rounded bg-bg-ui px-1">examples/word-count</code>。
+        <code className="rounded-[3px] bg-bg-ui px-1">examples/word-count</code>。
       </p>
 
       {trouble !== null && (
@@ -530,7 +530,7 @@ const PluginsSection = () => {
                   <p className="mt-1 flex items-start gap-1 text-label text-functional-warning">
                     <TriangleAlert
                       size={12}
-                      strokeWidth={1.75}
+                      strokeWidth={1.6}
                       aria-hidden="true"
                       className="mt-0.5 shrink-0"
                     />
@@ -551,7 +551,7 @@ const PluginsSection = () => {
                     {plugin.triggers.map((trigger) => (
                       <span
                         key={trigger}
-                        className="rounded bg-brand-primary/15 px-1.5 py-0.5 text-label text-brand-primary"
+                        className="rounded-[3px] bg-brand-primary/15 px-1.5 py-0.5 text-label text-brand-primary"
                       >
                         {/*
                           A schedule knows more than "it can be woken": it knows
@@ -566,7 +566,7 @@ const PluginsSection = () => {
                     {plugin.permissions.map((permission) => (
                       <span
                         key={permission}
-                        className="rounded bg-bg-subtle px-1.5 py-0.5 text-label text-text-secondary"
+                        className="rounded-[3px] bg-bg-subtle px-1.5 py-0.5 text-label text-text-secondary"
                       >
                         {PERMISSION_LABELS[permission] ?? permission}
                       </span>

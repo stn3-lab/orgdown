@@ -10,7 +10,6 @@ import {
 import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import JournalPage from './JournalPage';
 import NotePage from './NotePage';
 
@@ -60,14 +59,12 @@ const seed = (): void => {
 const renderApp = () =>
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <MemoryRouter initialEntries={['/']}>
           <Routes>
             <Route path="/" element={<JournalPage />} />
             <Route path="/notes/:slug" element={<NotePage />} />
           </Routes>
         </MemoryRouter>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
 

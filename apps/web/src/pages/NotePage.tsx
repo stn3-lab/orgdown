@@ -167,7 +167,7 @@ const MentionList = ({
         {items.map((mention) => (
           <li
             key={`${mention.kind}:${mention.id}`}
-            className="flex items-baseline gap-2 rounded-md px-2 py-1 hover:bg-bg-subtle"
+            className="flex items-baseline gap-2 rounded-[8px] px-2 py-1 hover:bg-bg-subtle"
           >
             <button
               type="button"
@@ -223,7 +223,7 @@ const ReferenceList = ({
           {item.kind === 'note' ? (
             <Link
               to={`/notes/${item.id}`}
-              className="block rounded-md px-2 py-1 transition-colors hover:bg-bg-subtle"
+              className="block rounded-[8px] px-2 py-1 transition-colors hover:bg-bg-subtle"
             >
               <span className="flex flex-wrap items-baseline gap-x-2 text-small text-text-secondary">
                 <span className="text-label text-text-disabled">文稿</span>
@@ -252,7 +252,7 @@ const ReferenceList = ({
               /* By id, not by text: this is one specific entry, and two entries
                  can start with the same words. */
               to={`/timeline?entry=${encodeURIComponent(item.id)}`}
-              className="block rounded-md px-2 py-1 transition-colors hover:bg-bg-subtle"
+              className="block rounded-[8px] px-2 py-1 transition-colors hover:bg-bg-subtle"
             >
               <span className="flex flex-wrap items-baseline gap-x-2 text-small text-text-secondary">
                 <span className="text-label text-text-disabled">
@@ -1652,7 +1652,7 @@ const NotePage = () => {
       {drop.isDragging && (
         <p
           role="status"
-          className="pointer-events-none sticky top-2 z-40 mx-auto w-fit rounded-full bg-brand-primary px-4 py-1.5 text-small font-semibold text-white"
+          className="pointer-events-none sticky top-2 z-40 mx-auto w-fit inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
         >
           松手，就把它们放进这篇文稿
         </p>
@@ -1671,7 +1671,7 @@ const NotePage = () => {
           // note was found (`ADR-0172`).
           sideSlug === null
             ? 'max-w-[calc(var(--app-measure)+14rem)]'
-            : 'max-w-[calc(var(--app-measure)+26rem)]'
+            : 'max-w-[calc(var(--app-measure)+var(--app-context-width)+2rem)]'
         }`}
       >
         <div className="w-full min-w-0 max-w-[var(--app-measure)]">
@@ -1695,7 +1695,10 @@ const NotePage = () => {
           staying. Nothing is hidden: the actions are one scroll up, and the
           writing always has the window.
         */}
-        <header className="sticky top-0 z-30 -mx-[var(--app-page-gutter)] mb-5 flex min-h-[var(--app-toolbar-height)] flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border-toolbar bg-toolbar-surface px-[var(--app-page-gutter)] py-2 backdrop-blur-[var(--app-shell-blur)] backdrop-saturate-[var(--app-shell-saturation)] [@media(max-height:600px)]:static">
+        <header
+          data-app-topbar
+          data-window-drag
+          className="sticky top-0 z-30 -mx-[var(--app-page-gutter)] mb-5 flex min-h-[var(--app-toolbar-height)] flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border-toolbar bg-bg-content px-[var(--app-page-gutter)] py-2 [@media(max-height:600px)]:static">
           <div className="min-w-[8rem] flex-1">
             {/*
               The title is the note's identity: the file name follows it. So it
@@ -1719,7 +1722,7 @@ const NotePage = () => {
                 // Renaming happens in place, on a field with no surface of its
                 // own: the ring follows the field's own radius (`index.css`).
                 data-field
-                className="w-full rounded-control bg-transparent text-[20px] font-[600] leading-[1.25] tracking-[-0.025em] text-text-primary outline-none"
+                className="w-full rounded-control bg-transparent font-content-serif text-doc-title font-semibold tracking-[-0.01em] text-text-primary outline-none"
               />
             ) : (
               /*
@@ -1740,7 +1743,7 @@ const NotePage = () => {
                * away: this is the button that opens the rename field, and the
                * notes list shows the same title.
                */
-              <h1 className="max-h-[3.25rem] overflow-hidden text-[20px] font-[600] leading-[1.25] tracking-[-0.025em]">
+              <h1 className="max-h-[2.4rem] overflow-hidden font-content-serif text-doc-title font-semibold tracking-[-0.01em]">
                 <button
                   type="button"
                   onClick={() => {
@@ -1917,7 +1920,7 @@ const NotePage = () => {
                 <button
                   type="button"
                   onClick={() => setIsConfirmingDelete(false)}
-                  className="rounded-full px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-subtle"
+                  className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-subtle"
                 >
                   取消
                 </button>
@@ -2030,7 +2033,7 @@ const NotePage = () => {
                   onClick={() => setIsSharing(true)}
                   className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-subtle hover:text-text-primary"
                 >
-                  <Link2 size={18} strokeWidth={1.75} />
+                  <Link2 size={18} strokeWidth={1.6} />
                 </button>
                 {/*
                   A note could not leave the app at all before this. The menu is
@@ -2189,7 +2192,7 @@ const NotePage = () => {
               type="button"
               disabled={isCreatingNote}
               onClick={() => void createThisNote()}
-              className="mt-2 rounded-full bg-brand-primary px-3 py-1 text-label font-semibold text-white disabled:opacity-50"
+              className="mt-2 inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
             >
               新建这篇文稿
             </button>
@@ -2292,7 +2295,7 @@ const NotePage = () => {
                  * use, so an attachment shows up as itself here too — which is
                  * the whole reason a note can hold a screenshot.
                  */
-                <div ref={readingRef}>
+                <div ref={readingRef} className="[&_.font-content]:font-content-serif">
                   {/*
                     Only when there are enough headings to navigate by: a note
                     read in one screen does not need a list of its sections.
@@ -2694,7 +2697,7 @@ const NotePage = () => {
              * its own measure either way (`ADR-0059`, `ADR-0060`) — the text is
              * never the thing that gives way.
              */
-            className={`${PAGE_PANEL_CLASS} sticky top-6 hidden w-96 shrink-0 flex-col xl:flex`}
+            className={`${PAGE_PANEL_CLASS} sticky top-6 hidden w-[var(--app-context-width)] shrink-0 flex-col xl:flex`}
             style={{ height: 'calc(100vh - 3rem)' }}
           >
             <div className="flex shrink-0 items-center gap-2 border-b border-border-toolbar bg-toolbar-surface py-2 pl-3 pr-2">
@@ -2745,7 +2748,7 @@ const NotePage = () => {
         */}
         {/* One second column, decided by the address (`ADR-0172`). */}
         {!isReading && sideSlug === null && outline.length >= OUTLINE_MINIMUM && (
-          <aside aria-label="大纲" className="sticky top-6 hidden shrink-0 xl:block">
+          <aside aria-label="大纲" className="sticky top-6 hidden w-[var(--app-context-width)] shrink-0 xl:block">
             <OutlinePane
               entries={outline}
               current={caretSection?.anchor ?? null}

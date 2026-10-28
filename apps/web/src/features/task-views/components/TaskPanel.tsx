@@ -151,12 +151,12 @@ const TaskPanel = ({
           <h2 className="font-content text-body font-medium text-text-primary">{taskText}</h2>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-text-disabled">
             {keyword !== null && (
-              <span className="rounded bg-bg-ui px-1.5 py-0.5 font-medium text-text-secondary">
+              <span className="rounded-[3px] bg-bg-ui px-1.5 py-0.5 font-medium text-text-secondary">
                 {keyword}
               </span>
             )}
             {priority !== null && (
-              <span className="rounded bg-bg-ui px-1.5 py-0.5 font-medium text-text-secondary">
+              <span className="rounded-[3px] bg-bg-ui px-1.5 py-0.5 font-medium text-text-secondary">
                 #{priority}
               </span>
             )}
@@ -176,7 +176,7 @@ const TaskPanel = ({
           onClick={onClose}
           className={`${PAGE_ICON_ACTION_CLASS} shrink-0`}
         >
-          <X size={16} strokeWidth={1.75} />
+          <X size={16} strokeWidth={1.6} />
         </button>
       </header>
 
@@ -222,7 +222,7 @@ const TaskPanel = ({
             onClick={onOpenSource}
             className="flex items-center gap-1.5 rounded-full border border-border-default px-3 py-1.5 text-small text-text-primary transition-colors hover:bg-bg-ui"
           >
-            <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
+            <ExternalLink size={14} strokeWidth={1.6} aria-hidden="true" />
             打开源文件
           </button>
         </section>

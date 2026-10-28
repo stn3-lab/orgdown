@@ -78,7 +78,7 @@ const WorkspaceAnswerCard = ({
   return (
     <section aria-label="问答" className="mb-6 border-y border-border-toolbar py-5">
       <div className="flex items-start gap-2">
-        <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" className="mt-1 text-brand-primary" />
+        <Sparkles size={16} strokeWidth={1.6} aria-hidden="true" className="mt-1 text-brand-primary" />
         <div className="min-w-0 flex-1">
           {turns.map((turn, index) => (
             <div key={`${index}:${turn.question}`} className={index === 0 ? undefined : 'mt-4'}>

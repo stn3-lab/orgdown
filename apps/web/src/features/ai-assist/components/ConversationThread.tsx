@@ -63,7 +63,7 @@ const ConversationThread = ({
   return (
     <section
       aria-label="与 AI 对话"
-      className="mt-2 rounded-xl border border-border-subtle bg-bg-subtle/60 p-3"
+      className="mt-2 rounded-[8px] border border-border-subtle bg-bg-subtle/60 p-3"
     >
       <div className="flex items-center justify-between">
         <span className="text-label font-medium text-text-secondary">
@@ -103,8 +103,8 @@ const ConversationThread = ({
               key={`${turn.role}-${index}`}
               className={
                 turn.role === 'user'
-                  ? 'rounded-lg bg-bg-ui/60 px-3 py-2 text-text-primary'
-                  : 'rounded-lg bg-bg-subtle px-3 py-2 text-text-primary'
+                  ? 'rounded-[8px] bg-bg-ui/60 px-3 py-2 text-text-primary'
+                  : 'rounded-[8px] bg-bg-subtle px-3 py-2 text-text-primary'
               }
             >
               <p className="text-label text-text-disabled">
@@ -133,13 +133,13 @@ const ConversationThread = ({
           rows={1}
           aria-label="对 AI 说点什么"
           placeholder="写得更生动一点…"
-          className="min-h-[2.25rem] flex-1 resize-none rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-small text-text-primary outline-none placeholder:text-text-disabled"
+          className="min-h-[2.25rem] flex-1 resize-none rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-small text-text-primary outline-none placeholder:text-text-disabled"
         />
         <button
           type="button"
           onClick={submit}
           disabled={isSending || draft.trim() === ''}
-          className="rounded-full bg-brand-primary px-4 py-1.5 text-label font-semibold text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
         >
           发送
         </button>

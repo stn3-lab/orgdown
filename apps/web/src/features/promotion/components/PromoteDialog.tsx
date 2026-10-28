@@ -89,7 +89,7 @@ const PromoteDialog = ({
               <destination.icon
                 aria-hidden="true"
                 size={18}
-                strokeWidth={1.75}
+                strokeWidth={1.6}
                 className="mt-0.5 shrink-0 text-text-secondary"
               />
               <span className="min-w-0">

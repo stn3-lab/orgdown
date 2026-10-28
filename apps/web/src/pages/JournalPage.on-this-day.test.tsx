@@ -11,7 +11,6 @@ import { createMemoryStorage } from '@/shared/lib/storage';
 import { toLocalDay } from '@/shared/lib/date/format-captured-at';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import JournalPage from './JournalPage';
 
 /*
@@ -75,11 +74,9 @@ const stubBridge = (body: unknown) => {
 const renderPage = () =>
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <MemoryRouter initialEntries={['/timeline']}>
           <JournalPage />
         </MemoryRouter>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
 

@@ -60,7 +60,7 @@ const CalendarToolbar = ({
       onClick={onCreate}
       className={PAGE_ICON_ACTION_CLASS}
     >
-      <Plus size={16} strokeWidth={1.75} />
+      <Plus size={16} strokeWidth={1.6} />
     </button>
 
     {/*
@@ -75,7 +75,7 @@ const CalendarToolbar = ({
       onClick={onSubscribe}
       className={PAGE_ICON_ACTION_CLASS}
     >
-      <Rss size={16} strokeWidth={1.75} />
+      <Rss size={16} strokeWidth={1.6} />
     </button>
 
     {/*
@@ -83,7 +83,7 @@ const CalendarToolbar = ({
       *about*, and a title that may be squeezed to nothing is how this read as
       vertical text at 320px. It still truncates rather than pushing things out.
     */}
-    <h1 className="min-w-[6.5rem] flex-1 truncate text-center text-[20px] font-[600] tracking-[-0.025em] text-text-primary">
+    <h1 className="min-w-[6.5rem] flex-1 truncate text-center text-h2-d font-semibold tracking-[-0.025em] text-text-primary">
       {title}
     </h1>
 
@@ -94,12 +94,12 @@ const CalendarToolbar = ({
         onClick={() => onStep(-1)}
         className="grid size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
       >
-        <ChevronLeft size={16} strokeWidth={1.75} />
+        <ChevronLeft size={16} strokeWidth={1.6} />
       </button>
       <button
         type="button"
         onClick={onToday}
-        className="h-7 rounded-[8px] px-2.5 text-[11px] text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
+        className="h-7 rounded-[8px] px-2.5 text-caption text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
       >
         今天
       </button>
@@ -109,7 +109,7 @@ const CalendarToolbar = ({
         onClick={() => onStep(1)}
         className="grid size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
       >
-        <ChevronRight size={16} strokeWidth={1.75} />
+        <ChevronRight size={16} strokeWidth={1.6} />
       </button>
     </div>
 
@@ -124,7 +124,7 @@ const CalendarToolbar = ({
           type="button"
           aria-pressed={scale === option.value}
           onClick={() => onScale(option.value)}
-          className={`h-7 rounded-[8px] px-2.5 text-[11px] transition-colors ${
+          className={`h-7 rounded-[8px] px-2.5 text-caption transition-colors ${
             scale === option.value
               ? 'bg-panel-strong font-medium text-text-primary'
               : 'text-text-secondary hover:text-text-primary'

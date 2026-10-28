@@ -43,13 +43,13 @@ const materialHref = (material: CanvasMaterial): string | null => {
 
 const MaterialGlyph = ({ material }: { readonly material: CanvasMaterial }) =>
   material.missing ? (
-    <AlertCircle size={12} strokeWidth={1.75} aria-hidden="true" />
+    <AlertCircle size={12} strokeWidth={1.6} aria-hidden="true" />
   ) : material.kind === 'note' ? (
-    <NotebookPen size={12} strokeWidth={1.75} aria-hidden="true" />
+    <NotebookPen size={12} strokeWidth={1.6} aria-hidden="true" />
   ) : material.kind === 'journal' ? (
-    <FileText size={12} strokeWidth={1.75} aria-hidden="true" />
+    <FileText size={12} strokeWidth={1.6} aria-hidden="true" />
   ) : (
-    <ImageIcon size={12} strokeWidth={1.75} aria-hidden="true" />
+    <ImageIcon size={12} strokeWidth={1.6} aria-hidden="true" />
   );
 
 const AnnotationCard = ({
@@ -94,12 +94,12 @@ const AnnotationCard = ({
         }}
         className="block w-full text-left"
       >
-        <span className="flex items-center gap-1.5 text-[8.5px] text-text-disabled">
+        <span className="flex items-center gap-1.5 text-caption text-text-disabled">
           {number === null ? (
-            <span className="rounded-[5px] bg-quiet-surface px-1.5 py-0.5">未定位</span>
+            <span className="rounded-[3px] bg-quiet-surface px-1.5 py-0.5">未定位</span>
           ) : (
             <span
-              className={`grid size-4 place-items-center rounded-[5px] text-[8px] font-semibold tabular-nums ${
+              className={`grid size-4 place-items-center rounded-[3px] text-caption font-semibold tabular-nums ${
                 selected
                   ? 'bg-brand-primary/15 text-brand-primary'
                   : 'bg-quiet-surface text-text-secondary'
@@ -111,16 +111,16 @@ const AnnotationCard = ({
           <span>{sourceLabel(material)}</span>
           <MaterialGlyph material={material} />
         </span>
-        <span className="mt-2 block text-[10.5px] font-semibold leading-[1.45] text-text-primary">
+        <span className="mt-2 block text-caption font-semibold leading-[1.45] text-text-primary">
           {citedAs}
         </span>
         {material.excerpt !== '' && (
-          <span className="mt-1 line-clamp-2 block font-content text-[9.5px] italic leading-[1.55] text-text-secondary">
+          <span className="mt-1 line-clamp-2 block font-content text-caption italic leading-[1.55] text-text-secondary">
             {material.excerpt}
           </span>
         )}
       </button>
-      <div className="mt-2 flex items-center gap-2 border-t border-border-subtle pt-2 text-[8.5px] text-text-disabled">
+      <div className="mt-2 flex items-center gap-2 border-t border-border-subtle pt-2 text-caption text-text-disabled">
         <span className="min-w-0 flex-1 truncate">
           {material.usage?.label ??
             (material.section === null ? '尚未归入小节' : `归在「${material.section.title}」`)}
@@ -131,7 +131,7 @@ const AnnotationCard = ({
             aria-label={`打开资料「${citedAs}」`}
             className="shrink-0 rounded-control p-0.5 transition-colors hover:text-text-primary"
           >
-            <ExternalLink size={11} strokeWidth={1.75} aria-hidden="true" />
+            <ExternalLink size={11} strokeWidth={1.6} aria-hidden="true" />
           </Link>
         )}
       </div>
@@ -149,7 +149,7 @@ const AnnotationRail = ({ anchors, selected, onSelect }: AnnotationRailProps) =>
     data-annotation-rail
     className="min-w-0 py-4 pl-1"
   >
-    <div className="mb-3 flex items-center justify-between text-[9px] font-semibold uppercase tracking-[0.1em] text-text-secondary">
+    <div className="mb-3 flex items-center justify-between text-caption font-semibold uppercase tracking-[0.1em] text-text-secondary">
       <span className="flex items-center gap-1.5">
         <span className="size-1 rounded-full bg-accents-amber" aria-hidden="true" />
         资料引用 · {anchors.anchored.length}
@@ -167,7 +167,7 @@ const AnnotationRail = ({ anchors, selected, onSelect }: AnnotationRailProps) =>
     ))}
 
     {anchors.anchored.length === 0 && (
-      <p className="border-t border-border-subtle py-4 text-[10px] leading-[1.65] text-text-secondary">
+      <p className="border-t border-border-subtle py-4 text-caption leading-[1.65] text-text-secondary">
         正文里还没有可定位的引用。在左侧文档中写一条
         <code className="mx-1 text-text-primary">[[…]]</code>
         引用，它就会成为这里的一张资料卡。
@@ -176,10 +176,10 @@ const AnnotationRail = ({ anchors, selected, onSelect }: AnnotationRailProps) =>
 
     {anchors.unanchored.length > 0 && (
       <section aria-label="还没放到正文" className="mt-5 border-t border-border-subtle pt-3">
-        <h2 className="text-[9px] font-semibold uppercase tracking-[0.1em] text-text-secondary">
+        <h2 className="text-caption font-semibold uppercase tracking-[0.1em] text-text-secondary">
           还没放到正文 · {anchors.unanchored.length}
         </h2>
-        <p className="mt-1 text-[9px] leading-[1.55] text-text-disabled">
+        <p className="mt-1 text-caption leading-[1.55] text-text-disabled">
           索引记得这条资料，但正文里已经找不到它的那一行。这里不替你猜位置。
         </p>
         <div className="mt-3">
@@ -195,7 +195,7 @@ const AnnotationRail = ({ anchors, selected, onSelect }: AnnotationRailProps) =>
       </section>
     )}
 
-    <div className="mt-4 flex items-center gap-2 text-[8.5px] text-text-disabled">
+    <div className="mt-4 flex items-center gap-2 text-caption text-text-disabled">
       <span>已定位 {anchors.anchored.length}</span>
       <span className="h-px flex-1 bg-border-subtle" aria-hidden="true" />
       <span>{anchors.unanchored.length === 0 ? '全部有来路' : `${anchors.unanchored.length} 条待整理`}</span>

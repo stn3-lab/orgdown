@@ -46,8 +46,17 @@ export class OrgCheckboxWidget extends WidgetType {
     // for it that is not a second widget.
     box.indeterminate = this.state === 'partial';
     box.setAttribute('aria-label', '切换任务状态');
-    box.className =
-      'mr-1.5 h-3.5 w-3.5 translate-y-[0.1em] cursor-pointer accent-brand-primary';
+    box.className = 'h-3.5 w-3.5 cursor-pointer accent-brand-primary';
+
+    /*
+     * 14px of box inside a 24px label: the same rule as the reading surface,
+     * and the reason is the same — an `<input>` is replaced, so an `::after`
+     * ring would never be painted or hit (`ADR-0225`).
+     */
+    const target = document.createElement('label');
+    target.className =
+      'relative z-10 mr-1.5 -my-[5px] inline-grid size-6 place-items-center align-middle cursor-pointer';
+    target.append(box);
 
     /*
      * Pressing the box must not take the caret out of the text: a blur would
@@ -68,7 +77,7 @@ export class OrgCheckboxWidget extends WidgetType {
       view.dispatch({ changes: { from: line.from, to: line.to, insert: next } });
     });
 
-    return box;
+    return target;
   }
 
   /**

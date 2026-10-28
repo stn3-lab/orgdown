@@ -107,7 +107,7 @@ const SaveQueryDialog = ({
         onKeyDown={handleKeyDown}
         aria-label="视图名称"
         placeholder="例如：待整理"
-        className="mt-4 w-full rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
+        className="mt-4 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
       />
 
       {/*
@@ -163,7 +163,7 @@ const SaveQueryDialog = ({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full border border-border-default px-4 py-2 text-small font-semibold text-text-primary"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] border border-border-default px-4 text-ui font-medium text-text-primary"
         >
           取消
         </button>
@@ -171,7 +171,7 @@ const SaveQueryDialog = ({
           type="button"
           onClick={submit}
           disabled={name.trim() === ''}
-          className="rounded-full bg-brand-primary px-6 py-2 text-small font-semibold text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
         >
           {existing === null ? '保存视图' : '替换视图'}
         </button>

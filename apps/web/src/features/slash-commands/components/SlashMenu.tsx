@@ -31,7 +31,7 @@ interface SlashMenuProps {
 const SlashMenu = ({ commands, activeIndex, onSelect, onHover }: SlashMenuProps) => (
   <ul
     aria-label="插入元素"
-    className="mt-2 max-h-64 overflow-y-auto rounded-xl border border-border-subtle bg-bg-subtle py-1 shadow-overlay"
+    className="mt-2 max-h-64 overflow-y-auto rounded-[12px] border border-border-subtle bg-bg-subtle py-1 shadow-overlay"
   >
     {commands.length === 0 && (
       <li className="px-3 py-1.5 text-small text-text-disabled">没有这个命令。</li>

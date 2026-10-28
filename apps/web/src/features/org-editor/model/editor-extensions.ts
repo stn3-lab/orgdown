@@ -728,9 +728,9 @@ export const ORG_EDITOR_THEME: Parameters<typeof EditorView.theme>[0] = {
   '.cm-content': {
     padding: '0',
     caretColor: 'currentColor',
-    fontFamily: 'var(--font-content)',
+    fontFamily: 'var(--font-content-serif)',
     fontSize: 'var(--text-content)',
-    lineHeight: '1.529',
+    lineHeight: 'var(--text-content--line-height)',
   },
   '.cm-line': { padding: '0' },
   '.cm-cursor': { borderLeftColor: 'currentColor' },

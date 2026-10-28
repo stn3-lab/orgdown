@@ -191,7 +191,7 @@ const TaskDateDialog = ({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full bg-brand-primary px-4 py-1.5 text-small font-medium text-white transition-opacity hover:opacity-90"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90"
         >
           完成
         </button>

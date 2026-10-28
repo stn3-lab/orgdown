@@ -484,10 +484,10 @@ const NotesPage = () => {
           data-hit-target
           className={PAGE_ICON_ACTION_CLASS}
         >
-          <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+          <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
         </Link>
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
-          <h1 className="truncate text-[20px] font-[600] leading-[1.25] tracking-[-0.025em]">
+          <h1 className="truncate text-h2-d font-semibold tracking-[-0.025em]">
             文稿
           </h1>
             {/*
@@ -526,7 +526,7 @@ const NotesPage = () => {
             }}
             aria-label="新文稿标题"
             placeholder="新文稿标题，回车创建…"
-            className="w-full bg-transparent text-h2-d font-[520] tracking-[-0.02em] text-text-primary outline-none placeholder:font-normal placeholder:text-text-disabled"
+            className="w-full bg-transparent text-h2-d font-medium tracking-[-0.02em] text-text-primary outline-none placeholder:font-normal placeholder:text-text-disabled"
           />
           {/*
             Which shape the new note starts from (`F-OE-011`, `ADR-0195`): a
@@ -697,7 +697,7 @@ const NotesPage = () => {
                         className="-mx-3 flex min-w-0 flex-1 flex-col gap-1 px-3 py-4 transition-colors hover:bg-bg-ui/40"
                       >
                         <span className="flex items-center gap-2">
-                          <span className="min-w-0 flex-1 truncate text-body font-medium text-text-primary">
+                          <span className="min-w-0 flex-1 truncate font-content-serif text-h2-d font-normal text-text-primary">
                             {note.title}
                           </span>
                           {note.status !== null && (
@@ -740,7 +740,7 @@ const NotesPage = () => {
                     className="-mx-3 flex flex-col gap-1 px-3 py-4 transition-colors hover:bg-bg-ui/40"
                   >
                     <span className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 truncate text-body font-medium text-text-primary">
+                      <span className="min-w-0 flex-1 truncate font-content-serif text-h2-d font-normal text-text-primary">
                         {note.title}
                       </span>
                       {/*

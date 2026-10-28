@@ -67,7 +67,7 @@ const DocumentEditPanel = ({
       <header className="flex items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-h3-d font-semibold text-text-primary">
-            <Sparkles aria-hidden="true" size={16} strokeWidth={1.75} />
+            <Sparkles aria-hidden="true" size={16} strokeWidth={1.6} />
             {title}
           </h2>
           <p className="mt-1 text-small text-text-secondary">
@@ -99,7 +99,7 @@ const DocumentEditPanel = ({
           type="button"
           disabled={disabled || edit.isAsking || instruction.trim() === ''}
           onClick={ask}
-          className="rounded-full bg-brand-primary px-4 py-1.5 text-small font-semibold text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
         >
           {edit.isAsking ? '正在改…' : hasProposal ? '再改一遍' : '开始'}
         </button>

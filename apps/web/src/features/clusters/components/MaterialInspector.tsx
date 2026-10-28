@@ -35,21 +35,21 @@ export interface InspectorSubject {
 
 const KindGlyph = ({ kind, missing }: Pick<InspectorSubject, 'kind' | 'missing'>) => {
   if (missing) {
-    return <AlertCircle size={14} strokeWidth={1.75} aria-hidden="true" />;
+    return <AlertCircle size={14} strokeWidth={1.6} aria-hidden="true" />;
   }
   if (kind === 'board') {
-    return <PenLine size={14} strokeWidth={1.75} aria-hidden="true" />;
+    return <PenLine size={14} strokeWidth={1.6} aria-hidden="true" />;
   }
   if (kind === 'output') {
-    return <FileText size={14} strokeWidth={1.75} aria-hidden="true" />;
+    return <FileText size={14} strokeWidth={1.6} aria-hidden="true" />;
   }
   if (kind === 'note') {
-    return <NotebookPen size={14} strokeWidth={1.75} aria-hidden="true" />;
+    return <NotebookPen size={14} strokeWidth={1.6} aria-hidden="true" />;
   }
   if (kind === 'journal') {
-    return <FileText size={14} strokeWidth={1.75} aria-hidden="true" />;
+    return <FileText size={14} strokeWidth={1.6} aria-hidden="true" />;
   }
-  return <ImageIcon size={14} strokeWidth={1.75} aria-hidden="true" />;
+  return <ImageIcon size={14} strokeWidth={1.6} aria-hidden="true" />;
 };
 
 const kindLabel = (kind: InspectorSubject['kind']): string => {
@@ -87,26 +87,26 @@ const MaterialInspector = ({
     data-material-inspector
     className="min-h-0 overflow-y-auto border-l border-border-subtle bg-panel-surface/55 px-4 py-4"
   >
-    <div className="flex items-center justify-between text-[9px] font-semibold uppercase tracking-[0.09em] text-text-secondary">
+    <div className="flex items-center justify-between text-caption font-semibold uppercase tracking-[0.09em] text-text-secondary">
       <span>资料检查器</span>
       <span className="size-1.5 rounded-full bg-accents-teal" aria-hidden="true" />
     </div>
 
     {subject === null ? (
-      <div className="mt-8 border-t border-border-subtle pt-4 text-[10.5px] leading-[1.7] text-text-secondary">
+      <div className="mt-8 border-t border-border-subtle pt-4 text-caption leading-[1.7] text-text-secondary">
         点一下画布上的资料，这里会显示它从哪里来、在正文的哪一行，以及是否已经进入产出。
       </div>
     ) : (
       <>
         <div className="mt-5 flex items-center gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-[7px] border border-border-panel bg-panel-strong text-text-secondary">
+          <span className="grid size-8 shrink-0 place-items-center rounded-[8px] border border-border-panel bg-panel-strong text-text-secondary">
             <KindGlyph kind={subject.kind} missing={subject.missing} />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[10px] font-semibold text-text-primary">
+            <p className="truncate text-caption font-semibold text-text-primary">
               {subject.missing ? '找不到来源' : kindLabel(subject.kind)}
             </p>
-            <p className="mt-0.5 text-[8.5px] text-text-disabled">
+            <p className="mt-0.5 text-caption text-text-disabled">
               {subject.line === null
                 ? '未定位到正文'
                 : `正文第 ${String(subject.line + 1)} 行`}
@@ -114,20 +114,20 @@ const MaterialInspector = ({
           </div>
         </div>
 
-        <h2 className="mt-5 font-content text-[20px] font-[630] leading-[1.4] tracking-[-0.03em] text-text-primary">
+        <h2 className="mt-5 font-content text-h2-d font-semibold leading-[1.4] tracking-[-0.03em] text-text-primary">
           {subject.title}
         </h2>
         {subject.excerpt !== '' && (
-          <p className="mt-2 font-content text-[10px] italic leading-[1.62] text-text-secondary">
+          <p className="mt-2 font-content text-caption italic leading-[1.62] text-text-secondary">
             {subject.excerpt}
           </p>
         )}
 
         <section aria-label="在正文中的位置" className="mt-5 border-t border-border-subtle pt-3">
-          <h3 className="text-[9px] font-semibold uppercase tracking-[0.08em] text-text-secondary">
+          <h3 className="text-caption font-semibold uppercase tracking-[0.08em] text-text-secondary">
             在正文中的位置
           </h3>
-          <div className="mt-2 space-y-1.5 text-[9.5px] text-text-secondary">
+          <div className="mt-2 space-y-1.5 text-caption text-text-secondary">
             <p className="flex items-center justify-between gap-2">
               <span>归档小节</span>
               <strong className="font-medium text-text-primary">
@@ -150,7 +150,7 @@ const MaterialInspector = ({
               onClick={() => {
                 onLocateInAnnotations(subject.key);
               }}
-              className="flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-brand-primary text-[9.5px] font-semibold text-white transition-opacity hover:opacity-90"
+              className="flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-brand-primary text-caption font-semibold text-white transition-opacity hover:opacity-90"
             >
               <LocateFixed size={12} strokeWidth={1.8} aria-hidden="true" />
               在引用里定位
@@ -159,7 +159,7 @@ const MaterialInspector = ({
           {subject.href !== null && (
             <Link
               to={subject.href}
-              className="flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-border-panel bg-panel-strong text-[9.5px] text-text-secondary transition-colors hover:text-text-primary"
+              className="flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-border-panel bg-panel-strong text-caption text-text-secondary transition-colors hover:text-text-primary"
             >
               <ArrowUpRight size={12} strokeWidth={1.8} aria-hidden="true" />
               读原文
@@ -167,7 +167,7 @@ const MaterialInspector = ({
           )}
         </div>
 
-        <p className="mt-5 flex items-start gap-1.5 border-t border-border-subtle pt-3 text-[8.5px] leading-[1.5] text-text-disabled">
+        <p className="mt-5 flex items-start gap-1.5 border-t border-border-subtle pt-3 text-caption leading-[1.5] text-text-disabled">
           <span className="mt-1 size-1 shrink-0 rounded-full bg-accents-teal" aria-hidden="true" />
           来源是工作区里的原始文件；这里不放第二份正文。
         </p>

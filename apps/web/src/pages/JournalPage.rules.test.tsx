@@ -7,7 +7,6 @@ import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import type { TagRule } from '@/shared/lib/settings/workspace-settings';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import JournalPage from './JournalPage';
 
 const workspaceRef = vi.hoisted(() => ({ current: null as Workspace | null }));
@@ -71,11 +70,9 @@ const seed = (rules: readonly TagRule[]): StoragePort => {
 const renderPage = () =>
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <MemoryRouter>
           <JournalPage />
         </MemoryRouter>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
 

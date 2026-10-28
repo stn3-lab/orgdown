@@ -69,17 +69,17 @@ const AnnotationWorkspace = ({
       className="grid min-h-[38rem] grid-cols-1 gap-8 px-[var(--app-page-gutter)] pb-12 pt-4 lg:grid-cols-[minmax(0,1fr)_275px] lg:gap-[43px] lg:px-7 lg:pb-8 lg:pt-4"
     >
       <div className="min-w-0 px-0 lg:px-[9px]">
-        <div className="mb-5 flex items-center gap-2 border-b border-border-subtle pb-3 text-[8.5px] uppercase tracking-[0.06em] text-text-disabled">
+        <div className="mb-5 flex items-center gap-2 border-b border-border-subtle pb-3 text-caption uppercase tracking-[0.06em] text-text-disabled">
           <b className="font-semibold text-text-secondary">当前文稿</b>
           <span className="truncate">{title}</span>
           <span className="h-px flex-1 bg-border-subtle" aria-hidden="true" />
           <span>{anchors.anchored.length} 条引用</span>
         </div>
         <div ref={documentRef} data-annotation-document>
-          <h1 className="mb-4 text-[28px] font-[620] leading-[1.28] tracking-[-0.04em] text-text-primary">
+          <h1 className="mb-4 text-h1-m font-semibold leading-[1.28] tracking-[-0.04em] text-text-primary">
             {title}
           </h1>
-          <article className="max-w-[680px] font-content text-[15px] leading-[1.83] tracking-[-0.012em] text-text-primary [&_[data-org-line]]:min-h-[1.83em]">
+          <article className="max-w-[680px] font-content text-small leading-[1.83] tracking-[-0.012em] text-text-primary [&_[data-org-line]]:min-h-[1.83em]">
             <OrgText
               content={body}
               highlightLine={selectedPlacement?.line ?? undefined}

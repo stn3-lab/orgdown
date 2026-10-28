@@ -42,7 +42,7 @@ export class BlockLabelWidget extends WidgetType {
      * being two different things to the people who care.
      */
     label.className =
-      'inline-block rounded bg-bg-ui px-1.5 py-0.5 text-label tracking-wide text-text-secondary';
+      'inline-block rounded-[3px] bg-bg-ui px-1.5 py-0.5 text-label tracking-wide text-text-secondary';
     label.textContent = this.argument === '' ? this.name : `${this.name} · ${this.argument}`;
     return label;
   }

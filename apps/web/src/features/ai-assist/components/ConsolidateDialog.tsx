@@ -89,7 +89,7 @@ const ConsolidateDialog = ({
         rows={2}
         aria-label="整理要求"
         placeholder="可以不写。想指定就写，例如：按主题分节，不要按时间"
-        className="font-content mt-4 w-full resize-y rounded-xl border border-border-default bg-bg-subtle p-3 text-body text-text-primary outline-none focus:border-brand-primary"
+        className="font-content mt-4 w-full resize-y rounded-[8px] border border-border-default bg-bg-subtle p-3 text-body text-text-primary outline-none focus:border-brand-primary"
       />
 
       {proposal !== null && (
@@ -120,7 +120,7 @@ const ConsolidateDialog = ({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full border border-border-default px-4 py-2 text-small font-semibold text-text-primary"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] border border-border-default px-4 text-ui font-medium text-text-primary"
         >
           取消
         </button>
@@ -134,7 +134,7 @@ const ConsolidateDialog = ({
             }
             onSave();
           }}
-          className="rounded-full bg-brand-primary px-6 py-2 text-small font-semibold text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
         >
           {isAsking ? '正在整理…' : proposal === null ? '让 agent 整理' : '存成文稿'}
         </button>

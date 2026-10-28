@@ -5,7 +5,6 @@ import type { UserEvent } from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import JournalPage from './JournalPage';
 
 /**
@@ -48,11 +47,9 @@ const renderPage = () =>
   render(
     <WorkspaceProvider>
       <CommandProvider>
-        <SettingsDialogProvider>
           <MemoryRouter>
             <JournalPage />
           </MemoryRouter>
-        </SettingsDialogProvider>
       </CommandProvider>
     </WorkspaceProvider>,
   );
@@ -278,7 +275,6 @@ describe('a review the address asked for', () => {
     render(
       <WorkspaceProvider>
         <CommandProvider>
-          <SettingsDialogProvider>
             <MemoryRouter initialEntries={['/timeline']}>
               <Routes>
                 <Route
@@ -292,7 +288,6 @@ describe('a review the address asked for', () => {
                 />
               </Routes>
             </MemoryRouter>
-          </SettingsDialogProvider>
         </CommandProvider>
       </WorkspaceProvider>,
     );

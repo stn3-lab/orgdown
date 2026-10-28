@@ -227,7 +227,7 @@ const CalendarTimeGrid = ({
                   key={item.id}
                   item={item}
                   title={`${itemTimeLabel(item)} ${item.title}`}
-                  className={`mb-0.5 block truncate rounded px-1 py-0.5 text-label ${CALENDAR_COLORS[item.tone].bar}`}
+                  className={`mb-0.5 block truncate rounded-[3px] px-1 py-0.5 text-label ${CALENDAR_COLORS[item.tone].bar}`}
                 >
                   {item.title}
                 </CalendarItemLink>
@@ -329,7 +329,7 @@ const CalendarTimeGrid = ({
                       onPointerMove={moveDrag}
                       onPointerUp={endDrag}
                       onPointerCancel={endDrag}
-                      className={`absolute z-20 overflow-hidden rounded-md px-1.5 pb-1 pt-0.5 text-left shadow-card ${
+                      className={`absolute z-20 overflow-hidden rounded-[8px] px-1.5 pb-1 pt-0.5 text-left shadow-card ${
                         CALENDAR_COLORS[item.tone].block
                       } ${item.stamp === null ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'}`}
                       style={{

@@ -10,7 +10,6 @@ import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import type { PluginInfo } from '@/shared/api/plugin-bridge';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import JournalPage from './JournalPage';
 
 /*
@@ -96,11 +95,9 @@ const seed = (): Workspace['storage'] => {
 const renderPage = () =>
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <MemoryRouter initialEntries={['/?q=in%3Ajournal']}>
           <JournalPage />
         </MemoryRouter>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
 

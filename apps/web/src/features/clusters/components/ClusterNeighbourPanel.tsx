@@ -160,7 +160,7 @@ const ClusterNeighbourPanel = ({
                   onClick={() => onExpand(row.candidate)}
                   className="shrink-0 rounded-control p-1 text-text-disabled transition-colors hover:text-text-primary"
                 >
-                  <Network size={12} strokeWidth={1.75} aria-hidden="true" />
+                  <Network size={12} strokeWidth={1.6} aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -181,7 +181,7 @@ const ClusterNeighbourPanel = ({
     >
       <div className="flex items-center justify-between gap-2">
         <p className="flex min-w-0 items-center gap-1.5 text-label text-text-secondary">
-          <Plus size={13} strokeWidth={1.75} aria-hidden="true" />
+          <Plus size={13} strokeWidth={1.6} aria-hidden="true" />
           <span className="truncate">{node.title} 的引用</span>
         </p>
         <span className="flex shrink-0 items-center gap-0.5">
@@ -192,7 +192,7 @@ const ClusterNeighbourPanel = ({
               title="回到画布"
               className="flex items-center gap-1 rounded-control px-1.5 py-0.5 text-label text-text-secondary transition-colors hover:text-text-primary"
             >
-              <CornerUpLeft size={12} strokeWidth={1.75} aria-hidden="true" />
+              <CornerUpLeft size={12} strokeWidth={1.6} aria-hidden="true" />
               回到画布
             </button>
           )}
@@ -202,7 +202,7 @@ const ClusterNeighbourPanel = ({
             onClick={onClose}
             className="rounded-control p-1 text-text-disabled transition-colors hover:text-text-primary"
           >
-            <X size={13} strokeWidth={1.75} aria-hidden="true" />
+            <X size={13} strokeWidth={1.6} aria-hidden="true" />
           </button>
         </span>
       </div>
@@ -221,8 +221,8 @@ const ClusterNeighbourPanel = ({
           <>这篇还没收进资料：你可以顺着看，也可以把它收到{target}。</>
         )}
       </p>
-      {group('它引用的', <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />, outgoing)}
-      {group('引用它的', <ArrowDownLeft size={13} strokeWidth={1.75} aria-hidden="true" />, incoming)}
+      {group('它引用的', <ArrowUpRight size={13} strokeWidth={1.6} aria-hidden="true" />, outgoing)}
+      {group('引用它的', <ArrowDownLeft size={13} strokeWidth={1.6} aria-hidden="true" />, incoming)}
     </aside>
   );
 };

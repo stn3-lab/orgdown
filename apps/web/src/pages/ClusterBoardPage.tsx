@@ -875,7 +875,7 @@ const ClusterBoardPage = () => {
       <PageShell className="pb-32">
         <PageToolbar>
           <Link to="/notes" aria-label="回到文稿列表" className={PAGE_ICON_ACTION_CLASS}>
-            <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+            <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
           </Link>
           <PageHeading title="文稿" description="同一篇文稿的正文、引用与画布。" />
         </PageToolbar>
@@ -895,7 +895,7 @@ const ClusterBoardPage = () => {
     <PageShell className="min-h-full">
       <PageToolbar>
         <Link to="/notes" aria-label="回到文稿列表" className={PAGE_ICON_ACTION_CLASS}>
-          <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+          <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
         </Link>
         <PageHeading
           eyebrow="文稿 · 资料"
@@ -914,7 +914,7 @@ const ClusterBoardPage = () => {
               aria-expanded={isComposing}
               className={PAGE_ACTION_CLASS}
             >
-              <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+              <Sparkles size={14} strokeWidth={1.6} aria-hidden="true" />
               让 agent 编排一遍
             </button>
           )}
@@ -927,7 +927,7 @@ const ClusterBoardPage = () => {
               }}
               className={PAGE_ACTION_CLASS}
             >
-              <Puzzle size={14} strokeWidth={1.75} aria-hidden="true" />
+              <Puzzle size={14} strokeWidth={1.6} aria-hidden="true" />
               {producing ? '正在产…' : `让「${producer.label}」产一遍`}
             </button>
           )}
@@ -943,8 +943,8 @@ const ClusterBoardPage = () => {
           data-workbench-band="output"
           className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1"
         >
-          <span className="flex items-center gap-1.5 text-[9.5px] font-medium text-text-secondary">
-            <FileText size={12} strokeWidth={1.75} aria-hidden="true" />
+          <span className="flex items-center gap-1.5 text-caption font-medium text-text-secondary">
+            <FileText size={12} strokeWidth={1.6} aria-hidden="true" />
             产出物
           </span>
           {output === null || isNamingOpen ? (
@@ -959,19 +959,19 @@ const ClusterBoardPage = () => {
                   }
                 }}
                 placeholder={output?.title ?? '这篇文稿要写出什么？'}
-                className="w-56 border-b border-border-toolbar bg-transparent px-1 py-0.5 text-[10.5px] text-text-primary outline-none placeholder:text-text-disabled focus:border-brand-primary"
+                className="w-56 border-b border-border-toolbar bg-transparent px-1 py-0.5 text-caption text-text-primary outline-none placeholder:text-text-disabled focus:border-brand-primary"
               />
               <button
                 type="button"
                 onClick={() => {
                   void nameOutput(naming);
                 }}
-                className="rounded-full bg-panel-strong px-2.5 py-1 text-[9px] text-text-secondary transition-colors hover:text-text-primary"
+                className="rounded-full bg-panel-strong px-2.5 py-1 text-caption text-text-secondary transition-colors hover:text-text-primary"
               >
                 就产出它
               </button>
               {output === null && (
-                <span className="text-[9px] text-text-disabled">
+                <span className="text-caption text-text-disabled">
                   写一个名字，它就成为这份工作要去的地方。
                 </span>
               )}
@@ -980,15 +980,15 @@ const ClusterBoardPage = () => {
             <>
               <Link
                 to={outputHref(output.slug)}
-                className="max-w-64 truncate text-[10.5px] font-medium text-text-primary hover:underline"
+                className="max-w-64 truncate text-caption font-medium text-text-primary hover:underline"
               >
                 {output.title}
               </Link>
               {data?.outputNote === null && (
-                <span className="text-[9px] text-text-disabled">还没有写</span>
+                <span className="text-caption text-text-disabled">还没有写</span>
               )}
               {producer.state !== 'agent' && (
-                <span className="rounded-full bg-panel-strong px-2 py-0.5 text-[9px] text-text-secondary">
+                <span className="rounded-full bg-panel-strong px-2 py-0.5 text-caption text-text-secondary">
                   由「{producer.label}」产出
                   {producer.state === 'off' && ' · 还没启用'}
                   {producer.state === 'absent' && ' · 这台机器上没装'}
@@ -1001,11 +1001,11 @@ const ClusterBoardPage = () => {
                   setNaming(output.title);
                   setIsNamingOpen(true);
                 }}
-                className="rounded-control px-1.5 py-0.5 text-[9px] text-text-disabled transition-colors hover:text-text-primary"
+                className="rounded-control px-1.5 py-0.5 text-caption text-text-disabled transition-colors hover:text-text-primary"
               >
                 换个名字
               </button>
-              <label className="ml-2 text-[9px] text-text-disabled" htmlFor="output-by">
+              <label className="ml-2 text-caption text-text-disabled" htmlFor="output-by">
                 谁产它
               </label>
               <select
@@ -1014,7 +1014,7 @@ const ClusterBoardPage = () => {
                 onChange={(event) => {
                   void nameProducer(event.target.value);
                 }}
-                className="max-w-[14rem] rounded-control bg-panel-strong px-2 py-1 text-[9.5px] text-text-primary outline-none"
+                className="max-w-[14rem] rounded-control bg-panel-strong px-2 py-1 text-caption text-text-primary outline-none"
               >
                 <option value="">agent 编排（写成一篇文稿）</option>
                 {plugins.map((plugin) => (
@@ -1038,7 +1038,7 @@ const ClusterBoardPage = () => {
           data-workbench-band="gather"
           className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"
         >
-          <label className="text-[9.5px] font-medium text-text-secondary" htmlFor="gather-name">
+          <label className="text-caption font-medium text-text-secondary" htmlFor="gather-name">
             从名字收料
           </label>
           <input
@@ -1046,18 +1046,18 @@ const ClusterBoardPage = () => {
             value={gatherName}
             onChange={(event) => setGatherName(event.target.value)}
             placeholder={slug}
-            className="w-40 border-b border-border-toolbar bg-transparent px-1 py-1 text-[10.5px] text-text-primary outline-none placeholder:text-text-disabled focus:border-brand-primary"
+            className="w-40 border-b border-border-toolbar bg-transparent px-1 py-1 text-caption text-text-primary outline-none placeholder:text-text-disabled focus:border-brand-primary"
           />
           {sections.length > 0 && (
             <>
-              <label className="text-[9px] text-text-disabled" htmlFor="gather-target">
+              <label className="text-caption text-text-disabled" htmlFor="gather-target">
                 收到
               </label>
               <select
                 id="gather-target"
                 value={gatherAt}
                 onChange={(event) => setGatherAt(event.target.value)}
-                className="max-w-[12rem] border-b border-border-toolbar bg-transparent px-1 py-1 text-[10px] text-text-primary outline-none focus:border-brand-primary"
+                className="max-w-[12rem] border-b border-border-toolbar bg-transparent px-1 py-1 text-caption text-text-primary outline-none focus:border-brand-primary"
               >
                 <option value="">文末（不指定小节）</option>
                 {sections.map((section) => (
@@ -1072,7 +1072,7 @@ const ClusterBoardPage = () => {
             </>
           )}
           {(data?.candidates.length ?? 0) === 0 ? (
-            <p className="text-[9px] text-text-disabled">
+            <p className="text-caption text-text-disabled">
               这个名字下没有还没收进资料的文稿。
             </p>
           ) : (
@@ -1086,7 +1086,7 @@ const ClusterBoardPage = () => {
                       void take([candidate]);
                     }}
                     title={`把「${candidate.title}」引用进这篇文稿`}
-                    className="rounded-full bg-panel-strong px-2.5 py-1 text-[9px] text-text-secondary transition-colors hover:bg-panel-surface hover:text-text-primary disabled:opacity-50"
+                    className="rounded-full bg-panel-strong px-2.5 py-1 text-caption text-text-secondary transition-colors hover:bg-panel-surface hover:text-text-primary disabled:opacity-50"
                   >
                     + {candidate.title}
                   </button>
@@ -1094,13 +1094,13 @@ const ClusterBoardPage = () => {
               ))}
             </ul>
           )}
-          <span className="text-[9px] text-text-disabled">
+          <span className="text-caption text-text-disabled">
             收下会向{targetLabel}写一条引用，可撤销。
           </span>
         </section>
 
         {materials.length === 0 && (
-          <p className="mt-1.5 text-[9px] text-text-disabled">
+          <p className="mt-1.5 text-caption text-text-disabled">
             还没有资料。在这篇文稿里写 <code className="text-text-secondary">[[…]]</code>{' '}
             引用一条随记或另一篇文稿，它会同时出现在引用和画布上。
           </p>
@@ -1113,8 +1113,8 @@ const ClusterBoardPage = () => {
           data-workbench-band="production"
           className="flex flex-col gap-0.5 border-b border-border-subtle px-[var(--app-page-gutter)] py-2"
         >
-          <p className="flex items-center gap-1.5 text-[9.5px] text-text-secondary">
-            <Puzzle size={12} strokeWidth={1.75} aria-hidden="true" />
+          <p className="flex items-center gap-1.5 text-caption text-text-secondary">
+            <Puzzle size={12} strokeWidth={1.6} aria-hidden="true" />
             {production.name}
           </p>
           <PluginRunAnswer run={production} />
@@ -1148,7 +1148,7 @@ const ClusterBoardPage = () => {
         <section
           aria-label="画布工作区"
           data-workbench-view="canvas"
-          className="grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_294px]"
+          className="grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_var(--app-context-width)]"
         >
           <div className="min-w-0">
             <ClusterCanvas

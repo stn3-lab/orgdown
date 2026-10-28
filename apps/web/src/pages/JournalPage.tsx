@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useInterval, useMemoizedFn, useRequest } from 'ahooks';
 import {
-  ArrowRight,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ListChecks,
   ListTodo,
   Search,
+  Settings,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -72,7 +72,6 @@ import ConsolidateDialog from '@/features/ai-assist/components/ConsolidateDialog
 import WorkspaceAnswerCard from '@/features/ai-search/components/WorkspaceAnswerCard';
 import AppendToNoteDialog from '@/features/ai-search/components/AppendToNoteDialog';
 import { answerNoteOf, answerSectionOf } from '@/features/ai-search/model/answer-note';
-import { useSettingsDialog } from '@/features/journal-settings/store/settings-dialog-context';
 import SaveQueryDialog from '@/features/journal-search/components/SaveQueryDialog';
 import {
   findSavedQuery,
@@ -209,8 +208,6 @@ const snippetOf = (content: string): string => {
  */
 const JournalPage = () => {
   const { storage, status, settings, updateSettings } = useWorkspace();
-  /** The workspace settings dialog, owned above the pages (`F-DP-004`). */
-  const settingsDialog = useSettingsDialog();
   const navigate = useNavigate();
   /** Today's list, so a promotion can put something on it (`F-TPM-001`). */
   const myDay = useMyDay();
@@ -313,17 +310,12 @@ const JournalPage = () => {
   );
 
   /*
-   * The right-hand rail is a reading of the same workspace, not a second
-   * dashboard: tasks and notes are the two real things it can name without
-   * inventing a score, a deadline or a recommendation.
+   * Today's open tasks belong to the introduction's sentence, not to a second
+   * index: the page says how much is still open without becoming a dashboard.
    */
   const taskIndex = useRequest(
     async () => (isReady ? repository.tasks() : undefined),
     { refreshDeps: [repository, isReady, revision] },
-  );
-  const noteIndex = useRequest(
-    async () => (isReady ? noteRepository.list() : undefined),
-    { refreshDeps: [noteRepository, isReady, revision] },
   );
 
   /** The themes the workspace's plugins contribute (`ADR-0160`). */
@@ -1637,17 +1629,6 @@ const JournalPage = () => {
     [journal.data, todayDay],
   );
   const openTasks = taskIndex.data?.open ?? [];
-  const recentNote = noteIndex.data?.[0] ?? null;
-  const activityBars = useMemo(() => {
-    const bins = [0, 0, 0, 0, 0, 0, 0];
-    for (const ref of todayEntries) {
-      const hour = new Date(ref.entry.createdAt).getHours();
-      const bin = Math.min(6, Math.floor(hour / 4));
-      bins[bin] = (bins[bin] ?? 0) + 1;
-    }
-    return bins;
-  }, [todayEntries]);
-  const activityMax = Math.max(1, ...activityBars);
 
   const toggleDay = useMemoizedFn((day: string) => {
     setFoldedDays((current) => {
@@ -1867,7 +1848,7 @@ const JournalPage = () => {
   const noteRow = (note: DocumentMatch) => (
     <Link
       to={`/notes/${note.id}`}
-      className="flex flex-wrap items-baseline gap-x-2 rounded-md px-2 py-1.5 transition-colors hover:bg-bg-subtle"
+      className="flex flex-wrap items-baseline gap-x-2 rounded-[8px] px-2 py-1.5 transition-colors hover:bg-bg-subtle"
     >
       <span className="text-body text-text-primary">{note.title}</span>
       {note.snippet !== '' && (
@@ -2021,15 +2002,15 @@ const JournalPage = () => {
                   consolidation.discard();
                   setIsConsolidating(true);
                 }}
-                className="flex items-center gap-1.5 rounded-full bg-brand-primary px-4 py-1.5 text-small font-semibold text-white disabled:opacity-50"
+                className="flex items-center gap-1.5 inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
               >
-                <Sparkles aria-hidden="true" size={14} strokeWidth={1.75} />
+                <Sparkles aria-hidden="true" size={14} strokeWidth={1.6} />
                 整理成文稿
               </button>
               <button
                 type="button"
                 onClick={stopSelecting}
-                className="rounded-full px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
               >
                 退出选择
               </button>
@@ -2058,7 +2039,7 @@ const JournalPage = () => {
           <h1 className="sr-only">随记</h1>
           <div
             data-topbar-history
-            className="hidden shrink-0 items-center gap-[2px] text-[#8190a0] sm:flex"
+            className="hidden shrink-0 items-center gap-[2px] text-text-secondary sm:flex"
           >
             <button
               type="button"
@@ -2066,7 +2047,7 @@ const JournalPage = () => {
               onClick={() => navigate(-1)}
               className={TOPBAR_ICON_ACTION_CLASS}
             >
-              <ChevronLeft size={15} strokeWidth={1.6} aria-hidden="true" />
+              <ChevronLeft size={16} strokeWidth={1.6} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -2074,7 +2055,7 @@ const JournalPage = () => {
               onClick={() => navigate(1)}
               className={TOPBAR_ICON_ACTION_CLASS}
             >
-              <ChevronRight size={15} strokeWidth={1.6} aria-hidden="true" />
+              <ChevronRight size={16} strokeWidth={1.6} aria-hidden="true" />
             </button>
           </div>
           {search.isOpen ? (
@@ -2140,12 +2121,12 @@ const JournalPage = () => {
             </div>
           ) : (
             <div
-              className="flex min-w-0 items-center gap-2 text-[11.5px] text-text-secondary"
+              className="flex min-w-0 items-center gap-2 text-label text-text-secondary"
               title={newestBucketPath ?? '尚未创建文件'}
             >
               <span>今天</span>
               <span className="text-text-disabled/70">/</span>
-              <strong className="truncate font-[600] text-[#405569] dark:text-text-primary">
+              <strong className="truncate font-semibold text-text-primary">
                 {todayShort}
               </strong>
               <span className="sr-only">{today}</span>
@@ -2205,7 +2186,7 @@ const JournalPage = () => {
                     disabled={ranking.isRanking}
                     className={`${TOPBAR_ACTION_CLASS} ${
                       ranking.rows.length > 0
-                        ? 'border-brand-primary/25 bg-brand-primary/10 text-brand-primary'
+                        ? 'bg-brand-primary/10 text-brand-primary ring-1 ring-inset ring-brand-primary/25'
                         : ''
                     }`}
                   >
@@ -2268,14 +2249,14 @@ const JournalPage = () => {
                 >
                   <Search size={13} strokeWidth={1.6} />
                   <span className="hidden sm:inline">搜索</span>
-                  <span className="hidden text-[8px] text-text-disabled lg:inline">⌘ K</span>
+                  <span className="hidden text-caption text-text-disabled lg:inline">⌘ K</span>
                 </button>
                 <Link
                   to="/tasks"
                   aria-label="打开待办"
                   className={`${TOPBAR_ICON_ACTION_CLASS} md:hidden`}
                 >
-                  <ListTodo size={15} />
+                  <ListTodo size={16} />
                 </Link>
                 <ExportMenu
                   onMarkdown={() => void handleExportMarkdown()}
@@ -2324,16 +2305,16 @@ const JournalPage = () => {
                 <button
                   type="button"
                   aria-label="设置"
-                  onClick={settingsDialog.open}
+                  onClick={() => navigate('/settings')}
                   /*
                    * The prototype ends its toolbar with a compact identity chip.
                    * Here the chip opens settings: it keeps the visual rhythm and
                    * gives the page a settings entrance even when the rail folds
                    * away below the desktop breakpoint.
                    */
-                  className="ml-[2px] grid size-7 place-items-center rounded-[9px] border border-white/[0.86] bg-[rgba(223,232,240,0.8)] text-[9px] font-bold text-[#32465a] transition-colors hover:bg-white dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-text-primary"
+                  className="ml-[2px] grid size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
                 >
-                  达
+                  <Settings size={16} strokeWidth={1.6} aria-hidden="true" />
                 </button>
               </>
             )}
@@ -2360,7 +2341,7 @@ const JournalPage = () => {
                 setIsSelecting(true);
               }}
               className={`${TOPBAR_ACTION_CLASS} ${
-                isSelecting ? 'border-brand-primary/25 bg-brand-primary/10 text-brand-primary' : ''
+                isSelecting ? 'bg-brand-primary/10 text-brand-primary ring-1 ring-inset ring-brand-primary/25' : ''
               }`}
             >
               <ListChecks size={13} strokeWidth={1.6} />
@@ -2373,27 +2354,27 @@ const JournalPage = () => {
         <div
           className={
             search.isOpen
-              ? 'min-w-0 flex-1 px-4 pb-24 pt-6 sm:px-[34px] sm:pl-[40px]'
-              : 'grid min-h-0 flex-1 grid-cols-1 gap-[42px] px-4 pb-[18px] pt-[30px] sm:px-[34px] sm:pl-[40px] min-[1180px]:grid-cols-[minmax(0,1fr)_250px]'
+              ? 'mx-auto min-w-0 w-full max-w-[var(--app-page-measure)] px-[var(--app-page-gutter)] pb-24 pt-6'
+              : 'mx-auto min-w-0 w-full max-w-[var(--app-page-measure)] px-[var(--app-page-gutter)] pb-[18px] pt-8'
           }
           data-journal-layout
         >
           <div className="min-w-0 pb-[75px]">
             {!search.isOpen && (
-              <header className="relative px-0 pb-5 pt-0.5 sm:pl-[73px]">
-                <div className="mb-[7px] flex items-center gap-2 text-[10.5px] tabular-nums text-text-secondary">
+              <header className="relative px-0 pb-5 pt-0.5 sm:pl-[70px]">
+                <div className="mb-2 flex items-center gap-2 text-caption tabular-nums text-text-secondary">
                   <span>
                     {todayDay.slice(0, 4)} · {todayDay.slice(5, 7)} · {todayDay.slice(8, 10)}
                   </span>
-                  <span aria-hidden="true" className="size-[5px] rounded-full bg-[#b58851]" />
+                  <span aria-hidden="true" className="size-[5px] rounded-full bg-brand-primary" />
                   <span>{todayPeriod}</span>
                 </div>
-                <p className="max-w-[630px] text-[25px] font-[520] leading-[1.28] tracking-[-0.032em] text-[#152331] dark:text-text-primary">
-                  想到什么，就先<strong className="font-[660]">记下来</strong>。
+                <p className="max-w-[630px] text-h1-d font-medium tracking-[-0.03em] text-text-primary">
+                  想到什么，就先<strong className="font-semibold">记下来</strong>。
                   <br className="hidden sm:block" />
                   不用先想好它属于哪里。
                 </p>
-                <p className="mt-[9px] max-w-[590px] text-[11.5px] leading-[1.65] text-text-secondary">
+                <p className="mt-2.5 max-w-[590px] text-label text-text-secondary">
                   {todayEntries.length === 0
                     ? '短句、长段、一个链接或一段摘录都可以。之后要整理时，它们还在原处。'
                     : `今天已经记下 ${todayEntries.length} 条。${openTasks.length === 0 ? '想到哪里，就继续写到哪里。' : `还有 ${openTasks.length} 个开放步骤，不急，先把眼前这一句写完也可以。`}`}
@@ -2402,7 +2383,7 @@ const JournalPage = () => {
             )}
 
             {lastCapture !== null && !search.isOpen && (
-              <div className="mb-5 sm:ml-[73px]">
+              <div className="mb-5 sm:ml-[70px]">
                 <CaptureNextStep
                   entry={lastCapture}
                   onPromote={(target) => {
@@ -2536,7 +2517,7 @@ const JournalPage = () => {
                     search.setQuery(translate.suggestion ?? '');
                     translate.clear();
                   }}
-                  className="rounded-full bg-brand-primary px-3 py-1 text-label font-semibold text-white"
+                  className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
                 >
                   按这个找
                 </button>
@@ -2686,10 +2667,10 @@ const JournalPage = () => {
         {!search.isOpen && (
           <div
             data-today-marker
-            className="mb-4 flex items-center gap-[13px] text-[9.5px] font-[620] uppercase leading-[13px] tracking-[0.08em] text-[#8a96a2] sm:ml-[73px] dark:text-text-secondary"
+            className="mb-4 flex items-center gap-[13px] text-caption font-medium uppercase tracking-[0.08em] text-text-secondary sm:ml-[70px]"
           >
             <span>今天 · {todayEntries.length} 条随记</span>
-            <span aria-hidden="true" className="h-px w-20 bg-[rgba(75,95,115,0.13)]" />
+            <span aria-hidden="true" className="h-px w-20 bg-border-subtle" />
           </div>
         )}
 
@@ -2710,13 +2691,13 @@ const JournalPage = () => {
                   results always need their own headings.
                 */}
                 {(search.isOpen || group.key !== todayKey) && (
-                  <h2 className="mb-4 sm:ml-[73px]">
+                  <h2 className="mb-4 sm:ml-[70px]">
                     <button
                       type="button"
                       aria-expanded={!isFolded}
                       onClick={() => toggleDay(group.key)}
                       data-hit-target
-                      className="group/day flex items-baseline gap-2 text-[9.5px] font-[620] uppercase tracking-[0.08em] text-text-secondary hover:text-text-primary"
+                      className="group/day flex items-baseline gap-2 text-caption font-medium uppercase tracking-[0.08em] text-text-secondary hover:text-text-primary"
                     >
                       {/*
                         The disclosure chevron appears on hover or keyboard focus:
@@ -2735,7 +2716,7 @@ const JournalPage = () => {
                         outline is just a list of dates to open one by one.
                       */}
                       {isFolded && (
-                        <span className="text-[9.5px] font-normal normal-case tracking-normal text-text-disabled">
+                        <span className="text-caption font-normal normal-case tracking-normal text-text-disabled">
                           {summariseDay(group)}
                         </span>
                       )}
@@ -2775,102 +2756,6 @@ const JournalPage = () => {
           {!search.isOpen && <UnreadableFilesNotice folder="journal" files={unreadable} />}
           </div>
 
-          {!search.isOpen && (
-            <aside
-              data-focus-rail
-              aria-label="今日线索"
-              className="hidden min-w-0 self-start border-l border-[rgba(79,100,121,0.1)] pl-6 pt-1 min-[1180px]:block min-[1180px]:h-[calc(100vh-170px)] dark:border-white/[0.08]"
-            >
-              <div className="flex items-center justify-between text-[9px] font-[650] uppercase tracking-[0.12em] text-text-secondary">
-                <span>今日节奏</span>
-                <Sparkles aria-hidden="true" size={14} strokeWidth={1.6} className="text-text-disabled" />
-              </div>
-              <p className="mt-[17px] text-[14px] font-[620] leading-[1.45] text-[#253544] dark:text-text-primary">
-                把精力留给
-                <br />
-                无法被自动化的判断。
-              </p>
-              <p className="mt-1.5 text-[10px] leading-[1.6] text-text-secondary">
-                {todayEntries.length === 0
-                  ? '今天还没有随记。先记下眼前这一件事，短一点也没关系。'
-                  : `今天已经记下 ${todayEntries.length} 条。${openTasks.length === 0 ? '随时可以回来继续写，也可以把几段线索整理成一篇文稿。' : `还有 ${openTasks.length} 个开放步骤，先做最靠前的那一个。`}`}
-              </p>
-
-              <div className="mt-[17px] flex h-[34px] items-end gap-1" aria-hidden="true">
-                {activityBars.map((count, index) => (
-                  <span
-                    key={`${index}-${count}`}
-                    className={`w-1.5 rounded-t-[2px] ${count === 0 ? 'bg-[rgba(82,104,125,0.12)]' : index === activityBars.length - 1 ? 'bg-[#b58851]' : 'bg-[#6f8ca3]'}`}
-                    style={{ height: `${12 + Math.round((count / activityMax) * 17)}px` }}
-                  />
-                ))}
-              </div>
-              <div className="mt-1.5 flex items-baseline justify-between text-[9px] text-text-secondary">
-                <span>今日记录分布</span>
-                <strong className="text-[12px] font-[650] text-[#465b6f] dark:text-text-primary">
-                  {todayEntries.length} 条
-                </strong>
-              </div>
-
-              <div className="mt-[27px] border-t border-[rgba(80,100,120,0.11)] pt-[17px] dark:border-white/[0.08]">
-                <div className="flex items-center gap-[7px] text-[10.5px] font-semibold text-text-secondary">
-                  <ArrowRight aria-hidden="true" size={13} strokeWidth={1.6} className="text-[#b58851]" />
-                  最值得的下一步
-                </div>
-                <div className="relative ml-1 mt-4 pl-[17px] before:absolute before:bottom-1.5 before:left-0 before:top-1 before:w-px before:bg-gradient-to-b before:from-[#b58851] before:to-[rgba(80,100,120,0.13)]">
-                  <div className="relative mb-[15px] text-[9.5px] leading-[1.55] text-text-secondary before:absolute before:-left-5 before:top-[5px] before:size-[5px] before:rounded-full before:border before:border-[#8494a3] before:bg-bg-content">
-                    已收集
-                    <b className="block text-[10.5px] font-[620] text-text-secondary">
-                      {todayEntries.length} 条真实记录
-                    </b>
-                  </div>
-                  <div className="relative mb-[15px] text-[9.5px] leading-[1.55] text-text-secondary before:absolute before:-left-5 before:top-[5px] before:size-[5px] before:rounded-full before:border before:border-[#8494a3] before:bg-bg-content">
-                    材料中
-                    <b className="block text-[10.5px] font-[620] text-text-secondary">
-                      {groups.length} 个时间段
-                    </b>
-                  </div>
-                  <div className="relative mb-[15px] text-[9.5px] leading-[1.55] text-text-primary before:absolute before:-left-5 before:top-[4px] before:size-[5px] before:rounded-full before:border before:border-[#b58851] before:bg-[#b58851] before:shadow-[0_0_0_3px_rgba(180,119,41,0.1)]">
-                    正在做
-                    <b className="block text-[10.5px] font-[620]">
-                      {openTasks[0]?.task.text ?? '暂无开放任务'}
-                    </b>
-                  </div>
-                  <div className="relative text-[9.5px] leading-[1.55] text-text-secondary before:absolute before:-left-5 before:top-[5px] before:size-[5px] before:rounded-full before:border before:border-[#8494a3] before:bg-bg-content">
-                    待产出
-                    <b className="block text-[10.5px] font-[620] text-text-secondary">
-                      {recentNote?.title ?? '暂无单独文稿'}
-                    </b>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-7 rounded-[13px] border border-white/[0.74] bg-white/[0.31] px-[13px] pb-3 pt-[13px] dark:border-white/[0.08] dark:bg-white/[0.035]">
-                <div className="flex items-center justify-between text-[8.5px] text-text-secondary">
-                  <span>{recentNote === null ? '文稿' : '手边文稿'}</span>
-                  <span>{noteIndex.data?.length ?? 0} 篇</span>
-                </div>
-                <p className="mt-2 text-[11px] font-[620] text-[#2e4356] dark:text-text-primary">
-                  {recentNote?.title ?? '还没有单独文稿'}
-                </p>
-                {recentNote !== null && (
-                  <div className="mt-[11px] h-0.5 overflow-hidden rounded-sm bg-[rgba(78,101,124,0.12)]">
-                    <div
-                      className="h-full bg-[#6f8ca3]"
-                      style={{
-                        width:
-                          recentNote.status === 'published'
-                            ? '100%'
-                            : recentNote.status === 'shaping'
-                              ? '66%'
-                              : '33%',
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-            </aside>
-          )}
         </div>
 
         {contentCardOverlay === undefined

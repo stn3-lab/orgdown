@@ -70,7 +70,7 @@ const ReminderNotice = () => {
       className="fixed bottom-16 right-4 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-card border border-border-default bg-bg-subtle px-4 py-3 shadow-overlay lg:bottom-4"
     >
       <p className="flex items-center gap-2 text-label text-text-secondary">
-        <AlarmClock size={13} strokeWidth={1.75} aria-hidden="true" />
+        <AlarmClock size={13} strokeWidth={1.6} aria-hidden="true" />
         {view.label}
       </p>
       <p className="mt-1 text-body font-medium text-text-primary">{view.title}</p>
@@ -79,7 +79,7 @@ const ReminderNotice = () => {
         <Link
           to={view.href}
           onClick={view.onDismiss}
-          className="rounded-full bg-brand-primary px-3 py-1 text-label font-semibold text-white"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
         >
           {view.action}
         </Link>

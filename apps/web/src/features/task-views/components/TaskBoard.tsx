@@ -162,13 +162,13 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
 
                   <div className="mt-1.5 flex flex-wrap items-center gap-2 text-label text-text-disabled">
                     {item.task.priority !== null && (
-                      <span className="rounded bg-bg-ui px-1.5 py-0.5 font-medium text-text-secondary">
+                      <span className="rounded-[3px] bg-bg-ui px-1.5 py-0.5 font-medium text-text-secondary">
                         #{item.task.priority}
                       </span>
                     )}
                     {/* The document's own word for a state that is not a next action. */}
                     {item.task.parked && (
-                      <span className="rounded bg-bg-ui px-1.5 py-0.5 font-medium text-text-secondary">
+                      <span className="rounded-[3px] bg-bg-ui px-1.5 py-0.5 font-medium text-text-secondary">
                         {item.task.keyword}
                       </span>
                     )}
@@ -184,7 +184,7 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
                     */}
                     <Link
                       to={taskSourceHref(item)}
-                      className="max-w-[10rem] truncate rounded px-1 underline decoration-dotted underline-offset-2 transition-colors hover:text-text-secondary"
+                      className="max-w-[10rem] truncate rounded-[3px] px-1 underline decoration-dotted underline-offset-2 transition-colors hover:text-text-secondary"
                     >
                       {sourceLabelOf(item)}
                     </Link>

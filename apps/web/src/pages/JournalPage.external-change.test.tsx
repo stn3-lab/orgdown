@@ -9,7 +9,6 @@ import {
 import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import { markWorkspaceChanged } from '@/app/providers/use-workspace-repositories';
 import JournalPage from './JournalPage';
 
@@ -65,11 +64,9 @@ const seed = (): StoragePort => {
 const renderPage = () =>
   render(
     <CommandProvider>
-      <SettingsDialogProvider>
         <MemoryRouter>
           <JournalPage />
         </MemoryRouter>
-      </SettingsDialogProvider>
     </CommandProvider>,
   );
 

@@ -55,7 +55,7 @@ const ExternalChangeNotice = () => {
       /* Above the compact shell's bar on a narrow window (`ADR-0123`). */
       className="fixed bottom-16 left-4 z-40 flex items-center gap-2 rounded-card border border-border-default bg-bg-subtle px-3 py-2 shadow-overlay lg:bottom-4"
     >
-      <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" className="text-text-secondary" />
+      <RefreshCw size={14} strokeWidth={1.6} aria-hidden="true" className="text-text-secondary" />
       <p className="text-small text-text-secondary">
         工作区在别处被改过，已经重新读取。
       </p>

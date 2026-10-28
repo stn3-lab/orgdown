@@ -203,7 +203,7 @@ const MonthCell = ({
             item={item}
             title={`${itemTimeLabel(item)} ${item.title}`}
             onFollow={(event) => event.stopPropagation()}
-            className={`block truncate rounded px-1 text-label ${CALENDAR_COLORS[item.tone].bar}`}
+            className={`block truncate rounded-[3px] px-1 text-label ${CALENDAR_COLORS[item.tone].bar}`}
           >
             {item.title}
           </CalendarItemLink>
@@ -233,7 +233,7 @@ export const CalendarSelectedDay = ({
   >
     <h2 className="mb-2 px-1 text-h3-d font-semibold tracking-tight text-text-primary">
       {dayLabel(day.day)}
-      <span className="ml-2 text-small font-normal text-text-secondary">
+      <span className="ml-2 text-small font-normal tabular-nums text-text-secondary">
         {day.items.length === 0 ? '没有安排' : `${day.items.length} 项`}
       </span>
     </h2>

@@ -106,8 +106,8 @@ const OutlinePane = ({ entries, current, text, onOpen, folded, onFold }: Outline
      * first row — it does not scroll with the tree, which is what keeps the name
      * and the way out on screen in a note with fifty headings.
      */
-    <div className={`${PAGE_PANEL_CLASS} flex h-[calc(100vh-3rem)] w-52 flex-col`}>
-      <div className="flex shrink-0 items-center gap-1.5 border-b border-border-toolbar bg-toolbar-surface py-2 pl-3 pr-2">
+    <div className={`${PAGE_PANEL_CLASS} flex h-[calc(100vh-3rem)] w-full flex-col`}>
+      <div className="flex shrink-0 items-center gap-1.5 border-b border-border-toolbar py-2 pl-3 pr-2">
         <ListTree size={14} className="shrink-0 text-text-disabled" />
         <p className="text-label font-medium text-text-secondary">大纲</p>
         {/*

@@ -131,7 +131,7 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
           }}
           className="mt-4 flex items-center gap-2 rounded-control bg-brand-primary px-3 py-2 text-small font-medium text-white transition-colors hover:bg-brand-primary-hover disabled:opacity-60"
         >
-          <Link2 size={16} strokeWidth={1.75} />
+          <Link2 size={16} strokeWidth={1.6} />
           创建分享链接
         </button>
       )}
@@ -150,7 +150,7 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
               }}
               className="flex items-center gap-1.5 rounded-control border border-border-subtle px-2.5 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
             >
-              {copied ? <Check size={15} strokeWidth={1.75} /> : <Copy size={15} strokeWidth={1.75} />}
+              {copied ? <Check size={16} strokeWidth={1.6} /> : <Copy size={16} strokeWidth={1.6} />}
               {copied ? '已复制' : '复制'}
             </button>
           </div>

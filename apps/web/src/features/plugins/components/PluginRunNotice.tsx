@@ -37,7 +37,7 @@ const PluginRunNotice = () => {
       className="fixed bottom-16 left-4 right-4 z-40 flex max-w-md flex-col gap-1 rounded-card border border-border-default bg-bg-subtle px-3 py-2 shadow-overlay lg:right-auto lg:bottom-4"
     >
       <p className="flex items-center gap-1.5 text-label text-text-secondary">
-        <Puzzle size={13} strokeWidth={1.75} aria-hidden="true" />
+        <Puzzle size={13} strokeWidth={1.6} aria-hidden="true" />
         {latest.name}
       </p>
       {/*
