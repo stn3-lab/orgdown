@@ -58,3 +58,39 @@ export const useCommand = (command: Command): void => {
 
   useEffect(() => register(command.id, () => latest.current), [register, command.id]);
 };
+
+/**
+ * Registers a list whose length is not fixed — saved views, for instance.
+ *
+ * Hooks cannot be called in a loop over live data, so the list is registered in
+ * one effect keyed by its ids: names may be added or removed between renders,
+ * and only the difference is registered or unregistered. Each id resolves
+ * against the latest list, so a renamed view never runs the previous closure.
+ *
+ * @param commands - The commands to keep registered while the list matches.
+ */
+export const useCommands = (commands: readonly Command[]): void => {
+  const { register } = useCommandHost();
+  const latest = useRef(commands);
+  const ids = commands.map((command) => command.id).join('\u0000');
+
+  useEffect(() => {
+    latest.current = commands;
+  });
+
+  useEffect(() => {
+    const wanted = ids === '' ? [] : ids.split('\u0000');
+    const unregisters = wanted.map((id) =>
+      register(id, () => {
+        const found = latest.current.find((command) => command.id === id);
+        if (found === undefined) {
+          throw new Error(`Command ${id} is no longer registered.`);
+        }
+        return found;
+      }),
+    );
+    return () => {
+      for (const unregister of unregisters) unregister();
+    };
+  }, [register, ids]);
+};

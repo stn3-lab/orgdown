@@ -63,7 +63,7 @@ import { PageShell } from '@/shared/components/layouts/PageFrame';
  *
  * @returns The rendered page.
  */
-const CalendarPage = () => {
+const TimePanel = () => {
   const { settings, updateSettings } = useWorkspace();
   const repository = useJournalRepository();
   const noteRepository = useNoteRepository();
@@ -607,13 +607,13 @@ const CalendarPage = () => {
               <button
                 type="button"
                 onClick={() => setDraft(null)}
-                className="rounded-full px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
               >
                 取消
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-brand-primary px-4 py-1.5 text-small font-medium text-white transition-opacity hover:opacity-90"
+                className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90"
               >
                 添加
               </button>
@@ -637,4 +637,4 @@ const CalendarPage = () => {
   );
 };
 
-export default CalendarPage;
+export default TimePanel;

@@ -43,7 +43,7 @@ const Segmented = <T extends string>({
               type="button"
               aria-pressed={isActive}
               onClick={() => onChange(option.value)}
-              className={`flex-1 rounded-control px-3 py-1.5 text-small transition-colors ${
+              className={`flex-1 rounded-control px-3 py-1.5 text-small tabular-nums transition-colors ${
                 isActive
                   ? 'bg-panel-surface font-medium text-text-primary'
                   : 'text-text-secondary hover:text-text-primary'

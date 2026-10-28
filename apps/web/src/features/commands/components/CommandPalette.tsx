@@ -92,7 +92,7 @@ const CommandPalette = ({ open, onClose }: CommandPaletteProps) => {
               type="button"
               onMouseEnter={() => setActiveIndex(index)}
               onClick={() => execute(command.id)}
-              className={`flex w-full items-center justify-between gap-4 rounded-lg px-3 py-2 text-left text-small ${
+              className={`flex w-full items-center justify-between gap-4 rounded-[8px] px-3 py-2 text-left text-small ${
                 index === activeIndex ? 'bg-bg-ui text-text-primary' : 'text-text-secondary'
               }`}
             >

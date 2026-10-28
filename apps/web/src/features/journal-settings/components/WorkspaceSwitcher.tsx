@@ -68,7 +68,7 @@ const WorkspaceSwitcher = () => {
   return (
     <div className="mt-3 border-t border-border-subtle pt-3">
       <p className="flex items-center gap-1.5 text-label font-medium text-text-secondary">
-        <FolderTree size={13} strokeWidth={1.75} aria-hidden="true" />
+        <FolderTree size={13} strokeWidth={1.6} aria-hidden="true" />
         这个安装里用过的工作区
       </p>
       {folders === null ? (

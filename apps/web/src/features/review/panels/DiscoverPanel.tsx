@@ -40,7 +40,6 @@ import {
   PAGE_LEDGER_CLASS,
   PAGE_SECTION_CLASS,
   PageBody,
-  PageHeading,
   PageShell,
   PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
@@ -85,7 +84,7 @@ const StatCard = ({
  *
  * @returns The rendered page.
  */
-const InsightsPage = () => {
+const DiscoverPanel = () => {
   const { status, storage } = useWorkspace();
   const isReady = status !== 'resolving';
   const repository = useJournalRepository();
@@ -203,10 +202,7 @@ const InsightsPage = () => {
   return (
     <PageShell className="pb-32">
       <PageToolbar>
-        <PageHeading
-          title="洞察"
-          description="值得回头看的，和你写下的量。"
-        />
+        <p className="min-w-0 text-label text-text-secondary">值得回头看的，和你写下的量。</p>
         <div className="ml-auto">
           {/*
             The way in is the insight card, which lives in the rail — and the
@@ -485,4 +481,4 @@ const InsightsPage = () => {
   );
 };
 
-export default InsightsPage;
+export default DiscoverPanel;

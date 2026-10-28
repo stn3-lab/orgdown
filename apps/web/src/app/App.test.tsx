@@ -40,21 +40,26 @@ describe('App Component', () => {
     expect(screen.getByText(/\d{4}年\d{1,2}月\d{1,2}日 周./)).toBeInTheDocument();
   });
 
-  it('keeps the rail’s summary true as the workspace is written to', async () => {
+  it('keeps the rail’s week card true as the workspace is written to', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // The rail's count and the page behind it read the same workspace snapshot.
-    const insights = await screen.findByRole('link', { name: /洞察/ });
-    expect(insights).toHaveAccessibleName(/洞察\s*0/);
+    /*
+     * An untouched workspace has no week to report, so the card is not drawn:
+     * a card reading "0 条记录" every first morning is furniture, not a fact.
+     */
+    const rail = await screen.findByRole('complementary', { name: '工作区' });
+    expect(within(rail).queryByRole('link', { name: '回看，查看这一周' })).not.toBeInTheDocument();
 
     const composer = await screen.findByLabelText('写点什么');
     await user.click(composer);
     await user.type(composer, '第一条记录');
     await user.keyboard('{Enter}');
 
-    // A count that only refreshes on page load is a count nobody can trust.
-    await waitFor(() => expect(insights).toHaveAccessibleName(/洞察\s*1/));
+    // The card and the page behind it read the same workspace snapshot, so the
+    // count refreshes when the file does.
+    const review = await within(rail).findByRole('link', { name: '回看，查看这一周' });
+    await waitFor(() => expect(review).toHaveTextContent(/1\s*条记录/));
   });
 
   it('takes a rail capture to the composer and consumes the request', async () => {
@@ -95,43 +100,44 @@ describe('App Component', () => {
 
     /*
      * Below `lg` the rail has no room to be a column (`ADR-0123`), so the same
-     * destinations stand at the bottom of the window — and the fifth control
-     * opens the rail itself, which is what keeps every other destination (the
-     * task lists, the calendar, the review, the views, the settings) reachable
-     * on a phone instead of merely absent.
+     * three destinations and the week stand at the bottom of the window — and
+     * **更多** opens the rail itself, which is what keeps everything the bar
+     * deliberately leaves out (settings, chat, the week card) reachable on a
+     * phone instead of merely absent.
      */
     const bar = await screen.findByRole('navigation', { name: '主要去处' });
-    for (const label of ['随记', '文稿', '待办', '日历']) {
+    for (const label of ['随记', '文稿', '待办', '回看']) {
       expect(within(bar).getByRole('link', { name: label })).toBeInTheDocument();
     }
 
     await user.click(within(bar).getByRole('button', { name: '更多' }));
     const drawer = await screen.findByRole('dialog', { name: '工作区' });
     // The drawer is the rail, so it carries what the bar deliberately does not.
-    await user.click(within(drawer).getByRole('link', { name: /^回顾/ }));
+    await user.click(within(drawer).getByRole('link', { name: '设置' }));
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: '工作区' })).not.toBeInTheDocument();
     });
-    expect(await screen.findByRole('heading', { level: 1, name: '回顾' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: '设置' })).toBeInTheDocument();
   });
 
-  it('keeps settings in the rail, and opens them from a page with no trigger of its own', async () => {
+  it('keeps settings in the rail, and opens them from any page', async () => {
     const user = userEvent.setup();
     render(<App />);
 
     /*
      * Settings are about the workspace, so the rail carries them on every page
-     * — including the ones that have no settings button, which is why the
-     * dialog is owned above the routes rather than by a page.
+     * — including the ones that have no settings button of their own. They are a
+     * page rather than a sheet (`ADR-0266`), so the row arrives at an address.
      */
     const rail = await screen.findByRole('complementary', { name: '工作区' });
     await user.click(within(rail).getByRole('link', { name: /^文稿/ }));
     expect(await screen.findByRole('heading', { level: 1, name: '文稿' })).toBeInTheDocument();
 
-    await user.click(within(rail).getByRole('button', { name: '设置' }));
+    await user.click(within(rail).getByRole('link', { name: '设置' }));
 
-    expect(await screen.findByRole('dialog', { name: '设置' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: '设置' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/settings');
   });
 
   it('opens the docked chat with the chord, from any page', async () => {

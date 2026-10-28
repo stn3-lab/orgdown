@@ -20,6 +20,15 @@ import ContentCardViewport from './ContentCardViewport';
 interface LayoutProps {
   /** The content to be rendered within the layout. */
   children: React.ReactNode;
+  /**
+   * A window-level status line for the rail's foot.
+   *
+   * The demo dataset's name is a fact about the session rather than about the
+   * page (`docs/guides/dev-datasets.md`), so it lives where the session's other
+   * facts do. Handed in as a node because the shell must not know what a
+   * dataset is.
+   */
+  footerNotice?: React.ReactNode;
 }
 
 /**
@@ -27,17 +36,17 @@ interface LayoutProps {
  * @param {LayoutProps} props - The props for the component.
  * @returns {React.ReactElement} The rendered layout structure.
  */
-const Layout: React.FC<LayoutProps> = ({ children }) => {
+const Layout: React.FC<LayoutProps> = ({ children, footerNotice }) => {
   const chat = useChatPanel();
   const land = useTabLanding();
 
   return (
     /*
-     * A window, not a page: one atmospheric field, one continuous frosted app
-     * shell, a transparent rail on its left, and a rounded content card resting
-     * above the same material (`docs/design/da-vinci-shell.md`).
+     * One plane, one card (`docs/design-system.md`): a soft stage, a rail that
+     * paints nothing, and a white work card resting above it. The host owns the
+     * window, so the application draws no second window edge.
      *
-     * The rail and content no longer draw two background columns. The seam that
+     * The rail and content do not draw two background columns. The seam that
      * used to divide them was the reason the window read as a dashboard bolted
      * to a sidebar; now only the content card has an edge, and that edge is the
      * card's own.
@@ -47,12 +56,13 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
      * settings live, is on screen at every scroll position however long the
      * timeline behind it is.
      *
-     * The chat is a third card when it is open (`F-IA-009`): it belongs to the
-     * window rather than to a page, so it survives navigation and the page it is
-     * standing beside keeps its own width.
+     * The chat is a dock when it is open (`F-IA-009`): it belongs to the window
+     * rather than to a page, so it survives navigation and the page it is
+     * standing beside keeps its own width. It paints no card of its own — the
+     * work card stays the only raised surface.
      */
     <div className="app-canvas flex h-screen overflow-hidden text-text-primary">
-      <AppSidebar />
+      <AppSidebar footerNotice={footerNotice} />
       {/*
         `min-h-full` on a page means "at least the card", which is a definite
         height here because this column is one.
@@ -63,7 +73,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
          * (`ADR-0123`), so the card it stands over pays for it: without this
          * the last line of a page is behind the bar.
          */
-        className="relative z-10 m-1 min-h-0 min-w-0 flex-1 overflow-hidden rounded-content-card border border-border-content bg-bg-content shadow-content backdrop-blur-[var(--app-shell-blur)] backdrop-saturate-[var(--app-shell-saturation)] lg:my-[9px] lg:mr-[9px] lg:mb-[9px] lg:ml-0"
+        className="relative z-10 m-2 min-h-0 min-w-0 flex-1 overflow-hidden rounded-content-card border border-border-content bg-bg-content shadow-content lg:my-3 lg:mr-3 lg:mb-3 lg:ml-2.5"
       >
         <ContentCardViewport>
           {/*

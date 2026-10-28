@@ -2,7 +2,6 @@ import { BrowserRouter as Router } from 'react-router-dom';
 import AppRoutes from './AppRouter';
 import { WorkspaceProvider } from './providers/workspace-provider';
 import { CommandProvider } from '@/features/commands';
-import { SettingsDialogProvider } from '@/features/journal-settings/store/SettingsDialogProvider';
 import { ChatPanelProvider } from '@/features/universal-chat/store/ChatPanelProvider';
 import { MyDayProvider } from '@/features/task-views/store/MyDayProvider';
 import { OpenDocumentsProvider } from '@/features/open-documents';
@@ -54,31 +53,25 @@ function App() {
         <NoteNameResolver>
           <CommandProvider>
             {/*
-            Settings are the workspace's, not a page's, so the dialog is owned
-            here: the rail carries the way in wherever the rail exists, and a
-            page without one keeps a trigger of its own.
-          */}
-            <SettingsDialogProvider>
-              {/*
-              The chat sits above the routes for the same reason settings do: it
-              belongs to the window, so opening it from the rail keeps it open
-              while the user walks to another page (`F-IA-009`).
+              The chat sits above the routes: it belongs to the window, so
+              opening it from the rail keeps it open while the user walks to
+              another page (`F-IA-009`). Settings are not above the routes any
+              more — they are a page with an address (`ADR-0266`).
             */}
-              <ChatPanelProvider>
-                <Router>
-                  {/*
-                  Which notes are open belongs to the window (`F-OE-005` US1),
-                  so it sits above the routes the way the chat does: walking to
-                  another page does not close anything. Inside the router, and
-                  above the routes, because the strip is a place in the window
-                  while a page is what fills the rest of it.
-                */}
-                  <OpenDocumentsProvider>
-                    <AppRoutes />
-                  </OpenDocumentsProvider>
-                </Router>
-              </ChatPanelProvider>
-            </SettingsDialogProvider>
+            <ChatPanelProvider>
+              <Router>
+                {/*
+                Which notes are open belongs to the window (`F-OE-005` US1),
+                so it sits above the routes the way the chat does: walking to
+                another page does not close anything. Inside the router, and
+                above the routes, because the strip is a place in the window
+                while a page is what fills the rest of it.
+              */}
+                <OpenDocumentsProvider>
+                  <AppRoutes />
+                </OpenDocumentsProvider>
+              </Router>
+            </ChatPanelProvider>
           </CommandProvider>
         </NoteNameResolver>
       </MyDayProvider>

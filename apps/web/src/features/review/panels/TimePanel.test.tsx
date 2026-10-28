@@ -6,7 +6,7 @@ import { formatClockStamp } from '@orgdown/orgdown-core';
 import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
-import CalendarPage from './CalendarPage';
+import TimePanel from './TimePanel';
 
 // The calendar is a view over the files, so these tests point it at a workspace
 // that already holds a plan, a promise and a recorded session, and then read
@@ -62,7 +62,7 @@ const renderPage = (path = '/calendar') =>
     <CommandProvider>
       <MemoryRouter initialEntries={[path]}>
         <LocationProbe />
-        <CalendarPage />
+        <TimePanel />
       </MemoryRouter>
     </CommandProvider>,
   );
@@ -89,7 +89,7 @@ const useSeededWorkspace = (): StoragePort => {
   });
 };
 
-describe('CalendarPage', () => {
+describe('TimePanel', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });

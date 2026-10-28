@@ -5,12 +5,12 @@ import { WorkspaceProvider } from '@/app/providers/workspace-provider';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { SETTINGS_FILE } from '@orgdown/orgdown-core';
 import type { StoragePort } from '@/shared/lib/storage';
-import JournalSettingsDialog from './JournalSettingsDialog';
+import SettingsSurface from './SettingsSurface';
 
-/** Holds the carrier the dialog is writing to, so a test can read the file. */
+/** Holds the carrier the settings surface is writing to, so a test can read the file. */
 const carrier: { storage: StoragePort | null } = { storage: null };
 
-/** Reads the workspace's storage out of the provider the dialog runs inside. */
+/** Reads the workspace's storage out of the provider the surface runs inside. */
 const StorageProbe = () => {
   carrier.storage = useWorkspace().storage;
   return null;
@@ -31,14 +31,14 @@ const stubCatalogue = (body: unknown) => {
   return fetchMock;
 };
 
-const renderDialog = (
+const renderSettings = (
   onExport: () => Promise<{ readonly files: number; readonly unreadable: readonly string[] }> =
     async () => ({ files: 0, unreadable: [] }),
 ) =>
   render(
     <WorkspaceProvider>
       <StorageProbe />
-      <JournalSettingsDialog open onClose={() => undefined} onExport={onExport} />
+      <SettingsSurface onExport={onExport} />
     </WorkspaceProvider>,
   );
 
@@ -49,9 +49,9 @@ afterEach(() => {
 });
 
 describe('taking the workspace with you', () => {
-  it('draws every settings group on the dialog sheet rather than in nested cards', async () => {
+  it('draws every settings group on the settings page rather than in nested cards', async () => {
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderDialog();
+    renderSettings();
 
     await screen.findByRole('heading', { name: '插件' });
     const surfaces = [...document.querySelectorAll<HTMLElement>('[data-settings-surface]')];
@@ -73,7 +73,7 @@ describe('taking the workspace with you', () => {
      * (`ADR-0180`) — and it is the only export that is not a rendering.
      */
     const user = userEvent.setup();
-    renderDialog(async () => ({ files: 7, unreadable: [] }));
+    renderSettings(async () => ({ files: 7, unreadable: [] }));
 
     await user.click(screen.getByRole('button', { name: '导出全部' }));
 
@@ -86,7 +86,7 @@ describe('taking the workspace with you', () => {
 
   it('names the files it could not read rather than dropping them quietly', async () => {
     const user = userEvent.setup();
-    renderDialog(async () => ({ files: 3, unreadable: ['notes/走后门.org'] }));
+    renderSettings(async () => ({ files: 3, unreadable: ['notes/走后门.org'] }));
 
     await user.click(screen.getByRole('button', { name: '导出全部' }));
 
@@ -108,7 +108,7 @@ describe('transcription', () => {
      */
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderDialog();
+    renderSettings();
 
     const command = await screen.findByLabelText('转写程序');
     await user.type(command, 'whisper-cli');
@@ -145,7 +145,7 @@ describe('transcription', () => {
     // name: the workspace goes back to saying nothing (`ADR-0012` §6).
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderDialog();
+    renderSettings();
 
     const command = await screen.findByLabelText('转写程序');
     await user.type(command, 'whisper-cli');
@@ -169,7 +169,7 @@ describe('agent settings', () => {
   it('lets the workspace choose an appearance, defaulting to dark', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderDialog();
+    renderSettings();
 
     // Scoped to the row: the export section offers "深色" as well.
     const appearance = await screen.findByRole('group', { name: '明暗' });
@@ -187,26 +187,27 @@ describe('agent settings', () => {
   it('keeps the interface theme separate from light and dark', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderDialog();
+    renderSettings();
 
-    expect(document.documentElement.dataset.uiTheme).toBe('da-vinci');
-    const themes = await screen.findByRole('group', { name: '界面主题' });
-    expect(within(themes).getByRole('button', { name: '达芬奇' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(document.documentElement.dataset.uiTheme).toBe('mist');
+    /*
+     * One language ships, so the row states it rather than offering a chooser
+     * that has nothing to choose (`ADR-0266`).
+     */
+    expect(await screen.findByText('界面主题')).toBeInTheDocument();
+    expect(screen.getByText('薄雾')).toBeInTheDocument();
 
     const appearance = screen.getByRole('group', { name: '明暗' });
     await user.click(within(appearance).getByRole('button', { name: '浅色' }));
 
-    expect(document.documentElement.dataset.uiTheme).toBe('da-vinci');
+    expect(document.documentElement.dataset.uiTheme).toBe('mist');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
   it('lets the workspace choose how wide and how large a document is', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderDialog();
+    renderSettings();
 
     /*
      * Two rows of the appearance section, and they are about the *document*
@@ -231,7 +232,7 @@ describe('agent settings', () => {
   it('lets the workspace choose how an export looks and prints', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderDialog();
+    renderSettings();
 
     /*
      * The layout is a workspace setting, like the appearance above it: it is
@@ -266,7 +267,7 @@ describe('agent settings', () => {
      */
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderDialog();
+    renderSettings();
 
     const row = await screen.findByRole('button', { name: '捕捉（空白）的快捷键：⌘⇧I' });
     await user.click(row);
@@ -286,7 +287,7 @@ describe('agent settings', () => {
   it('refuses a chord the other capture already uses', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderDialog();
+    renderSettings();
 
     await user.click(await screen.findByRole('button', { name: '捕捉（空白）的快捷键：⌘⇧I' }));
     // ⌘⇧S is what "capture with context" is registered as.
@@ -307,7 +308,7 @@ describe('agent settings', () => {
      */
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderDialog();
+    renderSettings();
 
     const preview = await screen.findByTitle('导出预览');
     expect(preview.getAttribute('srcdoc')).toContain('@page { size: A4');
@@ -326,7 +327,7 @@ describe('agent settings', () => {
       ],
       defaultAgent: 'codex',
     });
-    renderDialog();
+    renderSettings();
 
     expect(await screen.findByLabelText('使用的本地 agent')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Codex CLI' })).toBeEnabled();
@@ -339,7 +340,7 @@ describe('agent settings', () => {
       agents: [{ id: 'codex', label: 'Codex CLI', available: true }],
       defaultAgent: 'codex',
     });
-    renderDialog();
+    renderSettings();
 
     const select = await screen.findByLabelText('使用的本地 agent');
     // The bridge's default is a fallback, not a preference, so nothing is chosen yet.
@@ -355,7 +356,7 @@ describe('agent settings', () => {
       agents: [{ id: 'codex', label: 'Codex CLI', available: false }],
       defaultAgent: 'codex',
     });
-    renderDialog();
+    renderSettings();
 
     expect(await screen.findByText(/未检测到可用的本地 agent/)).toBeInTheDocument();
     expect(screen.queryByLabelText('使用的本地 agent')).not.toBeInTheDocument();
@@ -368,7 +369,7 @@ describe('agent settings', () => {
         throw new TypeError('fetch failed');
       }),
     );
-    renderDialog();
+    renderSettings();
 
     expect(await screen.findByText(/连接不上本地 agent 桥接/)).toBeInTheDocument();
     expect(screen.getByText(/pnpm --filter @orgdown\/api dev/)).toBeInTheDocument();
@@ -428,7 +429,7 @@ describe('an export theme a plugin contributed', () => {
         themes: [theme],
       },
     ]);
-    renderDialog();
+    renderSettings();
 
     const row = await screen.findByRole('group', { name: '导出主题' });
     const option = await within(row).findByRole('button', { name: '旧纸（旧纸主题）' });
@@ -454,7 +455,7 @@ describe('an export theme a plugin contributed', () => {
         themes: [theme],
       },
     ]);
-    renderDialog();
+    renderSettings();
 
     const user = userEvent.setup();
     const row = await screen.findByRole('group', { name: '导出主题' });

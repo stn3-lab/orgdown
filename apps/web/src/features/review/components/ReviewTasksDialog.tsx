@@ -49,7 +49,7 @@ const ReviewTasksDialog = ({ open, candidates, onClose, onCreate }: ReviewTasksD
       <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">变成待办</h2>
       <p className="mt-2 text-small text-text-secondary">
         勾选的每一行会写成<strong className="font-medium text-text-primary">今天的一条记录</strong>
-        （<code className="rounded bg-bg-ui px-1 font-mono">- [ ] …</code>），待办里立刻就能看到它——
+        （<code className="rounded-[3px] bg-bg-ui px-1 font-mono">- [ ] …</code>），待办里立刻就能看到它——
         不需要在两边同步，任务本来就是从文件里读出来的。
       </p>
 
@@ -92,7 +92,7 @@ const ReviewTasksDialog = ({ open, candidates, onClose, onCreate }: ReviewTasksD
           onClick={() => {
             onCreate(chosen.map((row) => row.text.trim()));
           }}
-          className="rounded-full bg-brand-primary px-4 py-1.5 text-label font-semibold text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
         >
           {chosen.length === 0 ? '写进今天的记录' : `写进今天的记录（${chosen.length} 件）`}
         </button>

@@ -79,7 +79,7 @@ const Modal = ({ open, title, onClose, children }: ModalProps) => {
         type="button"
         aria-label="关闭对话框"
         onClick={onClose}
-        className="fixed inset-0 cursor-default bg-black/50"
+        className="fixed inset-0 cursor-default bg-[rgba(9,12,17,0.42)]"
       />
       <div
         ref={containerRef}
@@ -87,7 +87,7 @@ const Modal = ({ open, title, onClose, children }: ModalProps) => {
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="relative mx-auto w-full max-w-xl rounded-xl bg-bg-subtle p-6 shadow-overlay outline-none"
+        className="relative mx-auto w-full max-w-xl rounded-[var(--app-overlay-radius)] border border-border-subtle bg-bg-subtle p-6 shadow-overlay outline-none"
       >
         {children}
       </div>

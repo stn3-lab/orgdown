@@ -11,20 +11,19 @@ import {
 } from 'react-router-dom';
 import Layout from '@/shared/components/layouts/Layout';
 import JournalPage from '@/pages/JournalPage';
+import SettingsPage from '@/pages/SettingsPage';
 import HomePage from '@/pages/HomePage';
 import NotesPage from '@/pages/NotesPage';
 import NoteSurfacePage from '@/pages/NoteSurfacePage';
 import TasksPage from '@/pages/TasksPage';
-import CalendarPage from '@/pages/CalendarPage';
 import ReviewPage from '@/pages/ReviewPage';
-import InsightsPage from '@/pages/InsightsPage';
 import { useCommand } from '@/features/commands';
-import { useSettingsDialog } from '@/features/journal-settings/store/settings-dialog-context';
 import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
 import { useShellCapture } from '@/features/quick-capture/hooks/use-shell-capture';
 import { QuickSwitcher, type QuickTarget } from '@/features/quick-switcher';
 import { nudgeDrop, stepDocument, useOpenDocuments, useTabLanding } from '@/features/open-documents';
 import { useNoteRepository } from '@/app/providers/use-workspace-repositories';
+import SavedViewCommands from '@/features/journal-search/components/SavedViewCommands';
 import SeedBanner from './components/SeedBanner';
 
 /**
@@ -34,7 +33,6 @@ import SeedBanner from './components/SeedBanner';
  */
 function AppLayout() {
   const navigate = useNavigate();
-  const settingsDialog = useSettingsDialog();
   const chat = useChatPanel();
   const noteRepository = useNoteRepository();
   const documents = useOpenDocuments();
@@ -238,39 +236,40 @@ function AppLayout() {
 
   useCommand({
     id: 'app.openInsights',
-    title: '打开统计',
-    keywords: ['insights', 'stats', '统计', '洞察'],
+    title: '回看 · 发现',
+    keywords: ['insights', 'stats', '统计', '洞察', '发现'],
     shortcut: 'Mod+4',
-    run: () => navigate('/insights'),
+    run: () => navigate('/review/discover'),
   });
 
   useCommand({
     id: 'app.openReview',
-    title: '打开回顾',
-    keywords: ['review', 'weekly', '回顾', '复盘'],
+    title: '回看 · 整理',
+    keywords: ['review', 'weekly', '回顾', '复盘', '整理'],
     shortcut: 'Mod+6',
-    run: () => navigate('/review'),
+    run: () => navigate('/review/organise'),
   });
 
   useCommand({
     id: 'app.openCalendar',
-    title: '打开日历',
-    keywords: ['calendar', 'agenda', 'calendar', '日历', '日程'],
+    title: '回看 · 时间',
+    keywords: ['calendar', 'agenda', 'calendar', '日历', '日程', '时间'],
     shortcut: 'Mod+5',
-    run: () => navigate('/calendar'),
+    run: () => navigate('/review/time'),
   });
 
   /*
    * Settings are the workspace's, and the rail carries them on every page, so
-   * the command does too. It used to belong to the journal page, which meant
-   * the palette could not open it from anywhere else.
+   * the command does too. They are a page now (`ADR-0266`), which is what lets
+   * the shortcut arrive at an address rather than open a sheet over whatever
+   * happened to be on screen.
    */
   useCommand({
     id: 'app.settings',
     title: '设置',
     keywords: ['settings', 'preferences', '设置'],
     shortcut: 'Mod+,',
-    run: () => settingsDialog.open(),
+    run: () => navigate('/settings'),
   });
 
   /*
@@ -304,15 +303,12 @@ function AppLayout() {
   });
 
   return (
-    <Layout>
-      {/*
-        Above the page, and only when a dataset is in use: it is the one fact
-        that must not be missable (`docs/guides/dev-datasets.md`).
-      */}
-      <SeedBanner />
+    <Layout footerNotice={<SeedBanner />}>
+      {/* The workspace's saved views are palette entries (`ADR-0266`). */}
+      <SavedViewCommands />
       <Outlet />
       {/*
-        The switcher is the window's, like the chat and the settings dialog: it
+        The switcher is the window's, like the chat: it
         is opened by a chord from any page, and the note it opens replaces
         whatever the page was — so it lives above the outlets rather than inside
         one of them.
@@ -349,6 +345,23 @@ const LegacyClusterNoteRedirect = () => {
 };
 
 /**
+ * The calendar kept its address for years; it is now 回看 · 时间.
+ *
+ * The query travels with the redirect because the query *is* the view: a scale
+ * and an anchor say which week somebody meant to open.
+ */
+const CalendarRedirect = () => {
+  const location = useLocation();
+  return <Navigate to={{ pathname: '/review/time', search: location.search }} replace />;
+};
+
+/** 洞察 is 回看 · 发现; the hash names the section a link pointed at. */
+const InsightsRedirect = () => {
+  const location = useLocation();
+  return <Navigate to={{ pathname: '/review/discover', hash: location.hash }} replace />;
+};
+
+/**
  * Defines the main application routes.
  * It uses a shared AppLayout for routes that require it.
  * @returns {JSX.Element} The configured application routes.
@@ -367,15 +380,17 @@ const AppRoutes = () => (
         (`ADR-0028`): it sits beside the task lists because it answers the same
         question about a longer stretch of time.
       */}
-      <Route path="calendar" element={<CalendarPage />} />
+      <Route path="calendar" element={<CalendarRedirect />} />
       {/*
         The review is where records nothing has come of are collected
         (`ADR-0032`): promotion's other half, one word away from the timeline.
       */}
-      <Route path="review" element={<ReviewPage />} />
+      <Route path="review" element={<Navigate to="/review/time" replace />} />
+      <Route path="review/:view" element={<ReviewPage />} />
       <Route path="notes" element={<NotesPage />} />
       <Route path="notes/:slug" element={<NoteSurfacePage />} />
-      <Route path="insights" element={<InsightsPage />} />
+      <Route path="insights" element={<InsightsRedirect />} />
+      <Route path="settings" element={<SettingsPage />} />
       {/*
         References and the canvas are readings of one note (`ADR-0262`), not a
         second destination. The old cluster addresses remain redirects so links

@@ -12,7 +12,7 @@ import { toLocalDay } from '@/shared/lib/date/format-captured-at';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
 import { MyDayProvider } from '@/features/task-views/store/MyDayProvider';
-import ReviewPage from './ReviewPage';
+import OrganisePanel from './OrganisePanel';
 
 // "Used" is derived from the workspace, so these tests seed one of each shape — a
 // record something points at, a record that carries work, and a record that is
@@ -75,7 +75,7 @@ const renderPage = () =>
       <MyDayProvider>
         <MemoryRouter initialEntries={['/review']}>
           <Routes>
-            <Route path="/review" element={<ReviewPage />} />
+            <Route path="/review" element={<OrganisePanel />} />
           <Route path="*" element={null} />
           </Routes>
         </MemoryRouter>
@@ -112,7 +112,7 @@ const stubBridge = (bodies: readonly unknown[]) => {
   return fetchMock;
 };
 
-describe('ReviewPage on a workspace nobody has written in yet', () => {
+describe('OrganisePanel on a workspace nobody has written in yet', () => {
   it('says there is nothing to review, and not that every record has a home', async () => {
     /*
      * `ADR-0181`: the first time somebody opened this page they were told both
@@ -131,7 +131,7 @@ describe('ReviewPage on a workspace nobody has written in yet', () => {
   });
 });
 
-describe('ReviewPage', () => {
+describe('OrganisePanel', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -140,7 +140,7 @@ describe('ReviewPage', () => {
     useSeededWorkspace();
     renderPage();
 
-    expect(await screen.findByRole('heading', { level: 1, name: '回顾' })).toBeInTheDocument();
+    expect(await screen.findByText(/本周（/)).toBeInTheDocument();
 
     // "Used" is derived, not stored: one record is pointed at by a note, one
     // carries a task, and only the third is still only a record.

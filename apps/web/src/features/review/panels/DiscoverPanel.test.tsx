@@ -10,7 +10,7 @@ import {
 import { createMemoryStorage } from '@/shared/lib/storage';
 import { formatJournalDay, toLocalDay } from '@/shared/lib/date/format-captured-at';
 import type { Workspace } from '@/app/providers/workspace-context';
-import InsightsPage from './InsightsPage';
+import DiscoverPanel from './DiscoverPanel';
 
 const workspaceRef = vi.hoisted(() => ({ current: null as Workspace | null }));
 
@@ -82,7 +82,7 @@ const bucketOf = (day: string): string => {
 const renderPage = () =>
   render(
     <MemoryRouter>
-      <InsightsPage />
+      <DiscoverPanel />
     </MemoryRouter>,
   );
 
@@ -98,7 +98,7 @@ const stubBridge = (bodies: readonly unknown[]) => {
   return fetchMock;
 };
 
-describe('InsightsPage', () => {
+describe('DiscoverPanel', () => {
   it('carries its own way back, because the rail is hidden on a phone', async () => {
     withEntries([{ day: dayOffset(0), content: '今天的一条' }]);
     renderPage();

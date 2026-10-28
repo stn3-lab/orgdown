@@ -248,20 +248,25 @@ const CheckboxControl = ({
   }
 
   return (
-    <input
-      type="checkbox"
-      aria-label="切换任务状态"
-      checked={state === 'done'}
-      onClick={(event) => event.stopPropagation()}
-      onChange={() => onToggle(lineIndex)}
-      /*
-       * A checkbox is drawn at the size a line wants and hit at the size a
-       * finger needs: 14px of box with a 5px ring around it is 24px
-       * (`ADR-0225`). Nothing is drawn outside the box.
-       */
-      data-hit-target
-      className="mr-1.5 h-3.5 w-3.5 translate-y-[0.1em] cursor-pointer accent-brand-primary [--hit-ring:-6px]"
-    />
+    /*
+     * The box is 14px because that is the size a line of reading wants; the
+     * label around it is 24px because that is the size a finger needs
+     * (`ADR-0225`). A pseudo-element cannot do this on an `<input>` — a replaced
+     * element draws no `::after` — so the target is a real box, pulled back by
+     * the same 5px it adds.
+     */
+    <label
+      className="relative z-10 -m-[5px] mr-[1px] inline-grid size-6 shrink-0 cursor-pointer place-items-center"
+    >
+      <input
+        type="checkbox"
+        aria-label="切换任务状态"
+        checked={state === 'done'}
+        onClick={(event) => event.stopPropagation()}
+        onChange={() => onToggle(lineIndex)}
+        className="h-3.5 w-3.5 cursor-pointer accent-brand-primary"
+      />
+    </label>
   );
 };
 
@@ -791,7 +796,7 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
       <div
         {...mark}
         {...interactions}
-        className={isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : undefined}
+        className={isHighlighted ? '-mx-2 rounded-[3px] bg-brand-primary/10 px-2' : undefined}
       >
         <span className={headingClassFor(facts.level)}>
           {/*
@@ -825,7 +830,7 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
         {...mark}
         {...interactions}
         className={`my-1 flex flex-wrap items-center gap-2 text-label ${
-          isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : ''
+          isHighlighted ? '-mx-2 rounded-[3px] bg-brand-primary/10 px-2' : ''
         }`}
       >
         <span className={DUE_TONE_CLASSES[planning.tone]}>{planning.label}</span>
@@ -841,7 +846,7 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
     <div
       {...mark}
       {...interactions}
-      className={isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : undefined}
+      className={isHighlighted ? '-mx-2 rounded-[3px] bg-brand-primary/10 px-2' : undefined}
     >
       {inlineNodes(props)}
     </div>
@@ -887,7 +892,7 @@ const ListRow = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
       {...(isHighlighted ? ({ 'data-highlighted': 'true' } as const) : {})}
       {...interactions}
       className={`flex items-start gap-1.5 ${
-        isHighlighted ? '-mx-2 rounded bg-brand-primary/10 px-2' : ''
+        isHighlighted ? '-mx-2 rounded-[3px] bg-brand-primary/10 px-2' : ''
       }`}
     >
       {/* The written indentation, so a nested item sits under its parent. */}

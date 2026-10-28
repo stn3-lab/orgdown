@@ -20,10 +20,10 @@ export const ORG_TOKEN_CLASSES: Readonly<Record<OrgTokenKind, string>> = {
    * Both surfaces share this map, which is the same trade `org-modern` makes
    * inside Emacs (R33): a `TODO` should look like a state, not like a word.
    */
-  keyword: 'rounded bg-bg-ui px-1.5 font-semibold text-semantic-todo',
-  'keyword-done': 'rounded bg-bg-ui px-1.5 font-semibold text-semantic-done',
-  priority: 'rounded bg-bg-ui px-1.5 font-semibold text-semantic-priority-high',
-  tag: 'rounded bg-bg-ui px-1 text-brand-primary',
+  keyword: 'rounded-[3px] bg-bg-ui px-1.5 font-semibold text-semantic-todo',
+  'keyword-done': 'rounded-[3px] bg-bg-ui px-1.5 font-semibold text-semantic-done',
+  priority: 'rounded-[3px] bg-bg-ui px-1.5 font-semibold text-semantic-priority-high',
+  tag: 'inline-flex min-h-6 items-center rounded-[3px] bg-bg-ui px-1 align-baseline text-brand-primary',
   link: 'text-brand-primary underline decoration-dotted',
   // A URL typed as itself looks like the link it is (`ADR-0211`).
   'bare-link': 'text-brand-primary underline decoration-dotted',
@@ -31,7 +31,7 @@ export const ORG_TOKEN_CLASSES: Readonly<Record<OrgTokenKind, string>> = {
   // around it is what tells the two apart.
   'block-reference': 'text-brand-primary underline decoration-dotted',
   timestamp: 'text-text-secondary',
-  code: 'rounded bg-bg-ui px-1 font-mono text-small',
+  code: 'rounded-[3px] bg-bg-ui px-1 font-mono text-small',
   /*
    * Emphasis is the writing, not the punctuation around it, so it is drawn
    * with type rather than with colour (`org-syntax` §5.17).

@@ -44,19 +44,15 @@ import InsightsSection from '@/features/insight-budget/components/InsightsSectio
 import TemplatesSection from '@/features/templates/components/TemplatesSection';
 import { clientEnv } from '@/shared/config/env';
 import type { AppearancePreference } from '@/shared/lib/settings/appearance';
-import {
-  DEFAULT_INTERFACE_THEME,
-  INTERFACE_THEMES,
-  type InterfaceThemeId,
-} from '@/shared/theme/interface-theme';
+import { DEFAULT_INTERFACE_THEME, INTERFACE_THEMES } from '@/shared/theme/interface-theme';
 import {
   DEFAULT_READING_WIDTH,
   type ReadingWidth,
 } from '@/shared/lib/settings/reading-width';
 import { DEFAULT_TEXT_SIZE, type TextSize } from '@/shared/lib/settings/text-size';
 import type { ChatPlacement } from '@/shared/lib/settings/workspace-settings';
-import Modal from '@/shared/components/Modal';
 import Segmented from '@/shared/components/Segmented';
+import CheckboxField from '@/shared/components/CheckboxField';
 import {
   PAGE_SETTINGS_GROUP_CLASS,
   PAGE_SETTINGS_ROW_CLASS,
@@ -80,11 +76,14 @@ const APPEARANCE_OPTIONS: readonly {
   { value: 'dark', label: '深色' },
 ];
 
-/** The visual languages this build can use. */
-const INTERFACE_THEME_OPTIONS: readonly {
-  readonly value: InterfaceThemeId;
-  readonly label: string;
-}[] = INTERFACE_THEMES.map((theme) => ({ value: theme.id, label: theme.name }));
+/**
+ * The interface language this build ships (`ADR-0266`).
+ *
+ * One language means no chooser: the row states the fact, and the registry is
+ * the place a second one would be added.
+ */
+const INTERFACE_THEME_NAME =
+  INTERFACE_THEMES.find((theme) => theme.id === DEFAULT_INTERFACE_THEME)?.name ?? '薄雾';
 
 /** How wide a document is drawn (`ADR-0059`), in the words the user reads. */
 const READING_WIDTH_OPTIONS: readonly { readonly value: ReadingWidth; readonly label: string }[] = [
@@ -221,11 +220,8 @@ const WARNING_DAY_OPTIONS = [
 
 /** One row of choices, drawn the way the rest of this dialog draws them. */
 
-interface JournalSettingsDialogProps {
-  /** Whether the dialog is visible. */
-  readonly open: boolean;
-  /** Dismisses the dialog. */
-  readonly onClose: () => void;
+interface SettingsSurfaceProps {
+  /** Leaves the settings page, returning where the reader came from. */
   /**
    * Downloads the workspace as a zip of its own files (`ADR-0180`).
    *
@@ -241,10 +237,14 @@ interface JournalSettingsDialogProps {
  * moving them here means the page is content, and configuration is something
  * the user opens deliberately.
  *
+ * The surface is page content now rather than a sheet over the page: settings
+ * are a place the reader walks to, which is also what lets the rail name it
+ * among the other destinations (`ADR-0266`).
+ *
  * @param props - Component props.
- * @returns The rendered dialog.
+ * @returns The rendered settings page content.
  */
-const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialogProps) => {
+const SettingsSurface = ({ onExport }: SettingsSurfaceProps) => {
   const { storage, isSovereign, canConnectDirectory, connectDirectory, settings, updateSettings } =
     useWorkspace();
   /** The themes the workspace's plugins contribute (`ADR-0160`). */
@@ -263,19 +263,18 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
   >(null);
   const bridge = useMemo(() => createAgentBridge(clientEnv.apiBaseUrl), []);
   /*
-   * Detection runs when the dialog opens rather than at startup: installing an
-   * agent is something the user does in a terminal, and the next look at this
-   * section should notice it without a reload.
+   * Detection runs when the page is opened rather than at startup: installing an
+   * agent is something the user does in a terminal, and opening settings again
+   * should notice it without a reload.
    */
   const catalogue = useRequest(async () => bridge.list(), {
-    ready: open,
     // The failure is shown in this section, where the user can act on it; a
     // second copy in the console is noise.
     onError: () => undefined,
   });
   const agents = catalogue.data?.agents ?? [];
   const availableAgents = agents.filter((agent) => agent.available);
-  const isDetecting = open && catalogue.data === undefined && catalogue.error === undefined;
+  const isDetecting = catalogue.data === undefined && catalogue.error === undefined;
   /*
    * What the machine has recorded today, read from the record itself rather than
    * promised: this is the one switch whose effect happens while nobody is
@@ -284,21 +283,21 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
   const { data: recordedDay } = useRequest(
     async () =>
       readRecordedActivity(storage, { day: toLocalDay(new Date()), now: new Date() }),
-    { ready: open, refreshDeps: [storage, settings.activityCapture] },
+    { refreshDeps: [storage, settings.activityCapture] },
   );
   const activityStatus = describeRecordedDay(recordedDay ?? { recorded: false, segments: [] }, {
     enabled: settings.activityCapture === true,
   });
 
   return (
-    <Modal open={open} title="设置" onClose={onClose}>
-      <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">设置</h2>
+    <div data-settings-page>
+      {/* The page's name lives in its toolbar; the surface starts at the first decision. */}
 
       {/*
         Appearance first: it is the setting people look for before the others,
-        and it is the one whose effect is immediately visible behind the dialog.
+        and it is the one whose effect is immediately visible around the page.
       */}
-      <section data-settings-surface="appearance" className="mt-5">
+      <section data-settings-surface="appearance">
         <h3 className="px-1 text-label font-medium text-text-secondary">外观</h3>
         <Segmented
           label="明暗"
@@ -312,16 +311,12 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
           跟随系统会随设备的深色模式切换；选择保存在这个工作区里。
         </p>
 
-        <Segmented
-          label="界面主题"
-          options={INTERFACE_THEME_OPTIONS}
-          value={settings.interfaceTheme ?? DEFAULT_INTERFACE_THEME}
-          onChange={(interfaceTheme) => {
-            void updateSettings({ interfaceTheme });
-          }}
-        />
-        <p className="mt-2 px-1 text-label text-text-secondary">
-          主题决定材质、圆角与排版密度；明暗选择独立生效。这里以后可以继续增加更多工作界面主题。
+        <div className="mt-4 flex items-baseline justify-between gap-3 px-1">
+          <span className="text-label font-medium text-text-secondary">界面主题</span>
+          <span className="text-label text-text-primary">{INTERFACE_THEME_NAME}</span>
+        </div>
+        <p className="mt-1 px-1 text-label text-text-secondary">
+          主题决定材质、圆角与排版密度；明暗选择独立生效。
         </p>
 
         <Segmented
@@ -381,24 +376,21 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
           because a value is information rather than punctuation, and turning it
           on is the writer asking for the reader's view.
         */}
-        <label className="mt-3 flex items-start gap-2 text-small text-text-secondary">
-          <input
-            type="checkbox"
-            checked={settings.renderValues === true}
-            onChange={(event) => {
-              void updateSettings({ renderValues: event.target.checked });
-            }}
-            className="mt-1 h-3.5 w-3.5 cursor-pointer accent-brand-primary"
-          />
-          <span>
-            把值画成形状
-            <span className="mt-0.5 block text-label text-text-disabled">
+        <CheckboxField
+          className="mt-3"
+          checked={settings.renderValues === true}
+          onChange={(checked) => {
+            void updateSettings({ renderValues: checked });
+          }}
+          title="把值画成形状"
+          description={
+            <>
               <code>TODO</code>、<code>[#A]</code>、<code>:标签:</code>、时间戳、计划行与属性抽屉按意思画出来
               （时间戳说成「2026年9月21日 周一」），阅读面与编辑器同一个口径。只在实时预览下生效，
               光标进入某个元素时它的写法会回来，文件里的字一个都不改。
-            </span>
-          </span>
-        </label>
+            </>
+          }
+        />
 
         {/*
           How a video is drawn before anybody asks for it (`F-OE-006` AC9). The
@@ -570,7 +562,7 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
             // The paper's own proportions, centred: a page is a shape, and the
             // frame is the one place that can show it.
             style={{ aspectRatio: exportPreviewAspect(layout) }}
-            className="mx-auto mt-1 max-h-[26rem] w-full max-w-[19rem] rounded-card border border-border-default bg-white"
+            className="mx-auto mt-1 max-h-[26rem] w-full max-w-[19rem] rounded-card border border-border-default bg-bg-content"
           />
           <p className="mt-1 text-label text-text-disabled">
             这是示例内容，用来看纸张、页边距、字号与主题；导出你自己的文稿时是同一套排版。
@@ -613,7 +605,7 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
                     setIsConnecting(true);
                     void connectDirectory().finally(() => setIsConnecting(false));
                   }}
-                  className="rounded-full bg-brand-primary px-4 py-1.5 text-small font-semibold text-white disabled:opacity-50"
+                  className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
                 >
                   {isConnecting ? '选择中…' : '选择本地文件夹'}
                 </button>
@@ -743,46 +735,36 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
           installed right now, because the answer to "do I want this?" does not
           depend on today's machine.
         */}
-        <label className="mt-3 flex items-start gap-2 text-small text-text-secondary">
-          <input
-            type="checkbox"
-            checked={settings.suggestTagsOnCapture === true}
-            onChange={(event) => {
-              void updateSettings({ suggestTagsOnCapture: event.target.checked });
-            }}
-            className="mt-1 h-3.5 w-3.5 cursor-pointer accent-brand-primary"
-          />
-          <span>
-            捕捉后自动建议标签
-            <span className="mt-0.5 block text-label text-text-disabled">
-            条目先落盘，建议随后以标签形式出现，点选才写入；需要本地 agent，失败会安静跳过。
-           </span>
-          </span>
-        </label>
+        <CheckboxField
+          className="mt-3"
+          checked={settings.suggestTagsOnCapture === true}
+          onChange={(checked) => {
+            void updateSettings({ suggestTagsOnCapture: checked });
+          }}
+          title="捕捉后自动建议标签"
+          description="条目先落盘，建议随后以标签形式出现，点选才写入；需要本地 agent，失败会安静跳过。"
+        />
         {/*
           The unattended half (`ADR-0158`), and a switch of its own: a capture is
           something the user just did, while this spends their agent on its own
           initiative, three entries at a time, for as long as the window is open.
         */}
-        <label className="mt-3 flex items-start gap-2 text-small text-text-secondary">
-          <input
-            type="checkbox"
-            aria-label="空闲时慢慢补标签"
-            checked={settings.quietSuggestions === true}
-            onChange={(event) => {
-              void updateSettings({ quietSuggestions: event.target.checked });
-            }}
-            className="mt-1 h-3.5 w-3.5 cursor-pointer accent-brand-primary"
-          />
-          <span>
-            空闲时慢慢补标签
-            <span className="mt-0.5 block text-label text-text-disabled">
+        <CheckboxField
+          className="mt-3"
+          checked={settings.quietSuggestions === true}
+          onChange={(checked) => {
+            void updateSettings({ quietSuggestions: checked });
+          }}
+          ariaLabel="空闲时慢慢补标签"
+          title="空闲时慢慢补标签"
+          description={
+            <>
               窗口开着时，每半小时悄悄问一次本地 agent，把还没问过的条目一次补三条；问过的记在
               <code>.orgdown/suggestions.json</code>（保留 30 天），所以刷新、重开都还在。
               什么都不会写进文稿——建议只是芯片，点选才落笔。
-            </span>
-          </span>
-        </label>
+            </>
+          }
+        />
         </div>
 
         {/*
@@ -866,44 +848,26 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         </p>
         <div className={`${PAGE_SETTINGS_GROUP_CLASS} mt-2`}>
           <div className={`${PAGE_SETTINGS_ROW_CLASS} px-1`}>
-            <label className="flex items-start gap-2 text-small text-text-secondary">
-              <input
-                type="checkbox"
-                aria-label="到期时说一声"
-                checked={settings.remindDueItems !== false}
-                onChange={(event) => {
-                  void updateSettings({ remindDueItems: event.target.checked });
-                }}
-                className="mt-1 h-3.5 w-3.5 cursor-pointer accent-brand-primary"
-              />
-              <span>
-                到期时说一声
-                <span className="mt-0.5 block text-label text-text-disabled">
-                  今天到期的截止日、以及十分钟内要开始的日程，会在窗口右下角出现一行。只看时间戳，不落盘、不发系统通知；
-                  关掉应用就不再提醒，这条开关是让你安静下来的那个。
-                </span>
-              </span>
-            </label>
+            <CheckboxField
+              checked={settings.remindDueItems !== false}
+              onChange={(checked) => {
+                void updateSettings({ remindDueItems: checked });
+              }}
+              ariaLabel="到期时说一声"
+              title="到期时说一声"
+              description="今天到期的截止日、以及十分钟内要开始的日程，会在窗口右下角出现一行。只看时间戳，不落盘、不发系统通知；关掉应用就不再提醒，这条开关是让你安静下来的那个。"
+            />
           </div>
           <div className={`${PAGE_SETTINGS_ROW_CLASS} px-1`}>
-            <label className="flex items-start gap-2 text-small text-text-secondary">
-              <input
-                type="checkbox"
-                aria-label="允许上下文捕捉读取剪贴板"
-                checked={settings.clipboardCapture === true}
-                onChange={(event) => {
-                  void updateSettings({ clipboardCapture: event.target.checked });
-                }}
-                className="mt-1 h-3.5 w-3.5 cursor-pointer accent-brand-primary"
-              />
-              <span>
-                捕捉时带上剪贴板
-                <span className="mt-0.5 block text-label text-text-disabled">
-                  开启后，按下「捕捉选中的内容」而当前没有选中文字时，会把剪贴板里的内容预填进捕捉框，并在框里标明它来自剪贴板。
-                  剪贴板只在那一刻读取，不做后台监听，也不保存历史；内容要你确认提交才会写入。
-                </span>
-              </span>
-            </label>
+            <CheckboxField
+              checked={settings.clipboardCapture === true}
+              onChange={(checked) => {
+                void updateSettings({ clipboardCapture: checked });
+              }}
+              ariaLabel="允许上下文捕捉读取剪贴板"
+              title="捕捉时带上剪贴板"
+              description="开启后，按下「捕捉选中的内容」而当前没有选中文字时，会把剪贴板里的内容预填进捕捉框，并在框里标明它来自剪贴板。剪贴板只在那一刻读取，不做后台监听，也不保存历史；内容要你确认提交才会写入。"
+            />
           </div>
           {/*
             The machine's own record (`ADR-0152`). It sits beside the clipboard
@@ -913,25 +877,21 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
             not from a file the user would have to go and open.
           */}
           <div className={`${PAGE_SETTINGS_ROW_CLASS} px-1`}>
-            <label className="flex items-start gap-2 text-small text-text-secondary">
-              <input
-                type="checkbox"
-                aria-label="记录我在用的应用"
-                checked={settings.activityCapture === true}
-                onChange={(event) => {
-                  void updateSettings({ activityCapture: event.target.checked });
-                }}
-                className="mt-1 h-3.5 w-3.5 cursor-pointer accent-brand-primary"
-              />
-              <span>
-                记录我在用的应用（只在桌面应用里）
-                <span className="mt-0.5 block text-label text-text-disabled">
+            <CheckboxField
+              checked={settings.activityCapture === true}
+              onChange={(checked) => {
+                void updateSettings({ activityCapture: checked });
+              }}
+              ariaLabel="记录我在用的应用"
+              title="记录我在用的应用（只在桌面应用里）"
+              description={
+                <>
                   开启后，桌面应用开着时每分钟看一眼「最前面的应用」：只记应用身份，平台的拒绝清单照样生效；
                   不记窗口里有什么、不记按键、不截图。原始记录放在工作区旁的 <code>.orgdown/activity/</code>
                   （保留 30 天），<strong>只有你在计时记录里确认过的时段才会写进文件</strong>。关掉就立刻停止。
-                </span>
-              </span>
-            </label>
+                </>
+              }
+            />
             <p className="mt-1.5 text-label text-text-disabled" role="status" data-activity-status>
               {activityStatus}
             </p>
@@ -954,18 +914,8 @@ const JournalSettingsDialog = ({ open, onClose, onExport }: JournalSettingsDialo
         would go.
       */}
       <PluginsSection />
-
-      <div className="mt-8 flex justify-end">
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-full bg-brand-primary px-6 py-2 text-small font-semibold text-white"
-        >
-          完成
-        </button>
-      </div>
-    </Modal>
+    </div>
   );
 };
 
-export default JournalSettingsDialog;
+export default SettingsSurface;

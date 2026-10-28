@@ -6,20 +6,26 @@ import type { HTMLAttributes, ReactNode } from 'react';
  * Tailwind scans source text, so these stay complete literals rather than being
  * assembled from fragments at a call site.
  */
+/*
+ * A toolbar action is a word or a glyph, not a small card. The border and the
+ * raised fill made every toolbar read as a row of buttons competing with the
+ * page's one solid action; the prototype's toolbar is a line of quiet marks
+ * whose affordance is the hover (`docs/design-system.md` §2).
+ */
 export const PAGE_ACTION_CLASS =
-  'flex h-[30px] items-center gap-[7px] rounded-[9px] border border-border-subtle bg-panel-surface px-[10px] text-[10.5px] text-text-secondary backdrop-blur-xl transition-colors hover:bg-panel-strong hover:text-text-primary disabled:opacity-40';
+  'flex h-7 items-center gap-1.5 rounded-[8px] px-2 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-40';
 
 /** A square icon action aligned with {@link PAGE_ACTION_CLASS}. */
 export const PAGE_ICON_ACTION_CLASS =
-  'grid h-[30px] w-[30px] place-items-center rounded-[9px] text-text-secondary transition-colors hover:bg-panel-surface hover:text-text-primary disabled:opacity-35';
+  'grid h-7 w-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-35';
 
 /** The common raised material for a grouped page section or floating pane. */
 export const PAGE_PANEL_CLASS =
-  'rounded-[var(--app-panel-radius)] border border-border-panel bg-panel-surface shadow-card backdrop-blur-xl';
+  'rounded-[var(--app-panel-radius)] border border-border-panel bg-panel-surface shadow-card';
 
 /** A quieter surface for tools and grouped metadata inside a page. */
 export const PAGE_QUIET_PANEL_CLASS =
-  'rounded-[var(--app-panel-radius)] bg-quiet-surface backdrop-blur-xl';
+  'rounded-[var(--app-panel-radius)] bg-quiet-surface';
 
 /**
  * A continuous working section.
@@ -37,7 +43,7 @@ export const PAGE_LEDGER_ROW_CLASS =
 
 /** A field that belongs to the page rather than floating above it. */
 export const PAGE_FLAT_FIELD_CLASS =
-  'border-b border-border-toolbar bg-transparent';
+  'rounded-[8px] border-b border-border-toolbar bg-transparent';
 
 /**
  * A page section separated by a single rule rather than a rounded container.
@@ -68,7 +74,7 @@ export const PAGE_SETTINGS_GROUP_CLASS =
 
 /** An inline status or advisory band with no card material. */
 export const PAGE_NOTICE_CLASS =
-  'border-l-2 border-border-toolbar pl-3 text-small text-text-secondary';
+  'border-l-2 border-border-default pl-3 text-label text-text-secondary';
 
 interface PageShellProps extends HTMLAttributes<HTMLDivElement> {
   /** Page content. */
@@ -95,14 +101,16 @@ interface PageToolbarProps extends HTMLAttributes<HTMLElement> {
 /**
  * The compact strip shared by every working surface.
  *
- * It follows the same material and height as the timeline's toolbar so pages
- * change their content, not the window they appear to live in.
+ * It is part of the card, not a second material: paper behind it so scrolled
+ * content cannot show through, no divider, no blur. It follows the same height
+ * as the timeline's toolbar so pages change their content, not the window they
+ * appear to live in.
  */
 export const PageToolbar = ({ children, className = '', ...props }: PageToolbarProps) => (
   <header
-    data-da-vinci-topbar
+    data-app-topbar
     data-window-drag
-    className={`sticky top-0 z-30 flex min-h-[var(--app-toolbar-height)] shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-toolbar bg-toolbar-surface px-[var(--app-page-gutter)] py-1 backdrop-blur-[var(--app-shell-blur)] backdrop-saturate-[var(--app-shell-saturation)] ${className}`}
+    className={`sticky top-0 z-30 flex min-h-[var(--app-toolbar-height)] shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-bg-content px-[var(--app-page-gutter)] py-1 ${className}`}
     {...props}
   >
     {children}
@@ -152,18 +160,23 @@ interface PageHeadingProps {
 export const PageHeading = ({ eyebrow, title, description, meta }: PageHeadingProps) => (
   <div className="min-w-0">
     {eyebrow !== undefined && (
-      <p className="mb-1 text-[10.5px] font-medium tracking-[0.08em] text-text-secondary">
+      <p className="mb-1 text-caption font-medium tracking-[0.08em] text-text-secondary">
         {eyebrow}
       </p>
     )}
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h1 className="truncate text-[20px] font-[600] leading-[1.25] tracking-[-0.025em] text-text-primary">
+    {/*
+      One line, because the toolbar is one line: a title stacked over its own
+      sentence is a page header inside a window header. The description follows
+      the name at reading size and truncates before the actions do.
+    */}
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+      <h1 className="truncate text-h2-d font-semibold tracking-[-0.025em] text-text-primary">
         {title}
       </h1>
       {meta}
+      {description !== undefined && (
+        <p className="min-w-0 truncate text-label text-text-secondary">{description}</p>
+      )}
     </div>
-    {description !== undefined && (
-      <p className="mt-0.5 text-[11px] leading-[1.55] text-text-secondary">{description}</p>
-    )}
   </div>
 );

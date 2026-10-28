@@ -81,7 +81,7 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
   return (
     <nav
       aria-label="打开的文稿"
-      className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border-toolbar bg-toolbar-surface px-2 py-1 backdrop-blur-[var(--app-shell-blur)] backdrop-saturate-[var(--app-shell-saturation)]"
+      className="flex min-h-8 shrink-0 items-center gap-1 overflow-x-auto border-b border-border-toolbar px-2 text-label"
     >
       <ul className="flex items-center gap-1">
         {tabs.map(({ slug, pinned }, index) => {
@@ -160,7 +160,7 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
                 to={`/notes/${encodeURIComponent(slug)}`}
                 aria-current={isActive ? 'page' : undefined}
                 title={slug}
-                className={`flex max-w-[12rem] items-center rounded-control py-1 pl-2.5 pr-10 text-small transition-colors ${
+                className={`flex max-w-[12rem] items-center rounded-control py-0.5 pl-2.5 pr-10 text-label transition-colors ${
                   isActive
                     ? 'bg-panel-strong text-text-primary'
                     : 'text-text-secondary hover:bg-panel-surface hover:text-text-primary'
