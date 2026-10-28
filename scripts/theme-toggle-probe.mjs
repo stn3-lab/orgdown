@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks the Da Vinci shell and its one-click appearance control in a browser.
+ * Checks the Mist shell and its one-click appearance control in a browser.
  *
  * What a unit test cannot see is the material itself: whether the rail has a
  * divider, whether the content is a raised rounded card, whether its scrollbar
@@ -25,7 +25,7 @@ if (base === undefined) {
   throw new Error('Run this probe through scripts/ui-probe.mjs.');
 }
 
-const screens = '.tmp/redesign/da-vinci/screens';
+const screens = '.tmp/redesign/mist/screens';
 mkdirSync(screens, { recursive: true });
 
 const { browser, page } = await openPage({ viewport: { width: 1440, height: 1024 } });
@@ -60,7 +60,7 @@ try {
       host: document.documentElement.dataset.host,
       platform: document.documentElement.dataset.platform ?? null,
       uiTheme: document.documentElement.dataset.uiTheme,
-      hasBrand: rail?.textContent?.includes('orgdown') ?? false,
+      hasBrand: (rail?.textContent ?? '').toLowerCase().includes('orgdown'),
       railBorderRight: railStyle?.borderRightWidth,
       railBackground: railStyle?.backgroundColor,
       canvasClass: canvas?.className,
@@ -72,7 +72,7 @@ try {
           ? null
           : getComputedStyle(document.querySelector('.window-drag-row')).display,
       topbarHeight:
-        document.querySelector('[data-da-vinci-topbar]')?.getBoundingClientRect().height ?? null,
+        document.querySelector('[data-app-topbar]')?.getBoundingClientRect().height ?? null,
       pageScrollports: document.querySelectorAll('[data-main-scroll]').length,
       mainRadius: mainStyle?.borderRadius,
       mainBackground: mainStyle?.backgroundColor,
@@ -100,7 +100,7 @@ try {
   assert.equal(desktop.title, 'orgdown');
   assert.equal(desktop.host, 'web', 'a browser must identify itself as the window host');
   assert.equal(desktop.platform, null, 'a browser must not claim a native desktop platform');
-  assert.equal(desktop.uiTheme, 'da-vinci', 'the document does not select the registered theme');
+  assert.equal(desktop.uiTheme, 'mist', 'the document does not select the registered theme');
   assert.equal(desktop.hasBrand, true, 'the rail does not name orgdown');
   assert.equal(desktop.railBorderRight, '0px', 'the rail still draws a vertical divider');
   assert.equal(desktop.railBackground, 'rgba(0, 0, 0, 0)', 'the rail paints a second surface');
@@ -111,10 +111,10 @@ try {
   assert.equal(desktop.dragRowDisplay, 'none', 'the browser reserves native title-bar space');
   assert.equal(desktop.pageScrollports, 1, 'the page has more than one content scrollport');
   assert.ok(
-    desktop.topbarHeight !== null && Math.abs(desktop.topbarHeight - 56) < 0.5,
-    'the shared page toolbar is not 56px high',
+    desktop.topbarHeight !== null && Math.abs(desktop.topbarHeight - 46) < 0.5,
+    'the shared page toolbar is not 46px high',
   );
-  assert.equal(desktop.mainRadius, '24px', 'the content is not the prototype content card');
+  assert.equal(desktop.mainRadius, '18px', 'the content is not the prototype content card');
   assert.equal(desktop.mainPosition, 'relative', 'the content lost its raised layer');
   assert.equal(desktop.mainOverflowY, 'hidden', 'the rounded card still owns the scrollbar');
   assert.equal(
@@ -126,10 +126,12 @@ try {
     Math.abs((desktop.scrollportRect?.right ?? 0) - (desktop.mainRect?.right ?? 0)) <= 1,
     'the scrollbar is not at the content card edge',
   );
-  assert.equal(desktop.scrollbarWidth, '12px', 'the scrollbar is not the shared thin rail');
+  assert.equal(desktop.scrollbarWidth, '8px', 'the scrollbar is not the shared thin rail');
   assert.equal(desktop.scrollbarTrack, 'rgba(0, 0, 0, 0)', 'the scrollbar paints a track');
-  assert.equal(desktop.scrollbarThumb, 'rgba(209, 225, 243, 0.16)', 'the dark scrollbar thumb is not themed');
-  assert.equal(desktop.scrollbarThumbBorder, '3px', 'the scrollbar thumb is wider than six pixels');
+  // Mist hides the bar until the content moves; a bar that is always on is one
+  // more line in a surface that is trying to have none.
+  assert.equal(desktop.scrollbarThumb, 'rgba(0, 0, 0, 0)', 'the idle scrollbar thumb is visible');
+  assert.equal(desktop.scrollbarThumbBorder, '2px', 'the scrollbar thumb is wider than its rail');
   assert.equal(desktop.scrollbarThumbRadius, '999px', 'the scrollbar thumb is not a capsule');
   assert.deepEqual(desktop.documentScroll, desktop.viewport, 'the window itself scrolls');
   assert.ok(desktop.cardScroll?.[2] > desktop.cardScroll?.[1], 'the card content does not scroll');
@@ -199,11 +201,11 @@ try {
    */
   const otherPages = [
     ['tasks', 'live-tasks-dark.png'],
-    ['calendar', 'live-calendar-dark.png'],
-    ['insights', 'live-insights-dark.png'],
-    ['review', 'live-review-dark.png'],
+    ['review/time', 'live-review-time-dark.png'],
+    ['review/organise', 'live-review-organise-dark.png'],
+    ['review/discover', 'live-review-discover-dark.png'],
     ['notes', 'live-notes-dark.png'],
-    ['clusters', 'live-clusters-dark.png'],
+    ['settings', 'live-settings-dark.png'],
   ];
   for (const [route, screenshot] of otherPages) {
     await page.goto(`${base}/${route}`, { waitUntil: 'networkidle' });
@@ -211,7 +213,7 @@ try {
     await page.waitForTimeout(250);
     const frame = await page.evaluate(() => {
       const main = document.querySelector('main');
-      const toolbar = document.querySelector('[data-da-vinci-topbar]');
+      const toolbar = document.querySelector('[data-app-topbar]');
       return {
         uiTheme: document.documentElement.dataset.uiTheme,
         dark: document.documentElement.classList.contains('dark'),
@@ -222,14 +224,14 @@ try {
         viewport: [innerWidth, innerHeight],
       };
     });
-    assert.equal(frame.uiTheme, 'da-vinci', `/${route} left the interface theme`);
+    assert.equal(frame.uiTheme, 'mist', `/${route} left the interface theme`);
     assert.equal(frame.dark, true, `/${route} did not inherit the dark appearance`);
     assert.equal(frame.pageScrollports, 1, `/${route} has more than one content scrollport`);
     assert.ok(
-      frame.toolbarHeight !== null && Math.abs(frame.toolbarHeight - 56) < 0.5,
-      `/${route} does not use the shared 56px toolbar (measured ${String(frame.toolbarHeight)}px)`,
+      frame.toolbarHeight !== null && Math.abs(frame.toolbarHeight - 46) < 0.5,
+      `/${route} does not use the shared 46px toolbar (measured ${String(frame.toolbarHeight)}px)`,
     );
-    assert.equal(frame.mainRadius, '24px', `/${route} is not on the shared content card`);
+    assert.equal(frame.mainRadius, '18px', `/${route} is not on the shared content card`);
     assert.deepEqual(frame.documentScroll, frame.viewport, `/${route} scrolls the host window`);
     await page.screenshot({ path: `${screens}/${screenshot}` });
   }
@@ -243,22 +245,39 @@ try {
   await page.waitForFunction(() => !document.documentElement.classList.contains('dark'));
   assert.equal(
     await page.evaluate(() => document.documentElement.dataset.uiTheme),
-    'da-vinci',
+    'mist',
     'changing appearance also replaced the interface theme',
   );
   assert.equal(await page.evaluate(() => localStorage.getItem('orgdown.appearance')), 'light');
   assert.equal(
     await page.evaluate(() => localStorage.getItem('orgdown.interfaceTheme')),
-    'da-vinci',
+    'mist',
     'the interface theme is not cached for the next paint',
   );
-  assert.equal(
-    await page
+  /*
+   * Mist's bar is a scroll indicator, not furniture: idle it is transparent,
+   * and moving the content shows it for a moment. Both halves are the rule
+   * (`docs/design-system.md` §2), so both are measured.
+   */
+  const thumb = () =>
+    page
       .locator('[data-main-scroll]')
-      .evaluate((element) => getComputedStyle(element, '::-webkit-scrollbar-thumb').backgroundColor),
-    'rgba(46, 68, 93, 0.2)',
-    'the light scrollbar thumb kept the dark appearance',
+      .evaluate((element) => getComputedStyle(element, '::-webkit-scrollbar-thumb').backgroundColor);
+  assert.equal(await thumb(), 'rgba(0, 0, 0, 0)', 'the idle scrollbar is visible');
+  await page.locator('[data-main-scroll]').evaluate((element) => {
+    element.scrollTop = 200;
+  });
+  await page.waitForFunction(
+    () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === 'true',
   );
+  assert.equal(await thumb(), 'rgba(17, 24, 39, 0.2)', 'scrolling does not reveal the light thumb');
+  await page.waitForFunction(
+    () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === null,
+  );
+  assert.equal(await thumb(), 'rgba(0, 0, 0, 0)', 'the scrollbar never fades back out');
+  await page.locator('[data-main-scroll]').evaluate((element) => {
+    element.scrollTop = 0;
+  });
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${screens}/live-light.png` });
 
@@ -271,7 +290,7 @@ try {
   );
   assert.equal(
     await page.evaluate(() => document.documentElement.dataset.uiTheme),
-    'da-vinci',
+    'mist',
     'the interface theme did not survive a reload',
   );
   assert.equal(await page.evaluate(() => localStorage.getItem('orgdown.appearance')), 'light');
@@ -285,9 +304,10 @@ try {
     return { position: style.position, radius: style.borderRadius };
   });
   assert.equal(chatCard.position, 'static');
-  assert.equal(chatCard.radius, '24px');
+  // The chat is a dock beside the card, not a second card (`ADR-0266`).
+  assert.equal(chatCard.radius, '0px');
   await page.getByRole('button', { name: '收起对话' }).click();
-  console.log('✓ chat: a sibling rounded card, not a second opaque column');
+  console.log('✓ chat: a dock at the card’s edge, not a second raised card');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(250);

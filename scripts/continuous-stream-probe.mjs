@@ -25,7 +25,7 @@ if (base === undefined) {
   throw new Error('Run this probe through scripts/ui-probe.mjs.');
 }
 
-const screens = '.tmp/redesign/da-vinci/screens';
+const screens = '.tmp/redesign/mist/screens';
 mkdirSync(screens, { recursive: true });
 
 const { browser, page } = await openPage({ viewport: { width: 1440, height: 1024 } });

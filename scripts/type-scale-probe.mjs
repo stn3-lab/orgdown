@@ -42,7 +42,7 @@ if (base === undefined) {
 }
 
 const repo = join(fileURLToPath(import.meta.url), '..', '..');
-const ROUTES = ['/', '/notes', '/tasks', '/calendar', '/review', '/insights'];
+const ROUTES = ['/timeline', '/notes', '/tasks', '/review/time', '/review/organise', '/review/discover', '/settings'];
 
 /** The scale as the tokens file declares it: name → `size/line-height`. */
 const declaredScale = (() => {
@@ -144,6 +144,10 @@ try {
         if (element.children.length > 0) {
           continue;
         }
+        // Assistive-only text is read, never drawn, so it is not typography.
+        if (element.classList.contains('sr-only')) {
+          continue;
+        }
         const text = (element.textContent ?? '').trim();
         if (text === '') {
           continue;
@@ -178,7 +182,7 @@ try {
     throw new Error(`有 ${strays.length} 处文字不在字号表里。`);
   }
   console.log(
-    `六个路由的文字都在表里：${[...distribution.entries()]
+    `每个路由的文字都在表里：${[...distribution.entries()]
       .sort((left, right) => right[1] - left[1])
       .map(([pair, count]) => `${pair}×${count}`)
       .join(' · ')}`,

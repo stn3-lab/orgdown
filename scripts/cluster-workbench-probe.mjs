@@ -6,7 +6,7 @@
  * that the annotation rail is the prototype's 275px track, that the writing
  * stays 680px wide, that the view lives in the address, and that the canvas
  * still pans, zooms and draws its minimap. Screenshots in both appearances are
- * left beside the Da Vinci prototype captures.
+ * left under `.tmp/redesign/mist/screens/`.
  *
  * Run with a realistic workspace:
  *
@@ -24,7 +24,7 @@ if (base === undefined) {
   throw new Error('Run this probe through scripts/ui-probe.mjs.');
 }
 
-const screens = '.tmp/redesign/da-vinci/screens';
+const screens = '.tmp/redesign/mist/screens';
 mkdirSync(screens, { recursive: true });
 
 const { browser, page } = await openPage({ viewport: { width: 1440, height: 1024 } });

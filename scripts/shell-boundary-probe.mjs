@@ -2,9 +2,10 @@
 /**
  * Checks where the host window ends and the application begins.
  *
- * The Da Vinci prototype puts a simulated macOS window on a dark desktop so a
- * browser can show the intended context. That frame is not product UI. This
- * probe opens the **packaged** application and asks the renderer to prove it:
+ * A prototype can put a simulated macOS window on a dark desktop so a browser
+ * can show the intended context. That frame is not product UI: the host owns the
+ * window, and the application fills its viewport (`ADR-0266`). This probe opens
+ * the **packaged** application and asks the renderer to prove it:
  * Electron identifies itself, reserves the native title-bar strip, paints no
  * traffic lights of its own, and leaves the controls inside the topbar
  * clickable even though the strip around them drags the window.
@@ -70,7 +71,7 @@ try {
   const boundary = await page.evaluate(() => {
     const canvas = document.querySelector('.app-canvas');
     const dragRow = document.querySelector('.window-drag-row');
-    const topbar = document.querySelector('[data-da-vinci-topbar]');
+    const topbar = document.querySelector('[data-app-topbar]');
     const topbarButton = topbar?.querySelector('button');
     const regionOf = (element) =>
       element === null || element === undefined

@@ -18,8 +18,9 @@
  * 1. **every visible control has an accessible name** — `aria-label`,
  *    `aria-labelledby`, `title`, its own text, `alt` or a placeholder;
  * 2. **the tab sequence follows the document** — Tab is pressed down the screen
- *    and the order the stops arrive in is compared with the elements' order in
- *    the DOM, which is what "reading order" means to a keyboard;
+ *    (until the browser begins a second cycle) and the order the stops arrive
+ *    in is compared with the elements' order in the DOM, which is what "reading
+ *    order" means to a keyboard;
  * 3. **the rail says where you are** — the destination for this route carries
  *    `aria-current="page"`, and on a note the outline carries
  *    `aria-current="location"`.
@@ -41,9 +42,11 @@ const ROUTES = [
   { route: '/timeline', destination: '随记' },
   { route: '/notes', destination: '文稿' },
   { route: '/tasks', destination: '待办' },
-  { route: '/calendar', destination: '日历' },
-  { route: '/insights', destination: '洞察' },
-  { route: '/review', destination: '回顾' },
+  // 回看 is one destination read three ways; all three light the week card.
+  { route: '/review/time', destination: '回看' },
+  { route: '/review/organise', destination: '回看' },
+  { route: '/review/discover', destination: '回看' },
+  { route: '/settings', destination: '设置' },
 ];
 
 /** How many tab stops are walked on each screen. */
@@ -73,7 +76,11 @@ try {
           continue;
         }
         const labelledBy = element.getAttribute('aria-labelledby') ?? '';
+        // A control inside a <label>, or one a <label for> points at, takes its
+        // name from that label — the same rule a screen reader applies.
+        const wrapped = element instanceof HTMLInputElement && (element.labels?.length ?? 0) > 0;
         const named =
+          wrapped ||
           (element.getAttribute('aria-label') ?? '').trim() !== '' ||
           (labelledBy !== '' && document.getElementById(labelledBy) !== null) ||
           (element.getAttribute('title') ?? '').trim() !== '' ||
@@ -112,6 +119,7 @@ try {
     // Somewhere neutral, so the walk starts from the top of the document.
     await page.locator('body').click({ position: { x: 5, y: 300 } });
     const stops = [];
+    const seen = new Set();
     for (let step = 0; step < Math.min(STOPS, documentOrder.length); step += 1) {
       await page.keyboard.press('Tab');
       const order = await page.evaluate(() => {
@@ -123,6 +131,16 @@ try {
       if (order === null) {
         break;
       }
+      /*
+       * A short page reaches its last control before the budget is spent, and
+       * the browser wraps to the first one. That is a cycle, not a control read
+       * out of order — the question is whether the first pass followed the
+       * document, so the walk ends where the sequence starts repeating.
+       */
+      if (seen.has(order)) {
+        break;
+      }
+      seen.add(order);
       stops.push(Number(order));
     }
     let furthest = -1;

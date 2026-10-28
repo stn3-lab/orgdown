@@ -23,7 +23,7 @@ if (base === undefined) {
   throw new Error('Run this probe through scripts/ui-probe.mjs.');
 }
 
-const screens = '.tmp/redesign/da-vinci/screens';
+const screens = '.tmp/redesign/mist/screens';
 mkdirSync(screens, { recursive: true });
 
 const FORBIDDEN_SURFACE_CLASSES = [
@@ -166,15 +166,15 @@ try {
     '✓ calendar: day, week, month, year, source list and selected day use one sheet',
   );
 
-  await page.goto(`${base}/insights`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/review/discover`, { waitUntil: 'networkidle' });
   await page.locator('[data-content-surface]').first().waitFor();
   const insights = await readSurfaces('[data-content-surface]');
-  assert.ok(insights.length >= 4, 'insights: expected the metrics and analysis sections');
-  assertContinuous(insights, 'insights');
-  await page.screenshot({ path: `${screens}/content-insights-dark.png` });
-  console.log(`✓ insights: ${String(insights.length)} content sections share the page sheet`);
+  assert.ok(insights.length >= 4, 'discover: expected the metrics and analysis sections');
+  assertContinuous(insights, 'discover');
+  await page.screenshot({ path: `${screens}/content-discover-dark.png` });
+  console.log(`✓ discover: ${String(insights.length)} content sections share the page sheet`);
 
-  await page.goto(`${base}/review`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/review/organise`, { waitUntil: 'networkidle' });
   await page.locator('[data-content-surface="review-unused"]').waitFor();
   const review = await readSurfaces('[data-content-surface]');
   assertContinuous(review, 'review');
@@ -200,15 +200,18 @@ try {
   await page.screenshot({ path: `${screens}/content-note-canvas-dark.png` });
   console.log('✓ notes: ledgers and canvas bands are flat; canvas nodes remain objects');
 
-  await page.getByRole('button', { name: '设置' }).click();
-  const dialog = page.getByRole('dialog', { name: '设置' });
-  await dialog.waitFor();
-  await dialog.getByRole('heading', { name: '插件' }).waitFor();
+  /*
+   * Settings are a page now (`ADR-0266`), so they are reached by address:
+   * a sheet said the settings belonged to whatever was behind it.
+   */
+  await page.getByRole('link', { name: '设置' }).click();
+  await page.getByRole('heading', { level: 1, name: '设置' }).waitFor();
+  await page.getByRole('heading', { name: '插件' }).waitFor();
   const settings = await readSurfaces('[data-settings-surface]');
   assert.equal(settings.length, 12, 'settings: not every group carries the page-surface marker');
   assertContinuous(settings, 'settings');
 
-  const appearance = dialog.getByRole('group', { name: '明暗' });
+  const appearance = page.getByRole('group', { name: '明暗' });
   assert.match(await appearance.getAttribute('class').then((value) => value ?? ''), /rounded-control/u);
   assert.doesNotMatch(
     await appearance.getAttribute('class').then((value) => value ?? ''),
@@ -218,14 +221,14 @@ try {
   await appearance.getByRole('button', { name: '浅色' }).click();
   await page.waitForFunction(() => !document.documentElement.classList.contains('dark'));
   await page.screenshot({ path: `${screens}/content-settings-light.png` });
-  await dialog.getByRole('button', { name: '完成' }).click();
-  console.log(`✓ settings: ${String(settings.length)} groups are rules on the dialog sheet`);
+  await page.getByRole('button', { name: '完成' }).click();
+  console.log(`✓ settings: ${String(settings.length)} groups are rules on the page sheet`);
 
   const lightPages = [
     ['tasks', 'content-tasks-light.png'],
-    ['calendar', 'content-calendar-month-light.png'],
-    ['insights', 'content-insights-light.png'],
-    ['review', 'content-review-light.png'],
+    ['review/time', 'content-calendar-month-light.png'],
+    ['review/discover', 'content-discover-light.png'],
+    ['review/organise', 'content-review-light.png'],
     ['notes', 'content-notes-light.png'],
   ];
   for (const [route, screenshot] of lightPages) {

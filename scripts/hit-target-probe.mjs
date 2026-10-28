@@ -58,7 +58,7 @@ if (base === undefined) {
 }
 
 /** The screens a reader walks through, with the demo dataset behind them. */
-const ROUTES = ['/timeline', '/notes', '/tasks', '/calendar', '/insights', '/review'];
+const ROUTES = ['/timeline', '/notes', '/tasks', '/review/time', '/review/organise', '/review/discover', '/settings'];
 
 /** WCAG 2.2 AA's Target Size (Minimum), in CSS pixels. */
 const FLOOR = 24;
@@ -88,9 +88,20 @@ const measureControls = () =>
         if (element.closest('[role="status"]') !== null) {
           continue;
         }
-        // A link inside a sentence is text, not a control (`WCAG`: the inline
-        // exception exists for exactly this).
-        if (element.tagName === 'A' && element.closest('p, li, blockquote, .cm-content') !== null) {
+        /*
+         * A control inside a sentence is constrained by the line it sits in
+         * (`WCAG` 2.5.8, the *inline* exception): a link, a checkbox or a tag
+         * chip cannot be 24px tall without pushing the prose apart. The
+         * exception is scoped to running text — `.font-content` is how a
+         * record's prose is marked — so a toolbar's button is still measured.
+         */
+        const inProse = element.closest('p, li, blockquote, .cm-content, .font-content');
+        if (
+          inProse !== null &&
+          (element.tagName === 'A' ||
+            element.tagName === 'BUTTON' ||
+            element.getAttribute('type') === 'checkbox')
+        ) {
           continue;
         }
 
@@ -176,7 +187,11 @@ let page;
        * matters here at all; the check below keeps the dismissal honest — it has
        * to have been there, so this cannot quietly become a no-op.
        */
-      const notice = page.getByLabel('提醒');
+      /*
+       * Exact: the settings page has a `回顾提醒的星期` select, and a
+       * substring label match would find it instead of the notice.
+       */
+      const notice = page.getByLabel('提醒', { exact: true });
       if ((await notice.count()) > 0) {
         await notice.getByRole('button', { name: '知道了' }).click();
         await notice.first().waitFor({ state: 'detached' });

@@ -100,11 +100,26 @@ export const openPage = async (options = {}) => {
     ...(executablePath === undefined ? {} : { executablePath }),
     ...(options.args === undefined ? {} : { args: options.args }),
   });
-  const page = await browser.newPage({
+  /*
+   * The context is made explicitly: `browser.newPage()` accepts the same
+   * options, but the installed Playwright drops `hasTouch` and `isMobile` on
+   * the way, so a probe that emulates a finger would silently measure a mouse.
+   */
+  const context = await browser.newContext({
     viewport: options.viewport ?? { width: 1280, height: 900 },
     deviceScaleFactor: options.deviceScaleFactor ?? 2,
     hasTouch: options.hasTouch ?? false,
     isMobile: options.isMobile ?? false,
   });
+  /*
+   * The installed Chromium applies `hasTouch`/`isMobile` to every page of the
+   * context but the first one: it reports `(hover: hover)` and no touch points
+   * until a second page exists. A probe measuring a finger therefore opens a
+   * throwaway page first and measures the next one.
+   */
+  if (options.hasTouch === true) {
+    await context.newPage();
+  }
+  const page = await context.newPage();
   return { browser, page };
 };

@@ -5,26 +5,24 @@
  *
  * §5 makes two claims a browser can check:
  *
- * > **Radius**: `rounded-card` (16px) for surfaces, `rounded-control` (10px)
- * > for inputs and buttons, `rounded-full` for pills and chips.
+ * > **Radius**: `rounded-card` (13px) for panels and pickable objects,
+ * > `rounded-control` (8px) for inputs and buttons, `rounded-full` for pills.
  * >
- * > **Elevation**: `shadow-card` lifts a card off the grouped background;
- * > `shadow-overlay` is for menus and dialogs only. In dark mode, elevation is a
- * > colour change, not a shadow.
+ * > **Elevation**: the work card casts a light ambient shadow; a material card
+ * > one hairline of shadow; overlays are the only really raised thing. In dark
+ * > mode the work card keeps a hairline ring instead of a drop shadow.
  *
- * **Radius**: the interface draws five values, not three. Besides the declared
- * ones it draws **4px** (the shared inline-token class — a tag or a code span —
- * and the small text buttons like 「相关 N」) and **3px** (the 12×12 swatch in the
- * insights heatmap). So the probe holds the **closed set** rather than the
- * sentence: a sixth radius (Tailwind's `rounded-lg` is 8px, `rounded-md` 6px)
- * fails it by name, and the distribution is printed on every run.
+ * **Radius**: Mist draws a closed set — **1px** (the bars in the rail's week
+ * card), **3px** (heatmap swatches and inline tags), **8px** (controls), **12px**
+ * (overlays and menus), **13px** (panels and material cards), **18px** (the work
+ * card), **26px** (the shell and the drawer) and **full**. A value outside it
+ * fails the probe by name, and the distribution is printed on every run.
  *
  * **Elevation**: the two modes are measured by toggling the `dark` class the way
- * the application does — a card's `box-shadow` is a real shadow on a light page
- * and `none` on a dark one, while the overlay keeps its shadow in both, because a
- * dialog floats above the page rather than sitting on it. That is what
- * `tokens.css` says in a comment where it defines them, and it is what this probe
- * holds.
+ * the application does — the work card's `box-shadow` carries a real shadow on a
+ * light page and a hairline inset ring on a dark one, while the overlay keeps its
+ * shadow in both, because a dialog floats above the page rather than sitting on
+ * it.
  *
  * ```bash
  * node scripts/ui-probe.mjs scripts/shape-probe.mjs --seed demo
@@ -38,14 +36,17 @@ if (base === undefined) {
   throw new Error('ORG_BASE is not set; run this through scripts/ui-probe.mjs');
 }
 
-const ROUTES = ['/', '/notes', '/tasks', '/calendar', '/review', '/insights'];
+const ROUTES = ['/timeline', '/notes', '/tasks', '/review/time', '/review/organise', '/review/discover', '/settings'];
 
 /** Every radius the interface draws, and what each one is for. */
 const RADII = new Map([
-  [3, 'the 12px swatch in the heatmap'],
-  [4, 'an inline token (tag, code) or a small text button'],
-  [10, 'rounded-control'],
-  [16, 'rounded-card'],
+  [1, 'a bar in the rail’s week card'],
+  [3, 'a heatmap swatch or an inline tag'],
+  [8, 'rounded-control — inputs, buttons, rows'],
+  [12, 'an overlay, menu or the week card'],
+  [13, 'rounded-card — a material card or panel'],
+  [18, 'the work card'],
+  [26, 'the shell and the drawer'],
 ]);
 
 /** Anything at or above this is a pill. */
@@ -109,7 +110,7 @@ try {
   await page.waitForTimeout(1500);
   const elevation = await page.evaluate(() => {
     const read = () => {
-      const card = document.querySelector('.shadow-card');
+      const card = document.querySelector('main');
       const root = getComputedStyle(document.documentElement);
       return {
         card: card === null ? null : getComputedStyle(card).boxShadow,
@@ -127,16 +128,16 @@ try {
     throw new Error('文稿列表里没有 .shadow-card 可以量——这一半量不到东西。');
   }
   if (elevation.light.card === 'none') {
-    throw new Error('浅色页面上卡片没有阴影：§5 说 shadow-card 把卡片从底色上抬起来。');
+    throw new Error('浅色页面上工作卡没有阴影：Mist 的工作卡靠一层环境阴影离开舞台。');
   }
-  if (elevation.dark.card !== 'none') {
-    throw new Error(`深色页面上卡片还在投阴影（${elevation.dark.card}）：§5 说深色里靠颜色分层，不靠阴影。`);
+  if (!elevation.dark.card.includes('inset')) {
+    throw new Error(`深色页面上工作卡没有细线内描边（${elevation.dark.card}）：Mist 在深色里用线分层。`);
   }
   if (elevation.dark.overlayToken === '' || elevation.dark.overlayToken === 'none') {
     throw new Error('深色模式下覆盖层也没有阴影了：它悬在页面之上，和卡片不是同一件事。');
   }
   console.log(
-    `高度：浅色卡片有阴影（${elevation.light.card.slice(0, 34)}…）· 深色卡片 none · ` +
+    `高度：浅色卡片有阴影（${elevation.light.card.slice(0, 34)}…）· 深色卡片内描边 · ` +
       `覆盖层两种模式都有（${elevation.dark.overlayToken.slice(0, 30)}…）`,
   );
 } finally {

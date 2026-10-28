@@ -107,37 +107,37 @@ const CASES = [
     done: '地址落在 /notes',
   },
   {
-    what: '⌘4 统计',
+    what: '⌘4 回看·发现',
     chord: 'Meta+4',
     from: '/timeline',
-    check: async (page) => page.url().endsWith('/insights'),
-    done: '地址落在 /insights',
+    check: async (page) => page.url().endsWith('/review/discover'),
+    done: '地址落在 /review/discover',
   },
   {
-    what: '⌘5 日历',
+    what: '⌘5 回看·时间',
     chord: 'Meta+5',
     from: '/timeline',
-    check: async (page) => page.url().endsWith('/calendar'),
-    done: '地址落在 /calendar',
+    check: async (page) => page.url().endsWith('/review/time'),
+    done: '地址落在 /review/time',
   },
   {
-    what: '⌘6 回顾',
+    what: '⌘6 回看·整理',
     chord: 'Meta+6',
     from: '/timeline',
-    check: async (page) => page.url().endsWith('/review'),
-    done: '地址落在 /review',
+    check: async (page) => page.url().endsWith('/review/organise'),
+    done: '地址落在 /review/organise',
   },
   {
     what: '⌘, 设置',
     chord: 'Meta+,',
     from: '/timeline',
     /*
-     * Every dialog in this application is a `role="dialog"` whose accessible
-     * name is the modal's own title (`Modal`), so this is the same check the
-     * next one uses — not a heading that happens to be inside it.
+     * Settings are a page (`ADR-0266`), so the chord arrives at an address
+     * rather than opening a sheet over the page that happened to be on screen.
      */
-    check: async (page) => (await page.getByRole('dialog', { name: '设置' }).count()) > 0,
-    done: '设置对话框开了',
+    check: async (page) =>
+      page.url().endsWith('/settings') && (await page.getByRole('heading', { name: '设置' }).count()) > 0,
+    done: '地址落在 /settings',
   },
   {
     what: '⌘I 对话',

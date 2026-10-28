@@ -40,7 +40,7 @@ if (base === undefined) {
   throw new Error('ORG_BASE is not set; run this through scripts/ui-probe.mjs');
 }
 
-const ROUTES = ['/', '/notes', '/tasks', '/calendar', '/review', '/insights'];
+const ROUTES = ['/', '/notes', '/tasks', '/review/time', '/review/organise', '/review/discover', '/settings'];
 
 const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 } });
 

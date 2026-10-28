@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 /**
- * The strip that says "this is demo data", and the surfaces that stick here.
+ * The line that says "this is demo data", and the surfaces that stick here.
  *
- * `docs/design-system.md` §5 has the rule: **the strip belongs to the page, not
- * to the window's lid** — it scrolls away rather than sticking, because the top
- * rows of this shell already belong to things that stick (a page's own header,
- * the task panel's), and a strip that claimed them covered their controls.
+ * `docs/design-system.md` §5 has the rule: **the dataset reports from the rail,
+ * not from the page** (`ADR-0267`). It used to be a strip at the head of the
+ * content column, where it either scrolled away or stuck over the page's own
+ * controls; it now sits beside 设置, where the session's other facts live, and
+ * the content column is left to the work.
  *
- * Measured, not argued: with the task panel open and the content column scrolled,
- * the strip's reset button used to sit exactly over the panel's close button (the
- * panel sticks to the same rows, four layers below). This probe scrolls and then
- * asks the browser who the pointer reaches — the only question that settles it.
+ * This probe asks the only question that settles the move: with the task panel
+ * open and the content column scrolled, is the panel's close button what the
+ * pointer reaches, and is the dataset line outside the scrolling column? On a
+ * phone the rail is a drawer, so the line is simply closed with it — the probe
+ * records that rather than calling it a failure.
  *
  * Run it through the host, which starts the application and sets `ORG_BASE`:
  *
@@ -18,8 +20,8 @@
  * node scripts/ui-probe.mjs scripts/layer-probe.mjs --seed demo
  * ```
  *
- * It needs a dataset (`--seed demo`): the strip only exists when the workspace is
- * a copy, and a strip that is not there is not a rule that is being kept. The
+ * It needs a dataset (`--seed demo`): the line only exists when the workspace is
+ * a copy, and a line that is not there is not a rule that is being kept. The
  * chat panel is the other surface with this shape and is not swept here — it
  * needs a running agent before it can be opened, which is a probe of its own.
  */
@@ -69,15 +71,15 @@ const openTaskPanel = async (page) => {
 };
 
 /**
- * Takes three measurements: whether the strip went with the page, and whether
- * the surface's own control is still what the pointer reaches.
+ * Takes the measurements the rule is about: where the dataset line lives, and
+ * whether the surface's own control is what the pointer reaches.
  *
  * @param surface - Selector for the surface that takes over the screen.
  * @param close - Selector for the control inside it.
- * @returns The two answers, and the boxes they were measured from.
+ * @returns The answers, and the boxes they were measured from.
  */
 function measureInBrowser({ surface, close }) {
-  const strip = document.querySelector('[role="status"]');
+  const strip = document.querySelector('[data-seed-banner]');
   const panel = document.querySelector(surface);
   if (strip === null || panel === null) {
     return { strip: strip !== null, panel: panel !== null };
@@ -95,25 +97,26 @@ function measureInBrowser({ surface, close }) {
     return found !== null && (element === found || element.contains(found));
   };
 
-  const reset = strip.querySelector('button');
-  const stripPoint = reset === null ? centreOf(strip) : centreOf(reset);
   const closeButton = panel.querySelector(close);
   const closePoint = closeButton === null ? null : centreOf(closeButton);
   const stripBox = strip.getBoundingClientRect();
+  const rail = strip.closest('aside');
 
   return {
     strip: true,
     panel: true,
-    /* Out of the viewport is what "went with the page" means. */
-    stripGone: stripBox.bottom <= 0,
+    /* The rail's drawer is closed on a phone, so the line has no box there. */
+    stripVisible: stripBox.width > 0 && stripBox.height > 0,
+    stripInRail: rail !== null,
+    /* A line inside the scrolling column is the failure this move removes. */
+    stripInMain: strip.closest('main') !== null,
     stripBox: [Math.round(stripBox.top), Math.round(stripBox.bottom)].join('-'),
     /*
      * The measurement the rule is about: the panel's own close button must be
-     * what the pointer reaches, whatever the strip is doing.
+     * what the pointer reaches, whatever else is on screen.
      */
     closeReachable: closePoint === null ? null : hits(closeButton, closePoint),
-    /* And where the strip still is, the pointer must not be reaching it instead. */
-    stripOnTop: reset === null ? hits(strip, stripPoint) : hits(reset, stripPoint),
+    stripOnTop: stripBox.width === 0 ? false : hits(strip, centreOf(strip)),
   };
 }
 
@@ -153,14 +156,17 @@ for (const entry of SURFACES) {
   if (measured.closeReachable === false) {
     problems.push(`面板自己的关闭按钮点不到（落在${measured.stripOnTop ? '演示横幅' : '别的东西'}上）`);
   }
-  if (!measured.stripGone && measured.stripOnTop) {
-    problems.push('演示横幅还在最上层');
+  if (measured.stripInMain) {
+    problems.push('演示数据行还在内容列里');
+  }
+  if (measured.stripInRail !== true) {
+    problems.push('演示数据行不在侧栏');
   }
   failures += problems.length;
 
   console.log(
     `\n${entry.name} — ${problems.length === 0 ? '✓' : '✗'} ` +
-      `横幅 ${measured.stripGone ? '已随页面滚走' : `还在 ${measured.stripBox}`} · ` +
+      `数据行 ${measured.stripVisible ? `在侧栏 ${measured.stripBox}` : '随抽屉收起'} · ` +
       `关闭按钮${measured.closeReachable === true ? '点得到' : '点不到'}` +
       (problems.length === 0 ? '' : ` · ${problems.join('；')}`),
   );
@@ -175,5 +181,5 @@ console.log(`\n共 ${checked} 处，${failures} 处不对。`);
  * (`docs/guides/ui-probes.md`).
  */
 if (failures > 0) {
-  throw new Error(`${failures} 处：演示横幅盖住了它上面的控件`);
+  throw new Error(`${failures} 处：演示数据行或面板的位置不对`);
 }

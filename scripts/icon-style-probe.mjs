@@ -4,25 +4,23 @@
  *
  * §6 states two things a browser can be asked about:
  *
- * > Lucide (ISC licence), line style, one global stroke width of **1.75px**
+ * > Lucide (ISC licence), line style, one global stroke width of **1.6px**
  * > applied in `app/styles/index.css` … a single rule keeps every icon
  * > consistent.
  * >
- * > Sizes: 16px inline with `text-label` or `text-small`, 18px for toolbar
- * > buttons, 20px for the primary compose affordance.
+ * > Sizes: 16px inline with `text-label`, 18px for the compact bar, 12–13px
+ * > for a mark inside a caption.
  *
- * The **stroke** rule is real and enforced: `svg.lucide { stroke-width: 1.75 }`
+ * The **stroke** rule is real and enforced: `svg.lucide { stroke-width: 1.6 }`
  * beats the stroke width a Lucide component is given, so a component that passes
- * `strokeWidth={2.25}` still draws at 1.75 (measured: **127 of 127 Lucide icons**
- * … and the five marks that are not Lucide — the calendar legend's hand-drawn
- * tick — are outside the rule on purpose).
+ * `strokeWidth={2.25}` still draws at 1.6 (measured on every Lucide icon reachable
+ * from the seven screens … and the marks that are not Lucide — the calendar
+ * legend's hand-drawn tick — are outside the rule on purpose).
  *
- * The **sizes** sentence was out of date. What the interface actually draws,
- * measured over the six screens: **16px** for a control's own icon and for the
- * rail's destinations, **14px** for the rows inside a list and for icons beside
- * `text-label`, **13px** for a mark inside metadata, **18px** for a toolbar
- * button, **10px** for the calendar legend's tick. §6 named three of those and
- * one of them — 20px for the primary compose affordance — **is drawn nowhere**.
+ * The **sizes** the interface draws, measured: **16px** for a control's own icon
+ * and for the rail's destinations, **13px** for a mark inside the rail's week
+ * card, **12px** for the capture row's plus, **18px** for the compact bar,
+ * **14px** for icons beside `text-label`, **10px** for the calendar legend's tick.
  *
  * So the probe holds what is decidable and prints the rest:
  *
@@ -44,11 +42,11 @@ if (base === undefined) {
   throw new Error('ORG_BASE is not set; run this through scripts/ui-probe.mjs');
 }
 
-const ROUTES = ['/', '/notes', '/tasks', '/calendar', '/review', '/insights'];
+const ROUTES = ['/timeline', '/notes', '/tasks', '/review/time', '/review/organise', '/review/discover', '/settings'];
 
 /** The stroke width §6 states, and the sizes the interface draws. */
-const STROKE = '1.75px';
-const SIZES = new Set([10, 13, 14, 16, 18]);
+const STROKE = '1.6px';
+const SIZES = new Set([10, 12, 13, 14, 16, 18]);
 
 const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 } });
 
