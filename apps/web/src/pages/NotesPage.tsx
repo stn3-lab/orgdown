@@ -16,6 +16,7 @@ import {
   PinOff,
   Plus,
   SlidersHorizontal,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import { expandTemplate, readTemplateBlanks, type TemplateBlank } from '@orgdown/orgdown-core';
@@ -42,6 +43,7 @@ import {
 import NoteCard from '@/features/notes-grid/components/NoteCard';
 import { statusLabelOf } from '@/entities/note/model/note-status';
 import { formatRelativeTime } from '@/shared/lib/date/format-relative-time';
+import { readableText } from '@/shared/lib/text/preview';
 import { sortNotes } from '@/features/notes-grid/model/sort-notes';
 import OverflowMenu, { type OverflowMenuItem } from '@/shared/components/OverflowMenu';
 import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
@@ -342,6 +344,17 @@ const NotesPage = () => {
     return { favourites: pinned, rest: others };
   }, [ordered, documents]);
   const cards = useMemo(() => rest.map(noteCardOf), [rest]);
+  /*
+   * The margin's one suggestion (`ADR-0277`): the document that is a title with
+   * nothing under it yet. It is read from the file on every pass rather than
+   * tracked, so a document somebody finished stops being offered the moment it
+   * is saved — and a document nobody has started is the only thing this card
+   * ever says.
+   */
+  const unfinished = useMemo(
+    () => notes.find((note) => readableText(note.body, note.title).trim() === '') ?? null,
+    [notes],
+  );
   const favouriteCards = useMemo(() => favourites.map(noteCardOf), [favourites]);
   const switchLayout = useMemoizedFn((next: NotesLayout) => {
     void updateSettings({ notesLayout: next });
@@ -939,6 +952,34 @@ const NotesPage = () => {
                   </div>
                 ))}
               </div>
+            </section>
+          )}
+
+          {/*
+            The prototype's 可以补的一步, read from the one thing this product can
+            honestly derive (`ADR-0277`): a document that is a title with no text
+            under it. The prototype counts sources a document has collected but
+            not quoted; OrgDown keeps no such list — a reference is a link in the
+            text — so the card says the gap that exists rather than one it would
+            have to invent.
+          */}
+          {unfinished !== null && (
+            <section className="mt-7 border-t border-border-subtle pt-6">
+              <p className="flex items-center gap-1.5 text-caption font-medium tracking-[0.08em] text-text-disabled">
+                <Sparkles size={12} strokeWidth={1.7} aria-hidden="true" className="text-brand-text" />
+                可以补的一步
+              </p>
+              <p className="mt-2 text-label leading-[1.55] text-text-secondary">
+                《{unfinished.title}》还只有标题。
+              </p>
+              <Link
+                to={`/notes/${encodeURIComponent(unfinished.slug)}`}
+                data-hit-target
+                className="mt-2 inline-flex items-center gap-1 text-caption text-text-secondary transition-colors [--hit-ring:-4px] hover:text-text-primary"
+              >
+                去看那篇文稿
+                <ChevronRight size={12} aria-hidden="true" />
+              </Link>
             </section>
           )}
         </aside>

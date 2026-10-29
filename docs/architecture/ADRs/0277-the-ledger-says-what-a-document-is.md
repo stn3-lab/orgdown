@@ -65,17 +65,27 @@ under it, where the choice belongs to the act of creating (`ADR-0195`).
 ### 4. The margin holds what the list is a view of
 
 Above `xl` a 288px column stands beside the ledger (`minmax(0,1fr) 288px`), with
-the rail's own border on its left, and it repeats the page's three facts:
+the rail's own border on its left, and it repeats the page's facts:
 
 * **文件就是真相** — how many documents, that they are plain files in `notes/`,
   and a quiet link to where the workspace lives;
 * **主题** — the tag counts, in the order the workspace has them, with one line
   saying they come from the files;
-* **进度** — the status counts.
+* **进度** — the status counts;
+* **可以补的一步** — the one document that is a title with nothing under it
+  yet, when there is one, with a link to it. Derived from the text on every
+  pass, so a document somebody finishes stops being offered as soon as it is
+  saved.
 
 Below `xl` the column is not drawn at all. It is context, not content: a narrow
 window has the ledger, and the ledger is what the reader came for. The filter
 chips above the list already answer "show me fewer".
+
+可以补的一步 is the prototype's card in the one form this product can back. The
+prototype counts *sources a document has collected but not quoted*; OrgDown keeps
+no source list beside a document — a reference is a link in the text — so the
+count would be a number about a list that does not exist. The title without text
+is a real gap, read from the file.
 
 The prototype's other margin widgets — 文稿候选人, 本周的重心, 时间去了哪里 —
 are **not** built. Each needs a model the application does not have (a candidate
@@ -106,6 +116,8 @@ list sorted by recency look identical until somebody reads the dates.
   on the line.
 * The empty-ish workspace (no tags, no statuses) draws the ledger and no margin
   sections, which is what a new workspace looks like.
+* 可以补的一步 speaks only while it has something to say. A list where every
+  document has text draws no fourth section at all, which is the common case.
 
 ## Alternatives considered
 
