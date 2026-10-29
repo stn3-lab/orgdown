@@ -63,6 +63,13 @@ try {
 
   // 2. Move it to the other task.
   await dialog.getByRole('button', { name: '挪到别的任务：第 1 条' }).click();
+  /*
+   * The picker lists the first few tasks and is narrowed by typing, so a
+   * workspace with more than a handful of open tasks is searched, not scrolled:
+   * this is the same gesture a person makes, and it does not depend on where in
+   * the list the target happens to fall.
+   */
+  await dialog.getByLabel('搜索任务').fill(TO);
   await dialog.getByRole('button', { name: new RegExp(`^${TO}`, 'u') }).click();
   await dialog.getByText('这件任务还没有计时记录。').waitFor({ timeout: 15000 });
   await page.keyboard.press('Escape');

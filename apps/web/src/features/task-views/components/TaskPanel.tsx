@@ -143,8 +143,14 @@ const TaskPanel = ({
        * scrolled away with the row it was opened from would be a panel you have to
        * chase. `h-screen` gives it its own viewport and its own scrollbar, so the
        * page still has exactly one scrolling column (`Layout`).
+       *
+       * As a sheet it takes the work area, not the window: the 46px chrome and
+       * the phone's bar belong to the window and stay on top of it, so the sheet
+       * starts under the chrome and ends above the bar. `inset-0` put the sheet's
+       * own header behind the chrome, where its close button could not be
+       * reached (`layer-probe`).
        */
-      className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-bg-content/95 px-4 backdrop-blur-2xl lg:sticky lg:top-0 lg:z-auto lg:my-3 lg:ml-4 lg:h-[calc(100vh-1.5rem)] lg:w-80 lg:shrink-0 lg:border-l lg:border-border-toolbar lg:bg-transparent lg:px-6 lg:backdrop-blur-none"
+      className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] top-[var(--app-toolbar-height)] z-40 flex flex-col overflow-y-auto bg-bg-content/95 px-4 backdrop-blur-2xl lg:inset-auto lg:sticky lg:top-0 lg:z-auto lg:my-3 lg:ml-4 lg:h-[calc(100vh-1.5rem)] lg:w-80 lg:shrink-0 lg:border-l lg:border-border-toolbar lg:bg-transparent lg:px-6 lg:backdrop-blur-none"
     >
       <header className="sticky top-0 z-10 flex items-start gap-2 border-b border-border-toolbar bg-toolbar-surface px-4 py-3 backdrop-blur-xl">
         <div className="min-w-0 flex-1">

@@ -59,8 +59,10 @@ undo history and its own idea of what the task is.
 
 At `lg` and above the panel is a 320px column on the right of the list, **sticky** with its own
 scroll: the list beside it scrolls, and a panel that scrolled away with the row it was opened
-from would be a panel you have to chase. Below `lg` it is the full-window sheet of `ADR-0123`,
-which is already how the chat behaves.
+from would be a panel you have to chase. Below `lg` it is a sheet, but the **work area's** sheet
+rather than the window's: the 46px chrome and the phone's bar belong to the window (`ADR-0268`,
+`ADR-0123`), so the sheet begins under the chrome and ends above the bar. `inset-0` put its own
+header behind the chrome, which is where its close button sits.
 
 The two reads happen when the panel opens — the planning line and the clock log — not for every
 row, so a list of a hundred tasks pays for the panel nobody opened (the same rule the two
@@ -78,17 +80,18 @@ Both write through the same `applyDate` and the same clock writers, so they cann
 
 * Measured on the running application (`docs/guides/ui-probes.md`, the `demo` dataset):
   at 1280 the panel is a 320px column at x = 960–1280 with the list column at 256–960, no
-  horizontal overflow, and its sections read 日期 / 计时记录 / 来源; at 390 the same panel is a
-  full-window sheet (0–390), so a phone reaches every part of it.
+  horizontal overflow, and its sections read 日期 / 计时记录 / 来源; at 390×844 the same panel is
+  a sheet from y = 46 to y = 788 — under the chrome, above the bar — and its close button is
+  what the pointer reaches (`layer-probe`).
 * Scrolling the list 488px leaves the panel at the top of the window (`panelTop 0`,
   `headerTop 0`): the panel does not scroll away with the row.
 * The two dialogs are now thin wrappers around the two extracted pieces, so the `⋯` menu's
   tests are unchanged and the panel cannot show a different definition of a valid interval or
   a different set of date choices.
 * **Named, not hidden**: the board's cards do not open the panel yet (they are drag sources
-  first); a task's text is still not editable in the panel; and in the seeded demo the
-  workspace banner (`sticky`, `z-40`) overlaps the panel's own header, which is where the
-  close button sits — a dev-only overlap, and `Esc` and the row both still close it.
+  first), and a task's text is still not editable in the panel.
+* The dataset's own line no longer competes with the panel's header: it moved to the rail
+  (`ADR-0267`), and `layer-probe` holds both the column and the sheet to that.
 
 ## Alternatives considered
 
