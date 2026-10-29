@@ -290,6 +290,7 @@ supersedes the old one.
 | [0280](0280-the-first-visit-is-a-page-and-the-start-is-a-choice.md) | The First Visit Is a Page, and the Start Is a Choice | Accepted |
 | [0281](0281-the-review-is-one-page-with-three-readings.md) | The Review Is One Page With Three Readings | Accepted |
 | [0282](0282-the-phone-bar-carries-three-places-and-one-capture.md) | The Phone Bar Carries Three Places and One Capture | Accepted |
+| [0283](0283-the-journal-names-itself-and-keeps-its-references-beside-it.md) | The Journal Names Itself, and Keeps What It Refers To Beside It | Accepted |
 
 ## Pending
 

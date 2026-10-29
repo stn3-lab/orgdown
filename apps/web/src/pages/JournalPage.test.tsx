@@ -251,8 +251,113 @@ describe('JournalPage', () => {
      * something read as one of three equal kinds (`ADR-0271`).
      */
     expect(screen.queryByText('捕获')).not.toBeInTheDocument();
-    expect(screen.getByText('下一步')).toBeInTheDocument();
-    expect(document.querySelectorAll('[data-entry-kind]')).toHaveLength(1);
+    /*
+     * The word belongs to the row and to the filter above it (`ADR-0283`): the
+     * filter counts the same mark the row draws, so one record is one to-do in
+     * both places.
+     */
+    const kinds = document.querySelectorAll('[data-entry-kind]');
+    expect(kinds).toHaveLength(1);
+    expect(kinds[0]).toHaveTextContent('下一步');
+    expect(screen.getByRole('tab', { name: /下一步/ })).toHaveTextContent('1');
+  });
+
+  it('names the page, and says how much it is holding', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    /*
+     * The name is drawn (`ADR-0283`): the toolbar used to carry history
+     * controls and a date where a title belongs, and the `h1` was heard only by
+     * a screen reader.
+     */
+    expect(await screen.findByRole('heading', { level: 1, name: '随记' })).toBeInTheDocument();
+
+    const composer = await screen.findByLabelText('写点什么');
+    await user.click(composer);
+    await user.type(composer, '这周写下的');
+    await user.keyboard('{Enter}');
+    await screen.findByText('这周写下的');
+
+    // One record, written now: it belongs both to the week and to today.
+    expect(await screen.findByText('1 条本周 · 1 条今天')).toBeInTheDocument();
+  });
+
+  it('narrows the stream by the marks the file already carries', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const composer = await screen.findByLabelText('写点什么');
+    await user.click(composer);
+    await user.paste('- [ ] 写周报');
+    await user.keyboard('{Enter}');
+    await screen.findByText(/写周报/u);
+    await user.click(composer);
+    await user.type(composer, '一条随想');
+    await user.keyboard('{Enter}');
+    await screen.findByText('一条随想');
+
+    /*
+     * No `kind` is stored (`ADR-0283`): the row is a to-do because it is a
+     * checkbox line, and the filter counts what the stream draws.
+     */
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['全部2', '下一步1', '读到这里0']);
+
+    await user.click(screen.getByRole('tab', { name: /下一步/ }));
+    expect(screen.getByText(/写周报/u)).toBeInTheDocument();
+    expect(screen.queryByText('一条随想')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /全部/ }));
+    expect(screen.getByText('一条随想')).toBeInTheDocument();
+  });
+
+  it('offers a way back when a filter holds nothing', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const composer = await screen.findByLabelText('写点什么');
+    await user.click(composer);
+    await user.type(composer, '一条普通记录');
+    await user.keyboard('{Enter}');
+    await screen.findByText('一条普通记录');
+
+    await user.click(screen.getByRole('tab', { name: /读到这里/ }));
+
+    // An empty filter is an answer about the narrowing, not an empty journal.
+    expect(await screen.findByText('这个类型还没有记录。')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '看全部' }));
+    expect(screen.getByText('一条普通记录')).toBeInTheDocument();
+  });
+
+  it('keeps the chosen record beside the stream, with its destinations', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const composer = await screen.findByLabelText('写点什么');
+    await user.click(composer);
+    await user.type(composer, '把这段放进文稿');
+    await user.keyboard('{Enter}');
+    await screen.findByText('把这段放进文稿');
+
+    await user.click(screen.getByRole('button', { name: '选择记录' }));
+    await user.click(await screen.findByRole('checkbox', { name: /选择这条记录/ }));
+
+    /*
+     * Choosing exactly one record is a question about that record (`ADR-0283`),
+     * so the margin answers with the same three destinations the record's own
+     * menu offers — read from the workspace, not invented for the column.
+     */
+    const rail = await screen.findByRole('complementary', { name: '随记右栏' });
+    expect(within(rail).getByText('选中的记录')).toBeInTheDocument();
+    expect(within(rail).getByText('把这段放进文稿')).toBeInTheDocument();
+    expect(within(rail).getByRole('button', { name: /成待办/ })).toBeInTheDocument();
+    expect(within(rail).getByRole('button', { name: /成文稿/ })).toBeInTheDocument();
+    expect(within(rail).getByRole('button', { name: /加入今天/ })).toBeInTheDocument();
+
+    await user.click(within(rail).getByRole('button', { name: /成待办/ }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('已提升为待办');
   });
 
   it('draws an entry as part of a continuous stream instead of its own card', async () => {

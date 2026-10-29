@@ -113,6 +113,46 @@ export const PageBody = ({
   </div>
 );
 
+interface PageWithMarginProps extends HTMLAttributes<HTMLDivElement> {
+  /** The reading column. */
+  readonly children: ReactNode;
+  /** The second column, drawn only where a window has room for it (`ADR-0283`). */
+  readonly margin?: ReactNode;
+}
+
+/**
+ * A reading column with a margin of its own.
+ *
+ * The margin is a property of the page rather than of a widget: the journal
+ * keeps what it refers to beside the stream, and a document keeps its material
+ * beside the text. The reading column never gives way for it — it keeps its
+ * measure, and the margin claims width only on the windows that have it.
+ *
+ * The width is the measure plus the margin plus the gap between them, so a page
+ * with an empty margin is centred exactly as a page without one.
+ *
+ * @param props - Component props.
+ * @returns The composed page area.
+ */
+export const PageWithMargin = ({
+  children,
+  margin,
+  className = '',
+  ...props
+}: PageWithMarginProps) => (
+  <div
+    className={`mx-auto flex w-full items-start justify-center gap-8 px-[var(--app-page-gutter)] ${
+      margin === undefined || margin === null
+        ? 'max-w-[var(--app-page-measure)]'
+        : 'max-w-[calc(var(--app-page-measure)+var(--app-context-width)+2rem)]'
+    } ${className}`}
+    {...props}
+  >
+    <div className="w-full min-w-0 max-w-[var(--app-page-measure)]">{children}</div>
+    {margin}
+  </div>
+);
+
 interface PageHeadingProps {
   /** Small context label above the page's name. */
   readonly eyebrow?: string;

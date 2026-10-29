@@ -103,7 +103,6 @@ import {
 import { extensionForFile } from '@/entities/attachment/model/extension-for-file';
 import {
   formatEntryStamp,
-  formatCardDay,
   formatJournalDay,
   formatJournalMonth,
   toLocalDay,
@@ -140,9 +139,34 @@ import {
   PAGE_LEDGER_ROW_CLASS,
   PAGE_NOTICE_CLASS,
   PAGE_PANEL_CLASS,
+  PageHeading,
   PageShell,
   PageToolbar,
+  PageWithMargin,
 } from '@/shared/components/layouts/PageFrame';
+import { ACTIVE_PILL_CLASS } from '@/shared/components/ui/surface';
+import { startOfWeek } from '@/shared/lib/date/day-arithmetic';
+import { useOpenDocuments } from '@/features/open-documents';
+import JournalContextRail from '@/widgets/journal-stream/JournalContextRail';
+import {
+  countRecordFilters,
+  matchesRecordFilter,
+  RECORD_FILTERS,
+  type RecordFilter,
+} from '@/widgets/journal-stream/record-filter';
+
+/**
+ * The local day a record belongs to.
+ *
+ * Read the way the stream groups it: an entry that wrote no day of its own
+ * belongs to the bucket that holds it, so a count and a day heading cannot
+ * disagree about where a record is.
+ *
+ * @param ref - Entry and the bucket it lives in.
+ * @returns `YYYY-MM-DD`, or the bucket's own id.
+ */
+const entryDay = (ref: JournalEntryRef): string =>
+  ref.entry.day === '' ? ref.bucket.id : ref.entry.day;
 
 /** Buckets read for the first paint. */
 const INITIAL_BUCKETS = 4;
@@ -317,6 +341,24 @@ const JournalPage = () => {
     },
     { refreshDeps: [repository, visibleBuckets, isReady, revision] },
   );
+
+  /*
+   * The document the window still has in front (`ADR-0283`). It is what the
+   * margin offers to return to, and it costs one note read — only when the
+   * window has a note open at all.
+   */
+  const documents = useOpenDocuments();
+  const continueSlug = documents?.active ?? null;
+  /** The one continue card the reader has put away in this visit. */
+  const [dismissedContinue, setDismissedContinue] = useState<string | null>(null);
+  const { data: continuedNote } = useRequest(
+    async () => (continueSlug === null ? null : noteRepository.read(continueSlug)),
+    { refreshDeps: [continueSlug, noteRepository, revision] },
+  );
+  const continued =
+    continuedNote == null || dismissedContinue === continueSlug
+      ? null
+      : { slug: continuedNote.slug, title: continuedNote.title };
 
   /** The themes the workspace's plugins contribute (`ADR-0160`). */
   const { plugins } = usePluginStore();
@@ -1278,12 +1320,14 @@ const JournalPage = () => {
    * dialog after a dialog. The write still goes through `promote`, which keeps
    * the original record intact.
    */
-  const handleCapturePromotion = useMemoizedFn(async (target: PromotionTarget) => {
-    const ref = lastCapture;
-    if (ref === null) {
-      return;
-    }
-    setLastCapture(null);
+  /**
+   * Sends one record somewhere, whole, without opening the chooser.
+   *
+   * The margin offers the same three destinations the record's own menu does
+   * (`ADR-0283`), so the write goes through the one `promote` either way and the
+   * record itself is never touched.
+   */
+  const promoteRecord = useMemoizedFn(async (ref: JournalEntryRef, target: PromotionTarget) => {
     const outcome = await promote(ref, null, target, {
       repository,
       noteRepository,
@@ -1292,6 +1336,15 @@ const JournalPage = () => {
     });
     setNotice(outcome.message);
     reload();
+  });
+
+  const handleCapturePromotion = useMemoizedFn(async (target: PromotionTarget) => {
+    const ref = lastCapture;
+    if (ref === null) {
+      return;
+    }
+    setLastCapture(null);
+    await promoteRecord(ref, target);
   });
 
   /**
@@ -1664,13 +1717,39 @@ const JournalPage = () => {
     [journal.data],
   );
 
+  /*
+   * The filter row narrows the stream by what the file already says about a
+   * record — a checkbox line, a remembered source — rather than by a kind the
+   * reader had to choose while writing (`ADR-0283`). A search is a question and
+   * an answer, so it is not narrowed twice.
+   */
+  const [recordFilter, setRecordFilter] = useState<RecordFilter>('all');
+  const filterCounts = useMemo(() => countRecordFilters(streamEntries), [streamEntries]);
+  const filteredEntries = useMemo(
+    () => streamEntries.filter((ref) => matchesRecordFilter(ref, recordFilter)),
+    [streamEntries, recordFilter],
+  );
+
+  /*
+   * The record the margin is about (`ADR-0283`): the one the reader has chosen,
+   * and only while they have chosen exactly one — a selection of five is a
+   * question about all five, which the bar at the bottom already asks.
+   */
+  const selectedEntry = useMemo(() => {
+    if (!isSelecting || selectedIds.size !== 1) {
+      return null;
+    }
+    const [id] = selectedIds;
+    return streamEntries.find((ref) => ref.entry.id === id) ?? null;
+  }, [isSelecting, selectedIds, streamEntries]);
+
   const groups = useMemo(
     () =>
       groupEntries(
-        search.isOpen ? displayedResults : streamEntries,
+        search.isOpen ? displayedResults : filteredEntries,
         groupPeriod,
       ),
-    [groupPeriod, search.isOpen, displayedResults, streamEntries],
+    [groupPeriod, search.isOpen, displayedResults, filteredEntries],
   );
 
   const todayDay = toLocalDay(new Date());
@@ -1705,7 +1784,15 @@ const JournalPage = () => {
   /** The section today falls in, which needs no heading of its own. */
   const todayKey = groupPeriod === 'month' ? todayMonth : todayDay;
   const today = formatJournalDay(todayDay);
-  const todayShort = formatCardDay(todayDay);
+  /*
+   * What the page says it is holding (`ADR-0283`). Counted over what is loaded
+   * rather than over the whole workspace: the newest buckets are always the
+   * ones that arrived, so this week and today are complete, and the number is
+   * one the page can stand behind without reading every file.
+   */
+  const weekStartDay = startOfWeek(todayDay);
+  const weekCount = streamEntries.filter((ref) => entryDay(ref) >= weekStartDay).length;
+  const todayCount = streamEntries.filter((ref) => entryDay(ref) === todayDay).length;
   const newestBucketPath = buckets[0]?.path;
   const query = search.query.trim();
 
@@ -2100,7 +2187,6 @@ const JournalPage = () => {
           visible introduction is the diary's own sentence.
         */}
         <PageToolbar className="h-[var(--app-toolbar-height)] flex-nowrap gap-2 px-4 sm:gap-[14px] sm:px-[22px] sm:pl-[24px]">
-          <h1 className="sr-only">随记</h1>
           <div
             data-topbar-history
             className="hidden shrink-0 items-center gap-[2px] text-text-secondary sm:flex"
@@ -2122,6 +2208,21 @@ const JournalPage = () => {
               <ChevronRight size={16} strokeWidth={1.6} aria-hidden="true" />
             </button>
           </div>
+          {/*
+            The name is drawn, not hidden (`ADR-0283`). A visitor arriving from
+            another page used to find history controls and a date where a title
+            belonged, and the `h1` was a name only a screen reader heard.
+          */}
+          <PageHeading
+            title="随记"
+            meta={
+              search.isOpen ? undefined : (
+                <span className="hidden shrink-0 text-label text-text-secondary sm:inline">
+                  {weekCount} 条本周 · {todayCount} 条今天
+                </span>
+              )
+            }
+          />
           {search.isOpen ? (
             <div className="relative flex min-w-0 flex-1 items-center gap-3">
               <Search size={18} className="shrink-0 text-text-disabled" />
@@ -2183,24 +2284,7 @@ const JournalPage = () => {
                 onHover={querySuggestions.hover}
               />
             </div>
-          ) : (
-            <div
-              className="flex min-w-0 items-center gap-2 text-label text-text-secondary"
-              title={newestBucketPath ?? '尚未创建文件'}
-            >
-              <span>今天</span>
-              {/*
-                The date joins the strip only when there is room for it: on a
-                narrow window the toolbar keeps one line, and the day heading
-                below already says which day this is.
-              */}
-              <span className="hidden text-text-disabled/70 sm:inline">/</span>
-              <strong className="hidden truncate font-semibold text-text-primary sm:inline">
-                {todayShort}
-              </strong>
-              <span className="sr-only">{today}</span>
-            </div>
-          )}
+          ) : null}
 
           <div
             data-topbar-actions
@@ -2389,11 +2473,6 @@ const JournalPage = () => {
             )}
             {/*
               Picking several entries is how a pile of fragments becomes one
-              note (`F-IA-007`). Beside search because the two work together:
-              narrow to a subject, then choose what belongs in the document.
-            */}
-            {/*
-              Picking several entries is how a pile of fragments becomes one
               note (`F-IA-007`). It sits outside the search branch because it
               works in both views: narrow to a subject, then choose what belongs
               in the document.
@@ -2420,16 +2499,80 @@ const JournalPage = () => {
           </div>
         </PageToolbar>
 
-        <div
-          className={
-            search.isOpen
-              ? 'mx-auto min-w-0 w-full max-w-[var(--app-page-measure)] px-[var(--app-page-gutter)] pb-24 pt-6'
-              : 'mx-auto min-w-0 w-full max-w-[var(--app-page-measure)] px-[var(--app-page-gutter)] pb-0 pt-8'
+        <PageWithMargin
+          className={search.isOpen ? 'pb-24 pt-6' : 'pb-0 pt-8'}
+          margin={
+            search.isOpen ? undefined : (
+              <JournalContextRail
+                continued={continued}
+                selected={
+                  selectedEntry === null
+                    ? null
+                    : {
+                        ref: selectedEntry,
+                        related: related?.get(selectedEntry.entry.id) ?? [],
+                      }
+                }
+                onDismissContinue={() => setDismissedContinue(continueSlug)}
+                onPromote={(ref, target) => {
+                  void promoteRecord(ref, target);
+                }}
+                onOpenRelated={(entryId) => {
+                  /* The page already knows how to find a record by id (`ADR-0283`). */
+                  const next = new URLSearchParams(searchParams);
+                  next.set('entry', entryId);
+                  setSearchParams(next);
+                }}
+              />
+            )
           }
-          data-journal-layout
-          ref={layoutRef}
         >
-          <div className="min-w-0">
+          <div className="min-w-0" data-journal-layout ref={layoutRef}>
+            {/*
+              What the page is holding, and the two kinds the file itself
+              distinguishes (`ADR-0283`). It sticks under the toolbar so the
+              answer stays available while the stream scrolls, and it carries
+              the date the toolbar used to — the day headings name past days,
+              never today's full date.
+            */}
+            {!search.isOpen && (
+              <div
+                role="tablist"
+                aria-label="随记类型"
+                data-record-filter-row
+                className="sticky top-[var(--app-toolbar-height)] z-20 mb-2 flex flex-wrap items-center gap-0.5 border-b border-border-subtle bg-bg-content pb-2.5 pt-1"
+              >
+                {RECORD_FILTERS.map((option) => {
+                  const isActive = recordFilter === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      data-hit-target
+                      onClick={() => setRecordFilter(option.id)}
+                      className={`flex h-[26px] items-center gap-1.5 rounded-[6px] px-2 text-label transition-colors ${
+                        isActive ? ACTIVE_PILL_CLASS : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                      }`}
+                    >
+                      {option.label}
+                      <span className="font-mono text-caption text-text-disabled">
+                        {filterCounts[option.id]}
+                      </span>
+                    </button>
+                  );
+                })}
+                <span
+                  className="ml-auto hidden items-baseline gap-1.5 pl-3 font-mono text-caption text-text-disabled sm:inline-flex"
+                  title={newestBucketPath ?? '尚未创建文件'}
+                >
+                  <strong className="font-medium text-text-secondary">今天</strong>
+                  {today}
+                </span>
+              </div>
+            )}
+
             {lastCapture !== null && !search.isOpen && (
               <div className="mb-5 sm:ml-[70px]">
                 <CaptureNextStep
@@ -2816,6 +2959,23 @@ const JournalPage = () => {
                   </section>
                 );
               })}
+              {/*
+                A filter with nothing in it is an answer, not an empty journal
+                (`ADR-0283`): the way back to the whole stream stands beside it,
+                because the reader chose the narrowing one click ago.
+              */}
+              {!search.isOpen && groups.length === 0 && streamEntries.length > 0 && (
+                <div className="flex flex-col items-start gap-2 py-10 pl-[70px]">
+                  <p className="text-small text-text-secondary">这个类型还没有记录。</p>
+                  <button
+                    type="button"
+                    onClick={() => setRecordFilter('all')}
+                    className="text-small font-medium text-brand-text hover:underline"
+                  >
+                    看全部
+                  </button>
+                </div>
+              )}
             </div>
 
             {/*
@@ -2899,7 +3059,7 @@ const JournalPage = () => {
         )}
 
         </div>
-      </div>
+        </PageWithMargin>
       </div>
 
       <AppendToNoteDialog

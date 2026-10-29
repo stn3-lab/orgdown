@@ -26,6 +26,7 @@ import { ENTRY_ID_ATTRIBUTE } from '@/features/quick-capture/model/capture-seed'
 import { useDeclareChatContext } from '@/features/universal-chat/model/declared-context';
 import type { ChatContextItem } from '@/features/universal-chat/model/context';
 import type { AppliedRules } from '@/features/tag-rules/model/tag-rules';
+import { isNextStepContent } from '@/widgets/journal-stream/record-filter';
 
 interface JournalBlockProps {
   /** Entry to display, together with the bucket file that holds it. */
@@ -216,7 +217,9 @@ const JournalBlock = ({
   renderValues = false,
 }: JournalBlockProps) => {
   const { entry } = entryRef;
-  const isNextStep = /^(?:\s*[-+*]\s+\[[ xX-]\])/u.test(entry.content);
+  // The filter row asks the same question (`ADR-0283`), so the mark is defined
+  // once: a row the filter calls a to-do is the row that draws a checkbox.
+  const isNextStep = isNextStepContent(entry.content);
   /*
    * Only a row that is something *other* than an ordinary capture says so
    * (`ADR-0271`). "捕获" over every record was a label with no information in
