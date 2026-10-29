@@ -703,7 +703,7 @@ const JournalSection = () => {
 
   return (
     <section id="settings-journal" data-settings-surface="journal-period">
-      <SectionHead title="记录周期" note="新的一天写进哪个文件；已有的文件不会被移动。" />
+      <SectionHead title="时间线" note="新的一天写进哪个文件；已有的文件不会被移动。" />
       <div>
         <SettingRow title="文件周期" note="只影响之后写入的位置；已有文件不会被移动或改写。">
           <select

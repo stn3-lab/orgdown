@@ -490,7 +490,7 @@ describe('JournalPage', () => {
      * The period is a section of its own (`ADR-0279`): one subject at a time,
      * so the test walks the margin the way a reader does.
      */
-    await user.click(screen.getByRole('button', { name: '记录周期' }));
+    await user.click(screen.getByRole('button', { name: '时间线' }));
     expect(await screen.findByLabelText('文件周期')).toHaveValue('weekly');
   });
 

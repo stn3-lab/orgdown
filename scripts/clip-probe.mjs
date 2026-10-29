@@ -74,6 +74,11 @@ try {
   const origin = new URL(page.url()).origin;
 
   await page.getByRole('button', { name: '设置' }).first().click();
+  /* Settings shows one section at a time (`ADR-0279`), and clipping lives in 采集. */
+  await page
+    .getByRole('navigation', { name: '设置分节' })
+    .getByRole('button', { name: '采集' })
+    .click();
   const section = page.getByRole('region', { name: '剪藏' });
   await section.waitFor({ timeout: 30000 });
   await section.getByRole('button', { name: '生成剪藏书签' }).click();

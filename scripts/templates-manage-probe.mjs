@@ -34,6 +34,11 @@ const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 
 /** Opens 设置 ▸ 模板 and returns the row of one template, if it is there. */
 const templateRow = async (name) => {
   await page.getByRole('button', { name: '设置' }).first().click();
+  /* Settings shows one section at a time (`ADR-0279`), and templates live in 智能. */
+  await page
+    .getByRole('navigation', { name: '设置分节' })
+    .getByRole('button', { name: '智能' })
+    .click();
   const section = page.getByRole('region', { name: '模板' });
   await section.waitFor({ timeout: 15000 });
   return { section, row: section.getByRole('listitem').filter({ hasText: name }) };

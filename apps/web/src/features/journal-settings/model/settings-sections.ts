@@ -23,7 +23,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'settings-workspace', label: '工作区' },
   { id: 'settings-appearance', label: '外观' },
   { id: 'settings-startup', label: '启动' },
-  { id: 'settings-journal', label: '记录周期' },
+  { id: 'settings-journal', label: '时间线' },
   { id: 'settings-capture', label: '采集' },
   { id: 'settings-intelligence', label: '智能' },
   { id: 'settings-export', label: '数据与导出' },

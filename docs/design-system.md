@@ -452,6 +452,12 @@ back button does not collect sections; bare `/settings` is 工作区, and an unk
 id falls back to it. Below `xl` the margin is one horizontally scrolling row of
 names above the panel, and the window does not scroll sideways.
 
+A margin is read by the name of the subject, not of the setting: the journal's
+granularity is filed under **时间线**, the word somebody looking for it uses, and
+记录周期 survives as the wording of a value inside the section. The names are
+工作区 / 外观 / 启动 / 时间线 / 采集 / 智能 / 数据与导出 / 转写 / 插件 — the
+prototype's, plus the two subjects this product has that it does not.
+
 Each section opens with its name in `font-content-serif text-section` and one
 line at `text-label` saying what the group decides and, where it matters, what it
 does not touch (`不会改变文件`, `不会上传`, `不抢占其他应用的快捷键`). Below it, each
