@@ -13,6 +13,45 @@ const REVISE_PREFIX = /^改[:：]\s*/u;
 /** How a draft request is written into the box: `写：把这周写成一篇文章`. */
 const DRAFT_PREFIX = /^写(?:一份)?[:：]\s*/u;
 
+/** What the box is about to do with what is in it (`ADR-0286`). */
+export type ChatMode = 'ask' | 'edit' | 'write';
+
+/**
+ * Which verb the current draft would run.
+ *
+ * Reading it from the text rather than keeping a second piece of state means the
+ * tabs and the box can never disagree: a draft typed as `改：…` is a change
+ * request whichever way it got that prefix.
+ *
+ * @param draft - What is typed right now.
+ * @returns The verb the send button would use.
+ */
+export const chatModeOf = (draft: string): ChatMode => {
+  if (REVISE_PREFIX.test(draft)) {
+    return 'edit';
+  }
+  return DRAFT_PREFIX.test(draft) ? 'write' : 'ask';
+};
+
+/**
+ * Rewrites a draft for another verb, keeping the words.
+ *
+ * A capture (`记住：…`) is not one of the three verbs: switching away from it
+ * drops the prefix, because the tab says what the box would do and a capture is
+ * not what the tabs are offering.
+ *
+ * @param draft - What is typed right now.
+ * @param mode - The verb the tabs are switching to.
+ * @returns The draft with exactly that verb's prefix.
+ */
+export const withChatMode = (draft: string, mode: ChatMode): string => {
+  const body = draft.replace(CAPTURE_PREFIX, '').replace(REVISE_PREFIX, '').replace(DRAFT_PREFIX, '');
+  if (mode === 'edit') {
+    return `改：${body}`;
+  }
+  return mode === 'write' ? `写：${body}` : body;
+};
+
 /** What the box can do with a change request. */
 export interface ChatReviseIntent {
   /** Whether there is a document to change. */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CommandProvider } from './CommandProvider';
 import { useCommand } from './command-context';
@@ -141,6 +141,21 @@ describe('CommandProvider shortcuts', () => {
     expect(await screen.findByRole('dialog', { name: '命令面板' })).toBeInTheDocument();
 
     editor.remove();
+  });
+
+  it('answers the shortcut question from the registry rather than a table', async () => {
+    const user = userEvent.setup();
+    renderFixture({ onChord: vi.fn(), onBare: vi.fn() });
+
+    await user.keyboard('{Shift>}?{/Shift}');
+
+    // The sheet is this page's list: what a person can press here, with the
+    // keys as the page registers them (`ADR-0286`).
+    const sheet = await screen.findByRole('dialog', { name: '快捷键' });
+    expect(within(sheet).getByText('和弦命令')).toBeInTheDocument();
+    expect(within(sheet).getByText('⌘K')).toBeInTheDocument();
+    // Its own key is shown the way a keyboard shows it, not the way it parses.
+    expect(within(sheet).getByText('?', { selector: 'dd' })).toBeInTheDocument();
   });
 
   it('registers the palette command itself, so it is discoverable', async () => {

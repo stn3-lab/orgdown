@@ -81,7 +81,7 @@ describe('JournalPage context capture', () => {
     // The box opens with what was selected, and says where it came from.
     const box = await screen.findByLabelText('捕捉内容');
     expect(box).toHaveValue('间隔重复比死记硬背省时间');
-    const dialog = within(screen.getByRole('dialog', { name: '快速捕捉' }));
+    const dialog = within(screen.getByRole('dialog', { name: '记一条' }));
     expect(dialog.getByText('记下它来自')).toBeInTheDocument();
     // The whole moment, the way the entry's card prints it (`ADR-0122`).
     expect(

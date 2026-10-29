@@ -42,7 +42,7 @@ known page, checking the thing its own title promises:
 | `⌘I` | 对话 | the chat panel |
 | `⌘P` | 跳到笔记… | the switcher (`跳转到笔记`) |
 | `⌘K` | 搜索工作区 | the search field has focus |
-| `⌘⇧I` | 快速捕捉 | a dialog named 快速捕捉 |
+| `⌘⇧I` | 快速捕捉 | a dialog named 记一条 |
 
 Every case starts from a known page with nothing open, and closes what it opened:
 these chords are about where a reader is, and a dialog left over from the

@@ -293,6 +293,7 @@ supersedes the old one.
 | [0283](0283-the-journal-names-itself-and-keeps-its-references-beside-it.md) | The Journal Names Itself, and Keeps What It Refers To Beside It | Accepted |
 | [0284](0284-each-reading-opens-with-one-thing.md) | Each Reading Opens With One Thing | Accepted |
 | [0285](0285-a-document-is-one-surface.md) | A Document Is One Surface, and Its Materials Stand Beside It | Accepted |
+| [0286](0286-an-overlay-opens-the-same-way.md) | Every Overlay Opens the Same Way, and Says What It Is | Accepted |
 
 ## Pending
 

@@ -165,7 +165,7 @@ const CASES = [
     what: '⌘⇧I 快速捕捉',
     chord: 'Meta+Shift+I',
     from: '/timeline',
-    check: async (page) => (await page.getByRole('dialog', { name: '快速捕捉' }).count()) > 0,
+    check: async (page) => (await page.getByRole('dialog', { name: '记一条' }).count()) > 0,
     done: '捕捉对话框开了',
   },
 ];

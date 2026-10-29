@@ -174,6 +174,9 @@ const INITIAL_BUCKETS = 4;
 /** Buckets appended when the user scrolls past the end of what is loaded. */
 const BUCKET_BATCH = 4;
 
+/** How many recently written lines the capture box shows (`ADR-0286`). */
+const RECENT_CAPTURE_LIMIT = 3;
+
 /**
  * The one end the journal reads to (`ADR-0272`).
  *
@@ -1564,6 +1567,19 @@ const JournalPage = () => {
       reload();
     }
   });
+
+  /*
+   * What was written most recently, one line each (`ADR-0286`).
+   *
+   * The capture box is often the second time a person has the thought; showing
+   * the last few lines lets them see that before it is written twice. Read from
+   * the page's own request rather than a second one, and only the first line of
+   * each, because the list is a reminder and not a reading.
+   */
+  const recentCaptures = useMemo(() => {
+    const lines = (journal.data?.entries ?? []).map((ref) => ref.entry.content.split('\n')[0] ?? '');
+    return lines.filter((line) => line.trim() !== '').slice(0, RECENT_CAPTURE_LIMIT);
+  }, [journal.data]);
 
   const buckets = journal.data?.buckets ?? [];
   const backlinks = journal.data?.backlinks;
@@ -3074,6 +3090,7 @@ const JournalPage = () => {
         open={quickCapture.isOpen}
         isSaving={quickCapture.isSaving}
         seed={quickCapture.seed}
+        recent={recentCaptures}
         onClose={quickCapture.close}
         onSubmit={(content, source) => {
           void quickCapture.submit(content, source);

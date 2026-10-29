@@ -159,10 +159,7 @@ const CaptureForm = ({
 
   return (
     <>
-      <h2 className="text-h3-d font-semibold text-text-primary">丢给我就好，我帮你记住</h2>
-      <p className="mt-1 text-small text-text-secondary">
-        想法、待办、链接都可以。写完按 Cmd/Ctrl + Enter 即可。
-      </p>
+      <h2 className="text-h3-d font-semibold text-text-primary">记一条</h2>
 
       {origin !== null && (
         <div className="mt-3 flex items-center gap-2 rounded-control bg-bg-ui px-3 py-2">
@@ -227,7 +224,7 @@ const CaptureForm = ({
         onKeyDown={handleKeyDown}
         rows={6}
         aria-label="捕捉内容"
-        placeholder="例如：读到一个关于间隔重复的观点……"
+        placeholder="写一句就好。不用决定它属于哪里。"
         className="mt-4 w-full resize-y rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2.5 font-content-serif text-body text-text-primary outline-none focus:border-brand-primary"
       />
 

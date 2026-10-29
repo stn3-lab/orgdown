@@ -183,6 +183,30 @@ describe('ChatPanel', () => {
     expect(box).toHaveValue('');
   });
 
+  it('shows the three things the box can do, and writes the chosen verb into it', async () => {
+    const user = userEvent.setup();
+    useWorkspaceWith();
+    renderPanel('/');
+
+    const tabs = await screen.findByRole('tablist', { name: '对话动作' });
+    expect(within(tabs).getByRole('tab', { name: '问' })).toHaveAttribute('aria-selected', 'true');
+
+    const box = screen.getByLabelText('对工作区说话');
+    await user.click(within(tabs).getByRole('tab', { name: '写' }));
+
+    // The prefix is what the send button reads, so the tab writes it rather
+    // than holding a second opinion about intent (`ADR-0286`).
+    expect(box).toHaveValue('写：');
+    expect(box).toHaveAttribute('placeholder', '描述要写什么…');
+    expect(within(tabs).getByRole('tab', { name: '写' })).toHaveAttribute('aria-selected', 'true');
+
+    await user.type(box, '把复盘写成一篇文章');
+    await user.click(within(tabs).getByRole('tab', { name: '问' }));
+
+    expect(box).toHaveValue('把复盘写成一篇文章');
+    expect(box).toHaveAttribute('placeholder', '问一个问题…');
+  });
+
   it('does not pretend to keep nothing', async () => {
     const user = userEvent.setup();
     const storage = useWorkspaceWith();
@@ -496,7 +520,7 @@ describe('ChatPanel', () => {
     renderPanel('/');
 
     await user.type(await screen.findByLabelText('对工作区说话'), '复盘{Enter}');
-    await screen.findByText(/回答/);
+    await screen.findByText('回答 [1]');
 
     await user.click(screen.getByRole('button', { name: /会话：/ }));
     await user.click(screen.getByRole('menuitem', { name: '重命名…' }));

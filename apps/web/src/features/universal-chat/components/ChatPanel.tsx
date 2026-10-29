@@ -9,7 +9,7 @@ import type { WorkspaceAnswerSource } from '@/ai/prompts/workspace-answer-prompt
 import { parseReference } from '@orgdown/orgdown-core';
 import { documentHref } from '@/shared/lib/org/document-href';
 import { useChatAsk } from '../hooks/use-chat-ask';
-import { useChatComposer } from '../hooks/use-chat-composer';
+import { chatModeOf, useChatComposer, withChatMode, type ChatMode } from '../hooks/use-chat-composer';
 import { useChatContext } from '../hooks/use-chat-context';
 import { useSaveAnswer } from '../hooks/use-save-answer';
 import { useChatRevise } from '../hooks/use-chat-revise';
@@ -18,6 +18,18 @@ import { useRelatedMaterial } from '../hooks/use-related-material';
 import { useAutoHideScrollbar } from '@/shared/hooks/use-auto-hide-scrollbar';
 import ConversationMenu from './ConversationMenu';
 import { useChatPanel } from '../store/chat-panel-context';
+
+/** The three verbs the box offers, in the order the prototype names them. */
+const MODES: readonly {
+  readonly id: ChatMode;
+  readonly label: string;
+  readonly placeholder: string;
+  readonly hint: string;
+}[] = [
+  { id: 'ask', label: '问', placeholder: '问一个问题…', hint: '只读回答' },
+  { id: 'edit', label: '改', placeholder: '描述要改哪里…', hint: '先提案，后写入' },
+  { id: 'write', label: '写', placeholder: '描述要写什么…', hint: '新的一稿从草稿开始' },
+];
 
 /**
  * The docked chat (`F-IA-009`, `ADR-0026`).
@@ -53,6 +65,7 @@ const ChatPanel = () => {
   const related = useRelatedMaterial();
   /** The transcript scrolls; the chips, notices and composer stay put. */
   const transcript = useRef<HTMLDivElement | null>(null);
+  const box = useRef<HTMLTextAreaElement | null>(null);
   useAutoHideScrollbar(transcript);
   /** Stable, so the reset below runs when the page changes and not on every search. */
   const clearRelated = related.clear;
@@ -63,6 +76,8 @@ const ChatPanel = () => {
   const [brought, setBrought] = useState<readonly WorkspaceAnswerSource[]>([]);
 
   const attached = items.filter((item) => !removed.includes(item.id));
+  const mode = chatModeOf(composer.draft);
+  const modeOption = MODES.find((option) => option.id === mode) ?? MODES[0];
   const material = [...contextSources(attached), ...brought];
 
   /**
@@ -361,6 +376,36 @@ const ChatPanel = () => {
       </div>
 
       <div className="border-t border-border-subtle px-4 py-3">
+        {/*
+          One box, three verbs (`ADR-0286`). The tabs write the same prefixes the
+          box has always read, so there is no second way to ask for a change —
+          the prefix is just visible now, and a person who has never read the
+          placeholder can see what the box is about to do.
+        */}
+        <div role="tablist" aria-label="对话动作" className="mb-2 flex items-center gap-1">
+          {MODES.map((option) => {
+            const selected = mode === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => {
+                  composer.setDraft(withChatMode(composer.draft, option.id));
+                  box.current?.focus();
+                }}
+                className={`h-6 rounded-full px-2.5 text-label transition-colors ${
+                  selected
+                    ? 'bg-brand-primary/12 text-brand-primary'
+                    : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
         {composer.notice !== '' && (
           <p role="status" className="mb-2 text-label text-text-secondary">
             {composer.notice}
@@ -368,6 +413,7 @@ const ChatPanel = () => {
         )}
         <div data-field className="flex items-end gap-2 rounded-card bg-bg-ui px-3 py-2">
           <textarea
+            ref={box}
             value={composer.draft}
             onChange={(event) => composer.setDraft(event.target.value)}
             onKeyDown={(event) => {
@@ -378,7 +424,7 @@ const ChatPanel = () => {
             }}
             rows={2}
             aria-label="对工作区说话"
-            placeholder="问点什么；「记住：…」记一条；「写：…」起草一篇；「改：…」改这一篇"
+            placeholder={modeOption.placeholder}
             className="max-h-40 w-full resize-none bg-transparent text-small text-text-primary outline-none placeholder:text-text-disabled"
           />
           <button
@@ -393,7 +439,7 @@ const ChatPanel = () => {
           </button>
         </div>
         <p className="mt-1.5 text-label text-text-disabled">
-          Enter 发送，Shift+Enter 换行；写下的东西直接进随记，对文档的改动要逐处确认。
+          {modeOption.hint} · Enter 发送，Shift+Enter 换行
         </p>
       </div>
 

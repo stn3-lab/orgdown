@@ -19,6 +19,15 @@ export interface Command {
   /** Shortcut specification such as `Mod+Shift+P`. */
   readonly shortcut?: string;
   /**
+   * How the key is written where a reader sees it, when that is not the
+   * specification.
+   *
+   * `?` needs Shift on most layouts, so matching is declared as `Shift+?` while
+   * the key a person presses is one character; showing the specification would
+   * be showing the plumbing.
+   */
+  readonly shortcutLabel?: string;
+  /**
    * Whether this command may be used while a text surface has focus.
    *
    * An editor owns every key while the caret is in it, which is right for

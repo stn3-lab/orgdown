@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ContributedTheme, ExportDocument, ExportLayout } from '@orgdown/orgdown-export';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import Modal from '@/shared/components/Modal';
+import SheetHeader from '@/shared/components/SheetHeader';
 import Segmented from '@/shared/components/Segmented';
 import { resolveExportBody } from '../model/export-document';
 import { exportPreviewAspect, previewExportText } from '../model/export-preview';
@@ -89,9 +90,8 @@ const ExportPreviewDialog = ({
 
   return (
     <Modal open={open} title="导出预览" onClose={onClose}>
-      <p className="text-small text-text-secondary">
-        {doc === null ? '' : doc.title}
-      </p>
+      <SheetHeader eyebrow="导出" title="导出预览" onClose={onClose} />
+      <p className="text-small text-text-secondary">{doc === null ? '' : doc.title}</p>
       <Segmented
         label="看哪一种"
         options={[

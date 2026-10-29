@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { History, Pin } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
+import SheetHeader from '@/shared/components/SheetHeader';
 import { rankQuickTargets, type QuickTarget } from '../model/quick-switcher';
 
 interface QuickSwitcherProps {
@@ -90,6 +91,7 @@ const QuickSwitcher = ({
 
   return (
     <Modal open={open} title={title} onClose={onClose}>
+      <SheetHeader title={title} onClose={onClose} />
       {/*
         The rule belongs to the list under the field rather than to the field, so
         it stays straight while the ring follows the field's own radius

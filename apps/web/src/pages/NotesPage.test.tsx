@@ -670,11 +670,12 @@ describe('NotesPage', () => {
     const input = await screen.findByLabelText('新文稿标题');
     /*
      * The field belongs to the page sheet rather than a floating card:
-     * `index.css` reads `data-field`, and the focus state is drawn on the same
-     * bottom rule that already separates it from the list.
+     * `index.css` reads `data-field`, and the ring takes the field's own rounded
+     * shape. The bottom rule that separates the row from the list stays on the
+     * sheet, so focus does not bend the hairline (`ADR-0120`).
      */
-    expect(input.closest('[data-field]')).toHaveClass(
-      'items-center',
+    expect(input.closest('[data-field]')).toHaveClass('items-center', 'rounded-control');
+    expect(input.closest('[data-field]')?.parentElement).toHaveClass(
       'border-b',
       'border-border-toolbar',
     );

@@ -1,4 +1,5 @@
 import { isCaptureShortcut } from '@orgdown/orgdown-core';
+import { describeKeys } from '@/shared/lib/text/key-glyphs';
 
 /**
  * Recording a capture chord from the keyboard (`F-CI-004`, `ADR-0012`).
@@ -95,33 +96,15 @@ export const chordFromKeyEvent = (event: {
   return isCaptureShortcut(chord) ? chord : null;
 };
 
-/** How each modifier reads on screen. */
-const MODIFIER_GLYPHS: Readonly<Record<string, string>> = {
-  CommandOrControl: '⌘',
-  CmdOrCtrl: '⌘',
-  Command: '⌘',
-  Cmd: '⌘',
-  Control: '⌃',
-  Ctrl: '⌃',
-  Alt: '⌥',
-  Option: '⌥',
-  AltGr: '⌥',
-  Shift: '⇧',
-  Super: '❖',
-  Meta: '❖',
-};
-
 /**
  * Writes a chord the way a keyboard is read: `⌘⇧I`.
  *
  * The stored spelling is Electron's (`CommandOrControl+Shift+I`), which is what
- * a settings file should hold and not what a person wants to read.
+ * a settings file should hold and not what a person wants to read. The glyphs
+ * themselves live in `describeKeys`, which the command palette and the shortcut
+ * sheet also use, so every surface writes a key the same way.
  *
  * @param chord - Accelerator as stored.
  * @returns A short readable form.
  */
-export const describeChord = (chord: string): string =>
-  chord
-    .split('+')
-    .map((part) => MODIFIER_GLYPHS[part] ?? part)
-    .join('');
+export const describeChord = describeKeys;

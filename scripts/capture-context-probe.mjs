@@ -157,7 +157,14 @@ try {
   const boxText = await page.locator('[role="dialog"]').first().innerText().catch(() => '');
   check('框里说明它来自哪一条', boxText.includes('记下它来自'), boxText.replace(/\n/gu, ' / ').slice(0, 200));
 
-  await page.getByRole('button', { name: '记下来' }).click();
+  /*
+   * Scoped to the sheet: the page behind it has entries whose own words include
+   * 记下来, and a locator that names only the label matches those too.
+   */
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: '记下来', exact: true })
+    .click();
   await page.waitForTimeout(2000);
 
   const written = journalFiles().map((file) => file.text).join('\n');

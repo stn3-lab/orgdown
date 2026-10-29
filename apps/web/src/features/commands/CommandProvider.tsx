@@ -3,9 +3,13 @@ import { createCommandRegistry, type Command, type CommandRegistry } from './mod
 import { matchesShortcut, parseShortcut } from './model/shortcut';
 import { CommandContext, type CommandHost } from './command-context';
 import CommandPalette from './components/CommandPalette';
+import HelpSheet from './components/HelpSheet';
 
 /** Id of the command that opens the palette itself. */
 const PALETTE_COMMAND_ID = 'app.commandPalette';
+
+/** Id of the command that shows the keyboard table. */
+const SHORTCUTS_COMMAND_ID = 'app.shortcuts';
 
 /**
  * Owns the command registry for the whole application.
@@ -30,6 +34,7 @@ export const CommandProvider = ({ children }: { readonly children: ReactNode }) 
    */
   const [commands, setCommands] = useState<readonly Command[]>([]);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   const refreshCommands = useCallback(() => {
     setCommands(registry.list());
@@ -61,6 +66,24 @@ export const CommandProvider = ({ children }: { readonly children: ReactNode }) 
       inEditor: true,
       run: () => setIsPaletteOpen(true),
       }));
+    refreshCommands();
+    return remove;
+  }, [registry, refreshCommands]);
+
+  useEffect(() => {
+    const remove = registry.register(SHORTCUTS_COMMAND_ID, () => ({
+      id: SHORTCUTS_COMMAND_ID,
+      title: '快捷键',
+      keywords: ['help', 'shortcut', 'keys', '快捷键', '帮助'],
+      /*
+       * The key a person presses is one character; the chord that produces it
+       * is not, so matching says `Shift+?` and the palette says `?`
+       * (`shortcutLabel`).
+       */
+      shortcut: 'Shift+?',
+      shortcutLabel: '?',
+      run: () => setIsHelpOpen(true),
+    }));
     refreshCommands();
     return remove;
   }, [registry, refreshCommands]);
@@ -159,6 +182,7 @@ export const CommandProvider = ({ children }: { readonly children: ReactNode }) 
     <CommandContext.Provider value={value}>
       {children}
       <CommandPalette open={isPaletteOpen} onClose={() => setIsPaletteOpen(false)} />
+      <HelpSheet open={isHelpOpen} commands={commands} onClose={() => setIsHelpOpen(false)} />
     </CommandContext.Provider>
   );
 };

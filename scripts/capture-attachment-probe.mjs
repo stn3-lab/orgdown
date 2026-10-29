@@ -151,10 +151,13 @@ try {
   const beforeDrop = await workspaceFiles();
   /*
    * The drop handlers live on the timeline's own root (`useFileDrop` is spread
-   * onto it), so the event has to be aimed there: dispatching on an ancestor
-   * would never reach a handler on a descendant.
+   * onto it), so the event has to be aimed below it and left to bubble: a
+   * dispatch on an ancestor would never reach a handler on a descendant, and a
+   * selector built from class names broke the first time the shell changed
+   * shape. `[data-journal-layout]` is the page's own hook, and it is inside the
+   * root the handlers are on.
    */
-  const surface = page.locator('div.relative.min-h-full.bg-bg-base').first();
+  const surface = page.locator('[data-journal-layout]').first();
   const dropTransfer = await transferWith('drop-probe.png', 'image/png');
   await surface.dispatchEvent('dragenter', { dataTransfer: dropTransfer });
   await surface.dispatchEvent('dragover', { dataTransfer: dropTransfer });

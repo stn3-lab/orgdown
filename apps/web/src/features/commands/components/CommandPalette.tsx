@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import Modal from '@/shared/components/Modal';
+import SheetHeader from '@/shared/components/SheetHeader';
+import { describeKeys } from '@/shared/lib/text/key-glyphs';
 import { useCommandHost } from '../command-context';
 
 interface CommandPaletteProps {
@@ -64,6 +66,7 @@ const CommandPalette = ({ open, onClose }: CommandPaletteProps) => {
 
   return (
     <Modal open={open} title="命令面板" onClose={onClose}>
+      <SheetHeader title="命令面板" onClose={onClose} />
       {/*
         The rule under the field belongs to the list that follows it, not to the
         field: it stays a straight line while the ring follows the field's own
@@ -98,7 +101,9 @@ const CommandPalette = ({ open, onClose }: CommandPaletteProps) => {
             >
               <span className="truncate">{command.title}</span>
               {command.shortcut !== undefined && (
-                <kbd className="shrink-0 text-label text-text-disabled">{command.shortcut}</kbd>
+                <kbd className="shrink-0 text-label text-text-disabled">
+                  {command.shortcutLabel ?? describeKeys(command.shortcut ?? '')}
+                </kbd>
               )}
             </button>
           </li>

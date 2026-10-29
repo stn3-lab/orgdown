@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
@@ -72,6 +72,23 @@ describe('QuickCaptureDialog', () => {
     expect(screen.getByLabelText('捕捉内容')).toHaveValue('间隔重复比死记硬背省时间');
     expect(screen.getByText('记下它来自')).toBeInTheDocument();
     expect(screen.getByText('9月13日 09:15')).toBeInTheDocument();
+  });
+
+  it('shows the last lines, so a thought is not written twice', () => {
+    render(
+      <QuickCaptureDialog
+        open
+        isSaving={false}
+        seed={{ text: '', origin: null }}
+        recent={['买燕麦奶', '间隔重复比死记硬背省时间']}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    const recent = screen.getByRole('region', { name: '刚刚记下的' });
+    expect(within(recent).getByText('买燕麦奶')).toBeInTheDocument();
+    expect(within(recent).getByText('间隔重复比死记硬背省时间')).toBeInTheDocument();
   });
 
   it('records the origin along with the capture', async () => {

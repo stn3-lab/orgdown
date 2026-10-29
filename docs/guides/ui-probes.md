@@ -48,6 +48,14 @@ directly.
   pointer on whatever slid under it, and a preview that needs a moment of
   stillness never appears. Scroll the target into view first, let the page
   settle, then move the mouse (`scripts/include-surface-probe.mjs`).
+* Find a surface by the hook the page gives it (`[data-journal-layout]`,
+  `[data-entry-id]`, `data-workspace-status`), not by a class list: the classes
+  are the design's, and a probe built from them fails the first time a page is
+  restyled for a reason that has nothing to do with what it measured.
+* Scope a click to the sheet or the row it belongs to. A sheet sits **over** the
+  page, not instead of it, so a locator that names only the label can also match
+  the document behind it — which is a strict-mode ambiguity, not a missing
+  control.
 * Print what you measured, and take a screenshot when the *look* is the thing in
   question — a probe that only says "it did not throw" answers nothing.
 

@@ -619,30 +619,35 @@ const NotesPage = () => {
             already have in mind (`F-OE-005`). The row is drawn as the first line
             of the ledger rather than as a field floating above it (`ADR-0277`).
           */}
-            <div
-              data-field
-              className="flex items-center gap-2.5 border-b border-border-toolbar pb-3 pt-2"
-            >
-              <Plus
-                size={16}
-                strokeWidth={1.6}
-                aria-hidden="true"
-                className="shrink-0 text-text-disabled"
-              />
-              <input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    void createAndOpen();
-                  }
-                }}
-                aria-label="新文稿标题"
-                placeholder="新文稿标题，回车创建…"
-                className="min-w-0 flex-1 bg-transparent py-1 font-content-serif text-content text-text-primary outline-none placeholder:text-text-disabled"
-              />
-              <kbd className="shrink-0 select-none text-caption text-text-disabled">↵</kbd>
+            {/*
+              The rule that separates the row from the list belongs to the sheet,
+              and the ring belongs to the field: a rounded ring drawn on the same
+              element as the hairline would curve the hairline's ends, which is
+              the separator changing shape because a caret arrived.
+            */}
+            <div className="border-b border-border-toolbar pb-3 pt-2">
+              <div data-field className="flex items-center gap-2.5 rounded-control">
+                <Plus
+                  size={16}
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                  className="shrink-0 text-text-disabled"
+                />
+                <input
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      void createAndOpen();
+                    }
+                  }}
+                  aria-label="新文稿标题"
+                  placeholder="新文稿标题，回车创建…"
+                  className="min-w-0 flex-1 bg-transparent py-1 font-content-serif text-content text-text-primary outline-none placeholder:text-text-disabled"
+                />
+                <kbd className="shrink-0 select-none text-caption text-text-disabled">↵</kbd>
+              </div>
             </div>
             {/*
             Which shape the new note starts from (`F-OE-011`, `ADR-0195`): a

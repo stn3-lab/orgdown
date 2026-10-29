@@ -491,9 +491,49 @@ editor. A page's chips leave with the page, so what a chip says can always be
 checked against what is in front of you.
 
 The composer is the same box the timeline uses — `Enter` sends, `Shift+Enter`
-adds a line, and the placeholder names both things it can do. What it does *not*
-do is one muted line underneath: 「写下的东西直接进随记，其余都要你确认」 —
-creating is a direct write, changing is not (`ADR-0026`).
+adds a line. What it does *not* do is one muted line underneath:
+「写下的东西直接进随记，其余都要你确认」 — creating is a direct write, changing is
+not (`ADR-0026`).
+
+**The three verbs are visible** (`ADR-0286`). 问 / 改 / 写 sit above the box as
+tabs; the chosen one writes the prefix the send button already reads (`改：`,
+`写：`), and the selection is read back from the text, so a pasted draft selects
+its own tab. The placeholder and the quiet line under the box follow the verb:
+问一个问题… / 只读回答, 描述要改哪里… / 先提案，后写入, 描述要写什么… / 新的一稿
+从草稿开始. A verb is not a mode the user has to remember; it is what the next
+`Enter` will do, said before it is typed.
+
+### An overlay
+
+Every sheet opens the same way (`ADR-0286`): a quiet eyebrow saying what kind of
+thing it is, its name, and one close control in the corner — `SheetHeader`,
+shared by capture, the command palette, quick switch, the export preview and the
+shortcut sheet. `Modal` keeps its `aria-label`, which now repeats a name that is
+also drawn rather than being the only one. The head is drawn inside the sheet
+rather than by `Modal`, because confirmations and pickers are deliberately
+headless.
+
+**Keys are written as a keyboard prints them.** `describeKeys`
+(`shared/lib/text/key-glyphs.ts`) is the only place a specification becomes
+glyphs — `Mod+Shift+P` is `⌘⇧P`, Electron's `CommandOrControl+Shift+I` is `⌘⇧I`.
+A command may override the glyphs when the key is not the key pressed: the
+shortcut sheet's own is registered `Shift+?` and written `?`.
+
+**`?` answers what the keyboard can do here.** The sheet lists the commands
+registered on the page in front of you, read from the registry rather than typed
+out — a hand-written table drifts the first time a key changes — with one line
+saying where the capture keys are changed, since those are registered with the
+operating system.
+
+**The capture sheet is called 记一条.** It opens with the field's promise
+(「写一句就好。不用决定它属于哪里。」) and no explanation, and lists the last
+three lines already written above the field: a capture is often a thought had
+twice, and three lines are enough to notice. The list comes from the journal
+request the page has already made.
+
+**There is no toast.** A confirmation stays on the control that did the thing —
+复制引文 becomes 已复制 for two seconds. A transient corner notice would repeat
+what the click already said, away from where the click was.
 
 ### The chat as an explicit personal override
 
