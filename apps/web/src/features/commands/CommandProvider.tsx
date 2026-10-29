@@ -149,6 +149,7 @@ export const CommandProvider = ({ children }: { readonly children: ReactNode }) 
       commands,
       find: (query) => registry.find(query),
       run: (id) => registry.run(id),
+      openPalette: () => setIsPaletteOpen(true),
       register,
     }),
     [commands, registry, register],

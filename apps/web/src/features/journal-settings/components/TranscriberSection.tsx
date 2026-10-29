@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useWorkspace } from '@/app/providers/workspace-context';
-import { PAGE_SETTINGS_SECTION_CLASS } from '@/shared/components/layouts/PageFrame';
 
 /**
  * Which program turns a recording into text (`F-CI-005`, `ADR-0164`).
@@ -53,19 +52,15 @@ const TranscriberSection = () => {
   };
 
   return (
-    <section
-      aria-label="转写"
-      data-settings-surface="transcriber"
-      className={PAGE_SETTINGS_SECTION_CLASS}
-    >
-      <h3 className="px-1 text-label font-medium text-text-secondary">转写</h3>
-      <div className="mt-2 border-y border-border-subtle px-1 py-3">
-        <p className="text-small text-text-secondary">
-          录音的「转文字」用<strong className="text-text-primary">你本机的程序</strong>
-          来跑：音频不出这台机器，也没有 API key。
-        </p>
-        <label className="mt-3 block">
-          <span className="text-label text-text-secondary">程序</span>
+    <section aria-label="转写" data-settings-surface="transcriber" className="mt-4">
+      <div>
+        <label className="flex flex-col gap-2.5 border-b border-border-subtle py-[18px] sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-7">
+          <span className="min-w-0">
+            <span className="block text-ui font-medium text-text-primary">程序</span>
+            <span className="mt-1 block text-caption text-text-secondary">
+              把文本打印到标准输出；清空表示不配置。
+            </span>
+          </span>
           <input
             type="text"
             aria-label="转写程序"
@@ -79,11 +74,16 @@ const TranscriberSection = () => {
                 event.currentTarget.blur();
               }
             }}
-            className="mt-1 w-full rounded-control border border-border-default bg-bg-subtle px-3 py-2 text-small text-text-primary"
+            className="h-8 w-full rounded-[8px] border border-border-default bg-bg-subtle px-2.5 font-mono text-label text-text-primary sm:w-[260px]"
           />
         </label>
-        <label className="mt-2 block">
-          <span className="text-label text-text-secondary">参数</span>
+        <label className="flex flex-col gap-2.5 border-b border-border-subtle py-[18px] last:border-b-0 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-7">
+          <span className="min-w-0">
+            <span className="block text-ui font-medium text-text-primary">参数</span>
+            <span className="mt-1 block text-caption text-text-secondary">
+              <code>{'{file}'}</code> 会换成录音路径；留空表示不带参数。
+            </span>
+          </span>
           <input
             type="text"
             aria-label="转写参数"
@@ -97,14 +97,9 @@ const TranscriberSection = () => {
                 event.currentTarget.blur();
               }
             }}
-            className="mt-1 w-full rounded-control border border-border-default bg-bg-subtle px-3 py-2 text-small text-text-primary"
+            className="h-8 w-full rounded-[8px] border border-border-default bg-bg-subtle px-2.5 font-mono text-label text-text-primary sm:w-[260px]"
           />
         </label>
-        <p className="mt-2 text-label text-text-secondary">
-          <code>{'{file}'}</code> 会换成录音文件的路径；留空表示没有参数。程序要打印文本到标准输出
-          ——只写文件的工具用一个两行脚本把它 <code>cat</code> 出来。改完点别处或按回车保存，
-          清空程序就表示不配置（下次录音还是会说「还没有选转写程序」）。
-        </p>
       </div>
     </section>
   );

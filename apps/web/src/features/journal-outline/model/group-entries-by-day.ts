@@ -58,16 +58,21 @@ export const groupEntries = (
  */
 export const summariseDay = (group: JournalGroup): string => {
   const count = group.entries.length;
+  /*
+   * The span is read from the clock rather than from the position in the
+   * stream: a day can be shown newest-first or oldest-first (`ADR-0269`), and
+   * the summary has to say the same day either way. `HH:mm` sorts by time.
+   */
   const times = group.entries
     .map((ref) => formatTimeOfDay(ref.entry.createdAt))
-    .filter((time) => time !== '');
+    .filter((time) => time !== '')
+    .sort();
 
   if (times.length === 0) {
     return `${count} 条`;
   }
 
-  // Entries are newest-first, so the last time is the earliest of the day.
-  const newest = times[0];
-  const earliest = times[times.length - 1];
+  const earliest = times[0];
+  const newest = times[times.length - 1];
   return newest === earliest ? `${count} 条 · ${newest}` : `${count} 条 · ${earliest}–${newest}`;
 };

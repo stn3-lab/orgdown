@@ -1,6 +1,6 @@
 import { inflateRawSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
@@ -75,9 +75,9 @@ describe('JournalPage', () => {
       expect(document.activeElement).toBe(composer);
     });
     /*
-     * The composer is a bare textarea on a rounded prompt surface, and the
-     * surface is what the focus ring follows (`ADR-0120`): the ring marks the
-     * shape the user sees, not the input inside it.
+     * The composer is an ordinary row of the stream that happens to be
+     * editable (`ADR-0269`), and the row is what the focus ring follows
+     * (`ADR-0120`): the ring marks the shape the user sees.
      */
     expect(composer.closest('[data-field]')).not.toBeNull();
   });
@@ -94,6 +94,165 @@ describe('JournalPage', () => {
     });
     // The composer is cleared and stays ready for the next thought.
     expect(screen.getByLabelText('写点什么')).toHaveValue('');
+  });
+
+  it('reads forward by default: the newest record is last, and the composer follows it', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const composer = await screen.findByLabelText('写点什么');
+    await user.click(composer);
+    await user.type(composer, 'older');
+    await user.keyboard('{Enter}');
+    await screen.findByText('older');
+    await user.type(composer, 'newer');
+    await user.keyboard('{Enter}');
+    await screen.findByText('newer');
+
+    /** The two fixtures in the order the page draws them. */
+    const order = () =>
+      screen
+        .getAllByRole('button')
+        .map((element) => element.textContent ?? '')
+        .filter((text) => text === 'older' || text === 'newer');
+
+    expect(order()).toEqual(['older', 'newer']);
+
+    /*
+     * The live end is the last row, and the composer is drawn after it. The
+     * slot keeps one place in the tree and moves by `order` (`ADR-0269`).
+     */
+    const slot = document.querySelector('[data-composer-slot]');
+    expect(slot).toHaveClass('order-3');
+    /*
+     * The slot is the card's own paper (`ADR-0276`). It used to paint nothing,
+     * so a record scrolling under the still-inline composer — a checkbox,
+     * usually — showed through the box being written in. Its spacing is inside
+     * the painted area for the same reason: an 8px margin above it was a window.
+     */
+    expect(slot).toHaveClass('bg-bg-content');
+    expect(slot).toHaveClass('pt-2');
+    expect(slot).not.toHaveClass('mt-2');
+    /*
+     * The stream is its own stacking context (`ADR-0276`): a record's hit target
+     * carries `z-10`, and without isolation that z-index beat the slot's and
+     * painted a checkbox over the panel. jsdom has no paint order, so the
+     * contract is asserted as the two classes that create it.
+     */
+    expect(document.querySelector('[data-journal-stream]')).toHaveClass('isolate');
+    expect(slot).toHaveClass('z-[4]');
+  });
+
+  it('offers no way to read the journal backwards', async () => {
+    /*
+     * `ADR-0272`: a diary is written forward. The toolbar used to carry a
+     * direction toggle and the settings page a matching row; both are gone,
+     * and the stream keeps its one order.
+     */
+    const user = userEvent.setup();
+    renderPage();
+
+    const composer = await screen.findByLabelText('写点什么');
+    await user.click(composer);
+    await user.type(composer, 'older');
+    await user.keyboard('{Enter}');
+    await screen.findByText('older');
+    await user.type(composer, 'newer');
+    await user.keyboard('{Enter}');
+    await screen.findByText('newer');
+
+    expect(screen.queryByRole('button', { name: /最新在上|方向：/ })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-composer-slot]')).toHaveClass('order-3');
+  });
+
+  it('offers the way back to the live end only once the reader has left it', async () => {
+    const user = userEvent.setup();
+    /*
+     * The page needs a column to scroll in, which the shell supplies: this test
+     * stands one in for it so the reader's place can be stated.
+     */
+    render(
+      <WorkspaceProvider>
+        <CommandProvider>
+          <MemoryRouter>
+            <div data-main-scroll>
+              <Routes>
+                <Route path="*" element={<JournalPage />} />
+              </Routes>
+            </div>
+          </MemoryRouter>
+        </CommandProvider>
+      </WorkspaceProvider>,
+    );
+
+    await screen.findByLabelText('写点什么');
+    const scroller = document.querySelector('[data-main-scroll]') as HTMLElement;
+    /*
+     * jsdom measures nothing, so the column states its own box: 1200px of
+     * content below the reader is what "away from the live end" means.
+     */
+    Object.defineProperties(scroller, {
+      scrollHeight: { configurable: true, value: 2000 },
+      clientHeight: { configurable: true, value: 800 },
+      scrollTop: { configurable: true, writable: true, value: 0 },
+    });
+    const scrollTo = vi.fn();
+    Object.defineProperty(scroller, 'scrollTo', { configurable: true, value: scrollTo });
+
+    // At the live end the composer is right there, so nothing is offered.
+    expect(screen.queryByRole('button', { name: '回到最新' })).not.toBeInTheDocument();
+
+    act(() => {
+      scroller.dispatchEvent(new Event('scroll'));
+    });
+
+    /*
+     * A pill with a word rather than a bare arrow (`ADR-0273`): it is the one
+     * control on the page that moves the reader somewhere they cannot see, so it
+     * says where it goes.
+     */
+    const pill = await screen.findByRole('button', { name: '回到最新' });
+    expect(pill).toHaveClass('rounded-full', 'h-8');
+    expect(pill).toHaveTextContent('回到最新');
+
+    await user.click(pill);
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 2000, behavior: 'smooth' });
+
+    // Arriving is what takes the offer away.
+    scroller.scrollTop = 1200;
+    act(() => {
+      scroller.dispatchEvent(new Event('scroll'));
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '回到最新' })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('names only the rows that are more than a capture', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const composer = await screen.findByLabelText('写点什么');
+    await user.click(composer);
+    await user.keyboard('一条普通记录{Enter}');
+    await screen.findByText('一条普通记录');
+
+    await user.click(composer);
+    // Pasted rather than typed: `[` is a key descriptor in `userEvent`'s own
+    // keyboard language.
+    await user.paste('- [ ] 写周报');
+    await user.keyboard('{Enter}');
+    await screen.findByText(/写周报/u);
+
+    /*
+     * Every row of this page is a capture, so saying "捕获" on each one was a
+     * label with nothing in it, and it made the two labels that do say
+     * something read as one of three equal kinds (`ADR-0271`).
+     */
+    expect(screen.queryByText('捕获')).not.toBeInTheDocument();
+    expect(screen.getByText('下一步')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-entry-kind]')).toHaveLength(1);
   });
 
   it('draws an entry as part of a continuous stream instead of its own card', async () => {
@@ -188,6 +347,12 @@ describe('JournalPage', () => {
      */
     expect(editor.closest('.cm-editor')?.querySelector('.cm-gutters')).toBeNull();
     /*
+     * The keys still save and cancel; the sentence about them is gone
+     * (`ADR-0271`). An editor standing in a stream does not explain itself, and
+     * the hint sat under every edit as a line of small print.
+     */
+    expect(screen.queryByText(/Cmd\/Ctrl \+ Enter/)).not.toBeInTheDocument();
+    /*
      * Select-all then paste rather than clearing and retyping: CodeMirror
      * handles a paste synchronously, whereas per-character typing depends on
      * DOM observation that jsdom never flushes. The editor's interactive
@@ -213,8 +378,15 @@ describe('JournalPage', () => {
 
     await user.click(await screen.findByRole('button', { name: '设置' }));
 
+    // Settings open on the workspace, which is where the storage sentence lives.
     expect(await screen.findByText(/只保存在浏览器里/)).toBeInTheDocument();
-    expect(screen.getByLabelText('文件周期')).toHaveValue('weekly');
+
+    /*
+     * The period is a section of its own (`ADR-0279`): one subject at a time,
+     * so the test walks the margin the way a reader does.
+     */
+    await user.click(screen.getByRole('button', { name: '记录周期' }));
+    expect(await screen.findByLabelText('文件周期')).toHaveValue('weekly');
   });
 
   it('searches every bucket from the header', async () => {
@@ -704,6 +876,8 @@ describe('JournalPage', () => {
        * then does the exported file carry the page rules.
        */
       await user.click(await screen.findByRole('button', { name: '设置' }));
+      // The export is a section of its own (`ADR-0279`); walk the margin to it.
+      await user.click(screen.getByRole('button', { name: '数据与导出' }));
       const theme = await screen.findByRole('group', { name: '导出主题' });
       await user.click(within(theme).getByRole('button', { name: '书卷' }));
       await user.click(
@@ -814,13 +988,18 @@ describe('JournalPage', () => {
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByText('newer')).toBeInTheDocument());
 
-    expect(order()).toEqual(['newer', 'older']);
+    /*
+     * The default journal reads forward (`ADR-0269`): the newest record is the
+     * last one, and the composer stands under it.
+     */
+    expect(order()).toEqual(['older', 'newer']);
 
-    // The second row holds the older entry; moving it up swaps the two.
+    // The second row holds the newer entry; moving it up swaps the two on
+    // screen, which is the file's own "down".
     await user.click(screen.getAllByRole('button', { name: '更多操作' })[1]);
     await user.click(screen.getByRole('menuitem', { name: '上移' }));
 
-    await waitFor(() => expect(order()).toEqual(['older', 'newer']));
+    await waitFor(() => expect(order()).toEqual(['newer', 'older']));
   });
 
   it('indents the block with Tab inside the editor', async () => {

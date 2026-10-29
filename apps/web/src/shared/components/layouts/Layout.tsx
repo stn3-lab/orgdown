@@ -11,6 +11,7 @@ import PluginScheduler from '@/features/plugins/components/PluginScheduler';
 import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
 import DocumentTabs from '@/features/open-documents/components/DocumentTabs';
 import { useTabLanding } from '@/features/open-documents';
+import AppChrome from './AppChrome';
 import CompactBar from './CompactBar';
 import ContentCardViewport from './ContentCardViewport';
 
@@ -42,9 +43,10 @@ const Layout: React.FC<LayoutProps> = ({ children, footerNotice }) => {
 
   return (
     /*
-     * One plane, one card (`docs/design-system.md`): a soft stage, a rail that
-     * paints nothing, and a white work card resting above it. The host owns the
-     * window, so the application draws no second window edge.
+     * One flat plane, one card (`ADR-0268`): the window's chrome stands on the
+     * plane above both the rail and the work card, the rail paints nothing, and
+     * the white card rests above the plane. The host owns the window, so the
+     * application draws no second window edge.
      *
      * The rail and content do not draw two background columns. The seam that
      * used to divide them was the reason the window read as a dashboard bolted
@@ -61,31 +63,38 @@ const Layout: React.FC<LayoutProps> = ({ children, footerNotice }) => {
      * standing beside keeps its own width. It paints no card of its own — the
      * work card stays the only raised surface.
      */
-    <div className="app-canvas flex h-screen overflow-hidden text-text-primary">
-      <AppSidebar footerNotice={footerNotice} />
-      {/*
-        `min-h-full` on a page means "at least the card", which is a definite
-        height here because this column is one.
-      */}
-      <main
-        /*
-         * The compact shell's bar is fixed to the bottom of the window
-         * (`ADR-0123`), so the card it stands over pays for it: without this
-         * the last line of a page is behind the bar.
-         */
-        className="relative z-10 m-2 min-h-0 min-w-0 flex-1 overflow-hidden rounded-content-card border border-border-content bg-bg-content shadow-content lg:my-3 lg:mr-3 lg:mb-3 lg:ml-2.5"
+    <div className="app-canvas flex h-screen flex-col overflow-hidden text-text-primary">
+      <AppChrome />
+      <div
+        data-app-shell-row
+        className="flex min-h-0 min-w-0 flex-1 gap-2.5 pb-3 pl-3 pr-3"
       >
-        <ContentCardViewport>
+        <AppSidebar footerNotice={footerNotice} />
+        {/*
+          `min-h-full` on a page means "at least the card", which is a definite
+          height here because this column is one.
+        */}
+        <main
+          /*
+           * The compact shell's bar is fixed to the bottom of the window
+           * (`ADR-0123`), so the card it stands over pays for it: without this
+           * the last line of a page is behind the bar.
+           */
+          className="relative z-10 min-h-0 min-w-0 flex-1 overflow-hidden rounded-content-card border border-border-content bg-bg-content shadow-content"
+        >
           {/*
-            The strip stands at the top of the content card (`ADR-0089`): the
-            documents it names are drawn below it, and it is the window's rather
-            than any page's. It draws nothing when nothing is open.
+            The open documents stand on the card's own top edge (`ADR-0270`):
+            above the scrollport, so they never move with the content, and on
+            the card's surface rather than on the plane, so the strip reads as
+            the top of the paper rather than as a second toolbar over it. A
+            strip inside the scrollport would leave the screen the moment the
+            page moved.
           */}
           <DocumentTabs onClosed={land} />
-          {children}
-        </ContentCardViewport>
-      </main>
-      {chat.isOpen && <ChatPanel />}
+          <ContentCardViewport>{children}</ContentCardViewport>
+        </main>
+        {chat.isOpen && <ChatPanel />}
+      </div>
       {/*
         Below `lg` the rail has no room to be a column, so the same
         destinations stand at the bottom of the window and the rail opens as a

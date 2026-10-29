@@ -954,6 +954,43 @@ describe('TasksPage', () => {
     });
   });
 
+  it('reads the day, offers every list at any width, and reports the work in hand', async () => {
+    const user = userEvent.setup();
+    useWorkspaceWith({
+      'journal/2026/2026-01-12.org': bucketTextFor('2026-01-12', '10:00', '- [ ] ship the release'),
+    });
+    renderPage();
+    await openList(user, '全部');
+
+    /*
+     * The lists are the page's tabs (`ADR-0278`), at every width: they used to
+     * exist only below `md`, which left a desktop with one list and no way to
+     * choose another.
+     */
+    const tabs = screen.getByRole('group', { name: '切换清单' });
+    expect(tabs).not.toHaveClass('md:hidden');
+    for (const label of ['我的一天', '计划', '等待 / 搁置', '重要', '全部']) {
+      expect(within(tabs).getByRole('button', { name: new RegExp(`^${label}`) })).toBeInTheDocument();
+    }
+
+    // The day stands beside the list's name: 「我的一天」 needs a day.
+    expect(screen.getByText(/^\d{1,2}月\d{1,2}日 ·$/)).toBeInTheDocument();
+
+    // Nothing is running, so the page does not claim to know what is in hand.
+    expect(screen.queryByRole('region', { name: '现在做' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '开始计时：ship the release' }));
+
+    const focus = await screen.findByRole('region', { name: '现在做' });
+    expect(within(focus).getByRole('heading', { name: 'ship the release' })).toBeInTheDocument();
+
+    // Starting from the block, and stopping from it, is the same clock.
+    await user.click(within(focus).getByRole('button', { name: '停止' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: '现在做' })).not.toBeInTheDocument(),
+    );
+  });
+
   it('lets a recorded clock be corrected, as a write to the file', async () => {
     /*
      * A clock with the wrong end time makes every total below it wrong, and

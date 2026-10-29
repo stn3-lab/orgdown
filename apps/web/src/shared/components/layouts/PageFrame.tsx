@@ -24,8 +24,7 @@ export const PAGE_PANEL_CLASS =
   'rounded-[var(--app-panel-radius)] border border-border-panel bg-panel-surface shadow-card';
 
 /** A quieter surface for tools and grouped metadata inside a page. */
-export const PAGE_QUIET_PANEL_CLASS =
-  'rounded-[var(--app-panel-radius)] bg-quiet-surface';
+export const PAGE_QUIET_PANEL_CLASS = 'rounded-[var(--app-panel-radius)] bg-quiet-surface';
 
 /**
  * A continuous working section.
@@ -34,16 +33,14 @@ export const PAGE_QUIET_PANEL_CLASS =
  * nested rounded cards. Independent objects keep {@link PAGE_PANEL_CLASS}; a
  * page made of readable rows uses this.
  */
-export const PAGE_LEDGER_CLASS =
-  'border-y border-border-toolbar';
+export const PAGE_LEDGER_CLASS = 'border-y border-border-toolbar';
 
 /** One row in a continuous ledger or feed. */
 export const PAGE_LEDGER_ROW_CLASS =
   'border-b border-border-subtle transition-colors last:border-b-0 hover:bg-bg-ui/25';
 
 /** A field that belongs to the page rather than floating above it. */
-export const PAGE_FLAT_FIELD_CLASS =
-  'rounded-[8px] border-b border-border-toolbar bg-transparent';
+export const PAGE_FLAT_FIELD_CLASS = 'rounded-[8px] border-b border-border-toolbar bg-transparent';
 
 /**
  * A page section separated by a single rule rather than a rounded container.
@@ -51,8 +48,7 @@ export const PAGE_FLAT_FIELD_CLASS =
  * Use this for editorial or analytical sections whose contents belong to the
  * same sheet as the page. Cards remain reserved for independent objects.
  */
-export const PAGE_SECTION_CLASS =
-  'border-t border-border-toolbar pt-5';
+export const PAGE_SECTION_CLASS = 'border-t border-border-toolbar pt-5';
 
 /**
  * One settings section inside the workspace dialog.
@@ -61,16 +57,13 @@ export const PAGE_SECTION_CLASS =
  * Only the dialog itself is an independent object; its groups are separated by
  * rules rather than nested cards.
  */
-export const PAGE_SETTINGS_SECTION_CLASS =
-  'mt-7 border-t border-border-toolbar pt-5';
+export const PAGE_SETTINGS_SECTION_CLASS = 'mt-7 border-t border-border-toolbar pt-5';
 
 /** One continuous row inside a settings group. */
-export const PAGE_SETTINGS_ROW_CLASS =
-  'border-b border-border-subtle py-3 last:border-b-0';
+export const PAGE_SETTINGS_ROW_CLASS = 'border-b border-border-subtle py-3 last:border-b-0';
 
 /** A run of settings rows that belongs to one page-level decision. */
-export const PAGE_SETTINGS_GROUP_CLASS =
-  'border-y border-border-subtle';
+export const PAGE_SETTINGS_GROUP_CLASS = 'border-y border-border-subtle';
 
 /** An inline status or advisory band with no card material. */
 export const PAGE_NOTICE_CLASS =
@@ -133,11 +126,7 @@ export const PageBody = ({
 }: PageBodyProps) => (
   <div
     className={`mx-auto w-full px-[var(--app-page-gutter)] ${
-      width === 'measure'
-        ? 'max-w-[var(--app-page-measure)]'
-        : width === 'wide'
-          ? 'max-w-6xl'
-          : ''
+      width === 'measure' ? 'max-w-[var(--app-page-measure)]' : width === 'wide' ? 'max-w-6xl' : ''
     } ${className}`}
     {...props}
   >
@@ -170,7 +159,7 @@ export const PageHeading = ({ eyebrow, title, description, meta }: PageHeadingPr
       the name at reading size and truncates before the actions do.
     */}
     <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h1 className="truncate text-h2-d font-semibold tracking-[-0.025em] text-text-primary">
+      <h1 className="truncate text-h1-m font-semibold tracking-[-0.032em] text-text-primary">
         {title}
       </h1>
       {meta}

@@ -16,6 +16,13 @@ export interface CommandHost {
    */
   readonly run: (id: string) => Promise<boolean>;
   /**
+   * Opens the command palette.
+   *
+   * The window chrome and the palette's own command both need this, and neither
+   * should have to know the palette command's id.
+   */
+  readonly openPalette: () => void;
+  /**
    * Registers a command.
    * @param id - Command id.
    * @param resolve - Returns the current command.

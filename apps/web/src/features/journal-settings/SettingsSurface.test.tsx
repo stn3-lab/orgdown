@@ -32,13 +32,14 @@ const stubCatalogue = (body: unknown) => {
 };
 
 const renderSettings = (
+  section: string,
   onExport: () => Promise<{ readonly files: number; readonly unreadable: readonly string[] }> =
     async () => ({ files: 0, unreadable: [] }),
 ) =>
   render(
     <WorkspaceProvider>
       <StorageProbe />
-      <SettingsSurface onExport={onExport} />
+      <SettingsSurface section={section} onExport={onExport} />
     </WorkspaceProvider>,
   );
 
@@ -49,22 +50,43 @@ afterEach(() => {
 });
 
 describe('taking the workspace with you', () => {
-  it('draws every settings group on the settings page rather than in nested cards', async () => {
+  it('draws one section at a time, as rows on the page rather than nested cards', async () => {
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings();
+    renderSettings('settings-appearance');
 
-    await screen.findByRole('heading', { name: '插件' });
+    // The margin chooses the section (`ADR-0279`); nothing else is drawn.
+    await screen.findByRole('heading', { name: '外观' });
     const surfaces = [...document.querySelectorAll<HTMLElement>('[data-settings-surface]')];
-    expect(surfaces).toHaveLength(12);
+    expect(surfaces).toHaveLength(1);
+    expect(surfaces[0]).toHaveAttribute('data-settings-surface', 'appearance');
     for (const surface of surfaces) {
       expect(surface).not.toHaveClass('rounded-card');
       expect(surface).not.toHaveClass('bg-panel-surface');
       expect(surface).not.toHaveClass('shadow-card');
     }
 
+    /*
+     * A decision is a row: its name on the left, its control on the right, a
+     * hairline under it. The full-width segmented bar that used to fill the page
+     * is gone.
+     */
     const appearance = screen.getByRole('group', { name: '明暗' });
-    expect(appearance).toHaveClass('rounded-control', 'bg-quiet-surface');
     expect(appearance).not.toHaveClass('rounded-card', 'shadow-card');
+    expect(appearance.closest('[class*="border-b"]')).not.toBeNull();
+  });
+
+  it('offers no journal direction, because the journal reads one way', async () => {
+    /*
+     * `ADR-0272`: the journal is a diary, and a diary is written forward. The
+     * feed-shaped reading was a setting for a while; a setting that only one
+     * kind of reader ever wants is a question the page should not ask.
+     */
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderSettings('settings-appearance');
+
+    await screen.findByRole('group', { name: '明暗' });
+    expect(screen.queryByRole('group', { name: '随记方向' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '最新在上' })).not.toBeInTheDocument();
   });
 
   it('says how many files went into the archive', async () => {
@@ -73,12 +95,12 @@ describe('taking the workspace with you', () => {
      * (`ADR-0180`) — and it is the only export that is not a rendering.
      */
     const user = userEvent.setup();
-    renderSettings(async () => ({ files: 7, unreadable: [] }));
+    renderSettings('settings-workspace', async () => ({ files: 7, unreadable: [] }));
 
     await user.click(screen.getByRole('button', { name: '导出全部' }));
 
     // Scoped to this section: other sections report their own status too.
-    const section = screen.getByRole('heading', { name: '存放位置' }).closest('section');
+    const section = screen.getByRole('heading', { name: '工作区' }).closest('section');
     expect(await within(section as HTMLElement).findByRole('status')).toHaveTextContent(
       '已导出 7 个文件（一个压缩包：notes/ 与 journal/ 的原文件）。',
     );
@@ -86,11 +108,11 @@ describe('taking the workspace with you', () => {
 
   it('names the files it could not read rather than dropping them quietly', async () => {
     const user = userEvent.setup();
-    renderSettings(async () => ({ files: 3, unreadable: ['notes/走后门.org'] }));
+    renderSettings('settings-workspace', async () => ({ files: 3, unreadable: ['notes/走后门.org'] }));
 
     await user.click(screen.getByRole('button', { name: '导出全部' }));
 
-    const section = screen.getByRole('heading', { name: '存放位置' }).closest('section');
+    const section = screen.getByRole('heading', { name: '工作区' }).closest('section');
     expect(await within(section as HTMLElement).findByRole('status')).toHaveTextContent(
       '有 1 个文件读不到，没有放进压缩包：notes/走后门.org。',
     );
@@ -108,7 +130,7 @@ describe('transcription', () => {
      */
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings();
+    renderSettings('settings-transcriber');
 
     const command = await screen.findByLabelText('转写程序');
     await user.type(command, 'whisper-cli');
@@ -145,7 +167,7 @@ describe('transcription', () => {
     // name: the workspace goes back to saying nothing (`ADR-0012` §6).
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings();
+    renderSettings('settings-transcriber');
 
     const command = await screen.findByLabelText('转写程序');
     await user.type(command, 'whisper-cli');
@@ -169,7 +191,7 @@ describe('agent settings', () => {
   it('lets the workspace choose an appearance, defaulting to dark', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings();
+    renderSettings('settings-appearance');
 
     // Scoped to the row: the export section offers "深色" as well.
     const appearance = await screen.findByRole('group', { name: '明暗' });
@@ -187,7 +209,7 @@ describe('agent settings', () => {
   it('keeps the interface theme separate from light and dark', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings();
+    renderSettings('settings-appearance');
 
     expect(document.documentElement.dataset.uiTheme).toBe('mist');
     /*
@@ -207,7 +229,7 @@ describe('agent settings', () => {
   it('lets the workspace choose how wide and how large a document is', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings();
+    renderSettings('settings-appearance');
 
     /*
      * Two rows of the appearance section, and they are about the *document*
@@ -232,7 +254,7 @@ describe('agent settings', () => {
   it('lets the workspace choose how an export looks and prints', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings();
+    renderSettings('settings-export');
 
     /*
      * The layout is a workspace setting, like the appearance above it: it is
@@ -267,7 +289,7 @@ describe('agent settings', () => {
      */
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings();
+    renderSettings('settings-capture');
 
     const row = await screen.findByRole('button', { name: '捕捉（空白）的快捷键：⌘⇧I' });
     await user.click(row);
@@ -287,7 +309,7 @@ describe('agent settings', () => {
   it('refuses a chord the other capture already uses', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings();
+    renderSettings('settings-capture');
 
     await user.click(await screen.findByRole('button', { name: '捕捉（空白）的快捷键：⌘⇧I' }));
     // ⌘⇧S is what "capture with context" is registered as.
@@ -308,7 +330,7 @@ describe('agent settings', () => {
      */
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings();
+    renderSettings('settings-export');
 
     const preview = await screen.findByTitle('导出预览');
     expect(preview.getAttribute('srcdoc')).toContain('@page { size: A4');
@@ -327,7 +349,7 @@ describe('agent settings', () => {
       ],
       defaultAgent: 'codex',
     });
-    renderSettings();
+    renderSettings('settings-intelligence');
 
     expect(await screen.findByLabelText('使用的本地 agent')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Codex CLI' })).toBeEnabled();
@@ -340,7 +362,7 @@ describe('agent settings', () => {
       agents: [{ id: 'codex', label: 'Codex CLI', available: true }],
       defaultAgent: 'codex',
     });
-    renderSettings();
+    renderSettings('settings-intelligence');
 
     const select = await screen.findByLabelText('使用的本地 agent');
     // The bridge's default is a fallback, not a preference, so nothing is chosen yet.
@@ -356,7 +378,7 @@ describe('agent settings', () => {
       agents: [{ id: 'codex', label: 'Codex CLI', available: false }],
       defaultAgent: 'codex',
     });
-    renderSettings();
+    renderSettings('settings-intelligence');
 
     expect(await screen.findByText(/未检测到可用的本地 agent/)).toBeInTheDocument();
     expect(screen.queryByLabelText('使用的本地 agent')).not.toBeInTheDocument();
@@ -369,7 +391,7 @@ describe('agent settings', () => {
         throw new TypeError('fetch failed');
       }),
     );
-    renderSettings();
+    renderSettings('settings-intelligence');
 
     expect(await screen.findByText(/连接不上本地 agent 桥接/)).toBeInTheDocument();
     expect(screen.getByText(/pnpm --filter @orgdown\/api dev/)).toBeInTheDocument();
@@ -429,7 +451,7 @@ describe('an export theme a plugin contributed', () => {
         themes: [theme],
       },
     ]);
-    renderSettings();
+    renderSettings('settings-export');
 
     const row = await screen.findByRole('group', { name: '导出主题' });
     const option = await within(row).findByRole('button', { name: '旧纸（旧纸主题）' });
@@ -455,7 +477,7 @@ describe('an export theme a plugin contributed', () => {
         themes: [theme],
       },
     ]);
-    renderSettings();
+    renderSettings('settings-export');
 
     const user = userEvent.setup();
     const row = await screen.findByRole('group', { name: '导出主题' });

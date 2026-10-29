@@ -307,7 +307,7 @@ const OrganisePanel = () => {
           <h2 className="mb-1 flex items-center gap-1.5 text-h3-d font-semibold tracking-tight">
             <CalendarClock size={16} strokeWidth={1.6} aria-hidden="true" className="text-text-secondary" />
             该重看的文稿
-            {due.length > 0 && <span className="text-small font-normal text-text-secondary">{due.length} 篇</span>}
+            {due.length > 0 && <span className="text-small font-normal tabular-nums text-text-secondary">{due.length} 篇</span>}
           </h2>
           {due.length === 0 ? (
             <p className="text-small text-text-disabled">

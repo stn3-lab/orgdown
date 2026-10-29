@@ -53,6 +53,32 @@ describe('the strip of open notes', () => {
     );
   });
 
+  it('is a ledger on the card edge, not a row of pills', () => {
+    renderStrip();
+
+    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
+    /*
+     * The strip stands on the work card's top edge (`ADR-0270`). The open tab
+     * paints the card's own colour so it covers the hairline under the strip,
+     * which is what makes the tab and the page one sheet of paper.
+     */
+    expect(strip).toHaveAttribute('data-document-tabs');
+
+    const activeRow = screen.getByRole('link', { name: '写作' }).closest('li') as HTMLElement;
+    const restRow = screen.getByRole('link', { name: '读书' }).closest('li') as HTMLElement;
+    // The open document is a 2px rule under its own name, not a filled pill:
+    // the card is the surface, and a pill would be a second one on it.
+    expect(activeRow.className).toContain('border-brand-primary');
+    expect(activeRow.className).toContain('bg-bg-content');
+    expect(restRow.className).toContain('border-transparent');
+    expect(screen.getByRole('link', { name: '写作' }).className).not.toContain('bg-panel-strong');
+
+    // 24px targets, in the layout for every tab and painted only for the open
+    // one or under the pointer.
+    expect(screen.getByRole('button', { name: '关闭标签：写作' })).toHaveClass('size-6');
+    expect(screen.getByRole('button', { name: '固定：写作' })).toHaveClass('size-6');
+  });
+
   it('draws nothing when nothing is open', () => {
     renderStrip({ tabs: [], active: null });
 

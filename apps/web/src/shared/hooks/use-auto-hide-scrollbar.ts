@@ -1,7 +1,12 @@
 import { useEffect, type RefObject } from 'react';
 
-/** How long the thumb stays visible after the last scroll event. */
-export const SCROLLBAR_FADE_MS = 700;
+/**
+ * How long the thumb stays visible after the last scroll event.
+ *
+ * Long enough to be read: the thumb only exists while moving, so a fade that
+ * ends before the eye arrives is the same as no scrollbar at all (`ADR-0271`).
+ */
+export const SCROLLBAR_FADE_MS = 1200;
 
 /**
  * Shows a scrollport's thumb only while it is actually scrolling.

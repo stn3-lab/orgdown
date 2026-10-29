@@ -62,17 +62,15 @@ body {
 }
 
 /*
- * The application is one plane with one card on it (`docs/design-system.md`).
+ * The application is one flat plane with one card on it (`ADR-0268`).
  *
  * Electron and the browser each own the outer viewport. The application must
  * not draw a second desktop, window edge or traffic-light row inside either
- * one. The stage fills the host viewport; the transparent rail sits on it, and
- * the white work card is lifted above it.
+ * one. The plane fills the host viewport; the transparent rail and the window
+ * chrome sit on it, and the white work card is lifted above it.
  *
  * This belongs in global CSS rather than in a component because it is the one
- * material every route shares, and because its layered gradients are not
- * expressible as one Tailwind colour utility. Colours still come from the
- * semantic tokens.
+ * material every route shares. Colours still come from the semantic tokens.
  */
 .app-canvas {
   position: relative;
@@ -81,21 +79,9 @@ body {
   background: var(--app-surface);
 }
 
-/* The stage's faint grain sits under the chrome, never on text. */
-.app-canvas::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: var(--app-surface-grain-opacity);
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay;
-}
-
-/* The drawer and overlay material. The work card does not use it. */
+/* The drawer and overlay material. The work card and plane do not use it. */
 .app-material {
-  background: var(--app-surface);
+  background: var(--app-material);
   -webkit-backdrop-filter: blur(var(--app-shell-blur)) saturate(var(--app-shell-saturation));
   backdrop-filter: blur(var(--app-shell-blur)) saturate(var(--app-shell-saturation));
 }
@@ -105,9 +91,15 @@ body {
  *
  * A permanent thumb plus a visible track is a control surface living in the
  * reading column. The thumb appears only while a surface is actually scrolling
- * and fades 700ms after it stops; hover is deliberately not the trigger,
+ * and fades 1200ms after it stops; hover is deliberately not the trigger,
  * because the pointer rests over the column most of the time and a
  * hover-revealed thumb would never be hidden.
+ *
+ * A thumb that only appears while moving has to be seen while moving. The
+ * first version of this rule painted 20% ink inside a 4px visible width and
+ * took it away after 700ms, which measured as "there is no scrollbar" — the
+ * reader had no way to know how much of the stream was above them. The ink is
+ * 40% now (`--app-scrollbar-thumb`) and the fade is long enough to catch.
  *
  * The visual thumb is 8px inside a 12px hit area. `*` is deliberate: the work
  * card, rail, dialogs and every inner list share one scroll language, and the
@@ -149,19 +141,26 @@ body {
 }
 
 /*
- * macOS's hiddenInset title bar puts the real traffic lights inside the content
- * viewport. Reserve their strip only in that host; browsers and other desktop
- * platforms must not be given a fake one.
+ * The open documents are a sideways-scrolling row on the card's top edge
+ * (`ADR-0270`). A bar under it would be a second line on a 40px strip that
+ * already ends in a hairline, so the strip scrolls without one and keeps the
+ * open tab in view instead.
  */
-.window-drag-row {
+[data-document-tabs] {
+  scrollbar-width: none;
+}
+
+[data-document-tabs]::-webkit-scrollbar {
   display: none;
 }
 
-html[data-host='electron'][data-platform='darwin'] .window-drag-row {
-  display: block;
-  height: 38px;
-  flex: 0 0 38px;
-  -webkit-app-region: drag;
+/*
+ * macOS's hiddenInset title bar puts the real traffic lights inside the window
+ * chrome. Reserve their width only in that host; browsers and other desktop
+ * platforms must not be given fake ones.
+ */
+html[data-host='electron'][data-platform='darwin'] [data-app-chrome] {
+  padding-left: 84px;
 }
 
 html[data-host='electron'][data-platform='darwin'] [data-window-drag] {
@@ -218,6 +217,19 @@ svg.lucide {
 
 [data-field] input:focus-visible,
 [data-field] textarea:focus-visible {
+  outline: none;
+}
+
+/*
+ * The journal's prompt is focused whenever it is on screen, so its ring is not
+ * a ring: it is a rectangle drawn around a page that is always in write mode
+ * (`ADR-0273`). `data-field-focus="caret"` says the field states itself instead —
+ * the caret marks the place, and the prompt's own axis stops being dashed while
+ * it holds the caret, the way a record that is being made stops being a guess.
+ * `focus-ring-probe` measures that cue rather than accepting the word.
+ */
+[data-field][data-field-focus='caret']:has(input:focus-visible, textarea:focus-visible),
+[data-field][data-field-focus='caret']:focus-visible {
   outline: none;
 }
 

@@ -237,6 +237,17 @@ describe('parseWorkspaceSettings', () => {
     expect(parseWorkspaceSettings('{"clipboardCapture":"yes"}').clipboardCapture).toBe(false);
   });
 
+  it('drops a journal direction left in an older workspace file', () => {
+    /*
+     * `ADR-0272`: the journal reads one way now. A file written by a version
+     * that could choose keeps its other settings and loses this one, rather
+     * than failing to parse.
+     */
+    const parsed = parseWorkspaceSettings('{"journalDirection":"top","notesLayout":"grid"}');
+    expect(parsed.notesLayout).toBe('grid');
+    expect(parsed).not.toHaveProperty('journalDirection');
+  });
+
   it('reads the note layout, and lists notes by name until asked otherwise', () => {
     expect(parseWorkspaceSettings('{"notesLayout":"grid"}').notesLayout).toBe('grid');
     expect(parseWorkspaceSettings('{"notesLayout":"cards"}').notesLayout).toBe('list');

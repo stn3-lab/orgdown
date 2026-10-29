@@ -92,6 +92,16 @@ describe('summariseDay', () => {
     expect(summariseDay(group)).toBe('2 条 · 09:15–21:40');
   });
 
+  it('reads the span from the clock, whichever end the stream starts at', () => {
+    // `ADR-0269`: a day shown oldest-first says the same span as the reverse.
+    const [group] = groupEntries([
+      refOf('2026-09-07', '09:15', 'a2'),
+      refOf('2026-09-07', '21:40', 'a1'),
+    ]);
+
+    expect(summariseDay(group)).toBe('2 条 · 09:15–21:40');
+  });
+
   it('collapses a single time instead of repeating it', () => {
     const [group] = groupEntries([refOf('2026-09-07', '09:15', 'a1')]);
 

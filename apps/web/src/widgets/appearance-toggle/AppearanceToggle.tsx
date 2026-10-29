@@ -7,6 +7,10 @@ import { DEFAULT_WORKSPACE_SETTINGS } from '@/shared/lib/settings/workspace-sett
 interface AppearanceToggleProps {
   /** Called after the workspace has been asked for the new appearance. */
   readonly onToggle?: (() => void) | undefined;
+  /**
+   * How the control stands: the rail's labelled row, or the chrome's icon.
+   */
+  readonly variant?: 'row' | 'icon';
 }
 
 /**
@@ -21,7 +25,7 @@ interface AppearanceToggleProps {
  * @param props - Optional callback for the compact drawer.
  * @returns The appearance control.
  */
-const AppearanceToggle = ({ onToggle }: AppearanceToggleProps) => {
+const AppearanceToggle = ({ onToggle, variant = 'row' }: AppearanceToggleProps) => {
   const { settings, updateSettings } = useWorkspace();
   const preference = settings.appearance ?? DEFAULT_WORKSPACE_SETTINGS.appearance;
   const subscribe = useCallback((onChange: () => void) => {
@@ -48,11 +52,21 @@ const AppearanceToggle = ({ onToggle }: AppearanceToggleProps) => {
       onClick={() => {
         void updateSettings({ appearance: next }).then(() => onToggle?.());
       }}
-      className="flex h-8 w-full items-center gap-[9px] rounded-[8px] px-[9px] text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+      className={
+        variant === 'icon'
+          ? 'grid size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary'
+          : 'flex h-8 w-full items-center gap-[9px] rounded-[8px] px-[9px] text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary'
+      }
     >
       <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
-      <span className="flex-1 truncate text-left">外观</span>
-      <span className="text-caption tabular-nums text-text-disabled">{isDark ? '深色' : '浅色'}</span>
+      {variant === 'row' && (
+        <>
+          <span className="flex-1 truncate text-left">外观</span>
+          <span className="text-caption tabular-nums text-text-disabled">
+            {isDark ? '深色' : '浅色'}
+          </span>
+        </>
+      )}
     </button>
   );
 };

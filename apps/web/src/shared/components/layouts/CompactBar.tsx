@@ -27,7 +27,7 @@ const PRIMARY = [
  * on screen unreachable on a phone or a narrow window. This is the rail's
  * answer to that: the four places a phone is used for are one tap away at the
  * bottom of the window, and **更多** opens the rail itself as a drawer, so the
- * week card, the chat and the settings stay one tap away as well.
+ * 回看 card, the chat and the settings stay one tap away as well.
  *
  * @returns The bar, and the drawer it opens.
  */

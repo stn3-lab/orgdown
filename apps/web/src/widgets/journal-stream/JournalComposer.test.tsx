@@ -430,4 +430,71 @@ describe('JournalComposer', () => {
     // it are gone, and the entry is the blank line it was before (`ADR-0036`).
     expect(composer).toHaveValue('');
   });
+
+  it('is a two-row field that says nothing about itself', () => {
+    render(
+      <WorkspaceProvider>
+        <JournalComposer onSubmit={vi.fn().mockResolvedValue(undefined)} isSaving={false} />
+      </WorkspaceProvider>,
+    );
+
+    const composer = screen.getByLabelText('写点什么');
+    // Two rows: the journal is for writing, and one line made a thought look
+    // like a search box (`ADR-0271`).
+    expect(composer).toHaveAttribute('rows', '2');
+    expect(composer).toHaveClass('min-h-[3rem]');
+
+    // "新记录 · 写进今天" explained what the box already is; at the live end the
+    // row's own place says it.
+    expect(screen.queryByText(/新记录/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/写进今天/)).not.toBeInTheDocument();
+  });
+
+  it('states focus with the caret and the axis, not with a ring', () => {
+    render(
+      <WorkspaceProvider>
+        <JournalComposer onSubmit={vi.fn().mockResolvedValue(undefined)} isSaving={false} />
+      </WorkspaceProvider>,
+    );
+
+    /*
+     * The prompt holds the caret whenever it is on screen, so a ring around it
+     * would be permanent frame (`ADR-0273`). It declares the caret instead — the
+     * stylesheet reads the declaration, and the axis goes solid while it writes.
+     */
+    const composer = document.querySelector('[data-composer]');
+    expect(composer).toHaveAttribute('data-field-focus', 'caret');
+    expect(composer?.querySelector('[data-composer-axis]')).toHaveClass(
+      'group-focus-within/composer:border-solid',
+    );
+    expect(screen.getByText('现在')).toHaveClass('group-focus-within/composer:border-solid');
+  });
+
+  it('becomes a panel of its own once it follows the reader', () => {
+    render(
+      <WorkspaceProvider>
+        <JournalComposer
+          onSubmit={vi.fn().mockResolvedValue(undefined)}
+          isSaving={false}
+          isFloating
+        />
+      </WorkspaceProvider>,
+    );
+
+    const composer = document.querySelector('[data-composer]');
+    /*
+     * A box that follows the reader over the text has to look like it is on top
+     * of it (`ADR-0271`): its own paper, a hairline, and the overlay's shadow —
+     * not a strip of the card's colour with a gradient over the words.
+     */
+    expect(composer).toHaveClass('rounded-overlay', 'border', 'bg-prompt-surface', 'p-3');
+    expect(composer).toHaveClass('shadow-overlay');
+    expect(composer).not.toHaveClass('bg-gradient-to-t');
+
+    // One word, and only once it has left the live end.
+    expect(screen.getByText('现在')).toBeInTheDocument();
+    expect(screen.queryByText(/新记录/)).not.toBeInTheDocument();
+    // The time column belongs to the row at the live end, not to the panel.
+    expect(document.querySelector('[data-composer] span.font-mono')).toBeNull();
+  });
 });

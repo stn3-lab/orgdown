@@ -25,8 +25,8 @@
 :root {
   color-scheme: light;
 
-  /* Backgrounds — the stage and the paper that rests on it. */
-  --app-bg-base: #dde5f0;
+  /* Backgrounds — the window plane and the paper that rests on it. */
+  --app-bg-base: #eef2f8;
   --app-bg-subtle: #fcfdff;
   --app-bg-ui: rgba(17, 24, 39, 0.045);
   --app-bg-ui-hover: rgba(17, 24, 39, 0.075);
@@ -42,17 +42,14 @@
   --app-quiet-surface: rgba(17, 24, 39, 0.03);
 
   /*
-   * The application fills the window its host gives it. This is not a simulated
-   * desktop, floating window or outer shell; the stage is the plane the host
-   * window shows, lit by three large soft fields so the white card has
-   * something to sit above.
+   * The window's plane, not the stage outside it. The host owns the desktop, so
+   * the application paints the flat shell tint the prototype's window uses; the
+   * gradient belongs to a stage this application does not have (`ADR-0268`).
    */
-  --app-surface:
-    radial-gradient(680px 520px at 8% 2%, rgba(255, 255, 255, 0.95), transparent 58%),
-    radial-gradient(760px 620px at 74% 12%, rgba(120, 156, 216, 0.5), transparent 62%),
-    radial-gradient(620px 560px at 96% 62%, rgba(196, 154, 190, 0.4), transparent 64%),
-    radial-gradient(820px 700px at 22% 96%, rgba(96, 130, 176, 0.42), transparent 68%),
-    linear-gradient(150deg, #dde5f0 0%, #cdd8e7 42%, #c2cfe1 100%);
+  --app-surface: #eef2f8;
+
+  /* The drawer and overlays keep the glass; only the plane is flat. */
+  --app-material: rgba(238, 242, 248, 0.86);
 
   /* Lines — separators and the work card edge. */
   --app-border-subtle: rgba(17, 24, 39, 0.08);
@@ -62,8 +59,12 @@
   --app-border-toolbar: rgba(17, 24, 39, 0.06);
   --app-border-active-ring: rgba(255, 255, 255, 0.7);
 
-  /* Scroll chrome appears only while a surface is scrolling. */
-  --app-scrollbar-thumb: rgba(17, 24, 39, 0.2);
+  /*
+   * Scroll chrome appears only while a surface is scrolling. 40% ink, not 20%:
+   * the thumb is 4px wide after its transparent inset, and at 20% it measured
+   * as absent in the reading column (`ADR-0271`).
+   */
+  --app-scrollbar-thumb: rgba(17, 24, 39, 0.4);
 
   /* Text — ink, ink-soft, muted, faint. */
   --app-text-primary: #161a21;
@@ -89,6 +90,7 @@
   --app-accents-amber: #8a5a12;
   --app-accents-pink: #b3261e;
 
+
   /*
    * Code, inside a `#+BEGIN_SRC` block. Six roles and no more: a code block is
    * scanned, not read, so the palette says what a thing *is* (a name, a
@@ -107,8 +109,13 @@
   /*
    * The writing prompt is a quiet panel, not a second warm surface. Mist has one
    * neutral ramp; the prompt is marked by its place on the page, not by hue.
+   *
+   * Detached, the prompt floats over the white card, so "one step" has to be a
+   * step a reader can see: the panel wears the plane's own tint, which is the
+   * one neutral already proven to read as a surface beside the card (`ADR-0271`).
    */
-  --app-prompt-surface: #f6f8fc;
+  --app-prompt-surface: #eef2f8;
+
 
   --app-shadow-content:
     0 20px 46px -30px rgba(24, 38, 62, 0.42),
@@ -121,8 +128,8 @@
 .dark {
   color-scheme: dark;
 
-  /* Dark stage: the card is the lit surface, not a hole cut in the window. */
-  --app-bg-base: #0a0d12;
+  /* Dark plane: the card is the lit surface, not a hole cut in the window. */
+  --app-bg-base: #0b0e13;
   --app-bg-subtle: #191d25;
   --app-bg-ui: rgba(255, 255, 255, 0.05);
   --app-bg-ui-hover: rgba(255, 255, 255, 0.08);
@@ -137,12 +144,8 @@
   --app-panel-strong: rgba(255, 255, 255, 0.08);
   --app-quiet-surface: rgba(255, 255, 255, 0.035);
 
-  --app-surface:
-    radial-gradient(880px 620px at 16% 6%, rgba(88, 112, 158, 0.26), transparent 64%),
-    radial-gradient(720px 560px at 86% 14%, rgba(46, 60, 92, 0.5), transparent 66%),
-    radial-gradient(760px 620px at 82% 96%, rgba(96, 74, 88, 0.22), transparent 68%),
-    radial-gradient(900px 700px at 6% 100%, rgba(30, 44, 66, 0.6), transparent 70%),
-    linear-gradient(158deg, #0d1118 0%, #0a0d13 50%, #080a0e 100%);
+  --app-surface: #0b0e13;
+  --app-material: rgba(9, 12, 17, 0.6);
 
   --app-border-subtle: rgba(255, 255, 255, 0.08);
   --app-border-default: rgba(255, 255, 255, 0.14);
@@ -151,7 +154,7 @@
   --app-border-toolbar: rgba(255, 255, 255, 0.06);
   --app-border-active-ring: rgba(255, 255, 255, 0.12);
 
-  --app-scrollbar-thumb: rgba(255, 255, 255, 0.2);
+  --app-scrollbar-thumb: rgba(255, 255, 255, 0.4);
 
   --app-text-primary: #f2f4f8;
   --app-text-soft: #c3cbd8;
@@ -175,6 +178,7 @@
   --app-accents-amber: #d8a05a;
   --app-accents-pink: #f0a08f;
 
+
   /* The same six roles, lifted for a black page. */
   --app-syntax-keyword: #ff7ab2;
   --app-syntax-string: #ff8170;
@@ -184,6 +188,7 @@
   --app-syntax-type: #6bdfff;
 
   --app-prompt-surface: #1f242d;
+
 
   --app-shadow-content:
     0 20px 46px -30px rgba(0, 0, 0, 0.8),
@@ -220,7 +225,6 @@
   --app-toolbar-height: 46px;
   --app-shell-blur: 24px;
   --app-shell-saturation: 120%;
-  --app-surface-grain-opacity: 0.035;
 }
 
 @media (max-width: 1180px) {
@@ -326,15 +330,21 @@
    * scale silently does nothing. `--text-*--line-height` is the form that
    * produces both declarations.
    *
-   * Seven steps, and every one has a consumer: `type-scale-probe` fails on a
-   * declared pair that nothing uses.
+   * Every step has a consumer: `type-scale-probe` fails on a declared pair that
+   * nothing uses.
    */
   --text-h1-m: 30px;
   --text-h1-m--line-height: 36px;
-  --text-h1-d: 26px;
-  --text-h1-d--line-height: 30px;
   --text-doc-title: 34px;
   --text-doc-title--line-height: 37px;
+  /*
+   * A settings section's name (`ADR-0279`). The prototype draws it at 25px —
+   * below the page title and above the 20px desktop subheading — and neither
+   * neighbour is the same thing: at 30 the section repeats the page's own
+   * heading, at 20 a chapter is smaller than the rows under it.
+   */
+  --text-section: 25px;
+  --text-section--line-height: 32px;
   --text-h2-d: 20px;
   --text-h2-d--line-height: 25px;
   --text-h3-d: 16px;

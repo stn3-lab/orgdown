@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Pin, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { noteDropTarget } from '@/shared/lib/drag/note-drop-target';
@@ -22,8 +22,16 @@ interface DocumentTabsProps {
  *
  * A strip rather than a second rail: the rail says where you can go, and this
  * says what you have open — two answers, so two shapes (`ADR-0089`). It stands
- * at the top of the window's content, above the page, because that is where the
- * documents it names are drawn.
+ * on the work card's own top edge, above the scrolling column (`ADR-0270`): a
+ * document is a property of the window rather than of whatever the page is
+ * drawing, so the strip never scrolls away and never changes shape with the
+ * page — but a tab is also part of the paper it opens, so it is drawn on the
+ * card's surface instead of on the plane above it.
+ *
+ * It is drawn as a ledger rather than as a row of pills: 32px rows, a 12px
+ * name, and a 2px `brand-primary` rule under the open one. The open tab paints
+ * the card's own colour, which covers the hairline under the strip, so the
+ * paper continues into the tab and the line stops at the tab's edges.
  *
  * Nothing is rendered while nothing is open: an empty strip would be a piece of
  * chrome that exists only to be ignored, and the notes list is the state a
@@ -65,6 +73,24 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
   /** The tab being dragged, and where it would land. */
   const [dragging, setDragging] = useState<string | null>(null);
   const [drop, setDrop] = useState<TabDrop | null>(null);
+  /** The open tab, so a narrow window can bring it into view. */
+  const activeRef = useRef<HTMLAnchorElement>(null);
+
+  /*
+   * The strip scrolls sideways once there are more documents than the chrome
+   * has room for, so the open one has to be reachable without hunting: opening
+   * a note from a link must show the note's own tab.
+   *
+   * The set of tabs is a dependency as well as the open one. A restored
+   * workspace renders its first tab before the rest arrive, and the strip is
+   * still narrow enough at that moment to hold it — so scrolling only when the
+   * open document changes would leave a later tab off screen.
+   */
+  const tabNames = documents?.tabs.join('\u0000') ?? '';
+  useEffect(() => {
+    activeRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [documents?.active, tabNames]);
+
   if (documents === null || documents.tabs.length === 0) {
     return null;
   }
@@ -79,133 +105,154 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
   };
 
   return (
-    <nav
-      aria-label="打开的文稿"
-      className="flex min-h-8 shrink-0 items-center gap-1 overflow-x-auto border-b border-border-toolbar px-2 text-label"
-    >
-      <ul className="flex items-center gap-1">
-        {tabs.map(({ slug, pinned }, index) => {
-          const isActive = slug === documents.active;
-          const landing = drop?.slug === slug ? drop : null;
-          return (
-            <li
-              key={slug}
-              className={`group relative flex items-center ${
-                dragging === slug ? 'opacity-50' : ''
-              } [&[data-org-note-drop-over='move']]:rounded-control [&[data-org-note-drop-over='move']]:bg-brand-primary/15 [&[data-org-note-drop-over='copy']]:rounded-control [&[data-org-note-drop-over='copy']]:bg-brand-primary/15 [&[data-org-note-drop-over='copy']]:outline-2 [&[data-org-note-drop-over='copy']]:-outline-offset-2 [&[data-org-note-drop-over='copy']]:outline-dashed [&[data-org-note-drop-over='copy']]:outline-brand-primary`}
-              {...noteDropTarget(slug)}
-              draggable
-              onDragStart={(event) => {
-                /*
-                 * A drag needs a payload to be a drag at all, and this one is
-                 * read from state on drop: the browser's copy is only what makes
-                 * the gesture legal.
-                 */
-                event.dataTransfer?.setData('text/plain', slug);
-                if (event.dataTransfer) {
-                  event.dataTransfer.effectAllowed = 'move';
-                }
-                setDragging(slug);
-              }}
-              onDragEnd={() => {
-                setDragging(null);
-                setDrop(null);
-              }}
-              onDragOver={(event) => {
-                if (dragging === null || dragging === slug) {
-                  return;
-                }
-                // Without this the drop event never fires at all.
-                event.preventDefault();
-                if (event.dataTransfer) {
-                  event.dataTransfer.dropEffect = 'move';
-                }
-                setDrop(dropAt(event, slug));
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                const landing = dropAt(event, slug);
-                if (dragging !== null) {
-                  documents.move(dragging, landing);
-                }
-                setDragging(null);
-                setDrop(null);
-              }}
-            >
-              {/*
-                Where the dragged tab will land: on the side of the tab the
-                pointer is on, so half a tab of travel moves the line.
-              */}
-              {landing !== null && (
-                <span
-                  aria-hidden="true"
-                  className={`absolute inset-y-1 w-0.5 rounded-full bg-brand-primary ${
-                    landing.after ? '-right-0.5' : '-left-0.5'
-                  }`}
-                />
-              )}
-              {/*
-                Where the favourites stop and the rest begin: two answers in one
-                row, and without a line the strip would say they are one list.
-              */}
-              {index === pinnedCount && pinnedCount > 0 && (
-                <span aria-hidden="true" className="mr-1 h-4 w-px bg-border-subtle" />
-              )}
-              {/*
-                The tab is a link, not a button: a note has an address, and a
-                middle-click or a copy of the address is something a reader
-                expects to work (`F-OE-005`, `ADR-0049`).
-              */}
-              <Link
-                to={`/notes/${encodeURIComponent(slug)}`}
-                aria-current={isActive ? 'page' : undefined}
-                title={slug}
-                className={`flex max-w-[12rem] items-center rounded-control py-0.5 pl-2.5 pr-10 text-label transition-colors ${
-                  isActive
-                    ? 'bg-panel-strong text-text-primary'
-                    : 'text-text-secondary hover:bg-panel-surface hover:text-text-primary'
-                }`}
+    /*
+     * The strip is the card's own top edge (`ADR-0270`): the hairline under it
+     * belongs to the card, and the open tab paints over that hairline so the
+     * paper continues into the tab. The line stands outside the scrolling
+     * column — an absolutely positioned child of a scroll container would
+     * travel with the tabs — and the nav is raised above it so a tab's own
+     * surface can cover it.
+     */
+    <div className="relative shrink-0">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-border-subtle"
+      />
+      <nav
+        aria-label="打开的文稿"
+        data-document-tabs
+        className="relative flex h-10 min-w-0 items-end overflow-x-auto px-2 text-caption"
+      >
+        <ul className="flex h-8 min-w-max items-end">
+          {tabs.map(({ slug, pinned }, index) => {
+            const isActive = slug === documents.active;
+            const landing = drop?.slug === slug ? drop : null;
+            return (
+              <li
+                key={slug}
+                className={`group relative flex h-8 items-center border-b-2 ${
+                  isActive ? 'border-brand-primary bg-bg-content' : 'border-transparent'
+                } ${dragging === slug ? 'opacity-50' : ''} [&[data-org-note-drop-over='move']]:bg-brand-primary/15 [&[data-org-note-drop-over='copy']]:bg-brand-primary/15 [&[data-org-note-drop-over='copy']]:outline-2 [&[data-org-note-drop-over='copy']]:-outline-offset-2 [&[data-org-note-drop-over='copy']]:outline-dashed [&[data-org-note-drop-over='copy']]:outline-brand-primary`}
+                {...noteDropTarget(slug)}
+                draggable
+                onDragStart={(event) => {
+                  /*
+                   * A drag needs a payload to be a drag at all, and this one is
+                   * read from state on drop: the browser's copy is only what makes
+                   * the gesture legal.
+                   */
+                  event.dataTransfer?.setData('text/plain', slug);
+                  if (event.dataTransfer) {
+                    event.dataTransfer.effectAllowed = 'move';
+                  }
+                  setDragging(slug);
+                }}
+                onDragEnd={() => {
+                  setDragging(null);
+                  setDrop(null);
+                }}
+                onDragOver={(event) => {
+                  if (dragging === null || dragging === slug) {
+                    return;
+                  }
+                  // Without this the drop event never fires at all.
+                  event.preventDefault();
+                  if (event.dataTransfer) {
+                    event.dataTransfer.dropEffect = 'move';
+                  }
+                  setDrop(dropAt(event, slug));
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const landing = dropAt(event, slug);
+                  if (dragging !== null) {
+                    documents.move(dragging, landing);
+                  }
+                  setDragging(null);
+                  setDrop(null);
+                }}
               >
-                <span className="truncate">{slug}</span>
-              </Link>
-              {/*
-                The two controls sit inside the pill: the strip is a row of
-                documents, not a row of buttons with documents on them.
-              */}
-              <span className="-ml-10 flex items-center gap-0.5">
-                <button
-                  type="button"
-                  aria-pressed={pinned}
-                  aria-label={pinned ? `取消固定：${slug}` : `固定：${slug}`}
-                  title={pinned ? '取消固定' : '固定'}
-                  onClick={() => {
-                    documents.togglePin(slug);
-                  }}
-                  className={`shrink-0 rounded-control p-0.5 transition-colors ${
-                    pinned
-                      ? 'bg-brand-primary/15 text-brand-primary'
-                      : 'text-text-disabled opacity-0 hover:bg-bg-ui hover:text-text-primary group-hover:opacity-100 focus-visible:opacity-100'
+                {/*
+                  Where the dragged tab will land: on the side of the tab the
+                  pointer is on, so half a tab of travel moves the line.
+                */}
+                {landing !== null && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-y-1 w-0.5 rounded-full bg-brand-primary ${
+                      landing.after ? '-right-0.5' : '-left-0.5'
+                    }`}
+                  />
+                )}
+                {/*
+                  Where the favourites stop and the rest begin: two answers in one
+                  row, and without a line the strip would say they are one list.
+                */}
+                {index === pinnedCount && pinnedCount > 0 && (
+                  <span aria-hidden="true" className="mr-1 h-4 w-px bg-border-subtle" />
+                )}
+                {/*
+                  The tab is a link, not a button: a note has an address, and a
+                  middle-click or a copy of the address is something a reader
+                  expects to work (`F-OE-005`, `ADR-0049`).
+                */}
+                <Link
+                  ref={isActive ? activeRef : undefined}
+                  to={`/notes/${encodeURIComponent(slug)}`}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={slug}
+                  className={`flex h-full max-w-[10rem] items-center pl-2.5 pr-[54px] text-caption transition-colors sm:max-w-[12rem] ${
+                    isActive
+                      ? 'font-medium text-text-primary'
+                      : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
-                  <Pin size={12} />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`关闭标签：${slug}`}
-                  onClick={() => {
-                    onClosed(documents.close(slug));
-                  }}
-                  data-hover-affordance
-                  className="shrink-0 rounded-control p-0.5 text-text-disabled opacity-0 transition-opacity hover:bg-bg-ui hover:text-text-primary group-hover:opacity-100 focus-visible:opacity-100"
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+                  <span className="truncate">{slug}</span>
+                </Link>
+                {/*
+                  The two controls sit on the tab's own right edge, always in the
+                  layout and only painted for the open tab or under the pointer:
+                  a strip of nine names is still a strip of nine names.
+                */}
+                <span className="absolute right-0 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
+                  <button
+                    type="button"
+                    aria-pressed={pinned}
+                    aria-label={pinned ? `取消固定：${slug}` : `固定：${slug}`}
+                    title={pinned ? '取消固定' : '固定'}
+                    onClick={() => {
+                      documents.togglePin(slug);
+                    }}
+                    className={`grid size-6 shrink-0 place-items-center rounded-[3px] transition-colors ${
+                      pinned
+                        ? 'bg-brand-primary/15 text-brand-primary'
+                        : `text-text-disabled hover:bg-bg-ui hover:text-text-primary ${
+                            isActive ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                          }`
+                    }`}
+                  >
+                    <Pin size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`关闭标签：${slug}`}
+                    onClick={() => {
+                      onClosed(documents.close(slug));
+                    }}
+                    data-hover-affordance
+                    className={`grid size-6 shrink-0 place-items-center rounded-[3px] text-text-disabled transition-opacity hover:bg-bg-ui hover:text-text-primary ${
+                      isActive ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                    }`}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
   );
 };
 

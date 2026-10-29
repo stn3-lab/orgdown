@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRequest } from 'ahooks';
 import {
   DEFAULT_CAPTURE_SHORTCUTS,
@@ -17,23 +17,20 @@ import {
 } from '@orgdown/orgdown-export';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { createAgentBridge } from '@/shared/api/agent-bridge';
-import {
-  describeRecordedDay,
-  readRecordedActivity,
-} from '@/shared/lib/activity/recorded-activity';
+import { describeRecordedDay, readRecordedActivity } from '@/shared/lib/activity/recorded-activity';
 import { toLocalDay } from '@/shared/lib/date/format-captured-at';
 import {
   exportPreviewAspect,
   exportPreviewHtml,
 } from '@/features/journal-export/model/export-preview';
 import { contributedThemesOf } from '@/features/journal-export/model/contributed-themes';
-import { usePluginStore } from '@/features/plugins/store/plugin-store';
+import {
+  appPluginStore,
+  usePluginStore,
+} from '@/features/plugins/store/plugin-store';
 import { DEFAULT_DEADLINE_WARNING_DAYS } from '@/shared/lib/settings/deadline-warning';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '@/shared/lib/settings/editor-mode';
-import {
-  DEFAULT_PREVIEW_MODE,
-  type PreviewMode,
-} from '@/shared/lib/settings/preview-mode';
+import { DEFAULT_PREVIEW_MODE, type PreviewMode } from '@/shared/lib/settings/preview-mode';
 import CaptureChordRow from './components/CaptureChordRow';
 import WorkspaceSwitcher from './components/WorkspaceSwitcher';
 import TranscriberSection from './components/TranscriberSection';
@@ -45,27 +42,19 @@ import TemplatesSection from '@/features/templates/components/TemplatesSection';
 import { clientEnv } from '@/shared/config/env';
 import type { AppearancePreference } from '@/shared/lib/settings/appearance';
 import { DEFAULT_INTERFACE_THEME, INTERFACE_THEMES } from '@/shared/theme/interface-theme';
-import {
-  DEFAULT_READING_WIDTH,
-  type ReadingWidth,
-} from '@/shared/lib/settings/reading-width';
+import { DEFAULT_READING_WIDTH, type ReadingWidth } from '@/shared/lib/settings/reading-width';
 import { DEFAULT_TEXT_SIZE, type TextSize } from '@/shared/lib/settings/text-size';
 import type { ChatPlacement } from '@/shared/lib/settings/workspace-settings';
-import Segmented from '@/shared/components/Segmented';
-import CheckboxField from '@/shared/components/CheckboxField';
-import {
-  PAGE_SETTINGS_GROUP_CLASS,
-  PAGE_SETTINGS_ROW_CLASS,
-  PAGE_SETTINGS_SECTION_CLASS,
-} from '@/shared/components/layouts/PageFrame';
 
-const GRANULARITY_OPTIONS: readonly { readonly value: JournalGranularity; readonly label: string }[] =
-  [
-    { value: 'daily', label: '每天一个文件' },
-    { value: 'weekly', label: '每周一个文件' },
-    { value: 'monthly', label: '每月一个文件' },
-    { value: 'yearly', label: '每年一个文件' },
-  ];
+const GRANULARITY_OPTIONS: readonly {
+  readonly value: JournalGranularity;
+  readonly label: string;
+}[] = [
+  { value: 'daily', label: '每天一个文件' },
+  { value: 'weekly', label: '每周一个文件' },
+  { value: 'monthly', label: '每月一个文件' },
+  { value: 'yearly', label: '每年一个文件' },
+];
 
 const APPEARANCE_OPTIONS: readonly {
   readonly value: AppearancePreference;
@@ -86,20 +75,29 @@ const INTERFACE_THEME_NAME =
   INTERFACE_THEMES.find((theme) => theme.id === DEFAULT_INTERFACE_THEME)?.name ?? '薄雾';
 
 /** How wide a document is drawn (`ADR-0059`), in the words the user reads. */
-const READING_WIDTH_OPTIONS: readonly { readonly value: ReadingWidth; readonly label: string }[] = [
+const READING_WIDTH_OPTIONS: readonly {
+  readonly value: ReadingWidth;
+  readonly label: string;
+}[] = [
   { value: 'compact', label: '窄' },
   { value: 'comfortable', label: '默认' },
   { value: 'wide', label: '宽' },
 ];
 
 /** How large a document's text is (`ADR-0059`). */
-const TEXT_SIZE_OPTIONS: readonly { readonly value: TextSize; readonly label: string }[] = [
+const TEXT_SIZE_OPTIONS: readonly {
+  readonly value: TextSize;
+  readonly label: string;
+}[] = [
   { value: 'small', label: '小' },
   { value: 'default', label: '默认' },
   { value: 'large', label: '大' },
 ];
 
-const GROUPING_OPTIONS: readonly { readonly value: 'day' | 'month'; readonly label: string }[] = [
+const GROUPING_OPTIONS: readonly {
+  readonly value: 'day' | 'month';
+  readonly label: string;
+}[] = [
   { value: 'day', label: '按天' },
   { value: 'month', label: '按月' },
 ];
@@ -120,7 +118,10 @@ const CHAT_PLACEMENT_OPTIONS: readonly {
  * "实时预览" and "源码" are the names Obsidian uses for the same two modes, and
  * the second label says what it is for: somebody who wants to see the file.
  */
-const EDITOR_MODE_OPTIONS: readonly { readonly value: EditorMode; readonly label: string }[] = [
+const EDITOR_MODE_OPTIONS: readonly {
+  readonly value: EditorMode;
+  readonly label: string;
+}[] = [
   { value: 'live', label: '实时预览' },
   { value: 'source', label: '源码' },
 ];
@@ -129,7 +130,10 @@ const EDITOR_MODE_OPTIONS: readonly { readonly value: EditorMode; readonly label
  * How an embedded video is drawn before anybody asks for it (`F-OE-006` AC9),
  * in the user's words: what it costs is a request to the video site.
  */
-const PREVIEW_MODE_OPTIONS: readonly { readonly value: PreviewMode; readonly label: string }[] = [
+const PREVIEW_MODE_OPTIONS: readonly {
+  readonly value: PreviewMode;
+  readonly label: string;
+}[] = [
   { value: 'card', label: '卡片' },
   { value: 'inline', label: '常驻' },
 ];
@@ -142,7 +146,10 @@ const PREVIEW_MODE_OPTIONS: readonly { readonly value: PreviewMode; readonly lab
  * answer. `关闭` is the first choice because it is the default, and because a
  * product that cannot be told to stop reminding is one people stop listening to.
  */
-const REVIEW_WEEKDAYS: readonly { readonly value: number; readonly label: string }[] = [
+const REVIEW_WEEKDAYS: readonly {
+  readonly value: number;
+  readonly label: string;
+}[] = [
   { value: 1, label: '周一' },
   { value: 2, label: '周二' },
   { value: 3, label: '周三' },
@@ -218,214 +225,414 @@ const WARNING_DAY_OPTIONS = [
   { value: '30', label: '30 天' },
 ] as const;
 
-/** One row of choices, drawn the way the rest of this dialog draws them. */
+/**
+ * The head of one settings section (`ADR-0279`).
+ *
+ * A section used to begin with a 13px label, the same size as the names of its
+ * rows; nothing said that one subject had ended and another begun. The head is
+ * a chapter title — a reading-face line and one sentence saying what the
+ * section decides.
+ *
+ * Its size is `text-section`, not the page title's: a chapter named at the
+ * page's own size stops being a chapter (`ADR-0279`).
+ *
+ * @param props - The section's name and the sentence under it.
+ * @returns The rendered head.
+ */
+const SectionHead = ({ title, note }: { readonly title: string; readonly note: string }) => (
+  <div className="mb-1">
+    <h2 className="font-content-serif text-section font-medium tracking-[-0.01em] text-text-primary">
+      {title}
+    </h2>
+    <p className="mt-1.5 text-label text-text-secondary">{note}</p>
+  </div>
+);
 
-interface SettingsSurfaceProps {
-  /** Leaves the settings page, returning where the reader came from. */
-  /**
-   * Downloads the workspace as a zip of its own files (`ADR-0180`).
-   *
-   * @returns How many files went in, and which could not be read.
-   */
-  readonly onExport: () => Promise<{ readonly files: number; readonly unreadable: readonly string[] }>;
+/**
+ * One decision, with its name and its control on the same line (`ADR-0279`).
+ *
+ * The prototype's grammar: the words on the left, the thing you press on the
+ * right, a hairline between one decision and the next. It replaces a stack of
+ * full-width controls, where the name of a setting and the setting itself were
+ * separated by a paragraph and a horizontal scan.
+ *
+ * Below `sm` the two halves stack: there is no right-hand column to put a
+ * control in when the window is a phone.
+ *
+ * @param props - The row's name, its one-line note, and the control.
+ * @returns The rendered row.
+ */
+const SettingRow = ({
+  title,
+  note,
+  children,
+}: {
+  readonly title: string;
+  readonly note?: ReactNode;
+  readonly children: ReactNode;
+}) => (
+  <div className="flex flex-col gap-2.5 border-b border-border-subtle py-[18px] last:border-b-0 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-7">
+    <div className="min-w-0 sm:max-w-[34rem]">
+      <p className="text-ui font-medium text-text-soft">{title}</p>
+      {note !== undefined && <p className="mt-1 text-caption text-text-secondary">{note}</p>}
+    </div>
+    <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[320px] sm:justify-end">
+      {children}
+    </div>
+  </div>
+);
+
+/** One option of a {@link ChoiceGroup}. */
+interface Choice {
+  /** What is written to the workspace. */
+  readonly value: string;
+  /** What the option is called. */
+  readonly label: string;
+  /** An optional line under the name, for choices that need one. */
+  readonly note?: string;
 }
 
 /**
- * Workspace settings, kept out of the reading surface.
+ * A short list of answers, drawn as compact pills (`ADR-0279`).
  *
- * Storage notices and period options used to sit in banners above the journal;
- * moving them here means the page is content, and configuration is something
- * the user opens deliberately.
+ * Not a segmented bar: a segmented control stretches to the width of its
+ * container, which on a wide settings panel draws a three-metre underline for a
+ * two-word choice. The pills keep their own width and sit in the row's value
+ * column, where the decision is.
  *
- * The surface is page content now rather than a sheet over the page: settings
- * are a place the reader walks to, which is also what lets the rail name it
- * among the other destinations (`ADR-0266`).
- *
- * @param props - Component props.
- * @returns The rendered settings page content.
+ * @param props - The group's name, its options, and the chosen value.
+ * @returns The rendered group.
  */
-const SettingsSurface = ({ onExport }: SettingsSurfaceProps) => {
-  const { storage, isSovereign, canConnectDirectory, connectDirectory, settings, updateSettings } =
-    useWorkspace();
-  /** The themes the workspace's plugins contribute (`ADR-0160`). */
-  const { plugins } = usePluginStore();
-  const contributedThemes = contributedThemesOf(plugins);
-  /** The layout the export section edits, before its first change. */
-  const layout: ExportLayout = settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT;
-  /** The capture chords in force, before this session's first change. */
-  const shortcuts: CaptureShortcuts = settings.captureShortcuts ?? DEFAULT_CAPTURE_SHORTCUTS;
-  /** How far ahead a deadline is counted down, before this session's first change. */
-  const warningDays = settings.deadlineWarningDays ?? DEFAULT_DEADLINE_WARNING_DAYS;
+const ChoiceGroup = ({
+  label,
+  options,
+  value,
+  onChange,
+  vertical = false,
+}: {
+  readonly label: string;
+  readonly options: readonly Choice[];
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  /** Stack full-width options, for choices that carry a sentence each. */
+  readonly vertical?: boolean;
+}) => (
+  <div
+    role="group"
+    aria-label={label}
+    className={
+      vertical ? 'flex w-full flex-col gap-1 sm:w-[260px]' : 'flex flex-wrap gap-1 sm:justify-end'
+    }
+  >
+    {options.map((option) => {
+      const chosen = option.value === value;
+      return (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={chosen}
+          onClick={() => onChange(option.value)}
+          className={`rounded-[8px] border px-2.5 py-1.5 text-left text-caption transition-colors ${
+            chosen
+              ? 'border-border-default bg-bg-active-pill text-text-primary'
+              : 'border-border-subtle text-text-secondary hover:border-border-default hover:text-text-primary'
+          }`}
+        >
+          <span className={chosen ? 'block font-medium' : 'block'}>{option.label}</span>
+          {option.note !== undefined && (
+            <span className="mt-0.5 block text-text-disabled">{option.note}</span>
+          )}
+        </button>
+      );
+    })}
+  </div>
+);
+
+/**
+ * A switch, with its state written beside it (`ADR-0279`).
+ *
+ * The settings page used to draw every boolean as a checkbox with the name and
+ * a paragraph under it — a writing surface for a decision that has two answers.
+ * A switch says "this is a state of the workspace", and the state is said in
+ * words as well as drawn, so the row reads without the reader decoding a track.
+ *
+ * @param props - The switch's accessible name and current state.
+ * @returns The rendered switch.
+ */
+const SettingSwitch = ({
+  label,
+  checked,
+  onChange,
+  disabled = false,
+}: {
+  readonly label: string;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+  readonly disabled?: boolean;
+}) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    disabled={disabled}
+    onClick={() => onChange(!checked)}
+    className="inline-flex items-center gap-2 py-1.5 text-caption text-text-secondary transition-colors hover:text-text-primary disabled:opacity-50"
+  >
+    <span
+      aria-hidden="true"
+      className={`relative block h-[17px] w-[30px] rounded-full border transition-colors ${
+        checked ? 'border-brand-primary bg-brand-primary/20' : 'border-border-default bg-bg-subtle'
+      }`}
+    >
+      <span
+        className={`absolute left-0.5 top-0.5 size-[11px] rounded-full transition-transform ${
+          checked ? 'translate-x-[13px] bg-brand-primary' : 'bg-text-disabled'
+        }`}
+      />
+    </span>
+    <span>{checked ? '已开启' : '已关闭'}</span>
+  </button>
+);
+
+/** The quiet button that opens a folder or rebuilds something. */
+const VALUE_BUTTON_CLASS =
+  'inline-flex h-8 items-center rounded-[8px] border border-border-default px-3 text-label text-text-primary transition-colors hover:bg-bg-ui';
+
+/** A path or identifier, drawn as what it is rather than as prose. */
+const ValueCode = ({ children }: { readonly children: ReactNode }) => (
+  <code className="break-all font-mono text-caption text-text-secondary">{children}</code>
+);
+
+/**
+ * Where the workspace lives (`ADR-0007`, `ADR-0180`).
+ *
+ * The section says the folder, the directory inside it, and the one act that
+ * takes the whole workspace out as its own files. It does not offer to open a
+ * folder it cannot open from the renderer, or to rebuild an index this build
+ * does not keep.
+ *
+ * @param props - The workspace export, which downloads the archive.
+ * @returns The rendered section.
+ */
+const WorkspaceSection = ({
+  onExport,
+}: {
+  readonly onExport: SettingsSurfaceProps['onExport'];
+}) => {
+  const { storage, isSovereign, canConnectDirectory, connectDirectory } = useWorkspace();
   const [isConnecting, setIsConnecting] = useState(false);
-  /** What the last export did, so the section can say it rather than nothing. */
-  const [exported, setExported] = useState<
-    { readonly files: number; readonly unreadable: readonly string[] } | null
-  >(null);
-  const bridge = useMemo(() => createAgentBridge(clientEnv.apiBaseUrl), []);
-  /*
-   * Detection runs when the page is opened rather than at startup: installing an
-   * agent is something the user does in a terminal, and opening settings again
-   * should notice it without a reload.
-   */
-  const catalogue = useRequest(async () => bridge.list(), {
-    // The failure is shown in this section, where the user can act on it; a
-    // second copy in the console is noise.
-    onError: () => undefined,
-  });
-  const agents = catalogue.data?.agents ?? [];
-  const availableAgents = agents.filter((agent) => agent.available);
-  const isDetecting = catalogue.data === undefined && catalogue.error === undefined;
-  /*
-   * What the machine has recorded today, read from the record itself rather than
-   * promised: this is the one switch whose effect happens while nobody is
-   * looking, and "it is on" says nothing about whether anything landed.
-   */
-  const { data: recordedDay } = useRequest(
-    async () =>
-      readRecordedActivity(storage, { day: toLocalDay(new Date()), now: new Date() }),
-    { refreshDeps: [storage, settings.activityCapture] },
-  );
-  const activityStatus = describeRecordedDay(recordedDay ?? { recorded: false, segments: [] }, {
-    enabled: settings.activityCapture === true,
-  });
+  const [exported, setExported] = useState<{
+    readonly files: number;
+    readonly unreadable: readonly string[];
+  } | null>(null);
 
   return (
-    <div data-settings-page>
-      {/* The page's name lives in its toolbar; the surface starts at the first decision. */}
+    <section id="settings-workspace" data-settings-surface="storage">
+      <SectionHead title="工作区" note="文件在哪里，OrgDown 能看什么。不会上传。" />
+      <div>
+        <SettingRow
+          title="文件夹"
+          note={
+            isSovereign
+              ? '所有随记、文稿和附件都在这里；OrgDown 之外也能打开。'
+              : '数据目前只保存在浏览器里，清理站点数据时可能一并删除。'
+          }
+        >
+          <ValueCode>{isSovereign ? storage.label : '浏览器存储'}</ValueCode>
+          {!isSovereign && canConnectDirectory && (
+            <button
+              type="button"
+              disabled={isConnecting}
+              onClick={() => {
+                setIsConnecting(true);
+                void connectDirectory().finally(() => setIsConnecting(false));
+              }}
+              className={VALUE_BUTTON_CLASS}
+            >
+              {isConnecting ? '选择中…' : '选择本地文件夹'}
+            </button>
+          )}
+        </SettingRow>
+        <SettingRow
+          title="随记目录"
+          note={
+            isSovereign
+              ? 'Org 文件按记录周期写在这里，UTF-8 编码。'
+              : '连接本地文件夹后，内容会按原来的路径写进来。'
+          }
+        >
+          <ValueCode>{JOURNAL_DIRECTORY}/</ValueCode>
+        </SettingRow>
+        <SettingRow title="导出" note="按原来的路径打成一个压缩包；不改动原文件。">
+          <button
+            type="button"
+            onClick={() => {
+              void onExport().then(setExported);
+            }}
+            className={VALUE_BUTTON_CLASS}
+          >
+            导出全部
+          </button>
+        </SettingRow>
+      </div>
 
       {/*
-        Appearance first: it is the setting people look for before the others,
-        and it is the one whose effect is immediately visible around the page.
+        The other folders this installation has worked in (`ADR-0252`). Only the
+        shell has more than one — a browser's folder never becomes a path — and
+        the component decides that for itself.
       */}
-      <section data-settings-surface="appearance">
-        <h3 className="px-1 text-label font-medium text-text-secondary">外观</h3>
-        <Segmented
-          label="明暗"
-          options={APPEARANCE_OPTIONS}
-          value={settings.appearance ?? 'system'}
-          onChange={(appearance) => {
-            void updateSettings({ appearance });
-          }}
-        />
-        <p className="mt-2 px-1 text-label text-text-secondary">
-          跟随系统会随设备的深色模式切换；选择保存在这个工作区里。
-        </p>
+      <WorkspaceSwitcher />
 
-        <div className="mt-4 flex items-baseline justify-between gap-3 px-1">
-          <span className="text-label font-medium text-text-secondary">界面主题</span>
-          <span className="text-label text-text-primary">{INTERFACE_THEME_NAME}</span>
-        </div>
-        <p className="mt-1 px-1 text-label text-text-secondary">
-          主题决定材质、圆角与排版密度；明暗选择独立生效。
+      {/*
+        The button promises everything, so it has to say what "everything" was —
+        and a file that could not be read is exactly what an export must not lose
+        quietly (`ADR-0180`).
+      */}
+      {exported !== null && (
+        <p role="status" className="mt-3 text-caption text-text-disabled">
+          {exported.files === 0
+            ? '这个工作区还没有可导出的文件。'
+            : `已导出 ${exported.files} 个文件（一个压缩包：notes/ 与 journal/ 的原文件）。`}
+          {exported.unreadable.length > 0 &&
+            ` 有 ${exported.unreadable.length} 个文件读不到，没有放进压缩包：${exported.unreadable
+              .slice(0, 3)
+              .join('、')}${exported.unreadable.length > 3 ? ' 等' : ''}。`}
         </p>
+      )}
+    </section>
+  );
+};
 
-        <Segmented
-          label="正文行宽"
-          options={READING_WIDTH_OPTIONS}
-          value={settings.readingWidth ?? DEFAULT_READING_WIDTH}
-          onChange={(readingWidth) => {
-            void updateSettings({ readingWidth });
-          }}
-        />
-        <p className="mt-2 px-1 text-label text-text-secondary">
-          只影响显示文档的地方——随记与文稿；多列网格和看板按各自布局需要宽度。
-        </p>
+/**
+ * How the application looks and reads (`ADR-0059`, `ADR-0044`, `ADR-0257`).
+ *
+ * Every decision is a row: the name and one line of consequence on the left,
+ * the choice on the right. The long paragraphs that used to sit under each
+ * control are gone; what a reader needs to know before choosing is the note,
+ * and the rest is the manual's job.
+ *
+ * @returns The rendered section.
+ */
+const AppearanceSection = () => {
+  const { settings, updateSettings } = useWorkspace();
 
-        <Segmented
-          label="正文字号"
-          options={TEXT_SIZE_OPTIONS}
-          value={settings.textSize ?? DEFAULT_TEXT_SIZE}
-          onChange={(textSize) => {
-            void updateSettings({ textSize });
-          }}
-        />
-        <p className="mt-2 px-1 text-label text-text-secondary">
-          放大的是文档本身：阅读面与编辑器一起变，界面与元数据不变。
-        </p>
+  return (
+    <section id="settings-appearance" data-settings-surface="appearance">
+      <SectionHead title="外观" note="明暗、正文宽度和字号。不会改变文件。" />
+      <div>
+        <SettingRow title="明暗" note="跟随系统会随设备切换；选择保存在这个工作区里。">
+          <ChoiceGroup
+            label="明暗"
+            options={APPEARANCE_OPTIONS}
+            value={settings.appearance ?? 'system'}
+            onChange={(appearance) => {
+              void updateSettings({ appearance: appearance as AppearancePreference });
+            }}
+          />
+        </SettingRow>
 
-        <Segmented
-          label="随记分组"
-          options={GROUPING_OPTIONS}
-          value={settings.groupEntriesBy ?? 'day'}
-          onChange={(groupEntriesBy) => {
-            void updateSettings({ groupEntriesBy });
-          }}
-        />
-        <p className="mt-2 px-1 text-label text-text-secondary">
-          只改变阅读时的分区与折叠单位，文件布局不变。
-        </p>
+        {/* One language ships, so the row states it rather than offering a chooser with nothing to choose (`ADR-0266`). */}
+        <SettingRow title="界面主题" note="主题决定材质、圆角与排版密度；明暗选择独立生效。">
+          <span className="text-ui text-text-primary">{INTERFACE_THEME_NAME}</span>
+        </SettingRow>
 
-        <Segmented
-          label="编辑模式"
-          options={EDITOR_MODE_OPTIONS}
-          value={settings.editorMode ?? DEFAULT_EDITOR_MODE}
-          onChange={(editorMode) => {
-            void updateSettings({ editorMode });
-          }}
-        />
-        <p className="mt-2 px-1 text-label text-text-secondary">
-          实时预览把文字画成写好的样子，光标进入某个元素时它的语法会回来；源码模式始终显示全部字符。
-          两种模式都不会改动文件里的字。
-        </p>
+        <SettingRow title="正文行宽" note="只影响随记与文稿的阅读面；网格和看板按各自布局取宽。">
+          <ChoiceGroup
+            label="正文行宽"
+            options={READING_WIDTH_OPTIONS}
+            value={settings.readingWidth ?? DEFAULT_READING_WIDTH}
+            onChange={(readingWidth) => {
+              void updateSettings({ readingWidth: readingWidth as ReadingWidth });
+            }}
+          />
+        </SettingRow>
+
+        <SettingRow title="正文字号" note="阅读面与编辑器一起变；界面与元数据不变。">
+          <ChoiceGroup
+            label="正文字号"
+            options={TEXT_SIZE_OPTIONS}
+            value={settings.textSize ?? DEFAULT_TEXT_SIZE}
+            onChange={(textSize) => {
+              void updateSettings({ textSize: textSize as TextSize });
+            }}
+          />
+        </SettingRow>
+
+        <SettingRow title="随记分组" note="只改变阅读时的分区与折叠单位，文件布局不变。">
+          <ChoiceGroup
+            label="随记分组"
+            options={GROUPING_OPTIONS}
+            value={settings.groupEntriesBy ?? 'day'}
+            onChange={(groupEntriesBy) => {
+              void updateSettings({ groupEntriesBy: groupEntriesBy as 'day' | 'month' });
+            }}
+          />
+        </SettingRow>
+
+        <SettingRow
+          title="编辑模式"
+          note="实时预览把字画成写好的样子，语法在光标处回来；源码始终显示全部字符。"
+        >
+          <ChoiceGroup
+            label="编辑模式"
+            options={EDITOR_MODE_OPTIONS}
+            value={settings.editorMode ?? DEFAULT_EDITOR_MODE}
+            onChange={(editorMode) => {
+              void updateSettings({ editorMode: editorMode as EditorMode });
+            }}
+          />
+        </SettingRow>
 
         {/*
           The second half of the same question (`ADR-0257`): the mode decides how
           much of the *file* is on screen, and this decides whether the things a
-          line carries — a state, a priority, a tag list, a moment, a planning
-          line, a property drawer — are drawn as what they mean. Off by default,
-          because a value is information rather than punctuation, and turning it
-          on is the writer asking for the reader's view.
+          line carries are drawn as what they mean. Off by default, because a
+          value is information rather than punctuation.
         */}
-        <CheckboxField
-          className="mt-3"
-          checked={settings.renderValues === true}
-          onChange={(checked) => {
-            void updateSettings({ renderValues: checked });
-          }}
+        <SettingRow
           title="把值画成形状"
-          description={
-            <>
-              <code>TODO</code>、<code>[#A]</code>、<code>:标签:</code>、时间戳、计划行与属性抽屉按意思画出来
-              （时间戳说成「2026年9月21日 周一」），阅读面与编辑器同一个口径。只在实时预览下生效，
-              光标进入某个元素时它的写法会回来，文件里的字一个都不改。
-            </>
-          }
-        />
+          note="TODO、[#A]、标签、时间戳、计划行与属性抽屉按意思画出来；只在实时预览下生效。"
+        >
+          <SettingSwitch
+            label="把值画成形状"
+            checked={settings.renderValues === true}
+            onChange={(checked) => {
+              void updateSettings({ renderValues: checked });
+            }}
+          />
+        </SettingRow>
 
         {/*
           How a video is drawn before anybody asks for it (`F-OE-006` AC9). The
-          card is the default because this application is local-first: a page
-          that contacts three video sites the moment a note opens is the thing
-          the card exists to prevent (`ADR-0095`).
+          card is the default because this application is local-first.
         */}
-        <Segmented
-          label="视频预览"
-          options={PREVIEW_MODE_OPTIONS}
-          value={settings.previewMode ?? DEFAULT_PREVIEW_MODE}
-          onChange={(previewMode) => {
-            void updateSettings({ previewMode });
-          }}
-        />
-        <p className="mt-2 px-1 text-label text-text-secondary">
-          卡片：先给一个播放按钮，**按下才去请求视频站点**（默认，什么都不播就不会联络谁）。
-          常驻：打开文稿就把播放器画出来——方便，但每篇带视频的文稿一打开就会请求那个站点。
-        </p>
+        <SettingRow title="视频预览" note="卡片先给播放按钮，按下才请求视频站点；常驻一打开就请求。">
+          <ChoiceGroup
+            label="视频预览"
+            options={PREVIEW_MODE_OPTIONS}
+            value={settings.previewMode ?? DEFAULT_PREVIEW_MODE}
+            onChange={(previewMode) => {
+              void updateSettings({ previewMode: previewMode as PreviewMode });
+            }}
+          />
+        </SettingRow>
 
         {/*
           The review is the one thing in the journal nobody remembers to do
-          (`F-LR-003`): the PRD files it as "需要通知调度". Offered here as a day
-          and an hour, off by default.
+          (`F-LR-003`): a day and an hour, off by default.
         */}
-        <p className="mt-4 px-1 text-label font-medium text-text-secondary">回顾提醒</p>
-        <div className="mt-1 flex items-center gap-2 px-1 text-label text-text-secondary">
-          {/*
-            Two selects rather than a row of buttons: every weekday is a real
-            answer, and a control that offered four of the seven would be the
-            product deciding which evenings people review on.
-          */}
+        <SettingRow
+          title="回顾提醒"
+          note="到点后窗口里出现一句提醒，点一下打开那一周的回顾；任务完成一周后也会提醒。"
+        >
           <select
             aria-label="回顾提醒的星期"
-            value={settings.reviewReminder === null || settings.reviewReminder === undefined ? 'off' : `${settings.reviewReminder.weekday}`}
+            value={
+              settings.reviewReminder === null || settings.reviewReminder === undefined
+                ? 'off'
+                : `${settings.reviewReminder.weekday}`
+            }
             onChange={(event) => {
               void updateSettings({
                 reviewReminder:
@@ -437,7 +644,7 @@ const SettingsSurface = ({ onExport }: SettingsSurfaceProps) => {
                       },
               });
             }}
-            className="rounded-control border border-border-subtle bg-transparent px-2 py-1 text-label text-text-primary"
+            className="h-8 rounded-[8px] border border-border-subtle bg-transparent px-2 text-caption text-text-primary"
           >
             <option value="off">关闭</option>
             {REVIEW_WEEKDAYS.map((day) => (
@@ -458,263 +665,246 @@ const SettingsSurface = ({ onExport }: SettingsSurfaceProps) => {
                 },
               });
             }}
-            className="rounded-control border border-border-subtle bg-transparent px-2 py-1 text-label text-text-primary disabled:opacity-50"
+            className="h-8 rounded-[8px] border border-border-subtle bg-transparent px-2 text-caption text-text-primary disabled:opacity-50"
           >
             {REVIEW_HOURS.map((hour) => (
               <option key={hour} value={hour}>{`${hour}:00`}</option>
             ))}
           </select>
-        </div>
-        <p className="mt-2 px-1 text-label text-text-secondary">
-          到点后，窗口里会出现一句提醒，点一下就打开那一周的回顾；另外，<strong className="font-medium text-text-primary">任务完成一周后</strong>也会提醒你回顾它——
-          两件事共用这一个开关。关掉窗口就不再提醒，什么也不会写到你的文稿里。
-        </p>
+        </SettingRow>
 
-        <Segmented
-          label="对话"
-          options={CHAT_PLACEMENT_OPTIONS}
-          value={settings.chatPlacement ?? 'dock'}
-          onChange={(chatPlacement) => {
-            void updateSettings({ chatPlacement });
-          }}
-        />
-        <p className="mt-2 px-1 text-label text-text-secondary">
-          停靠时，任何页面都能用 ⌘I 唤出右侧对话框；关掉之后它不再占用窗口。
-        </p>
-      </section>
-
-      {/*
-        Export appearance (`F-OI-002`). It lives beside the other workspace
-        preferences because an export is the workspace leaving the house: the
-        choice travels with the notes rather than with this machine.
-      */}
-      <section data-settings-surface="export" className={PAGE_SETTINGS_SECTION_CLASS}>
-        <h3 className="px-1 text-label font-medium text-text-secondary">导出排版</h3>
-        <Segmented
-          label="导出主题"
-          options={[
-            ...labelled(EXPORT_THEMES, THEME_LABELS),
-            /*
-             * A theme a plugin contributed, with the plugin's name on it: this
-             * is the one thing a plugin adds without a permission, and a name a
-             * user cannot trace back is a name they cannot decide about
-             * (`ADR-0160`).
-             */
-            ...contributedThemes.map((theme) => ({
-              value: theme.id,
-              label: `${theme.name}（${theme.source}）`,
-            })),
-          ]}
-          value={layout.theme}
-          onChange={(theme) => {
-            void updateSettings({ exportLayout: { ...layout, theme } });
-          }}
-        />
-        <Segmented
-          label="纸张"
-          options={labelled(PAGE_SIZES, PAGE_LABELS)}
-          value={layout.page}
-          onChange={(page) => {
-            void updateSettings({ exportLayout: { ...layout, page } });
-          }}
-        />
-        <Segmented
-          label="方向"
-          options={labelled(PAGE_ORIENTATIONS, ORIENTATION_LABELS)}
-          value={layout.orientation}
-          onChange={(orientation) => {
-            void updateSettings({ exportLayout: { ...layout, orientation } });
-          }}
-        />
-        <Segmented
-          label="页边距"
-          options={labelled(PAGE_MARGINS, MARGIN_LABELS)}
-          value={layout.margin}
-          onChange={(margin) => {
-            void updateSettings({ exportLayout: { ...layout, margin } });
-          }}
-        />
-        <Segmented
-          label="字号"
-          options={labelled(EXPORT_TEXT_SIZES, TEXT_SIZE_LABELS)}
-          value={layout.textSize}
-          onChange={(textSize) => {
-            void updateSettings({ exportLayout: { ...layout, textSize } });
-          }}
-        />
-        <p className="mt-2 px-1 text-label text-text-secondary">
-          HTML 与 PDF 用同一份排版：纸张和页边距会写进导出的文件里，别人打印时也是同样的页面。
-          打印一律黑白，不跟随深色主题。
-        </p>
-        {/*
-          The preview is the export (`F-OI-002` US-OI-002.5): the same renderer,
-          the same layout object, a sample holding one of each thing the choices
-          affect. Adjustable-but-invisible made these settings a guess.
-        */}
-        <div className="mt-3 px-1">
-          <p className="text-label font-medium text-text-secondary">预览</p>
-          <iframe
-            title="导出预览"
-            srcDoc={exportPreviewHtml(layout, contributedThemes)}
-            // No scripts, no forms, no navigation: the export is a document, and
-            // the frame says so rather than trusting what it is given.
-            sandbox=""
-            // The paper's own proportions, centred: a page is a shape, and the
-            // frame is the one place that can show it.
-            style={{ aspectRatio: exportPreviewAspect(layout) }}
-            className="mx-auto mt-1 max-h-[26rem] w-full max-w-[19rem] rounded-card border border-border-default bg-bg-content"
+        <SettingRow title="对话" note="停靠时任何页面都能用 ⌘I 唤出；关掉就不再占用窗口。">
+          <ChoiceGroup
+            label="对话"
+            options={CHAT_PLACEMENT_OPTIONS}
+            value={settings.chatPlacement ?? 'dock'}
+            onChange={(chatPlacement) => {
+              void updateSettings({ chatPlacement: chatPlacement as ChatPlacement });
+            }}
           />
-          <p className="mt-1 text-label text-text-disabled">
-            这是示例内容，用来看纸张、页边距、字号与主题；导出你自己的文稿时是同一套排版。
-          </p>
-        </div>
-      </section>
+        </SettingRow>
+      </div>
+    </section>
+  );
+};
 
-      <section data-settings-surface="storage" className={PAGE_SETTINGS_SECTION_CLASS}>
-        <h3 className="px-1 text-label font-medium text-text-secondary">存放位置</h3>
-        <div className="mt-2 border-y border-border-subtle px-1 py-3">
-        {isSovereign ? (
-          <>
-            <p className="text-small text-text-secondary">
-              已连接到 <strong className="text-text-primary">{storage.label}</strong>，文件位于{' '}
-              <code>{JOURNAL_DIRECTORY}/</code>，可直接用 Emacs 打开。
-            </p>
-            {/*
-              The other folders this installation has worked in (`ADR-0252`).
-              Only the shell has more than one — a browser's folder never
-              becomes a path — and the component decides that for itself.
-            */}
-            <WorkspaceSwitcher />
-          </>
-        ) : (
-          <>
-            <p className="text-small text-text-secondary">
-              数据目前只保存在浏览器里，清理站点数据时可能一并删除。连接本地文件夹后，内容会以纯文本写入{' '}
-              <code>{JOURNAL_DIRECTORY}/</code>。
-            </p>
-            <p className="mt-1 text-small text-text-secondary">
-              「导出全部」把写下的东西按**原来的路径**打成一个压缩包——<code>notes/</code>、
-              <code>journal/</code>（含附件）的原文件——解开就是一个工作区。
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {canConnectDirectory && (
-                <button
-                  type="button"
-                  disabled={isConnecting}
-                  onClick={() => {
-                    setIsConnecting(true);
-                    void connectDirectory().finally(() => setIsConnecting(false));
-                  }}
-                  className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
-                >
-                  {isConnecting ? '选择中…' : '选择本地文件夹'}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  void onExport().then(setExported);
-                }}
-                className="rounded-full border border-border-default px-4 py-1.5 text-small font-semibold text-text-primary"
-              >
-                导出全部
-              </button>
-            </div>
-            {/*
-              The button promises everything, so it has to say what "everything"
-              was — and a file that could not be read is exactly what an export
-              must not lose quietly (`ADR-0180`).
-            */}
-            {exported !== null && (
-              <p role="status" className="mt-2 text-label text-text-disabled">
-                {exported.files === 0
-                  ? '这个工作区还没有可导出的文件。'
-                  : `已导出 ${exported.files} 个文件（一个压缩包：notes/ 与 journal/ 的原文件）。`}
-                {exported.unreadable.length > 0 &&
-                  ` 有 ${exported.unreadable.length} 个文件读不到，没有放进压缩包：${exported.unreadable
-                    .slice(0, 3)
-                    .join('、')}${exported.unreadable.length > 3 ? ' 等' : ''}。`}
-              </p>
-            )}
-          </>
-        )}
-        </div>
-      </section>
+/**
+ * How a document leaves the application (`F-OI-002`).
+ *
+ * The choices are rows like every other setting, and the preview below them is
+ * the export itself — the same renderer, the same layout object — so a choice
+ * cannot be adjustable and invisible at once.
+ *
+ * @returns The rendered section.
+ */
+const ExportSection = () => {
+  const { settings, updateSettings } = useWorkspace();
+  const { plugins } = usePluginStore();
+  const contributedThemes = contributedThemesOf(plugins);
+  const layout: ExportLayout = settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT;
 
-      <section data-settings-surface="journal-period" className={PAGE_SETTINGS_SECTION_CLASS}>
-        <label className="block px-1 text-label font-medium text-text-secondary" htmlFor="journal-period">
-          文件周期
-        </label>
-        <div className="mt-2 border-y border-border-subtle px-1 py-3">
-        <select
-          id="journal-period"
-          value={settings.journalGranularity}
-          onChange={(event) => {
-            void updateSettings({ journalGranularity: event.target.value as JournalGranularity });
-          }}
-          className="w-full rounded-control border border-border-default bg-bg-subtle px-3 py-2 text-small text-text-primary"
-        >
-          {GRANULARITY_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <p className="mt-2 text-label text-text-secondary">
-          只影响之后写入的位置；已有文件不会被移动或改写。
+  /*
+   * A plugin may contribute a theme, and the row offers it — so opening this
+   * section reads the list again, like opening the plugin section does: a
+   * plugin dropped into the folder while the application runs should be
+   * choosable here without a reload.
+   */
+  useEffect(() => {
+    void appPluginStore.refresh({ force: true });
+  }, []);
+
+  return (
+    <section id="settings-export" data-settings-surface="export">
+      <SectionHead title="数据与导出" note="纸张、版式和预览。不改动原文件。" />
+      <div>
+        <SettingRow title="导出主题" note="HTML、Word 与 PDF 共用这一套版式。">
+          <ChoiceGroup
+            label="导出主题"
+            options={[
+              ...labelled(EXPORT_THEMES, THEME_LABELS),
+              /*
+               * A theme a plugin contributed, with the plugin's name on it: a
+               * name a user cannot trace back is a name they cannot decide
+               * about (`ADR-0160`).
+               */
+              ...contributedThemes.map((theme) => ({
+                value: theme.id,
+                label: `${theme.name}（${theme.source}）`,
+              })),
+            ]}
+            value={layout.theme}
+            onChange={(theme) => {
+              void updateSettings({ exportLayout: { ...layout, theme } });
+            }}
+          />
+        </SettingRow>
+        <SettingRow title="纸张" note="纸张与页边距会写进文件；别人打印时是同样的页面。">
+          <ChoiceGroup
+            label="纸张"
+            options={labelled(PAGE_SIZES, PAGE_LABELS)}
+            value={layout.page}
+            onChange={(page) => {
+              void updateSettings({
+                exportLayout: { ...layout, page: page as ExportLayout['page'] },
+              });
+            }}
+          />
+        </SettingRow>
+        <SettingRow title="方向" note="打印一律黑白，不跟随深色主题。">
+          <ChoiceGroup
+            label="方向"
+            options={labelled(PAGE_ORIENTATIONS, ORIENTATION_LABELS)}
+            value={layout.orientation}
+            onChange={(orientation) => {
+              void updateSettings({
+                exportLayout: {
+                  ...layout,
+                  orientation: orientation as ExportLayout['orientation'],
+                },
+              });
+            }}
+          />
+        </SettingRow>
+        <SettingRow title="页边距">
+          <ChoiceGroup
+            label="页边距"
+            options={labelled(PAGE_MARGINS, MARGIN_LABELS)}
+            value={layout.margin}
+            onChange={(margin) => {
+              void updateSettings({
+                exportLayout: { ...layout, margin: margin as ExportLayout['margin'] },
+              });
+            }}
+          />
+        </SettingRow>
+        <SettingRow title="字号">
+          <ChoiceGroup
+            label="字号"
+            options={labelled(EXPORT_TEXT_SIZES, TEXT_SIZE_LABELS)}
+            value={layout.textSize}
+            onChange={(textSize) => {
+              void updateSettings({
+                exportLayout: { ...layout, textSize: textSize as ExportLayout['textSize'] },
+              });
+            }}
+          />
+        </SettingRow>
+      </div>
+
+      {/*
+        The preview is the export (`F-OI-002` US-OI-002.5): the same renderer,
+        the same layout object, a sample holding one of each thing the choices
+        affect.
+      */}
+      <div className="mt-5">
+        <p className="text-ui font-medium text-text-primary">预览</p>
+        <iframe
+          title="导出预览"
+          srcDoc={exportPreviewHtml(layout, contributedThemes)}
+          // No scripts, no forms, no navigation: the export is a document, and
+          // the frame says so rather than trusting what it is given.
+          sandbox=""
+          // The paper's own proportions, centred: a page is a shape.
+          style={{ aspectRatio: exportPreviewAspect(layout) }}
+          className="mt-2 max-h-[26rem] w-full max-w-[19rem] rounded-[8px] border border-border-default bg-bg-content"
+        />
+        <p className="mt-2 text-caption text-text-disabled">
+          示例内容，用来看纸张、页边距、字号与主题；导出你自己的文稿时是同一套排版。
         </p>
-        </div>
-      </section>
+      </div>
+    </section>
+  );
+};
 
-      {/*
-        Speech to text (`F-CI-005`): the program is a workspace setting now, so
-        somebody who installed the application can choose one without exporting
-        an environment variable first (`ADR-0164`).
-      */}
-      <TranscriberSection />
+/**
+ * Which file a new day goes into (`F-OE-001`).
+ *
+ * @returns The rendered section.
+ */
+const JournalSection = () => {
+  const { settings, updateSettings } = useWorkspace();
 
-      {/*
-        Which agent answers is configuration, so it belongs here rather than in
-        the reading surface. The list comes from the bridge, which is the only
-        part of OrgDown that can see what this machine has installed.
-      */}
-      <section data-settings-surface="intelligence" className={PAGE_SETTINGS_SECTION_CLASS}>
-        <h3 className="px-1 text-label font-medium text-text-secondary">智能</h3>
-        <div className="mt-2 border-y border-border-subtle px-1 py-3">
-        {isDetecting ? (
-          <p className="text-small text-text-secondary">正在检测本地 agent…</p>
-        ) : catalogue.error !== undefined ? (
-          <>
-            <p className="text-small text-text-secondary">
-              连接不上本地 agent 桥接。AI 功能由它调用你已安装的 agent。
-            </p>
-            <p className="mt-2 text-label text-text-secondary">
-              在终端运行 <code>pnpm --filter @orgdown/api dev</code> 启动它。OrgDown
-              本身不保存任何密钥。
-            </p>
-          </>
-        ) : availableAgents.length === 0 ? (
-          <p className="text-small text-text-secondary">
-            未检测到可用的本地 agent。安装并登录任一受支持的 CLI（Codex CLI、
-            Claude Code、Gemini CLI 等）后即可使用 AI 功能；OrgDown
-            不直接调用模型，也不保存任何密钥。
-          </p>
-        ) : (
-          <>
-            <label
-              className="block text-small text-text-secondary"
-              htmlFor="preferred-agent"
-            >
-              使用的本地 agent
-            </label>
+  return (
+    <section id="settings-journal" data-settings-surface="journal-period">
+      <SectionHead title="记录周期" note="新的一天写进哪个文件；已有的文件不会被移动。" />
+      <div>
+        <SettingRow title="文件周期" note="只影响之后写入的位置；已有文件不会被移动或改写。">
+          <select
+            id="journal-period"
+            aria-label="文件周期"
+            value={settings.journalGranularity}
+            onChange={(event) => {
+              void updateSettings({
+                journalGranularity: event.target.value as JournalGranularity,
+              });
+            }}
+            className="h-8 rounded-[8px] border border-border-subtle bg-transparent px-2 text-caption text-text-primary"
+          >
+            {GRANULARITY_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+      </div>
+    </section>
+  );
+};
+
+/**
+ * Which agent answers, and what it may do without being asked
+ * (`ADR-0158`, `F-IA-002`).
+ *
+ * @returns The rendered section.
+ */
+const IntelligenceSection = () => {
+  const { settings, updateSettings } = useWorkspace();
+  // One bridge for the life of the section: rebuilding it per render would
+  // re-detect the agents on every keystroke.
+  const [bridge] = useState(() => createAgentBridge(clientEnv.apiBaseUrl));
+  /*
+   * Detection runs when the section is opened rather than at startup: installing
+   * an agent is something the user does in a terminal, and opening settings
+   * again should notice it without a reload.
+   */
+  const catalogue = useRequest(async () => bridge.list(), {
+    // The failure is shown in this section, where the user can act on it; a
+    // second copy in the console is noise.
+    onError: () => undefined,
+  });
+  const agents = catalogue.data?.agents ?? [];
+  const availableAgents = agents.filter((agent) => agent.available);
+  const isDetecting = catalogue.data === undefined && catalogue.error === undefined;
+
+  return (
+    <section id="settings-intelligence" data-settings-surface="intelligence">
+      <SectionHead title="智能" note="本地 agent 能看什么，什么时候写入。" />
+      <div>
+        <SettingRow
+          title="本地 agent"
+          note={
+            isDetecting
+              ? '正在检测本地 agent…'
+              : catalogue.error !== undefined
+                ? '连接不上本地 agent 桥接。AI 功能由它调用你已安装的 agent；在终端运行 pnpm --filter @orgdown/api dev 启动它，OrgDown 不保存任何密钥。'
+                : availableAgents.length === 0
+                  ? '未检测到可用的本地 agent。安装并登录任一受支持的 CLI（Codex CLI、Claude Code、Gemini CLI 等）后即可使用；OrgDown 不直接调用模型，也不保存密钥。'
+                  : 'Prompt 交给这个 agent 执行，用你已登录的账号；OrgDown 不接触模型凭证。'
+          }
+        >
+          {!isDetecting && catalogue.error === undefined && availableAgents.length > 0 && (
             <select
               id="preferred-agent"
+              aria-label="使用的本地 agent"
               value={settings.preferredAgent ?? ''}
               onChange={(event) => {
                 const chosen = event.target.value;
-                void updateSettings({ preferredAgent: chosen === '' ? null : chosen });
+                void updateSettings({
+                  preferredAgent: chosen === '' ? null : chosen,
+                });
               }}
-              className="mt-2 w-full rounded-control border border-border-default bg-bg-subtle px-3 py-2 text-small text-text-primary"
+              className="h-8 max-w-[200px] rounded-[8px] border border-border-subtle bg-transparent px-2 text-caption text-text-primary"
             >
               <option value="">自动（由桥接选择）</option>
               {agents.map((agent) => (
@@ -723,86 +913,97 @@ const SettingsSurface = ({ onExport }: SettingsSurfaceProps) => {
                 </option>
               ))}
             </select>
-            <p className="mt-2 text-label text-text-secondary">
-              Prompt 交给这个 agent 执行，用的是你已经登录的账号；OrgDown
-              既不接触模型凭证，也不产生额外账单。
-            </p>
-          </>
-        )}
+          )}
+        </SettingRow>
 
         {/*
           A preference, not a status: it stays visible whether or not an agent is
           installed right now, because the answer to "do I want this?" does not
-          depend on today's machine.
+          depend on today's machine (`ADR-0158`).
         */}
-        <CheckboxField
-          className="mt-3"
-          checked={settings.suggestTagsOnCapture === true}
-          onChange={(checked) => {
-            void updateSettings({ suggestTagsOnCapture: checked });
-          }}
+        <SettingRow
           title="捕捉后自动建议标签"
-          description="条目先落盘，建议随后以标签形式出现，点选才写入；需要本地 agent，失败会安静跳过。"
-        />
-        {/*
-          The unattended half (`ADR-0158`), and a switch of its own: a capture is
-          something the user just did, while this spends their agent on its own
-          initiative, three entries at a time, for as long as the window is open.
-        */}
-        <CheckboxField
-          className="mt-3"
-          checked={settings.quietSuggestions === true}
-          onChange={(checked) => {
-            void updateSettings({ quietSuggestions: checked });
-          }}
-          ariaLabel="空闲时慢慢补标签"
-          title="空闲时慢慢补标签"
-          description={
-            <>
-              窗口开着时，每半小时悄悄问一次本地 agent，把还没问过的条目一次补三条；问过的记在
-              <code>.orgdown/suggestions.json</code>（保留 30 天），所以刷新、重开都还在。
-              什么都不会写进文稿——建议只是芯片，点选才落笔。
-            </>
-          }
-        />
-        </div>
+          note="条目先落盘，建议随后以芯片出现，点选才写入；失败会安静跳过。"
+        >
+          <SettingSwitch
+            label="捕捉后自动建议标签"
+            checked={settings.suggestTagsOnCapture === true}
+            onChange={(checked) => {
+              void updateSettings({ suggestTagsOnCapture: checked });
+            }}
+          />
+        </SettingRow>
 
         {/*
-          The rules sit in the same section as the suggestion switch because they
-          answer the same question — what may happen to a capture without being
-          asked again — and they answer it differently: a suggestion is a model's
-          guess that waits, a rule is the user's own condition that acts.
+          The unattended half, and a switch of its own: a capture is something
+          the user just did, while this spends their agent on its own initiative,
+          three entries at a time, for as long as the window is open.
         */}
-        <TagRulesSection />
-      </section>
+        <SettingRow
+          title="空闲时慢慢补标签"
+          note="窗口开着时每半小时补三条；问过的记在 .orgdown/suggestions.json（保留 30 天）。建议只是芯片，点选才落笔。"
+        >
+          <SettingSwitch
+            label="空闲时慢慢补标签"
+            checked={settings.quietSuggestions === true}
+            onChange={(checked) => {
+              void updateSettings({ quietSuggestions: checked });
+            }}
+          />
+        </SettingRow>
+      </div>
 
       {/*
-        How much of each kind of suggestion to make (`F-IA-005` AC32). Beside
-        the suggestion switches because it answers the same question — what this
-        application may bring up without being asked — and because "none of
-        these" belongs where the rest of them are set.
+        The rules sit in the same section as the suggestion switch because they
+        answer the same question — what may happen to a capture without being
+        asked again — and they answer it differently: a suggestion is a model's
+        guess that waits, a rule is the user's own condition that acts.
       */}
+      <TagRulesSection />
+
+      {/* How much of each kind of suggestion to make (`F-IA-005` AC32). */}
       <InsightsSection />
 
-      {/*
-        The templates this workspace holds (`F-OE-011` US-OE-011.2). Beside the
-        suggestion settings because it answers the same kind of question — what
-        this application may put in front of you, and what it may write for you.
-      */}
+      {/* The templates this workspace holds (`F-OE-011` US-OE-011.2). */}
       <TemplatesSection />
+    </section>
+  );
+};
 
-      {/*
-        Capture context is the one place OrgDown reads something the user did
-        not type here, so it is off until asked for, and the copy says what it
-        does rather than reassuring in the abstract (`F-CI-004.5`).
-      */}
-      <section data-settings-surface="capture" className={PAGE_SETTINGS_SECTION_CLASS}>
-        <h3 className="px-1 text-label font-medium text-text-secondary">捕获</h3>
+/**
+ * What this machine may read, and what the keys are (`F-CI-004`).
+ *
+ * @returns The rendered section.
+ */
+const CaptureSection = () => {
+  const { storage, settings, updateSettings } = useWorkspace();
+  const shortcuts: CaptureShortcuts = settings.captureShortcuts ?? DEFAULT_CAPTURE_SHORTCUTS;
+  const warningDays = settings.deadlineWarningDays ?? DEFAULT_DEADLINE_WARNING_DAYS;
+  /*
+   * What the machine has recorded today, read from the record itself rather than
+   * promised: this is the one switch whose effect happens while nobody is
+   * looking, and "it is on" says nothing about whether anything landed.
+   */
+  const { data: recordedDay } = useRequest(
+    async () =>
+      readRecordedActivity(storage, {
+        day: toLocalDay(new Date()),
+        now: new Date(),
+      }),
+    { refreshDeps: [storage, settings.activityCapture] },
+  );
+  const activityStatus = describeRecordedDay(recordedDay ?? { recorded: false, segments: [] }, {
+    enabled: settings.activityCapture === true,
+  });
+
+  return (
+    <section id="settings-capture" data-settings-surface="capture">
+      <SectionHead title="采集" note="随手把外面的东西记进来；不抢占其他应用的快捷键。" />
+      <div>
         {/*
-          The shell's chords are editable here (`F-CI-004`): they used to live in
-          a JSON file, which is a settings screen for a format rather than for a
-          person. Recording rather than typing, because the spelling belongs to
-          Electron and the user is thinking in keys.
+          The shell's chords are editable here (`F-CI-004`): recording rather than
+          typing, because the spelling belongs to Electron and the user is
+          thinking in keys.
         */}
         <CaptureChordRow
           label="捕捉（空白）"
@@ -815,107 +1016,136 @@ const SettingsSurface = ({ onExport }: SettingsSurfaceProps) => {
         />
         <CaptureChordRow
           label="捕捉（带上正在用的应用）"
-          detail="记一条，并写下当时在用的应用与窗口 —— 前提是这台机器允许读它们。"
+          detail="记一条，并写下当时在用的应用与窗口——前提是这台机器允许读它们。"
           chord={shortcuts.context}
           takenBy={shortcuts.blank}
           onRecord={(context) => {
-            void updateSettings({ captureShortcuts: { ...shortcuts, context } });
+            void updateSettings({
+              captureShortcuts: { ...shortcuts, context },
+            });
           }}
         />
-        <p className="mt-2 px-1 text-label text-text-disabled">
-          这两组键由<strong className="font-medium text-text-secondary">桌面客户端</strong>
-          注册给系统，所以浏览器里按不到、也改不生效；应用内的 ⌘⇧I 与 ⌘⇧S 由页面自己处理，不受这里影响。
-          改完不用重启，客户端会在一两秒内重新注册。
-        </p>
+
         {/*
           Org's `org-deadline-warning-days` (`F-TPM-001`): how many days ahead a
-          promise on the list starts saying how close it is. A number rather than
-          a switch, because "two weeks" and "three days" are both right answers to
-          different people, and `0` is how somebody asks for dates and nothing else.
+          promise on the list starts saying how close it is.
         */}
-        <Segmented
-          label="截止日提前提醒"
-          options={WARNING_DAY_OPTIONS}
-          value={String(warningDays)}
-          onChange={(value) => {
-            void updateSettings({ deadlineWarningDays: Number(value) });
-          }}
-        />
-        <p className="mt-2 px-1 text-label text-text-secondary">
-          清单里距离截止日还有这么久的任务会写成「还有 N 天」，按 Org 的
-          <span className="font-mono text-label"> org-deadline-warning-days </span>
-          来；选「不提醒」就只有日期。
+        <SettingRow
+          title="截止日提前提醒"
+          note="距离截止日还有这么久的任务会写成「还有 N 天」；选「不提醒」就只有日期。"
+        >
+          <ChoiceGroup
+            label="截止日提前提醒"
+            options={WARNING_DAY_OPTIONS.map((option) => ({ ...option }))}
+            value={String(warningDays)}
+            onChange={(value) => {
+              void updateSettings({ deadlineWarningDays: Number(value) });
+            }}
+          />
+        </SettingRow>
+
+        <SettingRow title="到期时说一声" note="今天到期的截止日、十分钟内开始的日程，在窗口右下角出现一行。">
+          <SettingSwitch
+            label="到期时说一声"
+            checked={settings.remindDueItems !== false}
+            onChange={(checked) => {
+              void updateSettings({ remindDueItems: checked });
+            }}
+          />
+        </SettingRow>
+
+        <SettingRow
+          title="捕捉时带上剪贴板"
+          note="没有选中文字时，把剪贴板内容预填进捕捉框；只在那一刻读取，不监听、不留历史。"
+        >
+          <SettingSwitch
+            label="允许上下文捕捉读取剪贴板"
+            checked={settings.clipboardCapture === true}
+            onChange={(checked) => {
+              void updateSettings({ clipboardCapture: checked });
+            }}
+          />
+        </SettingRow>
+
+        {/*
+          The machine's own record (`ADR-0152`): whether anything is being
+          recorded right now has to be readable from the switch itself.
+        */}
+        <SettingRow
+          title="记录我在用的应用"
+          note="桌面应用开着时每分钟看一眼最前面的应用；只记应用身份，不记窗口、按键或截图。只有你在计时记录里确认过的时段才会写进文件。"
+        >
+          <SettingSwitch
+            label="记录我在用的应用"
+            checked={settings.activityCapture === true}
+            onChange={(checked) => {
+              void updateSettings({ activityCapture: checked });
+            }}
+          />
+        </SettingRow>
+        <p className="text-caption text-text-disabled" role="status" data-activity-status>
+          {activityStatus}
         </p>
-        <div className={`${PAGE_SETTINGS_GROUP_CLASS} mt-2`}>
-          <div className={`${PAGE_SETTINGS_ROW_CLASS} px-1`}>
-            <CheckboxField
-              checked={settings.remindDueItems !== false}
-              onChange={(checked) => {
-                void updateSettings({ remindDueItems: checked });
-              }}
-              ariaLabel="到期时说一声"
-              title="到期时说一声"
-              description="今天到期的截止日、以及十分钟内要开始的日程，会在窗口右下角出现一行。只看时间戳，不落盘、不发系统通知；关掉应用就不再提醒，这条开关是让你安静下来的那个。"
-            />
-          </div>
-          <div className={`${PAGE_SETTINGS_ROW_CLASS} px-1`}>
-            <CheckboxField
-              checked={settings.clipboardCapture === true}
-              onChange={(checked) => {
-                void updateSettings({ clipboardCapture: checked });
-              }}
-              ariaLabel="允许上下文捕捉读取剪贴板"
-              title="捕捉时带上剪贴板"
-              description="开启后，按下「捕捉选中的内容」而当前没有选中文字时，会把剪贴板里的内容预填进捕捉框，并在框里标明它来自剪贴板。剪贴板只在那一刻读取，不做后台监听，也不保存历史；内容要你确认提交才会写入。"
-            />
-          </div>
-          {/*
-            The machine's own record (`ADR-0152`). It sits beside the clipboard
-            switch because both answer "what may this application look at", and
-            because the sentence that matters for this one — whether anything is
-            being recorded right now — has to be readable from the switch itself,
-            not from a file the user would have to go and open.
-          */}
-          <div className={`${PAGE_SETTINGS_ROW_CLASS} px-1`}>
-            <CheckboxField
-              checked={settings.activityCapture === true}
-              onChange={(checked) => {
-                void updateSettings({ activityCapture: checked });
-              }}
-              ariaLabel="记录我在用的应用"
-              title="记录我在用的应用（只在桌面应用里）"
-              description={
-                <>
-                  开启后，桌面应用开着时每分钟看一眼「最前面的应用」：只记应用身份，平台的拒绝清单照样生效；
-                  不记窗口里有什么、不记按键、不截图。原始记录放在工作区旁的 <code>.orgdown/activity/</code>
-                  （保留 30 天），<strong>只有你在计时记录里确认过的时段才会写进文件</strong>。关掉就立刻停止。
-                </>
-              }
-            />
-            <p className="mt-1.5 text-label text-text-disabled" role="status" data-activity-status>
-              {activityStatus}
-            </p>
-          </div>
-        </div>
-        </section>
+      </div>
 
       {/*
         Clipping is a capture that comes from outside the window (`ADR-0249`),
-        so it lives with the other capture settings — and beside the plugin
-        section, because both are about something outside the application
-        reaching in.
+        so it lives with the other capture settings.
       */}
       <ClipSection />
-
-      {/*
-        Plugins last: they are the part of a workspace that is *programs*
-        (`ADR-0003`), and the switch above them is about trust rather than about
-        taste. A user who never installs one sees one sentence saying where they
-        would go.
-      */}
-      <PluginsSection />
-    </div>
+    </section>
   );
 };
+
+interface SettingsSurfaceProps {
+  /** The section the page is showing (`ADR-0279`). */
+  readonly section: string;
+  /**
+   * Downloads the workspace as a zip of its own files (`ADR-0180`).
+   *
+   * @returns How many files went in, and which could not be read.
+   */
+  readonly onExport: () => Promise<{
+    readonly files: number;
+    readonly unreadable: readonly string[];
+  }>;
+}
+
+/**
+ * Workspace settings, kept out of the reading surface.
+ *
+ * Storage notices and period options used to sit in banners above the journal;
+ * moving them here means the page is content, and configuration is something
+ * the user opens deliberately.
+ *
+ * The surface draws **one section** (`ADR-0279`): the page's margin chooses
+ * which, and the address carries the choice. A settings page is a short list of
+ * subjects, and reading one should not mean scrolling past the other seven.
+ *
+ * @param props - The section to draw and the workspace export.
+ * @returns The rendered settings content.
+ */
+const SettingsSurface = ({ section, onExport }: SettingsSurfaceProps) => (
+  <div data-settings-page>
+    {section === 'settings-workspace' && <WorkspaceSection onExport={onExport} />}
+    {section === 'settings-appearance' && <AppearanceSection />}
+    {section === 'settings-journal' && <JournalSection />}
+    {section === 'settings-capture' && <CaptureSection />}
+    {section === 'settings-intelligence' && <IntelligenceSection />}
+    {section === 'settings-export' && <ExportSection />}
+    {section === 'settings-transcriber' && (
+      <div id="settings-transcriber">
+        <SectionHead title="转写" note="录音的「转文字」跑在你本机的程序上；音频不出这台机器。" />
+        <TranscriberSection />
+      </div>
+    )}
+    {section === 'settings-plugins' && (
+      <div id="settings-plugins">
+        <SectionHead title="插件" note="插件是这台机器上的程序；启用是允许应用去问它，写入永远由应用落笔。" />
+        <PluginsSection />
+      </div>
+    )}
+  </div>
+);
 
 export default SettingsSurface;

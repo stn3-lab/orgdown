@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInterval, useMemoizedFn, useRequest } from 'ahooks';
 import {
+  ArrowDown,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -132,7 +132,7 @@ import { promotionTitle } from '@/features/promotion/model/promotion';
 import { promote } from '@/features/promotion/model/promotion-writes';
 import { useMyDay } from '@/features/task-views/store/my-day-context';
 import JournalComposer from '@/widgets/journal-stream/JournalComposer';
-import { useContentCardOverlay } from '@/shared/components/layouts/content-card-overlay-context';
+import { scrollportOf } from '@/shared/lib/dom/scrollport';
 import {
   PAGE_ACTION_CLASS as TOPBAR_ACTION_CLASS,
   PAGE_ICON_ACTION_CLASS as TOPBAR_ICON_ACTION_CLASS,
@@ -149,6 +149,15 @@ const INITIAL_BUCKETS = 4;
 
 /** Buckets appended when the user scrolls past the end of what is loaded. */
 const BUCKET_BATCH = 4;
+
+/**
+ * The one end the journal reads to (`ADR-0272`).
+ *
+ * The stream used to open at either end, and this key told the placement
+ * effect which one it had already arranged. The choice is gone; the key stays
+ * so that "already placed" is still a fact the effect can check.
+ */
+const LIVE_END = 'bottom';
 
 /**
  * A one-line explanation of something the user can act on.
@@ -307,15 +316,6 @@ const JournalPage = () => {
       return { buckets, entries, backlinks, tags, related, unreadable };
     },
     { refreshDeps: [repository, visibleBuckets, isReady, revision] },
-  );
-
-  /*
-   * Today's open tasks belong to the introduction's sentence, not to a second
-   * index: the page says how much is still open without becoming a dashboard.
-   */
-  const taskIndex = useRequest(
-    async () => (isReady ? repository.tasks() : undefined),
-    { refreshDeps: [repository, isReady, revision] },
   );
 
   /** The themes the workspace's plugins contribute (`ADR-0160`). */
@@ -1217,10 +1217,18 @@ const JournalPage = () => {
     reload();
   });
 
-  const handleMove = useMemoizedFn(async (ref: JournalEntryRef, direction: 'up' | 'down') => {
-    await repository.move(ref, direction);
-    reload();
-  });
+  const handleMove = useMemoizedFn(
+    async (ref: JournalEntryRef, requested: 'up' | 'down') => {
+      /*
+       * The file's `up` means earlier in the file, and the journal draws
+       * earlier rows above, so the screen's up is the file's down
+       * (`ADR-0269`, `ADR-0272`).
+       */
+      const inFile = requested === 'up' ? 'down' : 'up';
+      await repository.move(ref, inFile);
+      reload();
+    },
+  );
 
   /** Follows a link, whether it was written for reading or opened in the editor. */
   const openLink = useOpenLink();
@@ -1511,6 +1519,20 @@ const JournalPage = () => {
   const unreadable = journal.data?.unreadable ?? [];
   const hasMore = buckets.length > visibleBuckets;
   const sentinelRef = useRef<HTMLDivElement>(null);
+  /** The page's own box, from which the scrolling column is found. */
+  const layoutRef = useRef<HTMLDivElement>(null);
+  /**
+   * Whether the reader stands at the live end.
+   *
+   * A capture should follow the reader down only when the reader was already
+   * there; jumping somebody who went back to reread last week is the page
+   * moving under their hands (`ADR-0269`).
+   */
+  const atLiveEndRef = useRef(true);
+  /** Whether the page has already placed the reader at the live end. */
+  const positionKeyRef = useRef<string | null>(null);
+  /** Whether the composer has detached from the live end. */
+  const [isFloating, setIsFloating] = useState(false);
 
   /*
    * `useRequest` reports `loading: false` for the very first render, before its
@@ -1550,6 +1572,65 @@ const JournalPage = () => {
   }, [hasMore]);
 
   /*
+   * The reader's place, read against the scrolling column rather than the
+   * window (`shared/lib/dom/scrollport.ts`). Two facts come out of it: whether
+   * a new record should be followed, and whether the composer has been left
+   * behind at the end of the stream (`ADR-0269`).
+   */
+  useEffect(() => {
+    const scroller = scrollportOf(layoutRef.current);
+    if (scroller === null) {
+      return;
+    }
+    const read = () => {
+      const distance = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+      atLiveEndRef.current = distance < 120;
+      setIsFloating(!search.isOpen && distance > 120);
+    };
+    read();
+    scroller.addEventListener('scroll', read, { passive: true });
+    return () => scroller.removeEventListener('scroll', read);
+  }, [search.isOpen, hasLoadedOnce]);
+
+  /**
+   * Takes the reader back to the live end.
+   *
+   * The journal is long, and once the reader has scrolled away from the
+   * composer the only way back is dragging the scrollbar to a place they cannot
+   * see. The offer appears exactly when it is needed — the same condition that
+   * detaches the composer (`ADR-0271`).
+   */
+  const scrollToLiveEnd = useMemoizedFn(() => {
+    const scroller = scrollportOf(layoutRef.current);
+    if (scroller === null) {
+      return;
+    }
+    const reduce =
+      globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    scroller.scrollTo?.({ top: scroller.scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
+  });
+
+  /*
+   * Opening the journal puts the reader at its live end. A later capture
+   * follows only if the reader was already there.
+   */
+  useLayoutEffect(() => {
+    if (search.isOpen) {
+      positionKeyRef.current = null;
+      return;
+    }
+    const scroller = scrollportOf(layoutRef.current);
+    if (scroller === null) {
+      return;
+    }
+    if (positionKeyRef.current === LIVE_END && !atLiveEndRef.current) {
+      return;
+    }
+    positionKeyRef.current = LIVE_END;
+    scroller.scrollTop = scroller.scrollHeight;
+  }, [search.isOpen, journal.data]);
+
+  /*
    * How the stream is sectioned: a workspace setting, because it is a reading
    * habit — unless a **view** is open, which may carry its own (`ADR-0117`). A
    * view is a question somebody asks often, and how its answers are read is part
@@ -1572,13 +1653,24 @@ const JournalPage = () => {
     [search.noteResults, activeView],
   );
 
+  /*
+   * The files hold the newest record first. The journal reads forward, so the
+   * live end — the place the composer stands — is the last row rather than the
+   * first (`ADR-0269`, `ADR-0272`). A search is a ranked answer, not a diary,
+   * so its order never follows this.
+   */
+  const streamEntries = useMemo(
+    () => [...(journal.data?.entries ?? [])].reverse(),
+    [journal.data],
+  );
+
   const groups = useMemo(
     () =>
       groupEntries(
-        search.isOpen ? displayedResults : (journal.data?.entries ?? []),
+        search.isOpen ? displayedResults : streamEntries,
         groupPeriod,
       ),
-    [groupPeriod, journal.data, search.isOpen, displayedResults],
+    [groupPeriod, search.isOpen, displayedResults, streamEntries],
   );
 
   const todayDay = toLocalDay(new Date());
@@ -1614,21 +1706,8 @@ const JournalPage = () => {
   const todayKey = groupPeriod === 'month' ? todayMonth : todayDay;
   const today = formatJournalDay(todayDay);
   const todayShort = formatCardDay(todayDay);
-  const todayPeriod = (() => {
-    const hour = new Date().getHours();
-    if (hour < 6) return '凌晨';
-    if (hour < 12) return '上午';
-    if (hour < 18) return '下午';
-    return '晚上';
-  })();
   const newestBucketPath = buckets[0]?.path;
   const query = search.query.trim();
-
-  const todayEntries = useMemo(
-    () => (journal.data?.entries ?? []).filter((ref) => ref.entry.day === todayDay),
-    [journal.data, todayDay],
-  );
-  const openTasks = taskIndex.data?.open ?? [];
 
   const toggleDay = useMemoizedFn((day: string) => {
     setFoldedDays((current) => {
@@ -1932,25 +2011,10 @@ const JournalPage = () => {
 
   /** How many documents the last pass reached beyond the hits. */
   const nearbyCount = (nearby?.entries.length ?? 0) + (nearby?.notes.length ?? 0);
-  const contentCardOverlay = useContentCardOverlay();
-  const floatingComposer = !search.isOpen ? (
-    <div
-      data-composer-overlay
-      className="pointer-events-none absolute bottom-20 left-1/2 z-30 w-[calc(100%-2rem)] max-w-[424px] -translate-x-1/2 lg:bottom-[21px] lg:w-[424px]"
-    >
-      <JournalComposer
-        variant="floating"
-        onSubmit={handleCompose}
-        isSaving={false}
-        disabled={!isReady}
-        focusSignal={composerFocusSignal}
-      />
-    </div>
-  ) : null;
 
   return (
     <PageShell
-      className="relative min-h-full pb-32 text-text-primary"
+      className="relative min-h-full text-text-primary"
       {...dropTarget.handlers}
     >
       {/*
@@ -2125,8 +2189,13 @@ const JournalPage = () => {
               title={newestBucketPath ?? '尚未创建文件'}
             >
               <span>今天</span>
-              <span className="text-text-disabled/70">/</span>
-              <strong className="truncate font-semibold text-text-primary">
+              {/*
+                The date joins the strip only when there is room for it: on a
+                narrow window the toolbar keeps one line, and the day heading
+                below already says which day this is.
+              */}
+              <span className="hidden text-text-disabled/70 sm:inline">/</span>
+              <strong className="hidden truncate font-semibold text-text-primary sm:inline">
                 {todayShort}
               </strong>
               <span className="sr-only">{today}</span>
@@ -2355,33 +2424,12 @@ const JournalPage = () => {
           className={
             search.isOpen
               ? 'mx-auto min-w-0 w-full max-w-[var(--app-page-measure)] px-[var(--app-page-gutter)] pb-24 pt-6'
-              : 'mx-auto min-w-0 w-full max-w-[var(--app-page-measure)] px-[var(--app-page-gutter)] pb-[18px] pt-8'
+              : 'mx-auto min-w-0 w-full max-w-[var(--app-page-measure)] px-[var(--app-page-gutter)] pb-0 pt-8'
           }
           data-journal-layout
+          ref={layoutRef}
         >
-          <div className="min-w-0 pb-[75px]">
-            {!search.isOpen && (
-              <header className="relative px-0 pb-5 pt-0.5 sm:pl-[70px]">
-                <div className="mb-2 flex items-center gap-2 text-caption tabular-nums text-text-secondary">
-                  <span>
-                    {todayDay.slice(0, 4)} · {todayDay.slice(5, 7)} · {todayDay.slice(8, 10)}
-                  </span>
-                  <span aria-hidden="true" className="size-[5px] rounded-full bg-brand-primary" />
-                  <span>{todayPeriod}</span>
-                </div>
-                <p className="max-w-[630px] text-h1-d font-medium tracking-[-0.03em] text-text-primary">
-                  想到什么，就先<strong className="font-semibold">记下来</strong>。
-                  <br className="hidden sm:block" />
-                  不用先想好它属于哪里。
-                </p>
-                <p className="mt-2.5 max-w-[590px] text-label text-text-secondary">
-                  {todayEntries.length === 0
-                    ? '短句、长段、一个链接或一段摘录都可以。之后要整理时，它们还在原处。'
-                    : `今天已经记下 ${todayEntries.length} 条。${openTasks.length === 0 ? '想到哪里，就继续写到哪里。' : `还有 ${openTasks.length} 个开放步骤，不急，先把眼前这一句写完也可以。`}`}
-                </p>
-              </header>
-            )}
-
+          <div className="min-w-0">
             {lastCapture !== null && !search.isOpen && (
               <div className="mb-5 sm:ml-[70px]">
                 <CaptureNextStep
@@ -2488,7 +2536,7 @@ const JournalPage = () => {
 
         {!search.isOpen && hasLoadedOnce && groups.length === 0 && (
           <p className="mt-10 text-small text-text-secondary">
-            还没有记录。上面写一句，回车即可。
+            还没有记录。写一句，回车即可。
           </p>
         )}
 
@@ -2664,40 +2712,75 @@ const JournalPage = () => {
           the entry's identity in an attribute — two of them is a question
           nothing should have to answer.
         */}
-        {!search.isOpen && (
-          <div
-            data-today-marker
-            className="mb-4 flex items-center gap-[13px] text-caption font-medium uppercase tracking-[0.08em] text-text-secondary sm:ml-[70px]"
-          >
-            <span>今天 · {todayEntries.length} 条随记</span>
-            <span aria-hidden="true" className="h-px w-20 bg-border-subtle" />
-          </div>
-        )}
-
         {ranking.rows.length === 0 && (
-          <div className="mt-0">
-            {groups.map((group) => {
-            // Folding is a way of reading the journal, so search results — which
-            // are a flat answer to a question — are never folded.
-            const isFolded = !search.isOpen && foldedDays.has(group.key);
-            const heading =
-              groupPeriod === 'month' ? formatJournalMonth(group.key) : formatJournalDay(group.key);
+          <div className="mt-0 flex flex-col">
+            {/*
+              The older end is above the newest record (`ADR-0269`), so the
+              control that loads more of it stands there.
+            */}
+            <div
+              ref={sentinelRef}
+              data-load-older
+              className={`flex justify-center ${!search.isOpen ? 'order-1 pb-8' : 'order-3 pt-12'}`}
+            >
+              {!search.isOpen && hasMore && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleBuckets((count) => count + BUCKET_BATCH)}
+                  className="rounded-full px-4 py-1.5 text-small text-text-disabled hover:bg-bg-ui hover:text-text-primary"
+                >
+                  更早的记录
+                </button>
+              )}
+            </div>
 
-            return (
-              <section key={group.key} className={group.key === todayKey ? '' : 'mb-7'}>
-                {/*
-                  The page header already carries today's date, so repeating it
-                  above the newest group would say the same thing twice. Search
-                  results always need their own headings.
-                */}
-                {(search.isOpen || group.key !== todayKey) && (
-                  <h2 className="mb-4 sm:ml-[70px]">
+            {/*
+              The stream is one painting layer (`ADR-0276`). A record's own
+              controls carry `z-10` to lift a 24px hit target over its text, and
+              a z-index inside an entry used to compete with the composer's slot
+              directly: a checkbox from the record above was painted **over** the
+              detached panel instead of being covered by it. Isolating the
+              content makes every z-index in an entry local to the stream, so the
+              slot above it — sticky, `z-[4]` — is always the top layer of the
+              column.
+            */}
+            <div data-journal-stream className="order-2 isolate">
+              {groups.map((group) => {
+              // Folding is a way of reading the journal, so search results — which
+              // are a flat answer to a question — are never folded.
+              const isFolded = !search.isOpen && foldedDays.has(group.key);
+              const heading =
+                group.key === todayKey && !search.isOpen
+                  ? `今天 · ${group.entries.length} 条随记`
+                  : groupPeriod === 'month'
+                    ? formatJournalMonth(group.key)
+                    : formatJournalDay(group.key);
+
+              return (
+                <section key={group.key} className={group.key === todayKey ? '' : 'mb-5'}>
+                  {/*
+                    Today has a heading of its own like every other day: the
+                    stream grows upward from its live end, so there is no page
+                    title above today to carry the date instead.
+                  */}
+                  <h2 className="mb-3 sm:ml-[70px]">
                     <button
                       type="button"
                       aria-expanded={!isFolded}
                       onClick={() => toggleDay(group.key)}
                       data-hit-target
-                      className="group/day flex items-baseline gap-2 text-caption font-medium uppercase tracking-[0.08em] text-text-secondary hover:text-text-primary"
+                      /*
+                       * Centred, not baselined (`ADR-0273`): an icon has no
+                       * baseline to sit on, so a baseline row dropped it below
+                       * the date it belongs to. The mark also gets a 16px box of
+                       * its own, so folding a day cannot nudge the heading.
+                       */
+                      /*
+                       * 17px of text is under a finger's 24, and the heading has
+                       * 12px of air beneath it before the first record, so the
+                       * transparent ring reaches 4px instead of the default 3.
+                       */
+                      className="group/day flex items-center gap-2 text-caption font-medium uppercase tracking-[0.08em] text-text-secondary [--hit-ring:-4px] hover:text-text-primary"
                     >
                       {/*
                         The disclosure chevron appears on hover or keyboard focus:
@@ -2706,7 +2789,7 @@ const JournalPage = () => {
                       */}
                       <span
                         data-hover-affordance
-                        className="text-text-disabled opacity-0 transition-opacity group-hover/day:opacity-100 group-focus-visible/day:opacity-100"
+                        className="grid size-4 shrink-0 place-items-center text-text-disabled opacity-0 transition-opacity group-hover/day:opacity-100 group-focus-visible/day:opacity-100"
                       >
                         {isFolded ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
                       </span>
@@ -2722,47 +2805,101 @@ const JournalPage = () => {
                       )}
                     </button>
                   </h2>
-                )}
 
-                {!isFolded && (
-                  // The stream supplies its own vertical rhythm: each entry
-                  // carries a time rail, dashed track and whitespace.
-                  <div className="flex flex-col">
-                    {group.entries.map((ref) => entryCard(ref))}
-                  </div>
+                  {!isFolded && (
+                    // The stream supplies its own vertical rhythm: each entry
+                    // carries a time rail, dashed track and whitespace.
+                    <div className="flex flex-col">
+                      {group.entries.map((ref) => entryCard(ref))}
+                    </div>
+                  )}
+                  </section>
+                );
+              })}
+            </div>
+
+            {/*
+              One composer, at the live end (`ADR-0269`). It sticks to the
+              bottom of the column and detaches into a panel of its own once the
+              reader has scrolled away from it (`ADR-0271`).
+
+              The slot is the card's own paper (`bg-bg-content`) and its spacing
+              is inside it (`pt-2`, not `mt-2`), because a sticky row that
+              paints nothing is a window onto whatever scrolls behind it: at
+              fifty pixels from the live end the composer is still the inline
+              row, and the record under it — a checkbox, usually — showed through
+              the box it was writing in. The paper is invisible at the live end,
+              where there is nothing underneath, and opaque everywhere a row can
+              travel under it (`ADR-0276`).
+            */}
+            {!search.isOpen && (
+              <div
+                data-composer-slot
+                className="order-3 sticky bottom-0 z-[4] bg-bg-content pb-2 pt-2"
+              >
+                {/*
+                  The way back, offered only while it is needed: the reader has
+                  left the live end, so the composer is already detached, and
+                  the end of the journal is somewhere off screen (`ADR-0271`).
+                  It stands over the composer rather than in a corner, because
+                  what it returns to is the composer.
+                */}
+                {isFloating && (
+                  <button
+                    type="button"
+                    aria-label="回到最新"
+                    title="回到最新"
+                    data-return-to-live-end
+                    onClick={(event) => {
+                      scrollToLiveEnd();
+                      /*
+                       * A pointer press must not pull the phone's keyboard up;
+                       * a key press should land the caret where the reader has
+                       * just arrived.
+                       */
+                      if (event.detail === 0) {
+                        setComposerFocusSignal((token) => token + 1);
+                      }
+                    }}
+                    /*
+                     * A pill with a word rather than a bare arrow (`ADR-0273`):
+                     * a circle over a panel is a mystery until it is pressed,
+                     * and this is the one control on the page that moves the
+                     * reader somewhere they cannot see. It sits on the composer
+                     * it belongs to, as light as a chip — a hairline and one
+                     * shadow, no surface of its own.
+                     */
+                    className="absolute bottom-full left-1/2 mb-2.5 flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-border-subtle bg-bg-content pl-2.5 pr-3.5 text-label text-text-primary shadow-[0_10px_28px_-12px_rgba(0,0,0,0.35)] transition-colors hover:bg-bg-subtle"
+                  >
+                    <ArrowDown size={16} strokeWidth={1.6} aria-hidden="true" className="opacity-70" />
+                    回到最新
+                  </button>
                 )}
-                </section>
-              );
-            })}
+                <JournalComposer
+                  variant="inline"
+                  isFloating={isFloating}
+                  onSubmit={handleCompose}
+                  isSaving={false}
+                  disabled={!isReady}
+                  focusSignal={composerFocusSignal}
+                />
+              </div>
+            )}
+
+            {/*
+              The end of the journal's text, which is where somebody looking for a
+              file that did not show up will arrive (`ADR-0188`).
+            */}
+            {!search.isOpen && (
+              <div className="order-4">
+                <UnreadableFilesNotice folder="journal" files={unreadable} />
+              </div>
+            )}
           </div>
         )}
 
-          {!search.isOpen && hasMore && (
-            <div ref={sentinelRef} className="mt-12 flex justify-center">
-              <button
-                type="button"
-                onClick={() => setVisibleBuckets((count) => count + BUCKET_BATCH)}
-                className="rounded-full px-4 py-1.5 text-small text-text-disabled hover:bg-bg-ui hover:text-text-primary"
-              >
-                更早的记录
-              </button>
-            </div>
-          )}
-
-          {/*
-            The end of the journal's text, which is where somebody looking for a
-            file that did not show up will arrive (`ADR-0188`).
-          */}
-          {!search.isOpen && <UnreadableFilesNotice folder="journal" files={unreadable} />}
-          </div>
-
         </div>
-
-        {contentCardOverlay === undefined
-          ? floatingComposer
-          : contentCardOverlay === null
-            ? null
-            : createPortal(floatingComposer, contentCardOverlay)}
+      </div>
       </div>
 
       <AppendToNoteDialog

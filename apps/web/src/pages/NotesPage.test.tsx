@@ -515,7 +515,7 @@ describe('NotesPage', () => {
     expect(row).not.toHaveClass('rounded-card');
     expect(row).not.toHaveClass('bg-bg-subtle');
     expect(row).not.toHaveClass('shadow-card');
-    expect(row.closest('li')).toHaveClass('border-b', 'border-border-subtle');
+    expect(row.closest('li')).toHaveClass('border-b', 'border-border-toolbar');
 
     await openViewMenu();
     await user.click(screen.getByRole('menuitemradio', { name: '网格布局' }));
@@ -674,9 +674,9 @@ describe('NotesPage', () => {
      * bottom rule that already separates it from the list.
      */
     expect(input.closest('[data-field]')).toHaveClass(
+      'items-center',
       'border-b',
       'border-border-toolbar',
-      'bg-transparent',
     );
     expect(input.closest('[data-field]')).not.toHaveClass(
       'rounded-[var(--app-panel-radius)]',
@@ -740,6 +740,48 @@ describe('NotesPage', () => {
     // The line that repeats the note's own title is skipped: the row already
     // says it, one line above.
     expect(row.textContent?.match(/读完之后/g) ?? []).toHaveLength(1);
+  });
+
+  it('says what the workspace holds beside the ledger', async () => {
+    /*
+     * Written through the carrier rather than seeded into it: a modification
+     * time exists only for a file something here wrote (`ADR-0020`), and the
+     * row is meant to show it when the carrier can answer.
+     */
+    const storage = createMemoryStorage({}, () => Date.now());
+    await storage.writeText(
+      'notes/alpha.org',
+      '#+TITLE: Alpha\n#+STATUS: draft\n\n#reading\nSome text.\n',
+    );
+    useWorkspaceStorage(storage);
+    renderNotes();
+
+    /*
+     * The row is a line of a ledger (`ADR-0277`): the facts a reader scanning
+     * for "which one" uses — how long it is, when it was touched, what it is
+     * about — beside the title it already had.
+     */
+    const row = await screen.findByRole('link', { name: 'Alpha' });
+    expect(row).toHaveTextContent(/\d+ 字/);
+    expect(row).toHaveTextContent('刚刚');
+    expect(row).toHaveTextContent('#reading');
+    expect(row).toHaveTextContent('草稿');
+
+    /*
+     * The margin is context rather than content: it says what the list is a view
+     * of — the folder, its subjects and how far along the documents are — and
+     * holds no control the page needs to be workable.
+     */
+    const margin = screen.getByRole('complementary', { name: '工作区信息' });
+    expect(within(margin).getByText('文件就是真相')).toBeInTheDocument();
+    expect(within(margin).getByText('1 篇文稿文件')).toBeInTheDocument();
+    expect(within(margin).getByRole('link', { name: /查看工作区位置/ })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    expect(within(margin).getByText('主题')).toBeInTheDocument();
+    expect(within(margin).getByText('#reading')).toBeInTheDocument();
+    expect(within(margin).getByText('进度')).toBeInTheDocument();
   });
 });
 

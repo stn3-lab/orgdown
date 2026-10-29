@@ -9,6 +9,7 @@ import {
   type RulerTick,
 } from '../model/timeline-ruler';
 import { tickMagnification } from '@/shared/lib/ruler/dock-scale';
+import { scrollportOf } from '@/shared/lib/dom/scrollport';
 
 interface TimelineRulerProps {
   /** The entries the page has loaded, in the page's own order. */
@@ -35,20 +36,6 @@ const TICK_WIDTH: Readonly<Record<RulerTick['rank'], number>> = {
  */
 const TICK_HEIGHT = 3;
 const EMPTY_TICK_HEIGHT = 1;
-
-/**
- * Finds the timeline's scrolling ancestor.
- *
- * The app shell puts the scrollport inside the rounded content card. The `main`
- * fallback keeps the ruler usable in isolated stories and older test fixtures.
- *
- * @param element - An element inside the timeline.
- * @returns The scrolling content viewport, if one exists.
- */
-const scrollportOf = (element: Element | null): HTMLElement | null =>
-  element?.closest<HTMLElement>('[data-main-scroll]') ??
-  element?.closest<HTMLElement>('main') ??
-  null;
 
 /**
  * The timeline's ruler, pinned to the window's left edge.

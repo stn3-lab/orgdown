@@ -203,7 +203,7 @@ const MonthCell = ({
             item={item}
             title={`${itemTimeLabel(item)} ${item.title}`}
             onFollow={(event) => event.stopPropagation()}
-            className={`block truncate rounded-[3px] px-1 text-label ${CALENDAR_COLORS[item.tone].bar}`}
+            className={`block truncate rounded-[3px] px-1 text-label tabular-nums ${CALENDAR_COLORS[item.tone].bar}`}
           >
             {item.title}
           </CalendarItemLink>

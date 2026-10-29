@@ -40,7 +40,7 @@ describe('App Component', () => {
     expect(screen.getByText(/\d{4}年\d{1,2}月\d{1,2}日 周./)).toBeInTheDocument();
   });
 
-  it('keeps the rail’s week card true as the workspace is written to', async () => {
+  it('keeps the rail’s 回看 card true as the workspace is written to', async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -49,7 +49,7 @@ describe('App Component', () => {
      * a card reading "0 条记录" every first morning is furniture, not a fact.
      */
     const rail = await screen.findByRole('complementary', { name: '工作区' });
-    expect(within(rail).queryByRole('link', { name: '回看，查看这一周' })).not.toBeInTheDocument();
+    expect(within(rail).queryByRole('link', { name: '回看' })).not.toBeInTheDocument();
 
     const composer = await screen.findByLabelText('写点什么');
     await user.click(composer);
@@ -58,7 +58,7 @@ describe('App Component', () => {
 
     // The card and the page behind it read the same workspace snapshot, so the
     // count refreshes when the file does.
-    const review = await within(rail).findByRole('link', { name: '回看，查看这一周' });
+    const review = await within(rail).findByRole('link', { name: '回看' });
     await waitFor(() => expect(review).toHaveTextContent(/1\s*条记录/));
   });
 
@@ -102,7 +102,7 @@ describe('App Component', () => {
      * Below `lg` the rail has no room to be a column (`ADR-0123`), so the same
      * three destinations and the week stand at the bottom of the window — and
      * **更多** opens the rail itself, which is what keeps everything the bar
-     * deliberately leaves out (settings, chat, the week card) reachable on a
+     * deliberately leaves out (settings, chat, the 回看 card) reachable on a
      * phone instead of merely absent.
      */
     const bar = await screen.findByRole('navigation', { name: '主要去处' });
@@ -179,15 +179,27 @@ describe('App Component', () => {
       'border-border-content',
     );
     expect(scrollport).toHaveClass('overflow-y-auto', 'rounded-[inherit]');
-    expect(main.parentElement).toHaveClass('app-canvas', 'h-screen', 'overflow-hidden');
+    /*
+     * The rail and the card stand on one plane under the window's chrome
+     * (`ADR-0268`): the shell row holds both, and the plane is its parent.
+     */
+    const row = main.parentElement;
+    expect(row).toHaveAttribute('data-app-shell-row');
+    expect(row?.parentElement).toHaveClass('app-canvas', 'h-screen', 'overflow-hidden');
+    expect(row?.parentElement?.querySelector('[data-app-chrome]')).toBeInTheDocument();
     expect(rail).toHaveClass('lg:h-full');
     expect(rail).not.toHaveClass('lg:sticky');
     expect(rail).not.toHaveClass('border-r');
     expect(rail).not.toHaveClass('bg-bg-sidebar');
 
+    /*
+     * The composer is a row of the stream, not an overlay parked over it
+     * (`ADR-0269`): scrolling away from it is what detaches it.
+     */
     const composer = await screen.findByRole('textbox', { name: '写点什么' });
     expect(main).toContainElement(composer);
-    expect(scrollport).not.toContainElement(composer);
+    expect(scrollport).toContainElement(composer);
+    expect(composer.closest('[data-composer]')).toHaveAttribute('data-composer-variant', 'inline');
   });
 
   it('switches explicit light and dark from the rail and caches the choice', async () => {
@@ -237,6 +249,32 @@ describe('App Component', () => {
     });
     expect(window.location.search).toBe('?view=canvas&entry=card-1');
     expect(window.location.hash).toBe('#inspector');
+  });
+
+  it('keeps the open documents on the card edge, outside what scrolls', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { level: 1 });
+
+    await user.click(
+      within(screen.getByRole('complementary', { name: '工作区' })).getByRole('link', {
+        name: /^文稿/,
+      }),
+    );
+    const field = await screen.findByLabelText('新文稿标题');
+    await user.type(field, `窗格{Enter}`);
+    await screen.findByRole('heading', { name: '窗格' });
+
+    /*
+     * A document is a property of the window (`ADR-0270`): the strip stands on
+     * the work card's own top edge, above the scrolling column, so it stays put
+     * when the page scrolls and when a search replaces the stream.
+     */
+    const strip = await screen.findByRole('navigation', { name: '打开的文稿' });
+    const main = screen.getByRole('main');
+    expect(main).toContainElement(strip);
+    expect(document.querySelector('[data-main-scroll]')).not.toContainElement(strip);
+    expect(document.querySelector('[data-app-chrome]')).not.toContainElement(strip);
   });
 
   it('keeps the pinned notes when the other tabs are closed', async () => {

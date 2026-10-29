@@ -48,7 +48,9 @@ const TimeReportSection = ({ report, limit = DEFAULT_LIMIT }: TimeReportSectionP
       <div className="flex items-start justify-between gap-3">
         <p className="text-small text-text-secondary">
           最近 {report.days} 天一共记了{' '}
-          <span className="font-medium text-text-primary">{formatClockDuration(report.total)}</span>
+          <span className="font-medium tabular-nums text-text-primary">
+            {formatClockDuration(report.total)}
+          </span>
           ，花在 {report.entries.length} 件任务上。
         </p>
         {/*

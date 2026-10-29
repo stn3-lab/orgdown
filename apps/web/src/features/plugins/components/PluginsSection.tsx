@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Puzzle, TriangleAlert, X } from 'lucide-react';
+import { Plus, TriangleAlert, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { parseNotePath } from '@orgdown/orgdown-core';
 import { usePluginOutcomeTarget } from '@/app/providers/use-workspace-repositories';
@@ -13,7 +13,6 @@ import {
   PAGE_LEDGER_CLASS,
   PAGE_LEDGER_ROW_CLASS,
   PAGE_NOTICE_CLASS,
-  PAGE_SETTINGS_SECTION_CLASS,
 } from '@/shared/components/layouts/PageFrame';
 import { runPluginNow } from '../model/run-plugin';
 import { appPluginStore, usePluginStore, type PluginRunRecord } from '../store/plugin-store';
@@ -459,20 +458,11 @@ const PluginsSection = () => {
   const automatic = runs.filter((run) => run.via === 'capture' || run.via === 'schedule');
 
   return (
-    <section
-      aria-label="插件"
-      data-settings-surface="plugins"
-      className={PAGE_SETTINGS_SECTION_CLASS}
-    >
-      <h3 className="flex items-center gap-1.5 px-1 text-label font-medium text-text-secondary">
-        <Puzzle size={14} />
-        插件
-      </h3>
-      <p className="mt-1 px-1 text-label text-text-disabled">
-        插件是这台机器上的一个程序，放在工作区的{' '}
+    <section aria-label="插件" data-settings-surface="plugins" className="mt-4">
+      <p className="mt-2 px-1 text-label text-text-disabled">
+        插件放在工作区的{' '}
         <code className="rounded-[3px] bg-bg-ui px-1">.orgdown/plugins/&lt;id&gt;/</code>{' '}
-        里。启用只是允许应用去问它——它自己不能碰你的文件，写入永远由应用落笔。
-        仓库里有一个能直接抄的 {' '}
+        里；能直接抄的是 {' '}
         <code className="rounded-[3px] bg-bg-ui px-1">examples/word-count</code>。
       </p>
 

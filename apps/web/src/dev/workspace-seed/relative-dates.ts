@@ -3,7 +3,7 @@
  *
  * The fixtures are committed files with the dates they were written on, and a
  * demo that always opens on a day three weeks past reads as an empty shell:
- * "今天 · 0 条", a week card at zero, and every record greyed out as old. The
+ * "今天 · 0 条", a 回看 card at zero, and every record greyed out as old. The
  * dataset's job is to look like a week somebody actually had
  * (`docs/guides/dev-datasets.md`), and "actually had" means "this week".
  *

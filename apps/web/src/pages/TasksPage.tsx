@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMemoizedFn, useRequest } from 'ahooks';
-import { ChevronDown, ChevronRight, KanbanSquare, List, NotebookPen, Plus, Sun } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  KanbanSquare,
+  List,
+  NotebookPen,
+  Plus,
+  Sun,
+} from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   rescheduleTask,
@@ -23,7 +31,7 @@ import {
   useWorkspaceRevision,
 } from '@/app/providers/use-workspace-repositories';
 import type { WorkspaceTask } from '@/entities/journal-entry/api/journal-repository';
-import { formatJournalDay, toLocalDay } from '@/shared/lib/date/format-captured-at';
+import { formatCardDay, formatJournalDay, toLocalDay } from '@/shared/lib/date/format-captured-at';
 import type { TasksLayout } from '@/shared/lib/settings/workspace-settings';
 import { boardColumns, boardItemsFor } from '@/features/task-views/model/board';
 import TaskBoard from '@/features/task-views/components/TaskBoard';
@@ -33,10 +41,7 @@ import { DUE_TONE_CLASSES } from '@/shared/components/due-tone-classes';
 import { useDeclareChatContext } from '@/features/universal-chat/model/declared-context';
 import type { ChatContextItem } from '@/features/universal-chat/model/context';
 import { TASK_VIEW_ICONS } from '@/features/task-views/components/task-view-icons';
-import {
-  DEFAULT_DEADLINE_WARNING_DAYS,
-  describeDue,
-} from '@/shared/lib/date/task-due';
+import { DEFAULT_DEADLINE_WARNING_DAYS, describeDue } from '@/shared/lib/date/task-due';
 import {
   countsFor,
   DEFAULT_TASK_VIEW,
@@ -54,7 +59,6 @@ import { newIntervalDraft } from '@/features/time-tracking/model/clock-input';
 import ClockRecordsDialog from '@/features/time-tracking/components/ClockRecordsDialog';
 import type { OrgClockInterval } from '@orgdown/orgdown-core';
 import {
-  PAGE_FLAT_FIELD_CLASS,
   PAGE_ICON_ACTION_CLASS,
   PAGE_LEDGER_CLASS,
   PAGE_LEDGER_ROW_CLASS,
@@ -141,7 +145,10 @@ const TasksPage = () => {
    */
   const [dateTarget, setDateTarget] = useState<{
     readonly item: WorkspaceTask;
-    readonly dates: { readonly scheduled: string | null; readonly deadline: string | null };
+    readonly dates: {
+      readonly scheduled: string | null;
+      readonly deadline: string | null;
+    };
     readonly ownership: 'own' | 'block' | null;
   } | null>(null);
   /**
@@ -315,6 +322,8 @@ const TasksPage = () => {
     () => sectionsFor(currentView, open, { today, myDayKeys: myDay.keys }),
     [currentView, open, today, myDay.keys],
   );
+  /** How many of the tasks this list is showing are still open. */
+  const openCount = sections.reduce((total, section) => total + section.items.length, 0);
 
   /*
    * The same tasks as the list, arranged by state (`F-TPM-003`). Both read the
@@ -325,7 +334,8 @@ const TasksPage = () => {
     void updateSettings({ tasksLayout: next });
   });
   const board = useMemo(
-    () => boardColumns(boardItemsFor(currentView, { open, done }, { today, myDayKeys: myDay.keys })),
+    () =>
+      boardColumns(boardItemsFor(currentView, { open, done }, { today, myDayKeys: myDay.keys })),
     [currentView, open, done, today, myDay.keys],
   );
 
@@ -533,6 +543,22 @@ const TasksPage = () => {
     return { total: formatClockDuration(minutes) };
   };
 
+  /**
+   * What the page says is in hand now (`ADR-0278`).
+   *
+   * The task the clock is running on, and only that: the block reports work
+   * that is actually happening. Choosing a task the user has not started would
+   * be the page deciding what to do next, which is a product decision this pass
+   * deliberately does not make — the list's own order already says what is
+   * first.
+   */
+  const focusItem: WorkspaceTask | null = (() => {
+    if (layout !== 'list' || currentView === 'waiting') {
+      return null;
+    }
+    return sections.flatMap((section) => section.items).find(isRunningTask) ?? null;
+  })();
+
   const navigate = useNavigate();
 
   /** The journal entry a task was written in, or `null` when it is gone. */
@@ -556,7 +582,10 @@ const TasksPage = () => {
     async (
       item: WorkspaceTask,
     ): Promise<{
-      readonly dates: { readonly scheduled: string | null; readonly deadline: string | null };
+      readonly dates: {
+        readonly scheduled: string | null;
+        readonly deadline: string | null;
+      };
       readonly ownership: 'own' | 'block' | null;
     } | null> => {
       if (item.kind === 'journal') {
@@ -613,10 +642,7 @@ const TasksPage = () => {
     // Same rule as the dialog: the day's record is read when the panel opens,
     // because it is about now rather than about the moment the page loaded.
     clock.refreshRecorded();
-    const [dates, intervals] = await Promise.all([
-      readDates(item),
-      clock.intervalsOf(item),
-    ]);
+    const [dates, intervals] = await Promise.all([readDates(item), clock.intervalsOf(item)]);
     setPanelRecords(intervals);
     if (dates !== null) {
       setPanelDates({ ...dates.dates, ownership: dates.ownership });
@@ -647,67 +673,70 @@ const TasksPage = () => {
    * way the write is one line in the file the task was written in, through the
    * same repository and undo history as every other edit.
    */
-  const applyDate = useMemoizedFn(async (
-    kind: PlanningKind,
-    day: string | null,
-    subject?: WorkspaceTask,
-  ) => {
-    /*
-     * The dialog keeps its target in state; the panel passes the row it is
-     * about, because a panel stays open while the reader moves around the list
-     * (`ADR-0124`). One writer, two callers.
-     */
-    const target = subject === undefined
-      ? dateTarget
-      : { item: subject, dates: panelDates ?? { scheduled: null, deadline: null }, ownership: panelDates?.ownership ?? null };
-    if (target === null) {
-      return;
-    }
-    setNotice('');
+  const applyDate = useMemoizedFn(
+    async (kind: PlanningKind, day: string | null, subject?: WorkspaceTask) => {
+      /*
+       * The dialog keeps its target in state; the panel passes the row it is
+       * about, because a panel stays open while the reader moves around the list
+       * (`ADR-0124`). One writer, two callers.
+       */
+      const target =
+        subject === undefined
+          ? dateTarget
+          : {
+              item: subject,
+              dates: panelDates ?? { scheduled: null, deadline: null },
+              ownership: panelDates?.ownership ?? null,
+            };
+      if (target === null) {
+        return;
+      }
+      setNotice('');
 
-    if (target.item.kind === 'journal') {
-      const ref = await findRef(target.item.id);
-      if (ref === null) {
+      if (target.item.kind === 'journal') {
+        const ref = await findRef(target.item.id);
+        if (ref === null) {
+          return;
+        }
+        const next = setPlanningEntry(ref.entry.planning, kind, day);
+        if (next === ref.entry.planning) {
+          return;
+        }
+        await repository.updatePlanning(ref, next);
+        const parsed = next === null ? null : parsePlanningLine(next);
+        setDateTarget({
+          item: target.item,
+          dates: {
+            scheduled: parsed?.scheduled?.day ?? null,
+            deadline: parsed?.deadline?.day ?? null,
+          },
+          ownership: 'block',
+        });
+        reload();
         return;
       }
-      const next = setPlanningEntry(ref.entry.planning, kind, day);
-      if (next === ref.entry.planning) {
+
+      const note = await noteRepository.read(target.item.id);
+      if (note === null) {
         return;
       }
-      await repository.updatePlanning(ref, next);
-      const parsed = next === null ? null : parsePlanningLine(next);
+      const next = setPlanningDate(note.body, target.item.task.lineIndex, kind, day);
+      if (next === note.body) {
+        setNotice(`「${target.item.task.text}」的日期没有改动：这一条还没有可以写日期的标题。`);
+        return;
+      }
+      await noteRepository.save(target.item.id, next);
       setDateTarget({
         item: target.item,
-        dates: {
-          scheduled: parsed?.scheduled?.day ?? null,
-          deadline: parsed?.deadline?.day ?? null,
+        dates: planningDatesOf(next, target.item.task.lineIndex) ?? {
+          scheduled: null,
+          deadline: null,
         },
-        ownership: 'block',
+        ownership: planningOwnership(next, target.item.task.lineIndex),
       });
       reload();
-      return;
-    }
-
-    const note = await noteRepository.read(target.item.id);
-    if (note === null) {
-      return;
-    }
-    const next = setPlanningDate(note.body, target.item.task.lineIndex, kind, day);
-    if (next === note.body) {
-      setNotice(`「${target.item.task.text}」的日期没有改动：这一条还没有可以写日期的标题。`);
-      return;
-    }
-    await noteRepository.save(target.item.id, next);
-    setDateTarget({
-      item: target.item,
-      dates: planningDatesOf(next, target.item.task.lineIndex) ?? {
-        scheduled: null,
-        deadline: null,
-      },
-      ownership: planningOwnership(next, target.item.task.lineIndex),
-    });
-    reload();
-  });
+    },
+  );
 
   const renderRow = (item: WorkspaceTask) => {
     const due = describeDue(item.task, today, warningDays);
@@ -735,7 +764,9 @@ const TasksPage = () => {
             <button
               type="button"
               aria-expanded={areStepsOpen}
-              aria-label={areStepsOpen ? `收起步骤：${item.task.text}` : `展开步骤：${item.task.text}`}
+              aria-label={
+                areStepsOpen ? `收起步骤：${item.task.text}` : `展开步骤：${item.task.text}`
+              }
               onClick={() =>
                 setOpenSteps((current) => {
                   const next = new Set(current);
@@ -857,7 +888,9 @@ const TasksPage = () => {
           <button
             type="button"
             aria-pressed={inMyDay}
-            aria-label={inMyDay ? `从我的一天移除：${item.task.text}` : `加入我的一天：${item.task.text}`}
+            aria-label={
+              inMyDay ? `从我的一天移除：${item.task.text}` : `加入我的一天：${item.task.text}`
+            }
             onClick={() => {
               if (inMyDay) {
                 myDay.remove(key);
@@ -884,8 +917,16 @@ const TasksPage = () => {
           <OverflowMenu
             label={`更多：${item.task.text}`}
             items={[
-              { id: 'dates', label: '日期…', onSelect: () => void openDates(item) },
-              { id: 'clocks', label: '计时记录…', onSelect: () => void openClockRecords(item) },
+              {
+                id: 'dates',
+                label: '日期…',
+                onSelect: () => void openDates(item),
+              },
+              {
+                id: 'clocks',
+                label: '计时记录…',
+                onSelect: () => void openClockRecords(item),
+              },
               {
                 id: 'source',
                 label: '打开源文件',
@@ -941,7 +982,17 @@ const TasksPage = () => {
         <PageToolbar>
           <PageHeading
             title={current?.label ?? '待办'}
-            description={`${sections.reduce((total, section) => total + section.items.length, 0)} 项未完成 · 共 ${data?.total ?? 0} 项`}
+            /*
+              The day beside the name (`ADR-0278`): a task list is read against
+              a date, and 「我的一天」 only means something once the day is
+              named. The counts stay the sentence they were.
+            */
+            meta={
+              <p className="shrink-0 text-label tabular-nums text-text-secondary">
+                {formatCardDay(today)} ·
+              </p>
+            }
+            description={`${openCount} 项未完成 · 共 ${data?.total ?? 0} 项`}
           />
           {/*
             The rail is gone below `md`, so the page keeps its own way back —
@@ -989,16 +1040,19 @@ const TasksPage = () => {
               <NotebookPen size={16} />
             </Link>
           </div>
+        </PageToolbar>
 
+        {/* A board needs the room three columns take; a list does not. */}
+        <PageBody width={layout === 'board' ? 'wide' : 'measure'} className="pb-24 pt-2">
           {/*
-            The four lists once more, for screens narrow enough to have lost the
-            rail. The row scrolls sideways rather than wrapping into the content,
-            and it stays out of the way wherever the rail is on screen.
+            The lists are the page's tabs (`ADR-0278`), at every width. They used
+            to appear only where the rail had no room for them, which left a
+            desktop with one visible list and no way to choose another.
           */}
           <div
             role="group"
             aria-label="切换清单"
-            className="flex w-full gap-1.5 overflow-x-auto pt-1 md:hidden"
+            className="flex flex-wrap items-center gap-0.5 border-b border-border-toolbar pb-3"
           >
             {TASK_VIEWS.map((option) => {
               const Icon = TASK_VIEW_ICONS[option.value];
@@ -1010,25 +1064,22 @@ const TasksPage = () => {
                   aria-pressed={isActive}
                   title={option.description}
                   onClick={() => chooseView(option.value)}
-                  className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-small transition-colors ${
+                  className={`flex h-[26px] shrink-0 items-center gap-1.5 rounded-[8px] px-2 text-label transition-colors ${
                     isActive
-                      ? 'bg-brand-primary/15 font-medium text-brand-primary'
-                      : 'bg-quiet-surface text-text-secondary hover:bg-panel-surface hover:text-text-primary'
+                      ? 'bg-bg-active-pill font-medium text-text-primary shadow-[0_1px_2px_rgba(16,24,40,0.05),inset_0_0_0_1px_var(--app-border-active-ring)]'
+                      : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
                   }`}
                 >
-                  <Icon size={14} strokeWidth={1.6} />
+                  <Icon size={13} strokeWidth={1.6} aria-hidden="true" />
                   <span>{option.label}</span>
-                  <span className="text-label tabular-nums opacity-70">
+                  <span className="text-caption tabular-nums text-text-disabled">
                     {counts[option.value]}
                   </span>
                 </button>
               );
             })}
           </div>
-        </PageToolbar>
 
-        {/* A board needs the room three columns take; a list does not. */}
-        <PageBody width={layout === 'board' ? 'wide' : 'measure'} className="pb-24 pt-5">
           {/*
             A clock left running across a restart is asked about, not silently
             closed (`F-TPM-007`, `ADR-0028`): the three answers are the three
@@ -1039,52 +1090,52 @@ const TasksPage = () => {
               role="status"
               className="mb-6 border-y border-border-toolbar bg-quiet-surface px-3 py-3"
             >
-            <p className="text-small text-text-primary">
-              「{clock.running.task.text}」的计时还开着：从{' '}
-              {clock.running.clock.startedAt.toLocaleString('zh-CN', {
-                month: 'numeric',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}{' '}
-              起，已经 {formatClockDuration(clock.elapsedMinutes)}。
-            </p>
-            <p className="mt-1 text-label text-text-secondary">
-              它多半是上一次会话留下的。结束它、扔掉它，还是继续计着？
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={clock.isBusy}
-                onClick={() => {
-                  void clock.closeAt(new Date());
-                }}
-                className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-              >
-                结束于现在
-              </button>
-              <button
-                type="button"
-                disabled={clock.isBusy}
-                onClick={() => {
-                  void clock.discard();
-                }}
-                className="rounded-full border border-border-default px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-40"
-              >
-                丢弃这条计时
-              </button>
-              <button
-                type="button"
-                onClick={() => setSettledClock(runningKey)}
-                className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
-              >
-                继续计时
-              </button>
-            </div>
+              <p className="text-small text-text-primary">
+                「{clock.running.task.text}」的计时还开着：从{' '}
+                {clock.running.clock.startedAt.toLocaleString('zh-CN', {
+                  month: 'numeric',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}{' '}
+                起，已经 {formatClockDuration(clock.elapsedMinutes)}。
+              </p>
+              <p className="mt-1 text-label text-text-secondary">
+                它多半是上一次会话留下的。结束它、扔掉它，还是继续计着？
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={clock.isBusy}
+                  onClick={() => {
+                    void clock.closeAt(new Date());
+                  }}
+                  className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                >
+                  结束于现在
+                </button>
+                <button
+                  type="button"
+                  disabled={clock.isBusy}
+                  onClick={() => {
+                    void clock.discard();
+                  }}
+                  className="rounded-full border border-border-default px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-40"
+                >
+                  丢弃这条计时
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettledClock(runningKey)}
+                  className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                >
+                  继续计时
+                </button>
+              </div>
             </div>
           )}
 
-        {/*
+          {/*
           To Do's most-used gesture: the list has somewhere to type, so a task
           never needs a dialog. It sits above the list rather than in the header
           because it belongs to the list, not to the page.
@@ -1092,23 +1143,68 @@ const TasksPage = () => {
           {currentView !== 'waiting' && (
             <div
               data-field
-              className={`${PAGE_FLAT_FIELD_CLASS} mb-7 flex items-center gap-3 px-1 py-3`}
+              className="mt-4 flex items-center gap-2.5 rounded-[8px] border border-border-subtle px-3 py-2"
             >
-            <Plus size={16} strokeWidth={1.6} className="shrink-0 text-text-disabled" />
-            <input
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void handleAdd();
-                }
-              }}
-              aria-label="添加待办"
-              placeholder={ADD_PLACEHOLDERS[currentView]}
-              className="w-full bg-transparent text-body text-text-primary outline-none placeholder:text-text-disabled"
-            />
+              <Plus size={16} strokeWidth={1.6} className="shrink-0 text-text-disabled" />
+              <input
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    void handleAdd();
+                  }
+                }}
+                aria-label="添加待办"
+                placeholder={ADD_PLACEHOLDERS[currentView]}
+                className="w-full bg-transparent text-body text-text-primary outline-none placeholder:text-text-disabled"
+              />
             </div>
+          )}
+
+          {/*
+            The one thing the page can say is happening now: the task the clock
+            is running on, with the two controls that matter (`ADR-0278`). The
+            block is absent whenever no clock is running, because "what to do
+            next" is not a fact the files hold.
+          */}
+          {focusItem !== null && (
+            <section aria-label="现在做" className="mt-6 border-y border-border-toolbar py-5">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-caption tracking-[0.06em] text-text-secondary">现在做</span>
+                <span className="text-caption tabular-nums text-text-disabled">
+                  {formatClockDuration(recordedMinutes(focusItem))}
+                </span>
+              </div>
+              <h2 className="mt-2 max-w-[38rem] font-content-serif text-h1-m font-medium tracking-[-0.01em] text-text-primary">
+                {focusItem.task.text}
+              </h2>
+              {describeDue(focusItem.task, today, warningDays).tone !== 'none' && (
+                <p className="mt-1.5 text-small text-text-secondary">
+                  {describeDue(focusItem.task, today, warningDays).label}
+                </p>
+              )}
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                {/* The block exists because the clock is running, so the one act is stopping it. */}
+                <button
+                  type="button"
+                  disabled={clock.isBusy}
+                  onClick={() => {
+                    void clock.stop();
+                  }}
+                  className="inline-flex h-8 items-center rounded-[8px] bg-brand-primary px-3.5 text-ui font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                >
+                  停止
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void openPanel(focusItem)}
+                  className="text-ui text-text-secondary transition-colors hover:text-text-primary"
+                >
+                  打开这一件
+                </button>
+              </div>
+            </section>
           )}
 
           {!isReady && <p className="text-small text-text-disabled">正在读取…</p>}
@@ -1125,7 +1221,7 @@ const TasksPage = () => {
             </p>
           )}
 
-        {/*
+          {/*
           What the last move did, or why it could not do it. A card changing
           column is a write to a file, and a write that did not happen has to
           say so — otherwise the card springs back with no explanation.
@@ -1141,50 +1237,50 @@ const TasksPage = () => {
 
           {layout === 'board' ? (
             <TaskBoard
-            columns={board}
-            today={today}
-            warningDays={warningDays}
-            onMove={(item, state) => void handleMove(item, state)}
-            clock={{
-              minutesFor: recordedMinutes,
-              subtreeFor: subtreeMinutes,
-              isTiming: isRunningTask,
-              isBusy: clock.isBusy,
-              toggle: (item) => {
-                if (isRunningTask(item)) {
-                  void clock.stop();
-                  return;
-                }
-                void clock.start(item);
-              },
-            }}
+              columns={board}
+              today={today}
+              warningDays={warningDays}
+              onMove={(item, state) => void handleMove(item, state)}
+              clock={{
+                minutesFor: recordedMinutes,
+                subtreeFor: subtreeMinutes,
+                isTiming: isRunningTask,
+                isBusy: clock.isBusy,
+                toggle: (item) => {
+                  if (isRunningTask(item)) {
+                    void clock.stop();
+                    return;
+                  }
+                  void clock.start(item);
+                },
+              }}
             />
           ) : (
             <div className="space-y-6">
               {sections.map((section) => (
                 <section key={section.key}>
-                {/*
+                  {/*
                   A day section with no day is "未标注日期"; a text section with
                   no title is a list whose name is already the page's
                   (`ADR-0146`), and drawing it again would say the same words
                   twice.
                 */}
-                {(section.format === 'day' || section.title !== '') && (
-                  <h2
-                    className={`mb-2 px-1 text-h3-d font-semibold tracking-tight ${
-                      section.tone === 'overdue' ? 'text-functional-error' : 'text-text-primary'
-                    }`}
-                  >
-                    {section.format === 'day'
-                      ? section.title === ''
-                        ? '未标注日期'
-                        : formatJournalDay(section.title)
-                      : section.title}
-                  </h2>
-                )}
-                <ul data-task-surface="ledger" className={PAGE_LEDGER_CLASS}>
-                  {section.items.map(renderRow)}
-                </ul>
+                  {(section.format === 'day' || section.title !== '') && (
+                    <h2
+                      className={`mb-2 px-1 text-h3-d font-semibold tracking-tight ${
+                        section.tone === 'overdue' ? 'text-functional-error' : 'text-text-primary'
+                      }`}
+                    >
+                      {section.format === 'day'
+                        ? section.title === ''
+                          ? '未标注日期'
+                          : formatJournalDay(section.title)
+                        : section.title}
+                    </h2>
+                  )}
+                  <ul data-task-surface="ledger" className={PAGE_LEDGER_CLASS}>
+                    {section.items.map(renderRow)}
+                  </ul>
                 </section>
               ))}
             </div>
@@ -1193,16 +1289,16 @@ const TasksPage = () => {
           {layout === 'list' && done.length > 0 && (
             <section className="mt-12">
               <h2 className="mb-2">
-              <button
-                type="button"
-                aria-expanded={isDoneOpen}
-                onClick={() => setIsDoneOpen((open) => !open)}
-                data-hit-target
-                className="flex items-center gap-1 text-label font-medium tracking-wide text-text-disabled hover:text-text-secondary [--hit-ring:-4px]"
-              >
-                {isDoneOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                <span>已完成 · {done.length} 条</span>
-              </button>
+                <button
+                  type="button"
+                  aria-expanded={isDoneOpen}
+                  onClick={() => setIsDoneOpen((open) => !open)}
+                  data-hit-target
+                  className="flex items-center gap-1 text-label font-medium tracking-wide text-text-disabled hover:text-text-secondary [--hit-ring:-4px]"
+                >
+                  {isDoneOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  <span>已完成 · {done.length} 条</span>
+                </button>
               </h2>
               {isDoneOpen && (
                 <ul data-task-surface="ledger" className={PAGE_LEDGER_CLASS}>

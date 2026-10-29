@@ -6,19 +6,19 @@ import {
   ArrowDownWideNarrow,
   ArrowUpAZ,
   Check,
+  ChevronRight,
+  Clock,
   Download,
+  FolderOpen,
   LayoutGrid,
   List,
   Pin,
   PinOff,
+  Plus,
   SlidersHorizontal,
   Upload,
 } from 'lucide-react';
-import {
-  expandTemplate,
-  readTemplateBlanks,
-  type TemplateBlank,
-} from '@orgdown/orgdown-core';
+import { expandTemplate, readTemplateBlanks, type TemplateBlank } from '@orgdown/orgdown-core';
 import {
   useAttachmentRepository,
   useEditHistory,
@@ -28,7 +28,7 @@ import {
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { useCommand } from '@/features/commands';
 import { useOpenDocuments } from '@/features/open-documents';
-import { noteCardOf } from '@/features/notes-grid/model/note-card';
+import { noteCardOf, type NoteCard as NoteCardModel } from '@/features/notes-grid/model/note-card';
 import {
   EMPTY_NOTE_FILTER,
   filterNotes,
@@ -41,6 +41,7 @@ import {
 } from '@/features/notes-grid/model/filter-notes';
 import NoteCard from '@/features/notes-grid/components/NoteCard';
 import { statusLabelOf } from '@/entities/note/model/note-status';
+import { formatRelativeTime } from '@/shared/lib/date/format-relative-time';
 import { sortNotes } from '@/features/notes-grid/model/sort-notes';
 import OverflowMenu, { type OverflowMenuItem } from '@/shared/components/OverflowMenu';
 import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
@@ -64,14 +65,84 @@ import UnreadableFilesNotice from '@/shared/components/UnreadableFilesNotice';
 import type { NotesSort } from '@/shared/lib/settings/notes-sort';
 import type { NotesLayout } from '@/shared/lib/settings/workspace-settings';
 import {
-  PAGE_FLAT_FIELD_CLASS,
   PAGE_ICON_ACTION_CLASS,
-  PAGE_LEDGER_CLASS,
-  PAGE_LEDGER_ROW_CLASS,
   PageBody,
   PageShell,
   PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
+
+interface NoteLedgerRowProps {
+  /** The note, as the card model has already arranged it. */
+  readonly card: NoteCardModel;
+  /** When the carrier says the file was last written, or `undefined`. */
+  readonly modifiedAt: number | undefined;
+  /** Whether this row is one of the workspace's favourites. */
+  readonly pinned?: boolean;
+  /** Takes the note out of the favourites, when it is one. */
+  readonly onTogglePin?: () => void;
+}
+
+/**
+ * One document in the ledger (`ADR-0277`).
+ *
+ * The prototype's row is a line of a ledger, not a card: a reading-face title,
+ * the opening of the text, and the facts a person scanning for "which one"
+ * actually uses — how long it is, when it was touched, what it is about. The
+ * title is the link's name (`ADR-0144`); the rest is what the eye gets.
+ *
+ * @param props - Component props.
+ * @returns The rendered row.
+ */
+const NoteLedgerRow = ({ card, modifiedAt, pinned = false, onTogglePin }: NoteLedgerRowProps) => (
+  <li className="flex items-center gap-2 border-b border-border-toolbar transition-colors hover:bg-bg-ui/25">
+    <Link
+      to={`/notes/${card.slug}`}
+      aria-label={card.title}
+      data-note-surface="list"
+      className="flex min-w-0 flex-1 items-center gap-3 py-4"
+    >
+      <div className="min-w-0 flex-1">
+        <h2 className="line-clamp-1 font-content-serif text-h2-d font-medium text-text-primary">
+          {card.title}
+        </h2>
+        {/*
+          What is *in* the note, not just what it is called: a list of names
+          answers "which one" only for the notes somebody already remembers
+          (`ADR-0144`). Two lines at most, because a list is scanned.
+        */}
+        {card.excerpt !== '' && (
+          <p className="mt-1 line-clamp-2 text-label text-text-secondary">
+            {card.excerpt}
+          </p>
+        )}
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-text-disabled">
+          <span className="tabular-nums">{card.length.toLocaleString('zh-CN')} 字</span>
+          {modifiedAt !== undefined && <span>{formatRelativeTime(modifiedAt)}</span>}
+          {card.tags[0] !== undefined && (
+            <span className="text-brand-primary">#{card.tags[0]}</span>
+          )}
+          {/*
+            Only when the file says: a note that declares nothing is not a
+            draft, and inventing a chip for it would be a claim (`ADR-0027`).
+          */}
+          {card.status !== null && <span>{statusLabelOf(card.status)}</span>}
+        </p>
+      </div>
+      <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-text-disabled" />
+    </Link>
+    {pinned && (
+      <button
+        type="button"
+        aria-label={`取消固定：${card.title}`}
+        title="取消固定"
+        onClick={onTogglePin}
+        className="shrink-0 rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+      >
+        <PinOff size={16} />
+      </button>
+    )}
+  </li>
+);
 
 /**
  * The note list (`F-OE-005`).
@@ -240,19 +311,18 @@ const NotesPage = () => {
   /** How many notes are in each state, for the chips that narrow to one. */
   const statusCounts = useMemo(() => noteStatusCounts(notes), [notes]);
   /*
-   * Times are asked for only when the list is ordered by them: a carrier
-   * answers this one file at a time, and a list sorted by name should not pay
-   * for stamps it never shows (`ADR-0020`).
+   * Times are asked for whenever the list is on screen: a row now says when it
+   * was last touched (`ADR-0277`), not only when the list is sorted by that.
+   * The carrier answers one file at a time, and the repository caches the
+   * answer for the revision it was read at, so switching the order inside one
+   * workspace costs nothing more.
    */
   const order: NotesSort = settings.notesSort ?? 'title';
   const { data: times } = useRequest(
-    async () => (isReady && order === 'recent' ? repository.modifiedTimes() : undefined),
+    async () => (isReady ? repository.modifiedTimes() : undefined),
     { refreshDeps: [repository, isReady, order, revision] },
   );
-  const ordered = useMemo(
-    () => sortNotes(visible, { order, times }),
-    [visible, order, times],
-  );
+  const ordered = useMemo(() => sortNotes(visible, { order, times }), [visible, order, times]);
   /*
    * The workspace's favourites, in the order they were pinned (`US-OE-005.8`).
    *
@@ -334,7 +404,11 @@ const NotesPage = () => {
       );
       return;
     }
-    downloadText('orgdown-notes.md', exportToMarkdown(bundle, '文稿'), 'text/markdown;charset=utf-8');
+    downloadText(
+      'orgdown-notes.md',
+      exportToMarkdown(bundle, '文稿'),
+      'text/markdown;charset=utf-8',
+    );
   });
 
   /**
@@ -470,355 +544,408 @@ const NotesPage = () => {
 
   return (
     <PageShell className="pb-32">
-      <PageToolbar>
-        {/*
-          `flex-wrap` on the header, and a title that keeps its own width: at
-          320px even one secondary menu should not squeeze the heading into one
-          character per line (`ADR-0142`, the rule `ADR-0123` §4 set for the
-          timeline). Creation and filtering stay in the page; the menu owns only
-          lower-frequency view and file commands.
-        */}
-        <Link
-          to="/timeline"
-          aria-label="回到随记"
-          data-hit-target
-          className={PAGE_ICON_ACTION_CLASS}
-        >
-          <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
-        </Link>
-        <div className="flex min-w-0 flex-1 items-baseline gap-2">
-          <h1 className="truncate text-h2-d font-semibold tracking-[-0.025em]">
-            文稿
-          </h1>
+      {/*
+        The ledger and its margin (`ADR-0277`): a page can be any width, so the
+        workspace facts stand beside the list on a wide window and are not drawn
+        at all on a narrow one — they are context, not content.
+      */}
+      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_288px]">
+        <div className="min-w-0">
+          <PageToolbar>
             {/*
-              A count, not prose (`§9`): `text-label` with `tabular-nums`, so the
-              number does not jitter as the list is filtered. The rail's own
-              count reads the same way.
+              `flex-wrap` on the header, and a title that keeps its own width: at
+              320px even one secondary menu should not squeeze the heading into one
+              character per line (`ADR-0142`, the rule `ADR-0123` §4 set for the
+              timeline). Creation and filtering stay in the page; the menu owns only
+              lower-frequency view and file commands.
             */}
-          <p className="shrink-0 text-label tabular-nums text-text-disabled">
-            {isFiltering(filter) ? `${visible.length} / ${notes.length} 篇` : `${notes.length} 篇`}
-          </p>
-        </div>
-        <OverflowMenu
-          label="视图与文件"
-          icon={<SlidersHorizontal size={16} />}
-          triggerClassName={PAGE_ICON_ACTION_CLASS}
-          items={viewMenuItems}
-        />
-      </PageToolbar>
+            {/*
+              The rail is gone below `md`, so the page keeps its own way back —
+              and only there: beside a rail it would be a second navigation.
+            */}
+            <Link
+              to="/timeline"
+              aria-label="回到随记"
+              data-hit-target
+              className={`${PAGE_ICON_ACTION_CLASS} md:hidden`}
+            >
+              <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
+            </Link>
+            <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
+              <h1 className="truncate text-h1-m font-semibold tracking-[-0.032em]">文稿</h1>
+              {/*
+                A count, not prose (`§9`): `tabular-nums`, so the number does not
+                jitter as the list is filtered. The rail's own count reads the same
+                way.
+              */}
+              <p className="shrink-0 text-label tabular-nums text-text-secondary">
+                {isFiltering(filter) ? `${visible.length} / ${notes.length}` : notes.length} 篇
+              </p>
+            </div>
+            {/*
+            The order the ledger is in, said rather than hidden in the menu that
+            changes it: a list sorted by title and a list sorted by recency look
+            identical until somebody reads the dates (`ADR-0277`).
+          */}
+            <span className="ml-auto hidden items-center gap-1.5 text-caption text-text-disabled sm:flex">
+              <Clock size={13} strokeWidth={1.6} aria-hidden="true" />
+              {order === 'recent' ? '最近编辑' : '按标题'}
+            </span>
+            <OverflowMenu
+              label="视图与文件"
+              icon={<SlidersHorizontal size={16} />}
+              triggerClassName={PAGE_ICON_ACTION_CLASS}
+              items={viewMenuItems}
+            />
+          </PageToolbar>
 
-      <PageBody width={layout === 'grid' ? 'wide' : 'measure'} className="pb-24 pt-5">
-
-        {/*
-          `data-field` is on the surface rather than on the input: the rounded
-          card is the shape somebody sees, so it is the shape the ring takes
-          (`index.css`, "a ring takes the shape of the field").
-        */}
-        <div data-field className={`${PAGE_FLAT_FIELD_CLASS} px-1 py-3`}>
-          <input
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                void createAndOpen();
-              }
-            }}
-            aria-label="新文稿标题"
-            placeholder="新文稿标题，回车创建…"
-            className="w-full bg-transparent text-h2-d font-medium tracking-[-0.02em] text-text-primary outline-none placeholder:font-normal placeholder:text-text-disabled"
-          />
-          {/*
+          <PageBody width={layout === 'grid' ? 'wide' : 'measure'} className="pb-24 pt-2">
+            {/*
+            A title and nothing else: creating a document is typing the thing you
+            already have in mind (`F-OE-005`). The row is drawn as the first line
+            of the ledger rather than as a field floating above it (`ADR-0277`).
+          */}
+            <div
+              data-field
+              className="flex items-center gap-2.5 border-b border-border-toolbar pb-3 pt-2"
+            >
+              <Plus
+                size={16}
+                strokeWidth={1.6}
+                aria-hidden="true"
+                className="shrink-0 text-text-disabled"
+              />
+              <input
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    void createAndOpen();
+                  }
+                }}
+                aria-label="新文稿标题"
+                placeholder="新文稿标题，回车创建…"
+                className="min-w-0 flex-1 bg-transparent py-1 font-content-serif text-content text-text-primary outline-none placeholder:text-text-disabled"
+              />
+              <kbd className="shrink-0 select-none text-caption text-text-disabled">↵</kbd>
+            </div>
+            {/*
             Which shape the new note starts from (`F-OE-011`, `ADR-0195`): a
             template is picked **here**, because here is where a note begins, and
             its blanks are asked in the same step. 「空白」 is the default, and
             the chooser only appears while there is something to choose.
           */}
-          {(templates ?? []).length > 0 && (
-            <label className="mt-2 flex items-center gap-1.5 text-label text-text-disabled">
-              从模板
-              <select
-                aria-label="新建文稿用的模板"
-                value={selectedTemplate}
-                onChange={(event) => setSelectedTemplate(event.target.value)}
-                className="rounded-control bg-bg-ui px-1.5 py-0.5 text-label text-text-secondary outline-none"
-              >
-                <option value="">空白</option>
-                {(templates ?? []).map((template) => (
-                  <option key={template.path} value={template.path}>
-                    {template.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-
-        {error !== undefined && (
-          <p role="alert" className="mt-4 text-small text-functional-error">
-            读取失败：{error.message}
-          </p>
-        )}
-
-        {notes.length > 0 && (
-          <div className="mt-5">
-            <div data-field className={`${PAGE_FLAT_FIELD_CLASS} flex items-center gap-2 px-1 py-2`}>
-              <input
-                value={filter.query}
-                onChange={(event) => setFilter({ ...filter, query: event.target.value })}
-                aria-label="筛选文稿"
-                placeholder="筛选：标题、正文或标签…"
-                className="w-full bg-transparent text-small text-text-primary outline-none placeholder:text-text-disabled"
-              />
-              {isFiltering(filter) && (
-                <button
-                  type="button"
-                  onClick={() => setFilter(EMPTY_NOTE_FILTER)}
-                  className="shrink-0 text-label text-text-secondary transition-colors hover:text-text-primary"
+            {(templates ?? []).length > 0 && (
+              <label className="mt-2 flex items-center gap-1.5 text-caption text-text-disabled">
+                从模板
+                <select
+                  aria-label="新建文稿用的模板"
+                  value={selectedTemplate}
+                  onChange={(event) => setSelectedTemplate(event.target.value)}
+                  className="rounded-[8px] bg-bg-ui px-1.5 py-0.5 text-caption text-text-secondary outline-none"
                 >
-                  清空
-                </button>
-              )}
-            </div>
+                  <option value="">空白</option>
+                  {(templates ?? []).map((template) => (
+                    <option key={template.path} value={template.path}>
+                      {template.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
-            {/*
-              The vocabulary of what is actually here, and a way to ask for less:
-              picking a second tag narrows further (`F-OE-005`).
-            */}
-            {tagCounts.length > 0 && (
-              <div role="group" aria-label="按标签筛选" className="mt-2 flex flex-wrap gap-1.5">
-                {tagCounts.map(({ tag, count }) => {
-                  const chosen = filter.tags.some(
-                    (selected) => selected.toLowerCase() === tag.toLowerCase(),
-                  );
-                  return (
+            {error !== undefined && (
+              <p role="alert" className="mt-4 text-small text-functional-error">
+                读取失败：{error.message}
+              </p>
+            )}
+
+            {notes.length > 0 && (
+              <div className="mt-5">
+                <div
+                  data-field
+                  className="flex items-center gap-2 border-b border-border-subtle py-2"
+                >
+                  <input
+                    value={filter.query}
+                    onChange={(event) => setFilter({ ...filter, query: event.target.value })}
+                    aria-label="筛选文稿"
+                    placeholder="筛选：标题、正文或标签…"
+                    className="w-full bg-transparent text-small text-text-primary outline-none placeholder:text-text-disabled"
+                  />
+                  {isFiltering(filter) && (
                     <button
-                      key={tag}
                       type="button"
-                      aria-pressed={chosen}
-                      onClick={() => setFilter(toggleTag(filter, tag))}
-                      data-hit-target
-                      className={`rounded-full px-2.5 py-0.5 text-label transition-colors ${
-                        chosen
-                          ? 'bg-brand-primary text-white'
-                          : 'bg-bg-ui text-text-secondary hover:text-text-primary'
-                      }`}
+                      onClick={() => setFilter(EMPTY_NOTE_FILTER)}
+                      className="shrink-0 text-label text-text-secondary transition-colors hover:text-text-primary"
                     >
-                      #{tag}
-                      <span className="ml-1 tabular-nums opacity-70">{count}</span>
+                      清空
                     </button>
-                  );
-                })}
+                  )}
+                </div>
+
+                {/*
+                The vocabulary of what is actually here, and a way to ask for less:
+                picking a second tag narrows further (`F-OE-005`).
+
+                Rows are 6px apart rather than 2px because each chip carries a 3px
+                invisible hit ring (`ADR-0225`); at 2px the rings of the row below
+                lay over the chip above it, and the measured target fell to 22px.
+              */}
+                {tagCounts.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label="按标签筛选"
+                    className="mt-2 flex flex-wrap items-center gap-x-0.5 gap-y-1.5"
+                  >
+                    {tagCounts.map(({ tag, count }) => {
+                      const chosen = filter.tags.some(
+                        (selected) => selected.toLowerCase() === tag.toLowerCase(),
+                      );
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          aria-pressed={chosen}
+                          onClick={() => setFilter(toggleTag(filter, tag))}
+                          data-hit-target
+                          className={`h-[26px] rounded-[8px] px-1.5 text-caption transition-colors ${
+                            chosen
+                              ? 'bg-bg-active-pill font-medium text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]'
+                              : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                          }`}
+                        >
+                          #{tag}
+                          <span className="ml-1 tabular-nums opacity-70">{count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/*
+                How far along the documents are (`ADR-0027`). One chip is chosen
+                at a time because the question is singular — "show me the drafts"
+                — and picking the chosen one again puts everything back.
+              */}
+                {statusCounts.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label="按状态筛选"
+                    className="mt-2 flex flex-wrap items-center gap-x-0.5 gap-y-1.5"
+                  >
+                    {statusCounts.map(({ bucket, count }) => {
+                      const chosen = filter.status === bucket;
+                      return (
+                        <button
+                          key={bucket}
+                          type="button"
+                          aria-pressed={chosen}
+                          onClick={() => setFilter(toggleStatus(filter, bucket))}
+                          data-hit-target
+                          className={`h-[26px] rounded-[8px] px-1.5 text-caption transition-colors ${
+                            chosen
+                              ? 'bg-bg-active-pill font-medium text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]'
+                              : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                          }`}
+                        >
+                          {statusLabelOf(bucket === 'unstated' ? null : bucket)}
+                          <span className="ml-1 tabular-nums opacity-70">{count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
             {/*
-              How far along the documents are (`ADR-0027`). One chip is chosen
-              at a time because the question is singular — "show me the drafts"
-              — and picking the chosen one again puts everything back.
-            */}
-            {statusCounts.length > 0 && (
-              <div role="group" aria-label="按状态筛选" className="mt-2 flex flex-wrap gap-1.5">
-                {statusCounts.map(({ bucket, count }) => {
-                  const chosen = filter.status === bucket;
-                  return (
-                    <button
-                      key={bucket}
-                      type="button"
-                      aria-pressed={chosen}
-                      onClick={() => setFilter(toggleStatus(filter, bucket))}
-                      data-hit-target
-                      className={`rounded-full px-2.5 py-0.5 text-label transition-colors ${
-                        chosen
-                          ? 'bg-brand-primary text-white'
-                          : 'bg-bg-ui text-text-secondary hover:text-text-primary'
-                      }`}
-                    >
-                      {statusLabelOf(bucket === 'unstated' ? null : bucket)}
-                      <span className="ml-1 tabular-nums opacity-70">{count}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            An empty state is read, not decoration (`§9`): `text-secondary`, the
+            same level every other screen's 「还没有…」 sentence uses. It was drawn
+            one level quieter than its four siblings.
+          */}
+            {notes.length === 0 && error === undefined && (
+              <p className="mt-8 text-small text-text-secondary">
+                还没有文稿。写个标题回车就能开始，或者把随记里的条目「转为文稿」。
+              </p>
             )}
-          </div>
-        )}
 
-        {/*
-          An empty state is read, not decoration (`§9`): `text-secondary`, the
-          same level every other screen's 「还没有…」 sentence uses. It was drawn
-          one level quieter than its four siblings.
-        */}
-        {notes.length === 0 && error === undefined && (
-          <p className="mt-8 text-small text-text-secondary">
-            还没有文稿。写个标题回车就能开始，或者把随记里的条目「转为文稿」。
-          </p>
-        )}
+            {notes.length > 0 && visible.length === 0 && (
+              <p className="mt-8 text-small text-text-disabled">
+                没有匹配的文稿。换个词，或者清空筛选。
+              </p>
+            )}
 
-        {notes.length > 0 && visible.length === 0 && (
-          <p className="mt-8 text-small text-text-disabled">
-            没有匹配的文稿。换个词，或者清空筛选。
-          </p>
-        )}
+            <UnreadableFilesNotice folder="note" files={unreadable ?? []} />
 
-        <UnreadableFilesNotice folder="note" files={unreadable ?? []} />
-
-        {layout === 'list' ? (
-          <>
-            {/*
-              The workspace's favourites, above everything else: the documents
-              this folder is about, in the order the reader put them in. Each row
-              carries the one control the group needs — the way out of it — and a
-              note that is not pinned wears no such control anywhere.
-            */}
-            {favourites.length > 0 && (
-              <section aria-label="固定的文稿" className="mt-8">
-                <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
-                  <Pin size={12} aria-hidden="true" />
-                  固定
-                  <span className="tabular-nums text-text-disabled">{favourites.length}</span>
-                </h2>
-                <ul className={`mt-2 ${PAGE_LEDGER_CLASS}`}>
-                  {favouriteCards.map((note) => (
-                    <li
-                      key={note.slug}
-                      className={`flex items-center gap-2 ${PAGE_LEDGER_ROW_CLASS}`}
-                    >
-                      <Link
-                        to={`/notes/${note.slug}`}
-                        /*
-                          The row's name is the note's name. The preview is what
-                          the eye gets, but a link that announced 140 characters
-                          of somebody's note would make tabbing through a list
-                          unusable (`ADR-0144`).
-                        */
-                        aria-label={note.title}
-                        data-note-surface="list"
-                        className="-mx-3 flex min-w-0 flex-1 flex-col gap-1 px-3 py-4 transition-colors hover:bg-bg-ui/40"
-                      >
-                        <span className="flex items-center gap-2">
-                          <span className="min-w-0 flex-1 truncate font-content-serif text-h2-d font-normal text-text-primary">
-                            {note.title}
-                          </span>
-                          {note.status !== null && (
-                            <span className="shrink-0 rounded-full bg-bg-ui px-1.5 py-0.5 text-label font-normal text-text-secondary">
-                              {statusLabelOf(note.status)}
-                            </span>
-                          )}
-                        </span>
-                        {note.excerpt !== '' && (
-                          <span className="line-clamp-2 text-small font-normal text-text-secondary">
-                            {note.excerpt}
-                          </span>
-                        )}
-                      </Link>
-                      <button
-                        type="button"
-                        aria-label={`取消固定：${note.title}`}
-                        title="取消固定"
-                        onClick={() => {
-                          documents?.togglePin(note.slug);
-                        }}
-                        className="shrink-0 rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
-                      >
-                        <PinOff size={16} />
-                      </button>
-                    </li>
+            {layout === 'list' ? (
+              <>
+                {/*
+                The workspace's favourites, above everything else: the documents
+                this folder is about, in the order the reader put them in. Each row
+                carries the one control the group needs — the way out of it — and a
+                note that is not pinned wears no such control anywhere.
+              */}
+                {favourites.length > 0 && (
+                  <section aria-label="固定的文稿" className="mt-8">
+                    <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
+                      <Pin size={12} aria-hidden="true" />
+                      固定
+                      <span className="tabular-nums text-text-disabled">{favourites.length}</span>
+                    </h2>
+                    <ul className="mt-2 border-t border-border-toolbar">
+                      {favouriteCards.map((note) => (
+                        <NoteLedgerRow
+                          key={note.slug}
+                          card={note}
+                          modifiedAt={times?.get(note.slug)}
+                          pinned
+                          onTogglePin={() => {
+                            documents?.togglePin(note.slug);
+                          }}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                <ul className="mt-8 border-t border-border-toolbar">
+                  {cards.map((note) => (
+                    <NoteLedgerRow key={note.slug} card={note} modifiedAt={times?.get(note.slug)} />
                   ))}
                 </ul>
-              </section>
-            )}
-            <ul className={`mt-8 ${PAGE_LEDGER_CLASS}`}>
-              {cards.map((note) => (
-                <li key={note.slug} className={PAGE_LEDGER_ROW_CLASS}>
-                  <Link
-                    to={`/notes/${note.slug}`}
-                    // The row's name is the note's name; the preview is a
-                    // description, not part of the link's name (`ADR-0144`).
-                    aria-label={note.title}
-                    data-note-surface="list"
-                    className="-mx-3 flex flex-col gap-1 px-3 py-4 transition-colors hover:bg-bg-ui/40"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 truncate font-content-serif text-h2-d font-normal text-text-primary">
-                        {note.title}
-                      </span>
-                      {/*
-                        Only when the file says: a note that declares nothing is not
-                        a draft, and inventing a chip for it would be a claim
-                        (`ADR-0027`).
-                      */}
-                      {note.status !== null && (
-                        <span className="shrink-0 rounded-full bg-bg-ui px-1.5 py-0.5 text-label font-normal text-text-secondary">
-                          {statusLabelOf(note.status)}
-                        </span>
-                      )}
-                    </span>
-                    {/*
-                      What is *in* the note, not just what it is called: a list of
-                      names answers "which one" only for the notes somebody already
-                      remembers (`ADR-0144`). Same rule as the cards — one preview in
-                      the application — and two lines at most, because a list is
-                      scanned rather than read.
-                    */}
-                    {note.excerpt !== '' && (
-                      <span className="line-clamp-2 text-small font-normal text-text-secondary">
-                        {note.excerpt}
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <>
-            {/*
-              The same group in the feed: the favourites first, then everything
-              else, and each pinned card carries the way out of the group over
-              its cover. A card is a link, so the button is a sibling of it
-              rather than inside it — one control, one target.
-            */}
-            {favourites.length > 0 && (
-              <section aria-label="固定的文稿" className="mt-6">
-                <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
-                  <Pin size={12} aria-hidden="true" />
-                  固定
-                  <span className="tabular-nums text-text-disabled">{favourites.length}</span>
-                </h2>
-                <div className="mt-2 columns-2 gap-3 sm:columns-3">
-                  {favouriteCards.map((card) => (
-                    <div key={card.slug} className="relative">
-                      <NoteCard card={card} />
-                      <button
-                        type="button"
-                        aria-label={`取消固定：${card.title}`}
-                        title="取消固定"
-                        onClick={() => {
-                          documents?.togglePin(card.slug);
-                        }}
-                        className="absolute right-2 top-2 rounded-full bg-bg-subtle/85 p-1.5 text-text-secondary backdrop-blur transition-colors hover:text-text-primary"
-                      >
-                        <PinOff size={14} />
-                      </button>
+              </>
+            ) : (
+              <>
+                {/*
+                The same group in the feed: the favourites first, then everything
+                else, and each pinned card carries the way out of the group over
+                its cover. A card is a link, so the button is a sibling of it
+                rather than inside it — one control, one target.
+              */}
+                {favourites.length > 0 && (
+                  <section aria-label="固定的文稿" className="mt-6">
+                    <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
+                      <Pin size={12} aria-hidden="true" />
+                      固定
+                      <span className="tabular-nums text-text-disabled">{favourites.length}</span>
+                    </h2>
+                    <div className="mt-2 columns-2 gap-3 sm:columns-3">
+                      {favouriteCards.map((card) => (
+                        <div key={card.slug} className="relative">
+                          <NoteCard card={card} />
+                          <button
+                            type="button"
+                            aria-label={`取消固定：${card.title}`}
+                            title="取消固定"
+                            onClick={() => {
+                              documents?.togglePin(card.slug);
+                            }}
+                            className="absolute right-2 top-2 rounded-full bg-bg-subtle/85 p-1.5 text-text-secondary backdrop-blur transition-colors hover:text-text-primary"
+                          >
+                            <PinOff size={14} />
+                          </button>
+                        </div>
+                      ))}
                     </div>
+                  </section>
+                )}
+                {/*
+                CSS columns rather than a grid: cards are different heights, and a
+                masonry feed is what "like a feed" means. Columns keep the order
+                down each column instead of across, which is also how a feed reads.
+              */}
+                <div className="mt-6 columns-2 gap-3 sm:columns-3">
+                  {cards.map((card) => (
+                    <NoteCard key={card.slug} card={card} />
                   ))}
                 </div>
-              </section>
+              </>
             )}
-            {/*
-              CSS columns rather than a grid: cards are different heights, and a
-              masonry feed is what "like a feed" means. Columns keep the order
-              down each column instead of across, which is also how a feed reads.
-            */}
-            <div className="mt-6 columns-2 gap-3 sm:columns-3">
-              {cards.map((card) => (
-                <NoteCard key={card.slug} card={card} />
-              ))}
+          </PageBody>
+        </div>
+
+        <aside
+          aria-label="工作区信息"
+          className="hidden border-l border-border-toolbar px-6 py-5 xl:sticky xl:top-0 xl:block xl:max-h-[calc(100vh-var(--app-toolbar-height))] xl:self-start xl:overflow-y-auto"
+        >
+          {/*
+            What the list is a view *of* (`ADR-0277`): the folder, the subjects
+            and how far along the documents are. None of it is a control the
+            page needs, which is why it lives at the margin rather than above
+            the ledger.
+          */}
+          <section className="mb-7 border-b border-border-subtle pb-6">
+            <p className="text-caption font-medium tracking-[0.08em] text-text-disabled">
+              文件就是真相
+            </p>
+            <div className="mt-3 flex items-start gap-2.5">
+              <span className="grid size-7 shrink-0 place-items-center rounded-[8px] border border-border-subtle text-text-secondary">
+                <FolderOpen size={14} strokeWidth={1.6} aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-label font-medium text-text-primary">
+                  {notes.length} 篇文稿文件
+                </p>
+                <p className="mt-0.5 text-caption text-text-disabled">
+                  都在 notes/，OrgDown 之外也能打开
+                </p>
+              </div>
             </div>
-          </>
-        )}
-      </PageBody>
+            <Link
+              to="/settings"
+              data-hit-target
+              className="mt-3 inline-flex items-center gap-1 text-caption text-text-secondary transition-colors [--hit-ring:-4px] hover:text-text-primary"
+            >
+              查看工作区位置
+              <ChevronRight size={12} aria-hidden="true" />
+            </Link>
+          </section>
+
+          {tagCounts.length > 0 && (
+            <section className="mb-7 border-b border-border-subtle pb-6">
+              <p className="text-caption font-medium tracking-[0.08em] text-text-disabled">主题</p>
+              <div className="mt-2">
+                {tagCounts.slice(0, 8).map(({ tag, count }) => (
+                  <div
+                    key={tag}
+                    className="flex items-center justify-between gap-3 border-b border-border-subtle py-1.5 last:border-b-0"
+                  >
+                    <span className="min-w-0 truncate text-label text-text-secondary">#{tag}</span>
+                    <span className="shrink-0 text-caption tabular-nums text-text-disabled">
+                      {count}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-caption text-text-disabled">
+                这些主题来自文件里的标签，不用另建一棵分类树。
+              </p>
+            </section>
+          )}
+
+          {statusCounts.length > 0 && (
+            <section>
+              <p className="text-caption font-medium tracking-[0.08em] text-text-disabled">进度</p>
+              <div className="mt-2">
+                {statusCounts.map(({ bucket, count }) => (
+                  <div
+                    key={bucket}
+                    className="flex items-center justify-between gap-3 border-b border-border-subtle py-1.5 last:border-b-0"
+                  >
+                    <span className="text-label text-text-secondary">
+                      {statusLabelOf(bucket === 'unstated' ? null : bucket)}
+                    </span>
+                    <span className="shrink-0 text-caption tabular-nums text-text-disabled">
+                      {count}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </aside>
+      </div>
       <ImportNotesDialog
         open={isImporting}
         onClose={() => setIsImporting(false)}

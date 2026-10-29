@@ -217,12 +217,18 @@ const JournalBlock = ({
 }: JournalBlockProps) => {
   const { entry } = entryRef;
   const isNextStep = /^(?:\s*[-+*]\s+\[[ xX-]\])/u.test(entry.content);
+  /*
+   * Only a row that is something *other* than an ordinary capture says so
+   * (`ADR-0271`). "捕获" over every record was a label with no information in
+   * it — the whole page is captures — and it made the two labels that do carry
+   * something read as one of three equal kinds.
+   */
   const entryKind =
     captureSource !== undefined
       ? { label: '读到这里', dot: 'bg-accents-teal' }
       : isNextStep
         ? { label: '下一步', dot: 'bg-accents-amber' }
-        : { label: '捕获', dot: 'bg-text-disabled' };
+        : null;
   /** How the entry is named when a screen reader reads the choice. */
   const entryLabel = formatEntryStamp(entry.createdAt);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -532,7 +538,7 @@ const JournalBlock = ({
        * paragraph (`docs/design-system.md` §2). Negative margin plus matching
        * padding moves the background out and leaves the text where it was.
        */
-      className={`group relative grid grid-cols-1 gap-0 pt-[7px] transition-colors sm:-mx-[var(--app-page-gutter)] sm:grid-cols-[54px_minmax(0,1fr)] sm:gap-4 sm:px-[var(--app-page-gutter)] ${
+      className={`group relative grid grid-cols-1 gap-0 transition-colors sm:-mx-[var(--app-page-gutter)] sm:grid-cols-[54px_minmax(0,1fr)] sm:gap-4 sm:px-[var(--app-page-gutter)] ${
         isSelected ? 'bg-brand-primary/5' : 'hover:bg-bg-ui/40'
       } ${isHighlighted ? 'bg-brand-primary/10' : ''}`}
     >
@@ -546,7 +552,12 @@ const JournalBlock = ({
       </time>
       <div
         data-entry-track
-        className="relative min-w-0 border-l border-dashed border-border-default pb-2 pl-4 sm:pl-4"
+        /*
+         * Four pixels, not ten (`ADR-0273`): one day is one passage, so its
+         * records sit nearly on top of each other, and the day break — 20px and
+         * a heading — is what says the page has moved on.
+         */
+        className="relative min-w-0 border-l border-dashed border-border-default pb-1 pl-4 sm:pl-4"
       >
         <span
           aria-hidden="true"
@@ -557,7 +568,7 @@ const JournalBlock = ({
         />
         <time
           dateTime={entry.createdAt}
-          className="mb-2 block text-label tabular-nums text-text-secondary sm:hidden"
+          className="mb-1.5 block text-label tabular-nums text-text-secondary sm:hidden"
         >
           {formatEntryStamp(entry.createdAt)}
         </time>
@@ -574,7 +585,7 @@ const JournalBlock = ({
             {isSelected ? '已选' : '选择'}
           </label>
         )}
-        {!isEditing && (
+        {!isEditing && entryKind !== null && (
           <div
             data-entry-kind
             className="mb-1 flex items-center gap-1.5 text-caption leading-none text-text-secondary"
@@ -624,7 +635,6 @@ const JournalBlock = ({
               onMenuKey={link.onMenuKey}
               ariaLabel="编辑条目"
             />
-            <p className="text-label text-text-disabled">Cmd/Ctrl + Enter 保存 · Esc 取消</p>
             {link.menu !== null && (
               <div
                 className="absolute z-20 w-full max-w-sm"
@@ -776,7 +786,7 @@ const JournalBlock = ({
         toolbar, so the actions still appear only on hover or focus
         (`ADR-0034`).
       */}
-      <div className="mt-2 flex items-end justify-between gap-2">
+      <div className="mt-1.5 flex items-end justify-between gap-2">
         <div className="flex flex-wrap items-center gap-x-2 text-label text-text-disabled">
           <time dateTime={entry.createdAt} className="tabular-nums sm:hidden">
             {formatEntryStamp(entry.createdAt)}
