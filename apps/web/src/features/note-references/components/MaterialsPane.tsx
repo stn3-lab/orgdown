@@ -65,7 +65,7 @@ const MaterialsPane = ({ references, sections }: MaterialsPaneProps) => {
   /* Reading order: the text above the first heading, its sections, then the unknown. */
   const ordered: Bucket[] = [
     ...['opening', ...sections.map((section) => section.anchor)]
-      .map((key) => {
+      .map((key): Bucket | null => {
         const bucket = buckets.get(key);
         return bucket === undefined ? null : { key, title: bucket.title, items: bucket.items };
       })
