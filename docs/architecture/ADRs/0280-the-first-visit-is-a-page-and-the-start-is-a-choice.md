@@ -161,3 +161,8 @@ untrue.
 * `first-visit-probe` runs the whole application against an empty workspace and
   fails when a route has nothing to read or nothing to press; the welcome is
   what `/` now shows there.
+* A probe that launches the **packaged** application meets the welcome before
+  the workspace it prepared, because the device it launches on has never been
+  welcomed. `passWelcome` (`scripts/lib/welcome.mjs`) clicks 进入随记 — the path a
+  person takes, which also records the visit — and is a no-op where the welcome
+  is not showing; the clip, insight and plugin probes call it.
