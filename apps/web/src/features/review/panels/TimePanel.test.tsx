@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { formatClockStamp } from '@orgdown/orgdown-core';
+import {
+  appendJournalEntry,
+  createJournalEntry,
+  formatClockStamp,
+  resolveJournalBucket,
+} from '@orgdown/orgdown-core';
 import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
@@ -136,6 +141,48 @@ describe('TimePanel', () => {
     expect(within(sidebar).getByText('未打标签')).toBeInTheDocument();
     expect(within(sidebar).getByText('0:30')).toBeInTheDocument();
     expect(within(sidebar).getByText(/各项相加会大于总时长/u)).toBeInTheDocument();
+  });
+
+  it('opens with the week it names, counted from the files', async () => {
+    /*
+     * `ADR-0284`: the row above the grid is about *this* week whatever size the
+     * calendar is drawing, and every number in it is read rather than kept — the
+     * records from the journal, the minutes from the `CLOCK:` lines, the promises
+     * from the deadlines.
+     */
+    const now = new Date();
+    now.setHours(9, 0, 0, 0);
+    const bucket = resolveJournalBucket(now, 'weekly');
+    const draft = createJournalEntry('写在这一周的一条', {
+      id: 'week-record',
+      now: now.toISOString(),
+    });
+    if (draft === null) {
+      throw new Error('Fixture content must not be empty.');
+    }
+    const today = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const year = now.getFullYear();
+
+    useWorkspaceWith({
+      [bucket.path]: appendJournalEntry('', draft, bucket),
+      'notes/week.org': [
+        '#+TITLE: Week',
+        '',
+        '* TODO 写周报',
+        `  DEADLINE: <${String(year)}-${today} Thu>`,
+        '  :LOGBOOK:',
+        `  CLOCK: ${formatClockStamp(new Date(now))}--${formatClockStamp(new Date(now.getTime() + 30 * 60_000))} => 0:30`,
+        '  :END:',
+        '',
+      ].join('\n'),
+    });
+    renderPage('/calendar?scale=month');
+
+    const row = await screen.findByRole('group', { name: '本周' });
+    expect(await within(row).findByText('1')).toBeInTheDocument();
+    expect(within(row).getByText('随记')).toBeInTheDocument();
+    expect(within(row).getByText('30 分')).toBeInTheDocument();
+    expect(within(row).getByText('0/1')).toBeInTheDocument();
   });
 
   it('opens as a month, with the toolbar Apple arranges', async () => {

@@ -18,7 +18,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { openPage } from './lib/browser.mjs';
+import { openPage, waitForWorkspace } from './lib/browser.mjs';
 import { recentDay } from './lib/recent-day.mjs';
 
 const base = process.env.ORG_BASE;
@@ -52,6 +52,7 @@ const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 
 
 try {
   await page.goto(`${base}/tasks?list=all`, { waitUntil: 'domcontentloaded' });
+  await waitForWorkspace(page);
   await page.waitForTimeout(1500);
   await page.getByRole('button', { name: TASK }).click();
   await page.getByRole('menuitem', { name: '计时记录…' }).click();
@@ -64,6 +65,7 @@ try {
   await page.keyboard.press('Escape');
 
   await page.goto(`${base}/insights`, { waitUntil: 'domcontentloaded' });
+  await waitForWorkspace(page);
   await page.waitForTimeout(1500);
   const card = page.getByRole('region', { name: '时间花在哪' });
   await card.waitFor({ timeout: 20000 });
@@ -88,8 +90,25 @@ try {
   if (!csv.includes(`${CELL},90,1:30`)) {
     throw new Error(`报表里没有那一行：\n${csv}`);
   }
-  if (!csv.includes('合计,90,1:30')) {
-    throw new Error(`合计那一行不对：\n${csv}`);
+  /*
+   * The demo workspace keeps other sittings, so the sum is every task row's
+   * minutes added up — the probe adds 90 and asks the file to say so, rather
+   * than asking it to forget what was already there.
+   */
+  const rows = csv
+    .split('\n')
+    .filter((line) => line.length > 0 && line !== '任务,分钟,时长' && !line.startsWith('合计,'))
+    .map((line) => /,(\d+),(\d+:\d{2})$/u.exec(line))
+    .filter((match) => match !== null)
+    .map((match) => Number(match[1]));
+  const total = rows.reduce((sum, minutes) => sum + minutes, 0);
+  const hours = Math.floor(total / 60);
+  const minutes = String(total % 60).padStart(2, '0');
+  if (!rows.includes(90)) {
+    throw new Error(`报表里没有那 90 分钟：\n${csv}`);
+  }
+  if (!csv.includes(`合计,${String(total)},${String(hours)}:${minutes}`)) {
+    throw new Error(`合计那一行不对，各行加起来是 ${String(total)} 分钟：\n${csv}`);
   }
 
   console.log(`${download.suggestedFilename()}：表头、那一行和合计都在`);

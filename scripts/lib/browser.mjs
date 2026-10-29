@@ -123,3 +123,22 @@ export const openPage = async (options = {}) => {
   const page = await context.newPage();
   return { browser, page };
 };
+
+/**
+ * Waits until the workspace behind the screen is open.
+ *
+ * A page paints its toolbar before its files arrive, so a probe that acts on the
+ * first frame writes into a workspace that has not resolved yet — a settings
+ * choice lands nowhere, a list reads empty, and the failure looks like the
+ * screen's. The shell states the lifecycle on its root (`data-workspace-status`,
+ * `WorkspaceStatus`), so this waits for that fact instead of for a number of
+ * milliseconds: `resolving` is the only state a probe cannot act in.
+ *
+ * @param page - The page a probe is driving.
+ */
+export const waitForWorkspace = async (page) => {
+  await page
+    .locator('[data-workspace-status]:not([data-workspace-status="resolving"])')
+    .first()
+    .waitFor({ timeout: 20000 });
+};

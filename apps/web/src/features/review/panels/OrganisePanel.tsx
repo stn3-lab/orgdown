@@ -296,6 +296,108 @@ const OrganisePanel = () => {
         )}
 
         {/*
+          What the agent thinks could be one thing (`ADR-0036`, `ADR-0284`).
+
+          It is a numbered ledger rather than a list of suggestions: each row is
+          a proposal the reader can accept or refuse, with the records it was
+          given underneath it and the one destination it has. The count is in the
+          heading, so a reader knows how many decisions the page is asking for
+          before reading the first one. Nothing here is written by the agent —
+          the note is composed by the program from these records (`ADR-0027`).
+        */}
+        <section aria-label="像同一件事" data-content-surface="review-proposals" className="mb-8">
+          <div className="mb-1 flex items-center gap-3">
+            <h2 className="flex min-w-0 flex-1 items-center gap-1.5 text-h3-d font-semibold tracking-tight">
+              <Sparkles size={16} strokeWidth={1.6} aria-hidden="true" className="text-text-secondary" />
+              像同一件事
+              <span className="text-label font-normal tabular-nums text-text-secondary">
+                {proposals === null ? '' : `${String(proposals.length)} 组`}
+              </span>
+            </h2>
+            {review.unused.length >= 2 && (
+              <button
+                type="button"
+                disabled={isAsking}
+                onClick={() => {
+                  void askForGroups();
+                }}
+                className="shrink-0 rounded-full border border-border-default px-3 py-1 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-40"
+              >
+                {isAsking ? '正在看…' : proposals === null ? '让它提一提' : '再提一次'}
+              </button>
+            )}
+          </div>
+
+          {ai.error !== null && (
+            <p role="alert" className="mt-2 border-l-2 border-functional-error pl-3 text-small text-functional-error">
+              {ai.error}
+            </p>
+          )}
+
+          {proposals !== null &&
+            (proposals.length === 0 ? (
+              <p className="mt-2 text-small text-text-secondary">
+                它没看出哪几条该放一起——这很正常，看不出来时不该硬凑
+              </p>
+            ) : (
+              <ul className={`mt-3 ${PAGE_LEDGER_CLASS}`}>
+                {proposals.map((group, index) => (
+                  <li key={group.ids.join(':')} className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-4`}>
+                    <div className="flex items-start gap-3">
+                      <span className="w-6 shrink-0 pt-0.5 font-mono text-label tabular-nums text-text-disabled">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-small font-medium text-text-primary">{group.title}</p>
+                        {group.reason !== '' && (
+                          <p className="mt-0.5 text-label text-text-secondary">{group.reason}</p>
+                        )}
+                        <ul className="mt-2 flex flex-col gap-0.5">
+                          {group.ids.map((id) => {
+                            const row = review.unused.find((candidate) => candidate.id === id);
+                            return (
+                              <li key={id}>
+                                <Link
+                                  to={documentHref('journal', id)}
+                                  className="block truncate text-small text-text-secondary hover:text-text-primary"
+                                >
+                                  {row === undefined ? id : `${row.time} ${row.headline}`}
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                        {/* Where accepting it would put the result. */}
+                        <p className="mt-2 text-label text-text-disabled">会新建一篇文稿</p>
+                        <div className="mt-2 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setConsolidating(group)}
+                            className="inline-flex h-8 items-center justify-center rounded-control bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90"
+                          >
+                            整理成文稿
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProposals((current) =>
+                                (current ?? []).filter((candidate) => candidate !== group),
+                              )
+                            }
+                            className="rounded-full px-3 py-1 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                          >
+                            不是一件事
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ))}
+        </section>
+
+        {/*
           The days the author asked for (`F-LR-003` US3.1, `ADR-0213`). Derived on
           every read like everything else on this page: the line is in the file,
           and nothing here remembers whether a note was looked at.
@@ -350,23 +452,6 @@ const OrganisePanel = () => {
                 {review.unused.length} 条
               </span>
             </h2>
-            {/*
-              The agent is asked, never trusted (`ADR-0036`): it reads the list and
-              says which records look like one thing; nothing it writes becomes a
-              file until the user takes the suggestion.
-            */}
-            {review.unused.length >= 2 && (
-              <button
-                type="button"
-                disabled={isAsking}
-                onClick={() => {
-                  void askForGroups();
-                }}
-                className="shrink-0 rounded-full border border-border-default px-3 py-1 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-40"
-              >
-                {isAsking ? '正在看…' : '让它提一提'}
-              </button>
-            )}
           </div>
           {/*
             Three states, not two (`ADR-0181`): with nothing written yet there is
@@ -394,73 +479,6 @@ const OrganisePanel = () => {
                 恢复
               </button>
             </div>
-          )}
-
-          {ai.error !== null && (
-            <p role="alert" className="mb-3 border-l-2 border-functional-error pl-3 text-small text-functional-error">
-              {ai.error}
-            </p>
-          )}
-
-          {proposals !== null && (
-            <section aria-label="像同一件事" className="mb-5">
-              <h3 className="mb-1 text-small font-semibold text-text-primary">
-                像同一件事
-                <span className="ml-2 font-normal text-text-secondary">
-                  {proposals.length === 0
-                    ? '它没看出哪几条该放一起——这很正常，看不出来时不该硬凑'
-                    : `${proposals.length} 组——由你本地的 agent 提的，是否采用由你决定`}
-                </span>
-              </h3>
-              <ul className={`mt-3 ${PAGE_LEDGER_CLASS}`}>
-                {proposals.map((group) => (
-                  <li
-                    key={group.ids.join(':')}
-                    className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-4`}
-                  >
-                    <p className="text-small font-medium text-text-primary">{group.title}</p>
-                    {group.reason !== '' && (
-                      <p className="mt-0.5 text-label text-text-secondary">{group.reason}</p>
-                    )}
-                    <ul className="mt-2 flex flex-col gap-0.5">
-                      {group.ids.map((id) => {
-                        const row = review.unused.find((candidate) => candidate.id === id);
-                        return (
-                          <li key={id}>
-                            <Link
-                              to={documentHref('journal', id)}
-                              className="block truncate text-small text-text-secondary hover:text-text-primary"
-                            >
-                              {row === undefined ? id : `${row.time} ${row.headline}`}
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    <div className="mt-2 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setConsolidating(group)}
-                        className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90"
-                      >
-                        整理成文稿
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setProposals((current) =>
-                            (current ?? []).filter((candidate) => candidate !== group),
-                          )
-                        }
-                        className="rounded-full px-3 py-1 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
-                      >
-                        不是一件事
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
           )}
 
           {review.total > 0 && groups.length === 0 ? (

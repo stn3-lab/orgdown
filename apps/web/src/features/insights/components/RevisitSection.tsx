@@ -117,10 +117,16 @@ const RevisitSection = ({ revisits, feedback, onAddTask }: RevisitSectionProps) 
       </p>
     ) : (
       <ul className={`mt-4 ${PAGE_LEDGER_CLASS}`}>
-        {revisits.items.map((item) => (
+        {revisits.items.map((item, index) => (
           <li
             key={item.candidate.material.key}
-            className={`${PAGE_LEDGER_ROW_CLASS} px-1 py-3`}
+            /*
+             * The first is the one to act on (`ADR-0284`): the list is ranked,
+             * and a reader who stops after one row should have stopped at the
+             * strongest. It is drawn at reading size; the rest stay rows.
+             */
+            data-lead-revisit={index === 0 ? 'true' : undefined}
+            className={`${PAGE_LEDGER_ROW_CLASS} px-1 ${index === 0 ? 'py-4' : 'py-3'}`}
           >
             {/*
               The agent's sentence comes first when there is one: it is the
@@ -135,7 +141,13 @@ const RevisitSection = ({ revisits, feedback, onAddTask }: RevisitSectionProps) 
                 to={openHrefFor(item.candidate)}
                 className="block min-w-0 flex-1 py-1 transition-colors hover:text-brand-primary"
               >
-                <span className="block truncate text-small text-text-primary">
+                <span
+                  className={`block truncate text-text-primary ${
+                    index === 0
+                      ? 'font-content-serif text-h3-d font-medium'
+                      : 'text-small'
+                  }`}
+                >
                   {item.candidate.material.title}
                 </span>
                 <span className="mt-0.5 block truncate text-label text-text-disabled">

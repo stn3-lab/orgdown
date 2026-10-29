@@ -120,7 +120,7 @@ describe('DiscoverPanel', () => {
     ]);
     renderPage();
 
-    const totals = await screen.findByRole('region', { name: '累计' });
+    const totals = await screen.findByRole('group', { name: '累计' });
     /*
      * A metric band belongs to the page sheet. This is the regression that
      * matters: a future style pass must not turn the statistics back into a
@@ -267,7 +267,7 @@ describe('DiscoverPanel', () => {
     renderPage();
 
     expect(await screen.findByText(/还没有记录/)).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: '累计' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: '累计' })).not.toBeInTheDocument();
   });
 });
 

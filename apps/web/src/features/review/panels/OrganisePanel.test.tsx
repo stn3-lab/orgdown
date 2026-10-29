@@ -265,6 +265,13 @@ describe('the agent proposes', () => {
     expect(within(section).getByText('同一件事')).toBeInTheDocument();
     expect(within(section).getByText('都在讲同一件事')).toBeInTheDocument();
     expect(within(section).getByText(/还没想明白的一件事/)).toBeInTheDocument();
+    /*
+     * The ledger is numbered and says where a proposal would go (`ADR-0284`):
+     * a reader deciding on four of them needs to know which one they are
+     * looking at, and what accepting it would create.
+     */
+    expect(within(section).getByText('01')).toBeInTheDocument();
+    expect(within(section).getByText('会新建一篇文稿')).toBeInTheDocument();
   });
 
   it('drops a suggestion that names a record it never sent', async () => {

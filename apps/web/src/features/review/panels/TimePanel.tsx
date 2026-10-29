@@ -46,6 +46,13 @@ import type { SubscriptionStatus } from '@/features/calendar/components/Calendar
 import { createCalendarBridge } from '@/shared/api/calendar-bridge';
 import type { PublishedFeeds } from '@/shared/api/calendar-bridge';
 import { clientEnv } from '@/shared/config/env';
+import {
+  bucketsInWeek,
+  formatTrackedMinutes,
+  weekStats,
+  type ReviewWeek,
+} from '@/features/review/model/week-stats';
+import { StatCell, StatGrid } from '@/shared/components/ui/StatGrid';
 
 /**
  * The calendar (`F-OI-006`, `ADR-0028`), shaped like Apple's.
@@ -119,6 +126,51 @@ const TimePanel = () => {
   const { data: timeByTag } = useRequest(
     async () => repository.clockByTag(range),
     { refreshDeps: [repository, revision, range.from, range.to] },
+  );
+
+  /*
+   * The week the page names, counted (`ADR-0284`): the same Monday-to-Sunday
+   * stretch the header writes, whatever size the calendar is drawing. The
+   * journal is read through the files that can hold those days rather than the
+   * whole inbox, so the calendar does not pay for the timeline to put three
+   * numbers above itself.
+   */
+  const weekRange: ReviewWeek = useMemo(
+    () => ({ start: startOfWeek(today), end: addDays(startOfWeek(today), 6) }),
+    [today],
+  );
+  const { data: weekRecords } = useRequest(
+    async () =>
+      repository.readEntries(
+        bucketsInWeek(
+          await repository.listBuckets(),
+          weekRange,
+          settings.journalGranularity,
+        ),
+      ),
+    {
+      refreshDeps: [
+        repository,
+        revision,
+        weekRange.start,
+        weekRange.end,
+        settings.journalGranularity,
+      ],
+    },
+  );
+  const { data: weekClocks } = useRequest(
+    async () => repository.clockRecords({ from: weekRange.start, to: addDays(weekRange.end, 1) }),
+    { refreshDeps: [repository, revision, weekRange.start, weekRange.end] },
+  );
+  const counts = useMemo(
+    () =>
+      weekStats(
+        weekRecords ?? [],
+        weekClocks ?? [],
+        tasks ?? { open: [], done: [], total: 0 },
+        weekRange,
+      ),
+    [weekRecords, weekClocks, tasks, weekRange],
   );
 
   /*
@@ -489,6 +541,39 @@ const TimePanel = () => {
         />
 
         {/*
+          What the week held, before the grid asks which day (`ADR-0284`). Three
+          numbers, each read from a file: what was written, what was timed, and
+          which promises came due. There is no 深度: nothing in the workspace
+          says which of those minutes were deep work.
+        */}
+        <div className="px-[var(--app-page-gutter)] pt-1">
+          <StatGrid label="本周" columns={3}>
+            <StatCell
+              size="compact"
+              value={String(counts.records)}
+              label="随记"
+              hint="本周写下"
+            />
+            <StatCell
+              size="compact"
+              value={formatTrackedMinutes(counts.trackedMinutes)}
+              label="计时"
+              hint="本周记下"
+            />
+            <StatCell
+              size="compact"
+              value={
+                counts.promisesTotal === 0
+                  ? '0'
+                  : `${String(counts.promisesDone)}/${String(counts.promisesTotal)}`
+              }
+              label="到期"
+              hint="本周截止"
+            />
+          </StatGrid>
+        </div>
+
+        {/*
           The subscription's own line, above the grid rather than in a toast:
           an address that failed is an address to fix, and this is where the
           calendar says which calendar it is drawing.
@@ -606,13 +691,13 @@ const TimePanel = () => {
               <button
                 type="button"
                 onClick={() => setDraft(null)}
-                className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                className="inline-flex h-8 items-center rounded-control px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
               >
                 取消
               </button>
               <button
                 type="submit"
-                className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90"
+                className="inline-flex h-8 items-center justify-center rounded-control bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90"
               >
                 添加
               </button>

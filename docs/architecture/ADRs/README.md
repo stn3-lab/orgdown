@@ -291,6 +291,7 @@ supersedes the old one.
 | [0281](0281-the-review-is-one-page-with-three-readings.md) | The Review Is One Page With Three Readings | Accepted |
 | [0282](0282-the-phone-bar-carries-three-places-and-one-capture.md) | The Phone Bar Carries Three Places and One Capture | Accepted |
 | [0283](0283-the-journal-names-itself-and-keeps-its-references-beside-it.md) | The Journal Names Itself, and Keeps What It Refers To Beside It | Accepted |
+| [0284](0284-each-reading-opens-with-one-thing.md) | Each Reading Opens With One Thing | Accepted |
 
 ## Pending
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useWorkspace } from '@/app/providers/workspace-context';
 import AppSidebar from '@/widgets/app-sidebar/AppSidebar';
 import ChatPanel from '@/features/universal-chat/components/ChatPanel';
 import ReminderNotice from '@/features/agenda-reminders/components/ReminderNotice';
@@ -40,6 +41,13 @@ interface LayoutProps {
 const Layout: React.FC<LayoutProps> = ({ children, footerNotice }) => {
   const chat = useChatPanel();
   const land = useTabLanding();
+  /*
+   * Whether the workspace is open is a fact about the window, not about a page:
+   * a control that writes settings or reads files means nothing until the
+   * carrier has resolved. The shell states it so that a screen can be waited
+   * for rather than slept through (`scripts/lib/browser.mjs`, the probes).
+   */
+  const { status } = useWorkspace();
 
   return (
     /*
@@ -63,7 +71,10 @@ const Layout: React.FC<LayoutProps> = ({ children, footerNotice }) => {
      * standing beside keeps its own width. It paints no card of its own — the
      * work card stays the only raised surface.
      */
-    <div className="app-canvas flex h-screen flex-col overflow-hidden text-text-primary">
+    <div
+      data-workspace-status={status}
+      className="app-canvas flex h-screen flex-col overflow-hidden text-text-primary"
+    >
       <AppChrome />
       <div
         data-app-shell-row

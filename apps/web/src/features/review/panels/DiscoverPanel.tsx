@@ -41,6 +41,7 @@ import {
   PAGE_SECTION_CLASS,
   PageBody,
 } from '@/shared/components/layouts/PageFrame';
+import { StatCell, StatGrid } from '@/shared/components/ui/StatGrid';
 
 /*
  * Shade per level, written as whole class names: Tailwind reads the source, so
@@ -53,23 +54,6 @@ const LEVEL_CLASSES: Readonly<Record<HeatCell['level'], string>> = {
   3: 'bg-brand-primary/70',
   4: 'bg-brand-primary',
 };
-
-/** One number with a name under it. */
-const StatCard = ({
-  value,
-  label,
-  hint,
-}: {
-  readonly value: string;
-  readonly label: string;
-  readonly hint?: string;
-}) => (
-  <div className="min-w-0 border-t border-border-subtle px-3 py-4 first:border-t-0 [&:nth-child(2)]:border-t-0 [&:nth-child(even)]:border-l md:border-l md:border-t-0 md:first:border-l-0">
-    <p className="text-h1-m font-semibold tabular-nums text-text-primary">{value}</p>
-    <p className="mt-0.5 text-label text-text-secondary">{label}</p>
-    {hint !== undefined && <p className="mt-1 text-label text-text-disabled">{hint}</p>}
-  </div>
-);
 
 /**
  * The statistics page (`F-DP-004`).
@@ -270,24 +254,20 @@ const DiscoverPanel = () => {
             */}
             <EmergingThemesSection themes={emerging} onApply={applyTheme} feedback={feedback} />
 
-            <section
-              aria-label="累计"
-              data-content-surface="metrics"
-              className="grid grid-cols-2 border-y border-border-toolbar md:grid-cols-4"
-            >
-              <StatCard value={insights.totals.entries.toLocaleString('zh-CN')} label="条目" />
-              <StatCard value={insights.totals.days.toLocaleString('zh-CN')} label="记录天数" />
-              <StatCard
+            <StatGrid label="累计" columns={4} data-content-surface="metrics">
+              <StatCell value={insights.totals.entries.toLocaleString('zh-CN')} label="条目" />
+              <StatCell value={insights.totals.days.toLocaleString('zh-CN')} label="记录天数" />
+              <StatCell
                 value={insights.totals.characters.toLocaleString('zh-CN')}
                 label="字数"
                 hint="不含空白"
               />
-              <StatCard
+              <StatCell
                 value={insights.streak.toLocaleString('zh-CN')}
                 label="连续天数"
                 hint={insights.streak > 0 ? '到今天为止' : '今天或昨天还没写'}
               />
-            </section>
+            </StatGrid>
 
             {/*
               Where the time went (`F-TPM-007`): read out of the `CLOCK:` lines

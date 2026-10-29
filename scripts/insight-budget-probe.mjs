@@ -2,12 +2,12 @@
 /**
  * How many suggestions you want, and which kinds (`F-IA-005`, `ADR-0201`).
  *
- * Five surfaces propose something — 值得重温 and 还没有名字的主题 on the 洞察 page,
+ * Five surfaces propose something — 值得重温 and 还没有名字的主题 on 回看 · 发现,
  * 相关发现, 旧知识 and 可能缺的一节 on a note — and each had its own ceiling
  * baked in. A reader who found one of them noisy could only say "not this one"
  * (`ADR-0074`), never "not this kind".
  *
- * The probe sets one of those numbers the way a person does — in 设置 ▸ 洞察 —
+ * The probe sets one of those numbers the way a person does — in 设置 ▸ 智能 ▸ 洞察 —
  * and then **reloads the page**, so what it measures is the setting surviving the
  * trip through the workspace: the 值得重温 panel must show exactly one card when
  * the number is one, and must not be on the page at all when the number is 关.
@@ -17,7 +17,7 @@
  * ```
  */
 
-import { openPage } from './lib/browser.mjs';
+import { openPage, waitForWorkspace } from './lib/browser.mjs';
 
 const base = process.env.ORG_BASE;
 if (base === undefined) {
@@ -26,17 +26,26 @@ if (base === undefined) {
 
 const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 } });
 
-/** Opens 设置 and returns the row for one kind of suggestion. */
+/**
+ * Opens 设置 on 智能 and returns the row for one kind of suggestion.
+ *
+ * Since `ADR-0279` settings shows one section at a time, and the address says
+ * which — so the probe asks for the section by name rather than clicking
+ * through a margin a person would click through.
+ */
 const budgetRow = async (label) => {
-  await page.getByRole('button', { name: '设置' }).first().click();
+  await page.goto(`${base}/settings?section=settings-intelligence`, {
+    waitUntil: 'domcontentloaded',
+  });
   const section = page.getByRole('region', { name: '洞察' });
   await section.waitFor({ timeout: 15000 });
+  /* The row paints before the workspace resolves; a click before it lands nowhere. */
+  await waitForWorkspace(page);
   return section.getByRole('group', { name: label, exact: true });
 };
 
-/** Closes the dialog, so the next step is a person's next step. */
+/** Leaves the settled settings page, so the next step is a person's next step. */
 const closeSettings = async () => {
-  await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
 };
 
@@ -51,6 +60,7 @@ try {
   await (await budgetRow('值得重温')).getByRole('button', { name: '1', exact: true }).click();
   await closeSettings();
   await page.goto(`${base}/insights`, { waitUntil: 'domcontentloaded' });
+  await waitForWorkspace(page);
   await page.waitForTimeout(2000);
 
   const cards = await revisitCards().count();
@@ -72,6 +82,7 @@ try {
   await offRow.getByRole('button', { name: '关' }).click();
   await closeSettings();
   await page.goto(`${base}/insights`, { waitUntil: 'domcontentloaded' });
+  await waitForWorkspace(page);
   await page.waitForTimeout(2000);
 
   const panels = await page.locator('section[aria-label="值得重温"]').count();
