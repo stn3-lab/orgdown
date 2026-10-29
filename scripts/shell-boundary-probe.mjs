@@ -46,7 +46,6 @@ writeFileSync(
     '\n',
   ),
 );
-
 const application = await electron.launch({
   executablePath: app,
   args: [workspace],
@@ -70,7 +69,8 @@ try {
 
   const boundary = await page.evaluate(() => {
     const canvas = document.querySelector('.app-canvas');
-    const dragRow = document.querySelector('.window-drag-row');
+    const chrome = document.querySelector('[data-app-chrome]');
+    const chromeButton = chrome?.querySelector('button');
     const topbar = document.querySelector('[data-app-topbar]');
     const topbarButton = topbar?.querySelector('button');
     const regionOf = (element) =>
@@ -82,10 +82,12 @@ try {
       platform: document.documentElement.dataset.platform ?? null,
       canvasPadding: canvas === null ? null : getComputedStyle(canvas).padding,
       canvasBefore: canvas === null ? null : getComputedStyle(canvas, '::before').content,
+      canvasImage: canvas === null ? null : getComputedStyle(canvas).backgroundImage,
       fakeTrafficLights: document.querySelectorAll('.traffic, .window-row').length,
-      dragRowDisplay: dragRow === null ? null : getComputedStyle(dragRow).display,
-      dragRowHeight: dragRow === null ? null : dragRow.getBoundingClientRect().height,
-      dragRowRegion: regionOf(dragRow),
+      chromeHeight: chrome === null ? null : chrome.getBoundingClientRect().height,
+      chromeRegion: regionOf(chrome),
+      chromePaddingLeft: chrome === null ? null : getComputedStyle(chrome).paddingLeft,
+      chromeButtonRegion: regionOf(chromeButton),
       topbarRegion: regionOf(topbar),
       topbarButtonRegion: regionOf(topbarButton),
     };
@@ -95,10 +97,27 @@ try {
   assert.equal(boundary.platform, 'darwin', 'the renderer lost the native macOS platform');
   assert.equal(boundary.canvasPadding, '0px', 'the application painted a simulated window inset');
   assert.equal(boundary.canvasBefore, 'none', 'the application painted a second window edge');
+  assert.equal(boundary.canvasImage, 'none', 'the window plane paints a gradient');
   assert.equal(boundary.fakeTrafficLights, 0, 'the renderer drew its own traffic lights');
-  assert.equal(boundary.dragRowDisplay, 'block', 'native traffic lights have no reserved strip');
-  assert.equal(boundary.dragRowHeight, 38, 'the native title-bar strip has the wrong height');
-  assert.equal(boundary.dragRowRegion, 'drag', 'the native title-bar strip cannot drag the window');
+  /*
+   * `ADR-0268`: the window's 46px chrome is the drag strip, and it reserves the
+   * width the native traffic lights draw into.
+   */
+  assert.ok(
+    boundary.chromeHeight !== null && Math.abs(boundary.chromeHeight - 46) < 0.5,
+    'the window chrome is not 46px high',
+  );
+  assert.equal(boundary.chromeRegion, 'drag', 'the window chrome cannot drag the window');
+  assert.equal(
+    boundary.chromePaddingLeft,
+    '84px',
+    'the chrome does not reserve the native traffic lights',
+  );
+  assert.equal(
+    boundary.chromeButtonRegion,
+    'no-drag',
+    'a chrome control would swallow its own click',
+  );
   assert.equal(boundary.topbarRegion, 'drag', 'the page topbar is not part of the drag region');
   assert.equal(
     boundary.topbarButtonRegion,
@@ -114,8 +133,9 @@ try {
   const search = page.getByRole('textbox', { name: '搜索工作区' });
   await search.waitFor();
   assert.equal(await search.evaluate((element) => element === document.activeElement), true);
+  await page.keyboard.press('Escape');
 
-  console.log('✓ Electron host: one native window, one empty 38px drag strip, no painted traffic lights');
+  console.log('✓ Electron host: one native window, one 46px chrome strip, no painted traffic lights');
   console.log('✓ topbar: drags the window; its buttons opt out and still take the click');
 } finally {
   await application.close();

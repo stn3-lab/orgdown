@@ -12,11 +12,11 @@
  * > one hairline of shadow; overlays are the only really raised thing. In dark
  * > mode the work card keeps a hairline ring instead of a drop shadow.
  *
- * **Radius**: Mist draws a closed set — **1px** (the bars in the rail's week
- * card), **3px** (heatmap swatches and inline tags), **8px** (controls), **12px**
- * (overlays and menus), **13px** (panels and material cards), **18px** (the work
- * card), **26px** (the shell and the drawer) and **full**. A value outside it
- * fails the probe by name, and the distribution is printed on every run.
+ * **Radius**: Mist draws a closed set — **3px** (heatmap swatches and inline
+ * tags), **8px** (controls), **12px** (overlays and menus), **13px** (panels and
+ * material cards), **18px** (the work card), **26px** (the shell and the
+ * drawer) and **full**. A value outside it fails the probe by name, and the
+ * distribution is printed on every run.
  *
  * **Elevation**: the two modes are measured by toggling the `dark` class the way
  * the application does — the work card's `box-shadow` carries a real shadow on a
@@ -40,10 +40,9 @@ const ROUTES = ['/timeline', '/notes', '/tasks', '/review/time', '/review/organi
 
 /** Every radius the interface draws, and what each one is for. */
 const RADII = new Map([
-  [1, 'a bar in the rail’s week card'],
   [3, 'a heatmap swatch or an inline tag'],
   [8, 'rounded-control — inputs, buttons, rows'],
-  [12, 'an overlay, menu or the week card'],
+  [12, 'an overlay or a menu'],
   [13, 'rounded-card — a material card or panel'],
   [18, 'the work card'],
   [26, 'the shell and the drawer'],

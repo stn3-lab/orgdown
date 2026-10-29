@@ -206,16 +206,24 @@ try {
    */
   await page.getByRole('link', { name: '设置' }).click();
   await page.getByRole('heading', { level: 1, name: '设置' }).waitFor();
-  await page.getByRole('heading', { name: '插件' }).waitFor();
+  /*
+   * The page opens on the workspace and shows one section (`ADR-0279`); the
+   * margin is how the others are read, and 外观 is the one the screenshots
+   * below need.
+   */
+  await page.getByRole('button', { name: '外观' }).click();
+  await page.getByRole('heading', { level: 2, name: '外观' }).waitFor();
   const settings = await readSurfaces('[data-settings-surface]');
-  assert.equal(settings.length, 12, 'settings: not every group carries the page-surface marker');
+  assert.equal(settings.length, 1, 'settings: the chosen section is the only surface');
   assertContinuous(settings, 'settings');
 
   const appearance = page.getByRole('group', { name: '明暗' });
-  assert.match(await appearance.getAttribute('class').then((value) => value ?? ''), /rounded-control/u);
-  assert.doesNotMatch(
-    await appearance.getAttribute('class').then((value) => value ?? ''),
-    /rounded-card|shadow-card/u,
+  assert.equal(
+    await appearance
+      .getByRole('button', { name: '深色' })
+      .getAttribute('aria-pressed'),
+    'true',
+    'settings: the appearance section does not say which mode is on',
   );
   await page.screenshot({ path: `${screens}/content-settings-dark.png` });
   await appearance.getByRole('button', { name: '浅色' }).click();

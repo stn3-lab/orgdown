@@ -18,8 +18,15 @@
  * It focuses each field the way a keyboard would, reads where the ring actually
  * landed (`getComputedStyle` on the element and on its `[data-field]` owner), and
  * fails when a square ring is drawn inside a rounded surface — or when a field
- * takes focus with no ring at all. Add a row here when a screen gains a field,
- * and one when it is removed.
+ * takes focus with no ring at all.
+ *
+ * One kind of field is allowed to draw no ring: one that carries
+ * `data-field-focus="caret"`, which says the field holds the caret whenever it
+ * is on screen and states focus itself (`ADR-0273`). The declaration is not
+ * taken on trust — the cue it promises is measured, and a declared field whose
+ * cue is missing fails like any other.
+ *
+ * Add a row here when a screen gains a field, and one when it is removed.
  */
 
 import { openPage } from './lib/browser.mjs';
@@ -115,17 +122,34 @@ function measureInBrowser() {
       const shell = shellOf(element);
       const ringDrawn = ringStyle.outlineStyle !== 'none' && Number.parseFloat(ringStyle.outlineWidth) > 0;
 
+      /*
+       * A field may declare that it states focus itself (`ADR-0273`). The
+       * journal's prompt is the case: it holds the caret whenever it is on
+       * screen, so a ring around it is permanent frame rather than a sign of
+       * focus. The exemption is not a word — the cue it promises is measured
+       * here, and a declared field with no cue still fails.
+       */
+      const declaresCue = ring.getAttribute('data-field-focus') === 'caret';
+      const axis = declaresCue ? ring.querySelector('[data-composer-axis]') : null;
+      const cue = axis === null ? null : getComputedStyle(axis).borderLeftStyle;
+
       return {
         field: nameOf(element),
         ringOn: ring === element ? '字段自己' : `表面：${nameOf(ring)}`,
         ringRadius,
         shell: shell === null ? null : { name: nameOf(shell), radius: radiusOf(shell) },
         ringDrawn,
-        problem: !ringDrawn
-          ? '聚焦了却没有环'
-          : ringRadius < 8 && shell !== null
-            ? '方环画在圆角表面里'
-            : null,
+        declaresCue,
+        cue,
+        problem: declaresCue
+          ? cue !== 'solid'
+            ? '声明由插入符表示焦点，轴线却没有实质状态'
+            : null
+          : !ringDrawn
+            ? '聚焦了却没有环'
+            : ringRadius < 8 && shell !== null
+              ? '方环画在圆角表面里'
+              : null,
       };
     });
 }
@@ -188,8 +212,11 @@ for (const screen of SCREENS) {
   console.log(`\n${screen.name} — ${rows.length} 个输入`);
   for (const row of rows) {
     console.log(
-      `  ${row.problem === null ? '✓' : '✗'} ${row.field} · 环在 ${row.ringOn}（半径 ${row.ringRadius}px）` +
-        `${row.shell === null ? ' · 没有圆角外壳' : ` · 外壳 ${row.shell.name}（半径 ${row.shell.radius}px）`}` +
+      `  ${row.problem === null ? '✓' : '✗'} ${row.field} · ` +
+        (row.declaresCue
+          ? `焦点由插入符表示（轴线 ${row.cue ?? '无'}）`
+          : `环在 ${row.ringOn}（半径 ${row.ringRadius}px）` +
+            `${row.shell === null ? ' · 没有圆角外壳' : ` · 外壳 ${row.shell.name}（半径 ${row.shell.radius}px）`}`) +
         `${row.problem === null ? '' : ` · ${row.problem}`}`,
     );
   }

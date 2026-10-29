@@ -17,10 +17,11 @@
  * from the seven screens … and the marks that are not Lucide — the calendar
  * legend's hand-drawn tick — are outside the rule on purpose).
  *
- * The **sizes** the interface draws, measured: **16px** for a control's own icon
- * and for the rail's destinations, **13px** for a mark inside the rail's week
- * card, **12px** for the capture row's plus, **18px** for the compact bar,
- * **14px** for icons beside `text-label`, **10px** for the calendar legend's tick.
+ * The **sizes** the interface draws, measured: **16px** for a control's own icon,
+ * **13px** for a mark inside the rail's 回看 card, **12px** for the capture row's
+ * plus, **18px** for the compact bar, **14px** for icons beside `text-label` —
+ * including every destination in the rail, whose word is that size (`ADR-0273`) —
+ * and **10px** for the calendar legend's tick.
  *
  * So the probe holds what is decidable and prints the rest:
  *

@@ -32,11 +32,19 @@ const { browser, page } = await openPage({ viewport: { width: 1440, height: 1024
 try {
   await page.goto(`${base}/timeline`, { waitUntil: 'networkidle' });
   await page.getByRole('main').waitFor();
+  /*
+   * The journal opens at its live end (`ADR-0269`), which is a scroll: wait for
+   * the scroll indicator to fade before measuring an idle thumb.
+   */
+  await page.waitForFunction(
+    () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === null,
+  );
 
   const desktop = await page.evaluate(() => {
     const rail = document.querySelector('aside[aria-label="工作区"]');
     const main = document.querySelector('main');
-    const canvas = main?.parentElement;
+    const canvas = main?.closest('.app-canvas');
+    const chrome = document.querySelector('[data-app-chrome]');
     const scrollport = main?.querySelector('[data-main-scroll]');
     const railStyle = rail === null ? null : getComputedStyle(rail);
     const mainStyle = main === null ? null : getComputedStyle(main);
@@ -61,11 +69,21 @@ try {
       platform: document.documentElement.dataset.platform ?? null,
       uiTheme: document.documentElement.dataset.uiTheme,
       hasBrand: (rail?.textContent ?? '').toLowerCase().includes('orgdown'),
+      railLogo: rail === null ? null : rail.querySelector('img[src="/logo.svg"]') !== null,
       railBorderRight: railStyle?.borderRightWidth,
       railBackground: railStyle?.backgroundColor,
+      /*
+       * The rail and the card begin at the same height (`ADR-0273`): two columns
+       * of one window, not a rail hanging from the title bar.
+       */
+      railFirstTop: rail?.firstElementChild?.getBoundingClientRect().top ?? null,
       canvasClass: canvas?.className,
       canvasPadding: canvasStyle?.padding,
       canvasBefore: canvas === null ? null : getComputedStyle(canvas, '::before').content,
+      canvasBackground: canvasStyle?.backgroundColor,
+      canvasImage: canvasStyle?.backgroundImage,
+      chromeHeight: chrome?.getBoundingClientRect().height ?? null,
+      chromeDrag: chrome?.hasAttribute('data-window-drag') ?? false,
       fakeTraffic: document.querySelectorAll('.traffic, .window-row').length,
       dragRowDisplay:
         document.querySelector('.window-drag-row') === null
@@ -92,7 +110,9 @@ try {
         scrollport === null || scrollport === undefined
           ? null
           : [scrollport.clientWidth, scrollport.clientHeight, scrollport.scrollHeight],
-      appearance: rail?.querySelector('button[aria-label*="切换到"]')?.getAttribute('aria-label'),
+      appearance: chrome
+        ?.querySelector('button[aria-label*="切换到"]')
+        ?.getAttribute('aria-label'),
       dark: document.documentElement.classList.contains('dark'),
     };
   });
@@ -101,14 +121,106 @@ try {
   assert.equal(desktop.host, 'web', 'a browser must identify itself as the window host');
   assert.equal(desktop.platform, null, 'a browser must not claim a native desktop platform');
   assert.equal(desktop.uiTheme, 'mist', 'the document does not select the registered theme');
-  assert.equal(desktop.hasBrand, true, 'the rail does not name orgdown');
+  /*
+   * `ADR-0270`: the host already says which application this is. A name, a mark
+   * and a subtitle above the first destination were three lines of chrome that
+   * were not a place.
+   */
+  assert.equal(desktop.hasBrand, false, 'the rail still carries a brand block');
+  assert.equal(desktop.railLogo, false, 'the rail still draws the logo');
   assert.equal(desktop.railBorderRight, '0px', 'the rail still draws a vertical divider');
   assert.equal(desktop.railBackground, 'rgba(0, 0, 0, 0)', 'the rail paints a second surface');
+  assert.ok(
+    desktop.railFirstTop !== null &&
+      Math.abs(desktop.railFirstTop - desktop.mainRect.top) <= 2,
+    `the rail starts ${String(desktop.railFirstTop)} and the card ${String(desktop.mainRect.top)}`,
+  );
+  /*
+   * `ADR-0275`: the rail's report borrows Apple Journal's Insights *content* —
+   * a figure large, a cadence and a total beside it — and nothing of its
+   * drawing. The card keeps Mist's own surface, ink and radius, and draws no
+   * chart.
+   */
+  const insight = await page.evaluate(() => {
+    const card = document.querySelector('[data-insight-card]');
+    const rail = card?.closest('aside') ?? null;
+    if (card === null || rail === null) {
+      return null;
+    }
+    /* What the tokens say the card and its ink should be, resolved by the browser. */
+    const swatch = document.createElement('span');
+    swatch.style.background = 'var(--app-bg-rail-card)';
+    swatch.style.color = 'var(--app-text-primary)';
+    document.body.append(swatch);
+    const expectedFill = getComputedStyle(swatch).backgroundColor;
+    const expectedInk = getComputedStyle(swatch).color;
+    swatch.remove();
+
+    const style = getComputedStyle(card);
+    const cardBox = card.getBoundingClientRect();
+    const railBox = rail.getBoundingClientRect();
+    const figures = ['entries', 'days', 'characters'].map(
+      (name) => card.querySelector(`[data-insight-value="${name}"]`),
+    );
+    const sizeOf = (node) =>
+      node === null ? 0 : Math.round(Number.parseFloat(getComputedStyle(node).fontSize));
+    const label = [...card.querySelectorAll('span')].find(
+      (node) => node.textContent?.trim() === '累计字数',
+    );
+    return {
+      fill: style.backgroundColor,
+      ink: style.color,
+      gradient: style.backgroundImage,
+      radius: Math.round(Number.parseFloat(style.borderTopLeftRadius)),
+      expectedFill,
+      expectedInk,
+      figures: figures.map((node) => node?.textContent ?? ''),
+      big: sizeOf(figures[0] ?? null),
+      small: sizeOf(figures[1] ?? null),
+      labelInk: label === undefined ? '' : getComputedStyle(label).color,
+      chart: card.querySelector('[data-activity-heatmap]') !== null,
+      gradientCount: [...rail.querySelectorAll('*')].filter((node) =>
+        getComputedStyle(node).backgroundImage.includes('linear-gradient'),
+      ).length,
+      overflows: cardBox.right > railBox.right + 0.5,
+    };
+  });
+  assert.ok(insight !== null, 'the rail has no insight card');
+  assert.equal(insight.gradient, 'none', 'the rail card is filled or gradient, not Mist’s quiet panel');
+  assert.equal(insight.fill, insight.expectedFill, 'the rail card does not wear the rail card surface');
+  assert.equal(insight.ink, insight.expectedInk, 'the card’s figures are not drawn in primary ink');
+  assert.equal(insight.radius, 12, 'the rail card is not the 12px panel');
+  assert.equal(insight.gradientCount, 0, 'the rail draws a gradient');
+  assert.equal(insight.chart, false, 'the card still draws a chart');
+  assert.equal(insight.overflows, false, 'the card is wider than the rail');
+  assert.notEqual(insight.labelInk, insight.ink, 'the card’s quiet labels are as loud as its figures');
+  assert.ok(insight.big >= 28, `the year's figure is ${String(insight.big)}px, not the card's largest`);
+  assert.ok(insight.small > 0 && insight.small < insight.big, 'the two small figures are not smaller');
+  for (const [index, figure] of insight.figures.entries()) {
+    assert.match(figure, /^[\d,]+$/u, `figure ${String(index)} is not a count: 「${figure}」`);
+  }
+  console.log(
+    `✓ rail insight card: ${insight.figures[0]} this year · ${insight.figures[1]} days · ` +
+      `${insight.figures[2]} characters, ${String(insight.big)}px in primary ink`,
+  );
+
   assert.match(desktop.canvasClass ?? '', /app-canvas/, 'the shared shell is missing');
   assert.equal(desktop.canvasPadding, '0px', 'the application still simulates a window inset');
   assert.equal(desktop.canvasBefore, 'none', 'the application still draws a second window edge');
+  /*
+   * `ADR-0268`: the window's plane is one flat colour. The gradient belongs to
+   * the stage outside the window, which the host draws and the renderer does
+   * not.
+   */
+  assert.equal(desktop.canvasImage, 'none', 'the window plane still paints a gradient');
+  assert.equal(desktop.canvasBackground, 'rgb(11, 14, 19)', 'the dark plane is not the token');
+  assert.ok(
+    desktop.chromeHeight !== null && Math.abs(desktop.chromeHeight - 46) < 0.5,
+    'the window chrome is not 46px high',
+  );
+  assert.equal(desktop.chromeDrag, true, 'the window chrome is not a drag region');
   assert.equal(desktop.fakeTraffic, 0, 'the browser draws fake macOS traffic lights');
-  assert.equal(desktop.dragRowDisplay, 'none', 'the browser reserves native title-bar space');
+  assert.equal(desktop.dragRowDisplay, null, 'the rail still carries a drag row');
   assert.equal(desktop.pageScrollports, 1, 'the page has more than one content scrollport');
   assert.ok(
     desktop.topbarHeight !== null && Math.abs(desktop.topbarHeight - 46) < 0.5,
@@ -143,52 +255,114 @@ try {
     `✓ scrollports: window ${desktop.viewport.join('×')}, card ${desktop.cardScroll?.slice(0, 2).join('×')}`,
   );
 
-  const composer = page.locator('[data-composer-overlay]');
-  await composer.waitFor();
+  /*
+   * `ADR-0269`: the composer is a row of the stream at the live end. It is
+   * inside the scrollport, it sticks to the bottom while reading forward, and
+   * once the reader is 120px away from it the same node detaches into a slim
+   * bar without moving on screen.
+   */
+  await page.locator('[data-composer]').waitFor();
   const composerBefore = await page.evaluate(() => {
     const scrollport = document.querySelector('[data-main-scroll]');
-    const overlay = document.querySelector('[data-content-card-overlay]');
-    const composer = document.querySelector('[data-composer-overlay]');
-    if (scrollport === null || overlay === null || composer === null) {
-      throw new Error('content scrollport, card overlay or composer is missing');
+    const slot = document.querySelector('[data-composer-slot]');
+    const composer = document.querySelector('[data-composer]');
+    if (scrollport === null || slot === null || composer === null) {
+      throw new Error('content scrollport, composer slot or composer is missing');
     }
+    const slotStyle = getComputedStyle(slot);
     return {
       insideScrollport: scrollport.contains(composer),
-      insideCardOverlay: overlay.contains(composer),
+      position: slotStyle.position,
+      order: slotStyle.order,
+      floating: composer.getAttribute('data-composer-floating'),
+      variant: composer.getAttribute('data-composer-variant'),
       y: composer.getBoundingClientRect().y,
+      bottom: composer.getBoundingClientRect().bottom,
+      scrollTop: scrollport.scrollTop,
+      distance: scrollport.scrollHeight - scrollport.scrollTop - scrollport.clientHeight,
     };
   });
-  assert.equal(composerBefore.insideScrollport, false, 'the composer still scrolls with content');
-  assert.equal(composerBefore.insideCardOverlay, true, 'the composer left the content card');
+  assert.equal(composerBefore.insideScrollport, true, 'the composer is not part of the stream');
+  assert.equal(composerBefore.variant, 'inline', 'the composer is not an editable record row');
+  assert.equal(composerBefore.position, 'sticky', 'the composer does not stick to the live end');
+  assert.equal(composerBefore.floating, null, 'the composer detached before anyone scrolled');
+  assert.ok(composerBefore.distance < 120, 'the journal did not open at the live end');
 
   await page.evaluate(() => {
     const scrollport = document.querySelector('[data-main-scroll]');
     if (scrollport !== null) {
-      scrollport.scrollTop = 320;
+      // Far enough from the live end that the row must detach.
+      scrollport.scrollTop = 0;
     }
   });
-  await page.waitForTimeout(100);
+  await page.waitForFunction(
+    () => document.querySelector('[data-composer]')?.getAttribute('data-composer-floating') === 'true',
+  );
   const composerAfter = await page.evaluate(() => {
     const scrollport = document.querySelector('[data-main-scroll]');
-    const composer = document.querySelector('[data-composer-overlay]');
+    const composer = document.querySelector('[data-composer]');
+    const style = composer === null ? null : getComputedStyle(composer);
     return {
       scrollTop: scrollport?.scrollTop,
       y: composer?.getBoundingClientRect().y,
+      bottom: composer?.getBoundingClientRect().bottom,
+      /*
+       * Detached, the prompt is a panel of its own (`ADR-0271`): its own paper,
+       * a hairline and the overlay shadow, so it reads as standing on the text
+       * rather than as the page fading out.
+       */
+      radius: style?.borderRadius ?? null,
+      background: style?.backgroundColor ?? null,
+      borderWidth: style?.borderTopWidth ?? null,
+      borderStyle: style?.borderTopStyle ?? null,
+      shadow: style?.boxShadow ?? null,
+      /* The prompt states focus itself; a ring around it would be permanent frame. */
+      outline: style?.outlineStyle ?? null,
+      text: (composer?.textContent ?? '').replace(/\s+/gu, ' ').trim(),
+      textareaHeight: composer?.querySelector('textarea')?.getBoundingClientRect().height ?? null,
     };
   });
-  assert.equal(composerAfter.scrollTop, 320, 'the card content did not scroll');
+  assert.equal(composerAfter.scrollTop, 0, 'the card content did not scroll');
+  /*
+   * The detached row is shorter than the inline one, so its top moves; what
+   * must not move is the edge it is pinned by.
+   */
   assert.ok(
-    composerAfter.y !== undefined && Math.abs(composerAfter.y - composerBefore.y) < 0.5,
-    'the composer moved with the card content',
+    composerAfter.bottom !== undefined &&
+      Math.abs(composerAfter.bottom - composerBefore.bottom) < 1,
+    'the composer left the bottom of the card',
+  );
+  assert.equal(composerAfter.radius, '12px', 'the detached prompt is not the overlay radius');
+  assert.equal(
+    composerAfter.background,
+    'rgb(31, 36, 45)',
+    'the detached prompt paints the card colour instead of its own paper',
+  );
+  assert.equal(composerAfter.borderWidth, '1px', 'the detached prompt has no edge');
+  assert.equal(composerAfter.borderStyle, 'solid');
+  assert.equal(composerAfter.outline, 'none', 'the prompt draws a focus ring around itself');
+  assert.notEqual(composerAfter.shadow, 'none', 'the detached prompt floats without a shadow');
+  assert.match(composerAfter.text, /现在/u, 'the detached prompt does not say when it lands');
+  assert.doesNotMatch(
+    composerAfter.text,
+    /新记录|写进今天/u,
+    'the detached prompt still explains what the box is',
+  );
+  assert.ok(
+    composerAfter.textareaHeight !== null && composerAfter.textareaHeight >= 44,
+    `the prompt is one line tall (${String(composerAfter.textareaHeight)}px)`,
   );
   await page.evaluate(() => {
     const scrollport = document.querySelector('[data-main-scroll]');
     if (scrollport !== null) {
-      scrollport.scrollTop = 0;
+      scrollport.scrollTop = scrollport.scrollHeight;
     }
   });
+  await page.waitForFunction(
+    () => document.querySelector('[data-composer]')?.getAttribute('data-composer-floating') === null,
+  );
   console.log(
-    `✓ composer: y ${Math.round(composerBefore.y)} → ${Math.round(composerAfter.y ?? NaN)} while content scrolls to ${composerAfter.scrollTop}`,
+    `✓ composer: inline record row, sticky at the live end, detached at ${Math.round(composerBefore.y)}`,
   );
 
   await page.screenshot({ path: `${screens}/live-dark.png` });
@@ -238,6 +412,34 @@ try {
   console.log(`✓ ${otherPages.length + 1} working routes share the toolbar, card and theme contract`);
   await page.goto(`${base}/timeline`, { waitUntil: 'networkidle' });
   await page.getByRole('main').waitFor();
+  await page.waitForFunction(
+    () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === null,
+  );
+
+  const thumb = () =>
+    page
+      .locator('[data-main-scroll]')
+      .evaluate((element) => getComputedStyle(element, '::-webkit-scrollbar-thumb').backgroundColor);
+
+  /*
+   * The indicator is the same bar in both appearances (`ADR-0271`). 40% ink,
+   * not 20%: at 20% inside a 4px visible width it measured as absent, which is
+   * how a reader loses the length of the stream above them.
+   */
+  assert.equal(await thumb(), 'rgba(0, 0, 0, 0)', 'the idle dark scrollbar is visible');
+  await page.locator('[data-main-scroll]').evaluate((element) => {
+    element.scrollTop = 200;
+  });
+  await page.waitForFunction(
+    () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === 'true',
+  );
+  assert.equal(await thumb(), 'rgba(255, 255, 255, 0.4)', 'scrolling does not reveal the dark thumb');
+  await page.waitForFunction(
+    () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === null,
+  );
+  await page.locator('[data-main-scroll]').evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
 
   const dark = page.getByRole('button', { name: '当前为深色，切换到浅色' });
   assert.equal(await dark.getAttribute('aria-pressed'), 'true');
@@ -257,12 +459,13 @@ try {
   /*
    * Mist's bar is a scroll indicator, not furniture: idle it is transparent,
    * and moving the content shows it for a moment. Both halves are the rule
-   * (`docs/design-system.md` §2), so both are measured.
+   * (`docs/design-system.md` §2), so both are measured — and "idle" is waited
+   * for rather than assumed, because the scroll above this point is still
+   * fading out when the appearance changes.
    */
-  const thumb = () =>
-    page
-      .locator('[data-main-scroll]')
-      .evaluate((element) => getComputedStyle(element, '::-webkit-scrollbar-thumb').backgroundColor);
+  await page.waitForFunction(
+    () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === null,
+  );
   assert.equal(await thumb(), 'rgba(0, 0, 0, 0)', 'the idle scrollbar is visible');
   await page.locator('[data-main-scroll]').evaluate((element) => {
     element.scrollTop = 200;
@@ -270,7 +473,7 @@ try {
   await page.waitForFunction(
     () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === 'true',
   );
-  assert.equal(await thumb(), 'rgba(17, 24, 39, 0.2)', 'scrolling does not reveal the light thumb');
+  assert.equal(await thumb(), 'rgba(17, 24, 39, 0.4)', 'scrolling does not reveal the light thumb');
   await page.waitForFunction(
     () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === null,
   );
@@ -340,7 +543,13 @@ try {
   assert.equal(drawerMaterial.material, true);
   assert.notEqual(drawerMaterial.backdrop, 'none');
 
-  await drawer.getByRole('button', { name: '当前为浅色，切换到深色' }).click();
+  /*
+   * Appearance belongs to the window chrome (`ADR-0268`), not to the drawer:
+   * close the drawer and switch from the strip that stays on screen.
+   */
+  await page.keyboard.press('Escape');
+  await drawer.waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: '当前为浅色，切换到深色' }).click();
   await page.waitForFunction(() => document.documentElement.classList.contains('dark'));
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${screens}/live-mobile-dark.png` });

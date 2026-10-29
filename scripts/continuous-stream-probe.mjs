@@ -61,11 +61,30 @@ try {
       const timeStyle = getComputedStyle(time);
       const trackStyle = getComputedStyle(track);
       const compactStamp = row.querySelector('time.sm\\:hidden');
+      /*
+       * The rhythm is one padding and two margins (`ADR-0271`, `ADR-0273`): a
+       * row closes 4px below its text and opens on nothing, so the records of
+       * one day sit on top of each other; a day stands 20px after the one
+       * before, and its heading 12px above the first record.
+       */
+      const section = document.querySelector('main section');
+      const heading = section?.querySelector('h2') ?? null;
       return {
         className: row.className,
         radius: rowStyle.borderRadius,
         background: rowStyle.backgroundColor,
         shadow: rowStyle.boxShadow,
+        rowPaddingTop: rowStyle.paddingTop,
+        trackPaddingBottom: trackStyle.paddingBottom,
+        dayMargin: section === null ? null : getComputedStyle(section).marginBottom,
+        headingMargin: heading === null ? null : getComputedStyle(heading).marginBottom,
+        /*
+         * Only a row that is something other than a capture names itself. A
+         * plain record wearing "捕获" was a label with nothing in it.
+         */
+        kinds: [...document.querySelectorAll('[data-entry-kind]')].map((element) =>
+          (element.textContent ?? '').trim(),
+        ),
         timeDisplay: timeStyle.display,
         timeText: time.textContent?.trim() ?? '',
         timeBorderStyle: timeStyle.borderTopStyle,
@@ -100,6 +119,22 @@ try {
   assert.equal(journal.trackBorderStyle, 'dashed', 'the stream track is not dashed');
   assert.equal(journal.trackBorderWidth, '1px');
   assert.equal(journal.compactStampDisplay, 'none', 'the phone timestamp is drawing on desktop');
+  assert.equal(journal.rowPaddingTop, '0px', 'a record opens with air of its own');
+  assert.equal(
+    journal.trackPaddingBottom,
+    '4px',
+    'records of the same day stand further apart than lines of one record',
+  );
+  assert.equal(journal.dayMargin, '20px', 'days stand further apart than the rows inside them');
+  assert.equal(journal.headingMargin, '12px', 'a day heading is not sitting on its first record');
+  assert.ok(
+    !journal.kinds.includes('捕获'),
+    'a plain capture still labels itself with the one word every row shares',
+  );
+  assert.ok(
+    journal.kinds.every((kind) => kind === '读到这里' || kind === '下一步'),
+    `a record named itself with something the journal does not distinguish: ${journal.kinds.join(', ')}`,
+  );
   assert.equal(journal.documentScrollWidth, journal.viewportWidth, 'the journal scrolls sideways');
   await page.screenshot({ path: `${screens}/stream-timeline-dark.png` });
   console.log(
