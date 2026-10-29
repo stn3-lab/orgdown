@@ -41,6 +41,13 @@ directly.
   that lands nowhere, a list that looks empty. `waitForWorkspace(page)` from
   `scripts/lib/browser.mjs` waits for the shell's own `data-workspace-status` to
   leave `resolving`; prefer it to a sleep that happens to be long enough.
+* The journal reads **forward** (`ADR-0272`), so the entry a probe has just
+  written is the **last** `[data-entry-id]`, not the first: find it by its own
+  text rather than by position.
+* A hover that scrolls its target into view in the same gesture leaves the
+  pointer on whatever slid under it, and a preview that needs a moment of
+  stillness never appears. Scroll the target into view first, let the page
+  settle, then move the mouse (`scripts/include-surface-probe.mjs`).
 * Print what you measured, and take a screenshot when the *look* is the thing in
   question — a probe that only says "it did not throw" answers nothing.
 

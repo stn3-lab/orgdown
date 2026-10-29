@@ -59,12 +59,15 @@ import {
 import {
   clusterLayoutPath,
   parseClusterLayout,
+  laneColumnX,
+  placeLanes,
   placeNodes,
   serializeClusterLayout,
   type CanvasPoint,
 } from '@/features/clusters/model/cluster-layout';
 import { formatJournalDay } from '@/shared/lib/date/format-captured-at';
 import { previewOf } from '@/shared/lib/text/preview';
+import DocumentSurface from '@/shared/components/layouts/DocumentSurface';
 import {
   PAGE_ACTION_CLASS,
   PAGE_ICON_ACTION_CLASS,
@@ -147,6 +150,15 @@ const ClusterBoardPage = () => {
    * gesture, and the file is written beside the workspace.
    */
   const [zoomed, setZoomed] = useState<number | null>(null);
+  /**
+   * How the cards are arranged: where the hand put them, or one column per
+   * section of the document with the unfiled material last (`ADR-0285`).
+   *
+   * Like a position and a zoom, this is a way of looking rather than knowledge,
+   * so it is not written to the layout file. Dragging a card is the gesture that
+   * answers it: a moved card means the arrangement is the hand's again.
+   */
+  const [arrange, setArrange] = useState<'free' | 'sections'>('free');
   /**
    * Which reading of the same workbench is open (`ADR-0261`).
    *
@@ -467,6 +479,7 @@ const ClusterBoardPage = () => {
     if (canvasSelection === BOARD_KEY) {
       return {
         key: BOARD_KEY,
+        id: slug,
         kind: 'board',
         title: data.note.title,
         excerpt: '这篇文稿的正文。正文里的引用，就是引用视图和画布共同使用的资料。',
@@ -480,6 +493,7 @@ const ClusterBoardPage = () => {
     if (canvasSelection === OUTPUT_KEY && output !== null) {
       return {
         key: OUTPUT_KEY,
+        id: output.slug,
         kind: 'output',
         title: output.title,
         excerpt:
@@ -498,6 +512,7 @@ const ClusterBoardPage = () => {
     }
     return {
       key: selectedMaterial.key,
+      id: selectedMaterial.id,
       kind: selectedMaterial.kind,
       title: selectedMaterial.title,
       excerpt: selectedMaterial.excerpt,
@@ -591,6 +606,42 @@ const ClusterBoardPage = () => {
         materials.map((material) => material.key),
       ),
     [data?.saved, moved, materials, output],
+  );
+
+  /**
+   * The material, in reading order, grouped by the section it is filed in.
+   *
+   * The document's headings in the order it writes them, then everything that
+   * has no section (`ADR-0132`: unfiled material lives at the end of the text).
+   */
+  const laneGroups = useMemo(() => {
+    const order = [...sections.map((section) => section.anchor), ''];
+    const byAnchor = new Map<string, string[]>(order.map((anchor) => [anchor, []]));
+    for (const material of materials) {
+      const anchor = material.section?.anchor ?? '';
+      const bucket = byAnchor.get(anchor) ?? byAnchor.get('');
+      bucket?.push(material.key);
+    }
+    return order
+      .map((anchor) => ({
+        anchor,
+        title:
+          anchor === ''
+            ? '还没放进正文'
+            : (sections.find((section) => section.anchor === anchor)?.title ?? ''),
+        keys: byAnchor.get(anchor) ?? [],
+      }))
+      .filter((lane) => lane.keys.length > 0);
+  }, [materials, sections]);
+
+  /** The lane arrangement, which is read from the text rather than remembered. */
+  const lanedPositions = useMemo(
+    () =>
+      placeLanes(
+        output === null ? [BOARD_KEY] : [BOARD_KEY, OUTPUT_KEY],
+        laneGroups.map((lane) => lane.keys),
+      ),
+    [laneGroups, output],
   );
 
   /**
@@ -892,18 +943,28 @@ const ClusterBoardPage = () => {
   }
 
   return (
-    <PageShell className="min-h-full">
-      <PageToolbar>
-        <Link to="/notes" aria-label="回到文稿列表" className={PAGE_ICON_ACTION_CLASS}>
-          <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
-        </Link>
-        <PageHeading
-          eyebrow="文稿 · 资料"
-          title={data?.note?.title ?? slug}
-          description={`${materials.length} 件资料${usedCount > 0 ? ` · ${String(usedCount)} 件已经写进产出物` : ''}`}
-        />
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <NoteViewSwitch view={view} hrefFor={viewHref} />
+    <DocumentSurface
+      className="min-h-full"
+      width="wide"
+      title={
+        <h1 className="truncate font-content-serif text-doc-title font-semibold tracking-[-0.01em]">
+          {data?.note?.title ?? slug}
+        </h1>
+      }
+      meta={
+        <>
+          <span>文稿 · 资料</span>
+          <span>
+            {materials.length} 件资料
+            {usedCount > 0 ? ` · ${String(usedCount)} 件已经写进产出物` : ''}
+          </span>
+        </>
+      }
+      actions={
+        <>
+          <Link to="/notes" aria-label="回到文稿列表" className={PAGE_ICON_ACTION_CLASS}>
+            <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
+          </Link>
           {output !== null && producer.state === 'agent' && (
             <button
               type="button"
@@ -931,8 +992,10 @@ const ClusterBoardPage = () => {
               {producing ? '正在产…' : `让「${producer.label}」产一遍`}
             </button>
           )}
-        </div>
-      </PageToolbar>
+        </>
+      }
+      views={<NoteViewSwitch view={view} hrefFor={viewHref} />}
+    >
 
       <div
         data-workbench-controls
@@ -1151,6 +1214,28 @@ const ClusterBoardPage = () => {
           className="grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_var(--app-context-width)]"
         >
           <div className="min-w-0">
+            {/*
+              How the canvas is read (`ADR-0285`): where the hand put the cards,
+              or one column per section of the document with the unfiled
+              material last. A way of looking, not a place, so nothing is
+              written down and dragging a card takes the arrangement back.
+            */}
+            <div className="flex items-center justify-end px-2 pb-1">
+              <button
+                type="button"
+                aria-pressed={arrange === 'sections'}
+                onClick={() => {
+                  setArrange((current) => (current === 'sections' ? 'free' : 'sections'));
+                }}
+                className={`inline-flex h-7 items-center rounded-full px-3 text-label transition-colors ${
+                  arrange === 'sections'
+                    ? 'bg-brand-primary/12 text-brand-primary'
+                    : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                }`}
+              >
+                按章节排列
+              </button>
+            </div>
             <ClusterCanvas
               board={{
                 slug,
@@ -1174,8 +1259,17 @@ const ClusterBoardPage = () => {
               }
               materials={materials}
               edges={data?.edges ?? []}
-              positions={positions}
-              onMove={remember}
+              positions={arrange === 'sections' ? lanedPositions : positions}
+              lanes={
+                arrange === 'sections'
+                  ? laneGroups.map((lane, column) => ({ title: lane.title, x: laneColumnX(column) }))
+                  : undefined
+              }
+              onMove={(key, point) => {
+                /* Moving one card is the hand taking the arrangement back. */
+                setArrange('free');
+                remember(key, point);
+              }}
               zoom={zoom}
               onZoom={changeZoom}
               sections={sections.map((section) => ({
@@ -1232,7 +1326,7 @@ const ClusterBoardPage = () => {
           )}
         </section>
       )}
-    </PageShell>
+    </DocumentSurface>
   );
 };
 

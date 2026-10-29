@@ -45,6 +45,19 @@ try {
   for (const height of HEIGHTS) {
     await page.setViewportSize({ width: 320, height });
     await page.waitForTimeout(500);
+    /*
+     * Each height starts where a reader does — at the top of the page. The
+     * previous pass left the work area scrolled a little past the writing, and a
+     * probe that only scrolls downwards would be measuring that scroll rather
+     * than whether a caret can be put in the note at this size.
+     */
+    await page.evaluate(() => {
+      const scroller = document.querySelector('[data-main-scroll]');
+      if (scroller !== null) {
+        scroller.scrollTop = 0;
+      }
+    });
+    await page.waitForTimeout(200);
 
     /*
      * The user's own gesture, in small steps: the wheel over the page scrolls
@@ -54,6 +67,17 @@ try {
     await page.mouse.move(160, Math.round(height / 2));
     let landing = null;
     for (let step = 0; step < 20 && landing === null; step += 1) {
+      /*
+       * A reminder can arrive over the writing while the probe runs
+       * (`ReminderNotice`). It is a notice rather than the header, and it can be
+       * put away, so it is put away before the measurement — otherwise the
+       * probe would be measuring a layer that the reader can dismiss.
+       */
+      const reminder = page.getByRole('button', { name: '知道了' });
+      if ((await reminder.count()) > 0) {
+        await reminder.first().click();
+        await page.waitForTimeout(200);
+      }
       landing = await page.evaluate(() => {
         const editor = document.querySelector('.cm-editor');
         const box = editor?.getBoundingClientRect() ?? null;

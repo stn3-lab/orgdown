@@ -17,7 +17,7 @@
  * ```
  */
 
-import { openPage } from './lib/browser.mjs';
+import { openPage, waitForWorkspace } from './lib/browser.mjs';
 
 const base = process.env.ORG_BASE;
 if (base === undefined) {
@@ -33,9 +33,14 @@ const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 
 try {
   /* Set the alias on the note's own page, where the title lives. */
   await page.goto(`${base}/notes/${encodeURIComponent(NOTE)}`, { waitUntil: 'domcontentloaded' });
+  await waitForWorkspace(page);
   await page.waitForTimeout(1500);
 
-  await page.getByRole('button', { name: '设置别名' }).click();
+  /*
+   * The demo note may already answer to a name of its own, so the row is asked
+   * for by what it is rather than by its empty state.
+   */
+  await page.getByRole('button', { name: /^(设置别名|别名：)/u }).click();
   const field = page.getByLabel('别名');
   await field.waitFor({ timeout: 15000 });
   await field.fill(ALIAS);

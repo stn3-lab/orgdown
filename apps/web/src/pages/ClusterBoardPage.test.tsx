@@ -1093,4 +1093,67 @@ describe('ClusterBoardPage', () => {
     expect(screen.queryByText('由「字数统计」产出')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '让 agent 编排一遍' })).toBeInTheDocument();
   });
+
+  it('reads the canvas by section, and lets a moved card take the arrangement back', async () => {
+    seed();
+    seedFiles({
+      'notes/资料.org': '#+TITLE: 资料\n\n一份参考资料的开头。\n',
+      'notes/别人的做法.org': '#+TITLE: 别人的做法\n\n别人怎么做的。\n',
+      'notes/技术调研报告.org': '#+TITLE: 技术调研报告\n\n还没写。\n',
+      'notes/技术调研.org': [
+        '#+TITLE: 技术调研',
+        '#+OUTPUT: 技术调研报告',
+        '',
+        '开头就引了 [[orgdown://note/资料][资料]]。',
+        '',
+        '* 参考资料',
+        '  - [[orgdown://note/别人的做法][别人的做法]]',
+        '',
+      ].join('\n'),
+    });
+    renderBoard();
+    const user = userEvent.setup();
+    const canvas = await screen.findByRole('application', { name: '画布' });
+
+    /*
+     * Arranging by section is a way of looking (`ADR-0285`): the material above
+     * every heading has nowhere else to stand, so it waits in a lane of its own
+     * instead of being filed into the first section by accident.
+     */
+    expect(within(canvas).queryByText('还没放进正文')).toBeNull();
+    const toggle = screen.getByRole('button', { name: '按章节排列' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(within(canvas).getByText('还没放进正文')).toBeInTheDocument();
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(within(canvas).queryByText('还没放进正文')).toBeNull();
+  });
+
+  it('offers the citation in the form the text writes it', async () => {
+    seed();
+    const user = userEvent.setup();
+    const originalClipboard = navigator.clipboard;
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+
+    renderBoard('技术调研', 'annotations');
+    const workspace = await screen.findByRole('region', { name: '引用工作区' });
+    await user.click(within(workspace).getByRole('button', { name: '定位到资料「资料」' }));
+    await user.click(screen.getByRole('link', { name: '画布' }));
+
+    const inspector = await screen.findByLabelText('资料检查器');
+    await user.click(within(inspector).getByRole('button', { name: '复制引文' }));
+
+    // A reader quotes a material by pasting the reference, not by retyping it.
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('orgdown://note/资料');
+    });
+    expect(within(inspector).getByRole('button', { name: '已复制' })).toBeInTheDocument();
+
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: originalClipboard });
+  });
 });

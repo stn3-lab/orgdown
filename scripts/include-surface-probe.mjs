@@ -24,7 +24,7 @@
  * `notes/间隔重复.org`, which is part of the shipped dataset.
  */
 
-import { openPage } from './lib/browser.mjs';
+import { openPage, waitForWorkspace } from './lib/browser.mjs';
 
 const base = process.env.ORG_BASE;
 if (base === undefined) {
@@ -41,7 +41,7 @@ if (base === undefined) {
  * @param lines - The lines of the entry.
  */
 const capture = async (page, lines) => {
-  await page.getByPlaceholder('今天发生了什么？').click();
+  await page.getByLabel('写点什么').click();
   for (const [index, line] of lines.entries()) {
     if (index > 0) {
       await page.keyboard.press('Shift+Enter');
@@ -55,11 +55,12 @@ const capture = async (page, lines) => {
 const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 } });
 try {
   await page.goto(base, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1500);
+  await waitForWorkspace(page);
 
   await capture(page, ['#+INCLUDE: "notes/间隔重复.org"', '- [ ] 之后的事']);
 
-  const card = page.locator('[data-entry-id]').first();
+  /* The stream reads forward (`ADR-0272`), so what was just written is last. */
+  const card = page.locator('[data-entry-id]', { hasText: '之后的事' }).last();
   const cardText = await card.innerText();
   if (!cardText.includes('忘记不是失败')) {
     throw new Error(`the card did not draw the passage:\n${cardText}`);
@@ -98,7 +99,7 @@ try {
    */
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1800);
-  const reloaded = page.locator('[data-entry-id]').first();
+  const reloaded = page.locator('[data-entry-id]', { hasText: '之后的事' }).last();
   if (!(await reloaded.getByRole('checkbox', { name: '切换任务状态' }).isChecked())) {
     throw new Error('the tick was gone after a reload: it was not written to that line');
   }
@@ -110,8 +111,23 @@ try {
    * A link in the text is a `button` (the card is one too), so it is found by
    * the attribute the preview layer itself reads (`ADR-0056`).
    */
-  const link = page.locator('[data-entry-id]').first().locator('[data-org-link]');
-  await link.hover();
+  const link = page.locator('[data-entry-id]', { hasText: '这一条' }).last().locator('[data-org-link]');
+  /*
+   * Settle first: a hover that scrolls the card into view in the same gesture
+   * leaves the pointer on whatever slid under it, and the preview that needs
+   * 260 ms of stillness never arrives.
+   */
+  await link.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await page.mouse.move(4, 4);
+  await page.waitForTimeout(150);
+  const linkBox = await link.boundingBox();
+  if (linkBox === null) {
+    throw new Error('the entry’s link has no box to point at');
+  }
+  await page.mouse.move(linkBox.x + linkBox.width / 2, linkBox.y + linkBox.height / 2, {
+    steps: 4,
+  });
   await page.waitForTimeout(1200);
   const previewText = await page.locator('[data-org-preview]').innerText();
   if (!previewText.includes('忘记不是失败')) {

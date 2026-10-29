@@ -83,7 +83,8 @@ describe('editing a note with the agent', () => {
     renderApp();
 
     await screen.findByLabelText('文稿正文');
-    await user.click(screen.getByRole('button', { name: '让 agent 改一遍' }));
+    await user.click(screen.getByRole('button', { name: '更多文稿操作' }));
+    await user.click(screen.getByRole('menuitem', { name: '让 agent 改一遍' }));
     await user.type(
       await screen.findByLabelText('修改要求'),
       '把所有三级标题提升为二级标题',
@@ -117,7 +118,8 @@ describe('editing a note with the agent', () => {
     renderApp();
 
     await screen.findByLabelText('文稿正文');
-    await user.click(screen.getByRole('button', { name: '让 agent 改一遍' }));
+    await user.click(screen.getByRole('button', { name: '更多文稿操作' }));
+    await user.click(screen.getByRole('menuitem', { name: '让 agent 改一遍' }));
     await user.type(await screen.findByLabelText('修改要求'), '改得更专业');
     await user.click(screen.getByRole('button', { name: '开始' }));
 

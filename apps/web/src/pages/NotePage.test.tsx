@@ -99,6 +99,15 @@ const renderApp = (path = '/notes/reading') =>
     </CommandProvider>,
   );
 
+/**
+ * Opens the note's overflow, where everything that is not reading or export
+ * lives (`ADR-0285`).
+ * @param user - The test's user.
+ */
+const openNoteActions = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole('button', { name: '更多文稿操作' }));
+};
+
 /** Runs a registered command by id, the way the palette does. */
 const RunCommand = ({ id }: { readonly id: string }) => {
   const host = useCommandHost();
@@ -189,6 +198,62 @@ describe('mentions that nobody linked yet', () => {
     // Two sections fit on one screen; a list of them would take the room it
     // means to save.
     expect(screen.queryByRole('navigation', { name: '目录' })).not.toBeInTheDocument();
+  });
+
+  /** A note that quotes three documents, one of them above its first heading. */
+  const seedForMaterials = (): StoragePort => {
+    const storage = createMemoryStorage({
+      'notes/reading.org': [
+        '#+TITLE: Reading notes',
+        '',
+        '开头就引了 [[orgdown://note/interval-repetition][间隔重复]]。',
+        '',
+        '* Summary',
+        '  - [[orgdown://note/spacing][间隔]]',
+        '* Detail',
+        '  more',
+        '* Sources',
+        '  - [[orgdown://note/recall][回忆]]',
+        '',
+      ].join('\n'),
+      'notes/interval-repetition.org': '#+TITLE: 间隔重复\n\n关于间隔重复\n',
+      'notes/spacing.org': '#+TITLE: 间隔\n\n间隔多久\n',
+      'notes/recall.org': '#+TITLE: 回忆\n\n回忆什么\n',
+    });
+    workspaceRef.current = {
+      storage,
+      status: 'memory',
+      isSovereign: false,
+      canConnectDirectory: false,
+      settings: { journalGranularity: 'weekly' },
+      connectDirectory: async () => false,
+      updateSettings: async () => undefined,
+    };
+    return storage;
+  };
+
+  it('keeps the materials beside the reading, grouped by the section that quotes them', async () => {
+    /*
+     * A document is read with what it quotes in sight (`ADR-0285`). The groups
+     * are the note's own sections, in the order it writes them, and the link
+     * above the first heading has nowhere else to stand than 开头.
+     */
+    seedForMaterials();
+    const user = userEvent.setup();
+    renderApp('/notes/reading');
+
+    await user.click(await screen.findByRole('button', { name: '阅读这篇文稿' }));
+
+    const pane = await screen.findByRole('complementary', { name: '段落旁' });
+    expect(within(pane).getByText('这篇文稿引用 3 份材料')).toBeInTheDocument();
+    expect(
+      within(pane)
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['开头', 'Summary', 'Sources']);
+    const summary = within(pane).getByRole('heading', { name: 'Summary' }).closest('section');
+    expect(summary?.textContent).toContain('间隔');
+    expect(summary?.textContent).not.toContain('回忆');
   });
 
   /*
@@ -640,7 +705,8 @@ describe('a note and the graph around it', () => {
     renderApp();
 
     await screen.findByRole('heading', { name: 'Reading notes' });
-    await user.click(screen.getByRole('button', { name: '删除文稿' }));
+    await openNoteActions(user);
+    await user.click(screen.getByRole('menuitem', { name: '删除文稿' }));
 
     // Deleting a file is not undoable, so it says what will happen first.
     expect(await screen.findByRole('status')).toHaveTextContent('引用它的地方会变成失效链接');
@@ -1663,7 +1729,8 @@ describe('attachments in a note', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '历史版本' }));
+    await openNoteActions(user);
+    await user.click(screen.getByRole('menuitem', { name: '历史版本' }));
     await user.type(await screen.findByLabelText('版本名称'), '初稿完成');
     await user.type(screen.getByLabelText('版本说明'), '三节都写完了。');
     await user.click(screen.getByRole('button', { name: '保存为版本' }));
@@ -1690,7 +1757,8 @@ describe('attachments in a note', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '历史版本' }));
+    await openNoteActions(user);
+    await user.click(screen.getByRole('menuitem', { name: '历史版本' }));
     await user.type(await screen.findByLabelText('版本名称'), '起点');
     await user.click(screen.getByRole('button', { name: '保存为版本' }));
     await waitFor(async () => {
@@ -1915,8 +1983,10 @@ describe('attachments in a note', () => {
         view.dispatch({ selection: { anchor: view.state.doc.length } });
       });
 
-      await user.click(await screen.findByRole('button', { name: '录音' }));
-      await user.click(await screen.findByRole('button', { name: '结束录音' }));
+      await openNoteActions(user);
+      await user.click(screen.getByRole('menuitem', { name: '录音' }));
+      await openNoteActions(user);
+      await user.click(screen.getByRole('menuitem', { name: '结束录音' }));
 
       await waitFor(() => {
         expect(view.state.doc.toString()).toMatch(
@@ -2372,8 +2442,9 @@ describe('keeping a note at hand', () => {
     const user = userEvent.setup();
     const documents = renderWithDocuments();
 
-    const pin = await screen.findByRole('button', { name: '固定这篇文稿' });
-    expect(pin).toHaveAttribute('aria-pressed', 'false');
+    await openNoteActions(user);
+    const pin = screen.getByRole('menuitemradio', { name: '固定' });
+    expect(pin).toHaveAttribute('aria-checked', 'false');
 
     await user.click(pin);
 
@@ -2387,8 +2458,9 @@ describe('keeping a note at hand', () => {
     const user = userEvent.setup();
     const documents = renderWithDocuments({ pinned: ['reading'] });
 
-    const unpin = await screen.findByRole('button', { name: '取消固定这篇文稿' });
-    expect(unpin).toHaveAttribute('aria-pressed', 'true');
+    await openNoteActions(user);
+    const unpin = screen.getByRole('menuitemradio', { name: '取消固定' });
+    expect(unpin).toHaveAttribute('aria-checked', 'true');
 
     await user.click(unpin);
     expect(documents.togglePin).toHaveBeenCalledWith('reading');
@@ -2419,7 +2491,8 @@ describe('keeping a note at hand', () => {
     const documents = renderWithDocuments({ pinned: ['reading'] });
 
     await screen.findByRole('heading', { name: 'Reading notes' });
-    await user.click(screen.getByRole('button', { name: '删除文稿' }));
+    await openNoteActions(user);
+    await user.click(screen.getByRole('menuitem', { name: '删除文稿' }));
     await user.click(await screen.findByRole('button', { name: '确认删除' }));
 
     // A favourite that opens nothing is the one thing a favourite list must not

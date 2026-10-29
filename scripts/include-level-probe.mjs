@@ -24,7 +24,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { openPage } from './lib/browser.mjs';
+import { openPage, waitForWorkspace } from './lib/browser.mjs';
 
 const base = process.env.ORG_BASE;
 if (base === undefined) {
@@ -45,7 +45,7 @@ const MINLEVEL_HOST = '引文按 minlevel';
  * @param lines - The entry's lines.
  */
 const capture = async (page, lines) => {
-  await page.getByPlaceholder('今天发生了什么？').click();
+  await page.getByLabel('写点什么').click();
   for (const [index, line] of lines.entries()) {
     if (index > 0) {
       await page.keyboard.press('Shift+Enter');
@@ -96,7 +96,7 @@ const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 
 
 try {
   await page.goto(base, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1500);
+  await waitForWorkspace(page);
 
   await capture(page, [
     `* ${PLAIN_HOST}`,

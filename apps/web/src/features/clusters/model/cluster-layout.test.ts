@@ -3,6 +3,8 @@ import {
   CLUSTER_CARD_SIZE,
   clusterLayoutPath,
   parseClusterLayout,
+  laneColumnX,
+  placeLanes,
   placeNodes,
   serializeClusterLayout,
 } from './cluster-layout';
@@ -119,5 +121,39 @@ describe('placeNodes', () => {
       x: 48 + 2 * (CLUSTER_CARD_SIZE.width + 96),
       y: 48,
     });
+  });
+});
+
+describe('placeLanes', () => {
+  it('gives every lane its own column, in the order the note writes them', () => {
+    const places = placeLanes(
+      ['board', 'output'],
+      [
+        ['note:a', 'note:b'],
+        ['note:c'],
+      ],
+    );
+
+    // The board and its output keep the first column: the reading starts there.
+    expect(places.get('board')).toEqual({ x: 48, y: 48 });
+    expect(places.get('output')).toEqual({
+      x: 48,
+      y: 48 + CLUSTER_CARD_SIZE.height + 28,
+    });
+    // One column per section, and the first card of each lane at the top, so a
+    // lane is a column of the text rather than a continuation of the last one.
+    expect(places.get('note:a')).toEqual({ x: laneColumnX(0), y: 48 });
+    expect(places.get('note:b')).toEqual({
+      x: laneColumnX(0),
+      y: 48 + CLUSTER_CARD_SIZE.height + 28,
+    });
+    expect(places.get('note:c')).toEqual({ x: laneColumnX(1), y: 48 });
+  });
+
+  it('leaves no card behind when a lane is empty', () => {
+    // A section with no material is not drawn, so the columns that remain are
+    // the sections that have something to show.
+    expect(placeLanes(['board'], [['note:a'], ['note:b']]).size).toBe(3);
+    expect(placeLanes(['board'], []).size).toBe(1);
   });
 });

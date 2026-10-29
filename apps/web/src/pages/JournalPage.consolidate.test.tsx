@@ -162,7 +162,8 @@ describe('consolidating entries into a note', () => {
     await user.click(screen.getByRole('button', { name: '存成文稿' }));
 
     // Consolidating adds; the raw material stays where the user wrote it.
-    await user.click(await screen.findByRole('link', { name: '回到文稿列表' }));
+    await user.click(await screen.findByRole('button', { name: '更多文稿操作' }));
+    await user.click(screen.getByRole('menuitem', { name: '回到文稿列表' }));
     await user.click(await screen.findByRole('link', { name: '回到随记' }));
     expect(await screen.findByText('间隔重复比临时抱佛脚省时间')).toBeInTheDocument();
     expect(screen.getByText('试了一周，确实省力')).toBeInTheDocument();

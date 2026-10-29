@@ -66,8 +66,14 @@ const ReminderNotice = () => {
       aria-label="提醒"
       /* The card's body is not pressable, so it does not take the page's wheel (`ADR-0258`). */
       data-floating-notice
-      /* Above the compact shell's bar on a narrow window (`ADR-0123`). */
-      className="fixed bottom-16 right-4 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-card border border-border-default bg-bg-subtle px-4 py-3 shadow-overlay lg:bottom-4"
+      /*
+        Above the compact shell's bar on a narrow window (`ADR-0123`).
+
+        A window this short is a phone with the keyboard up, where the notice
+        would cover the only writing on screen; the reminder is not lost — it
+        stays pending and speaks again on the agenda surface (`ADR-0285`).
+      */
+      className="fixed bottom-16 right-4 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-card border border-border-default bg-bg-subtle px-4 py-3 shadow-overlay lg:bottom-4 [@media(max-height:420px)]:hidden"
     >
       <p className="flex items-center gap-2 text-label text-text-secondary">
         <AlarmClock size={13} strokeWidth={1.6} aria-hidden="true" />

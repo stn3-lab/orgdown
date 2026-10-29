@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useMemoizedFn, useRequest } from 'ahooks';
-import { ArrowLeft, Download, Link2, Trash2, Unlink } from 'lucide-react';
-import { BookOpen, History, PanelRightClose, PenLine, Pin, Sparkles } from 'lucide-react';
+import { Download, Link2, Unlink } from 'lucide-react';
+import { BookOpen, PanelRightClose, PenLine, Sparkles } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
 import {
@@ -45,7 +45,6 @@ import { useDocumentEdit } from '@/features/ai-assist/use-document-edit';
 import DocumentEditPanel from '@/features/ai-assist/components/DocumentEditPanel';
 import { useAttachmentStore } from '@/features/attachment-paste/hooks/use-attachment-store';
 import { refusalSentence } from '@/features/attachment-paste/model/storable-attachment';
-import VoiceNoteButton from '@/features/voice-capture/components/VoiceNoteButton';
 import { useVoiceNote } from '@/features/voice-capture/hooks/use-voice-note';
 import { spacedSnippet } from '@/shared/lib/text/insert-at-caret';
 import NoteHistoryDialog from '@/features/note-history/components/NoteHistoryDialog';
@@ -121,12 +120,15 @@ import OverflowMenu from '@/shared/components/OverflowMenu';
 import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
 import ShareNoteDialog from '@/features/note-sharing/components/ShareNoteDialog';
 import {
+  PAGE_ACTION_CLASS,
+  PAGE_ICON_ACTION_CLASS,
   PAGE_LEDGER_CLASS,
   PAGE_LEDGER_ROW_CLASS,
   PAGE_PANEL_CLASS,
   PAGE_SECTION_CLASS,
-  PageShell,
 } from '@/shared/components/layouts/PageFrame';
+import DocumentSurface from '@/shared/components/layouts/DocumentSurface';
+import MaterialsPane from '@/features/note-references/components/MaterialsPane';
 
 type SaveState = 'idle' | 'saving' | 'saved';
 
@@ -1637,69 +1639,104 @@ const NotePage = () => {
     }
   });
 
+  /*
+   * The one second column (`ADR-0059`, `ADR-0172`, `ADR-0285`): the note a link
+   * opened, else the materials this note quotes while it is being read, else
+   * its outline while it is being written. The text keeps its measure either
+   * way — the column is what gives way, never the document.
+   */
+  const sidePane = (
+          <aside
+            aria-label="右栏"
+            /*
+             * The pane takes the place of the outline rather than standing
+             * beside it: a page has one second column, and the document keeps
+             * its own measure either way (`ADR-0059`, `ADR-0060`) — the text is
+             * never the thing that gives way.
+             */
+            className={`${PAGE_PANEL_CLASS} sticky top-6 hidden w-[var(--app-context-width)] shrink-0 flex-col xl:flex`}
+            style={{ height: 'calc(100vh - 3rem)' }}
+          >
+            <div className="flex shrink-0 items-center gap-2 border-b border-border-toolbar bg-toolbar-surface py-2 pl-3 pr-2">
+              <p className="min-w-0 flex-1 truncate text-label font-medium text-text-secondary">
+                {sideNote == null ? sideSlug : sideNote.title}
+              </p>
+              <button
+                type="button"
+                aria-label="关掉右栏"
+                title="关掉右栏"
+                onClick={() => setSideSlug(null)}
+                className="rounded-control p-1 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+              >
+                <PanelRightClose size={14} />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+              {sideNote == null ? (
+                <p className="text-small text-text-secondary">
+                  右栏里打开的是 <code>{sideSlug}</code>，工作区里没有这一篇。
+                </p>
+              ) : (
+                <OrgText
+                  content={sideNote.body}
+                  renderValues={settings.renderValues === true}
+                  onOpenReference={(reference, name) =>
+                      openLink(name === undefined ? classifyLink(reference) : { kind: 'name', name })
+                    }
+                  renderAttachment={(path, label) => <AttachmentMedia path={path} label={label} />}
+                />
+              )}
+            </div>
+          </aside>
+  );
+
+  const outlinePane = (
+          <aside aria-label="大纲" className="sticky top-6 hidden w-[var(--app-context-width)] shrink-0 xl:block">
+            <OutlinePane
+              entries={outline}
+              current={caretSection?.anchor ?? null}
+              text={current}
+              onOpen={jumpToSection}
+              folded={settings.outlineFolded ?? false}
+              onFold={foldOutline}
+            />
+          </aside>
+  );
+
+  const noteMargin =
+    sideSlug !== null
+      ? sidePane
+      : isReading
+        ? (references ?? []).length > 0
+          ? <MaterialsPane references={references ?? []} sections={outline} />
+          : undefined
+        : outline.length >= OUTLINE_MINIMUM
+          ? outlinePane
+          : undefined;
+
   return (
-    <PageShell
+    <DocumentSurface
       className={`pb-32 ${
         drop.isDragging ? 'ring-2 ring-inset ring-brand-primary' : ''
       }`}
       {...drop.handlers}
-    >
-      {/*
-        Said while the file is in the air, the way the timeline says it
-        (`F-CI-003`): a drop that lands somewhere other than where the reader
-        expected is a drop they have to undo.
-      */}
-      {drop.isDragging && (
-        <p
-          role="status"
-          className="pointer-events-none sticky top-2 z-40 mx-auto w-fit inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
-        >
-          松手，就把它们放进这篇文稿
-        </p>
-      )}
-      {/*
-        A row rather than a column, because the outline of the document being
-        written belongs *beside* it (`ADR-0060`). The extra width is only claimed
-        by the aside when there is one, so a note at a single measure of text is
-        centred exactly as it was; the outline appears on the screens that have
-        room for a second column and never squeezes the text below its measure.
-      */}
-      <div
-        className={`mx-auto flex w-full items-start justify-center gap-8 px-[var(--app-page-gutter)] ${
-          // The width follows the **address**, not the lookup: a pane that is
-          // open because a link said so claims its column whether or not the
-          // note was found (`ADR-0172`).
-          sideSlug === null
-            ? 'max-w-[calc(var(--app-measure)+14rem)]'
-            : 'max-w-[calc(var(--app-measure)+var(--app-context-width)+2rem)]'
-        }`}
-      >
-        <div className="w-full min-w-0 max-w-[var(--app-measure)]">
-        {/*
-          The header wraps, and the title keeps its own width (`ADR-0142`): a
-          note carries thirteen actions, and at 320px they cannot sit beside its
-          name — squeezed, the name became one character per line and the
-          actions ran off the window with no way to reach them.
-        */}
-        {/*
-          The other half of the same rule (`ADR-0178`): a header closer to half
-          the window than to nothing is a lid, so on a window too short for it —
-          a phone with the keyboard up — it scrolls away with the page instead of
-          staying. Nothing is hidden: the actions are one scroll up, and the
-          writing always has the window.
-        */}
-        {/*
-          The other half of the same rule (`ADR-0178`): a header closer to half
-          the window than to nothing is a lid, so on a window too short for it —
-          a phone with the keyboard up — it scrolls away with the page instead of
-          staying. Nothing is hidden: the actions are one scroll up, and the
-          writing always has the window.
-        */}
-        <header
-          data-app-topbar
-          data-window-drag
-          className="sticky top-0 z-30 -mx-[var(--app-page-gutter)] mb-5 flex min-h-[var(--app-toolbar-height)] flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border-toolbar bg-bg-content px-[var(--app-page-gutter)] py-2 [@media(max-height:600px)]:static">
-          <div className="min-w-[8rem] flex-1">
+      banner={
+        drop.isDragging && (
+          /*
+           * Said while the file is in the air, the way the timeline says it
+           * (`F-CI-003`): a drop that lands somewhere other than where the
+           * reader expected is a drop they have to undo.
+           */
+          <p
+            role="status"
+            className="pointer-events-none sticky top-2 z-40 mx-auto w-fit inline-flex h-8 items-center justify-center rounded-control bg-brand-primary px-4 text-ui font-medium text-white"
+          >
+            松手，就把它们放进这篇文稿
+          </p>
+        )
+      }
+      title={
+        <>
             {/*
               The title is the note's identity: the file name follows it. So it
               is edited in place, and the rename says what it will break.
@@ -1757,6 +1794,10 @@ const NotePage = () => {
                 </button>
               </h1>
             )}
+        </>
+      }
+      meta={
+        <>
             <p className="mt-1 text-label text-text-disabled">
               {isRenaming && backlinks !== undefined && backlinks.length > 0
                 ? `重命名后 ${backlinks.length} 处引用会失效`
@@ -1897,15 +1938,17 @@ const NotePage = () => {
                 />
               )}
             </div>
-          </div>
+        </>
+      }
+      views={<NoteViewSwitch view="document" hrefFor={noteViewHref} />}
+      actions={
+        <>
           {/*
-            The actions wrap inside their own row. `shrink-0` had to go: a group
-            that refuses to shrink keeps its full width and runs off the window,
-            where wrapping it into rows is exactly what makes every one of the
-            thirteen actions reachable at 320px.
+            One action, one menu, and the way back (`ADR-0285`): reading is what
+            this page is for, export is what leaves it, and the rest are one
+            deliberate step away. Thirteen equally weighted glyphs made the
+            header a row nobody read.
           */}
-          <div className="flex flex-wrap items-center justify-end gap-1">
-            <NoteViewSwitch view="document" hrefFor={noteViewHref} />
             {isConfirmingDelete ? (
               <>
                 <button
@@ -1920,7 +1963,7 @@ const NotePage = () => {
                 <button
                   type="button"
                   onClick={() => setIsConfirmingDelete(false)}
-                  className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-subtle"
+                  className="inline-flex h-8 items-center rounded-control px-3 text-ui text-text-secondary transition-colors hover:bg-bg-subtle"
                 >
                   取消
                 </button>
@@ -1928,31 +1971,8 @@ const NotePage = () => {
             ) : (
               <>
                 {/*
-                  Keeping a document at hand (`F-OE-005` US-OE-005.8): the note
-                  goes to the head of the tab strip and into the 「固定」 group of
-                  the notes list, and it comes back to both when it is opened
-                  again. Beside the other controls that are about this document
-                  rather than about a place to go.
-                */}
-                <button
-                  type="button"
-                  aria-pressed={isPinned}
-                  aria-label={isPinned ? '取消固定这篇文稿' : '固定这篇文稿'}
-                  title={isPinned ? '取消固定' : '固定'}
-                  onClick={() => {
-                    documents?.togglePin(slug);
-                  }}
-                  className={`rounded-full p-2 transition-colors ${
-                    isPinned
-                      ? 'bg-brand-primary/15 text-brand-primary'
-                      : 'text-text-disabled hover:bg-bg-subtle hover:text-text-primary'
-                  }`}
-                >
-                  <Pin size={18} />
-                </button>
-                {/*
                   Reading and writing are two ways to look at one document, so
-                  the control says which one you would switch *to*.
+                  the control names the one you would switch *to*.
                 */}
                 <button
                   type="button"
@@ -1962,88 +1982,19 @@ const NotePage = () => {
                   onClick={() => {
                     void toggleReading();
                   }}
-                  className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-subtle hover:text-text-primary"
+                  className={PAGE_ACTION_CLASS}
                 >
-                  {isReading ? <PenLine size={18} /> : <BookOpen size={18} />}
+                  {isReading ? (
+                    <PenLine size={14} strokeWidth={1.6} aria-hidden="true" />
+                  ) : (
+                    <BookOpen size={14} strokeWidth={1.6} aria-hidden="true" />
+                  )}
+                  {isReading ? '编辑' : '阅读'}
                 </button>
-                {/*
-                  Recording into the note (`F-CI-005`, `ADR-0080`): the same act
-                  as recording into the capture box, landing where the caret is.
-                  It is only offered while writing, because that is when there is
-                  a caret to land on, and only where the browser can record at
-                  all.
-                */}
-                {!isReading && <VoiceNoteButton voice={voice} variant="icon" />}
-                {/*
-                  Agent mode (`F-IA-007` US-IA-007-006): one instruction over the
-                  whole note, then a review of what it would change. Beside the
-                  reading toggle because it is another way to work on the same
-                  document, not a separate place.
-                */}
-                {/*
-                  The way back to an earlier version (`F-OE-012`). Beside the
-                  other ways of working on this document, because it is about
-                  the document rather than about a place to go.
-                */}
-                <button
-                  type="button"
-                  aria-pressed={isShowingHistory}
-                  aria-label="历史版本"
-                  title="历史版本"
-                  onClick={() => setIsShowingHistory((showing) => !showing)}
-                  className={`rounded-full p-2 transition-colors ${
-                    isShowingHistory
-                      ? 'bg-brand-primary/15 text-brand-primary'
-                      : 'text-text-disabled hover:bg-bg-subtle hover:text-text-primary'
-                  }`}
-                >
-                  <History size={18} />
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={isEditingWithAgent}
-                  aria-label="让 agent 改一遍"
-                  title="让 agent 改一遍"
-                  onClick={() => {
-                    if (isEditingWithAgent) {
-                      setIsEditingWithAgent(false);
-                      return;
-                    }
-                    agentEdit.reset();
-                    setIsEditingWithAgent(true);
-                  }}
-                  className={`rounded-full p-2 transition-colors ${
-                    isEditingWithAgent
-                      ? 'bg-brand-primary/15 text-brand-primary'
-                      : 'text-text-disabled hover:bg-bg-subtle hover:text-text-primary'
-                  }`}
-                >
-                  <Sparkles size={18} />
-                </button>
-                {/*
-                  Sharing is publishing (`F-OI-004`): the same note, as a page
-                  somebody else can open. It sits beside the export menu because
-                  it is the same material leaving — one as a file, one as an
-                  address — and the dialog explains what the address means.
-                */}
-                <button
-                  type="button"
-                  title="分享这篇文稿"
-                  aria-label="分享这篇文稿"
-                  onClick={() => setIsSharing(true)}
-                  className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-subtle hover:text-text-primary"
-                >
-                  <Link2 size={18} strokeWidth={1.6} />
-                </button>
-                {/*
-                  A note could not leave the app at all before this. The menu is
-                  where the scope is chosen, because "the whole note" and "one
-                  section of it" are the same act with a different answer to
-                  "how much" (US-OI-001.6).
-                */}
                 <OverflowMenu
                   label="导出文稿"
-                  icon={<Download size={18} />}
+                  triggerClassName={PAGE_ICON_ACTION_CLASS}
+                  icon={<Download size={16} />}
                   items={[
                     {
                       id: 'note-markdown',
@@ -2141,25 +2092,76 @@ const NotePage = () => {
                     },
                   ]}
                 />
-                <button
-                  type="button"
-                  aria-label="删除文稿"
-                  onClick={() => setIsConfirmingDelete(true)}
-                  className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-subtle hover:text-functional-error"
-                >
-                  <Trash2 size={18} />
-                </button>
+                {/*
+                  Everything else the document can do, one step away: pinning,
+                  recording, versions, the agent, sharing, deleting, and the way
+                  back to the list. Each row is the same capability it was as a
+                  glyph — nothing is lost but the row of icons (`ADR-0285`).
+                */}
+                <OverflowMenu
+                  label="更多文稿操作"
+                  triggerClassName={PAGE_ICON_ACTION_CLASS}
+                  items={[
+                    {
+                      id: 'pin',
+                      label: isPinned ? '取消固定' : '固定',
+                      checked: isPinned,
+                      onSelect: () => {
+                        documents?.togglePin(slug);
+                      },
+                    },
+                    ...(voice.isSupported
+                      ? [
+                          {
+                            id: 'record',
+                            label: voice.isRecording ? '结束录音' : '录音',
+                            onSelect: () => {
+                              void voice.toggle();
+                            },
+                          },
+                        ]
+                      : []),
+                    {
+                      id: 'history',
+                      label: '历史版本',
+                      onSelect: () => setIsShowingHistory((showing) => !showing),
+                    },
+                    {
+                      id: 'agent-edit',
+                      label: '让 agent 改一遍',
+                      onSelect: () => {
+                        if (isEditingWithAgent) {
+                          setIsEditingWithAgent(false);
+                          return;
+                        }
+                        agentEdit.reset();
+                        setIsEditingWithAgent(true);
+                      },
+                    },
+                    {
+                      id: 'share',
+                      label: '分享这篇文稿',
+                      onSelect: () => setIsSharing(true),
+                    },
+                    {
+                      id: 'back',
+                      label: '回到文稿列表',
+                      onSelect: () => navigate('/notes'),
+                    },
+                    {
+                      id: 'delete',
+                      label: '删除文稿',
+                      tone: 'danger',
+                      onSelect: () => setIsConfirmingDelete(true),
+                    },
+                  ]}
+                />
               </>
             )}
-            <Link
-              to="/notes"
-              aria-label="回到文稿列表"
-              className="rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
-            >
-              <ArrowLeft size={18} />
-            </Link>
-          </div>
-        </header>
+        </>
+      }
+      margin={noteMargin}
+    >
 
         {isConfirmingDelete && (
           <p role="status" className="mb-4 text-small text-functional-error">
@@ -2671,95 +2673,6 @@ const NotePage = () => {
             target={slug}
           />
         )}
-        </div>
-
-        {/*
-          The note beside the writing (`F-OE-005` US2).
-          
-          A reading surface rather than a second editor: what a writer wants
-          beside the document is something to look at — a reference, an earlier
-          draft, the note this one is answering — and the pane says which note it
-          is and how to put it away. It claims its width only while it is open,
-          so a note written alone is centred exactly as it was.
-        */}
-        {/*
-          The pane is drawn when the **address** names a note, not when the note
-          was found (`ADR-0172`): a slug that is not there says so and offers the
-          way to close it, because a pane that silently fails to appear is a link
-          that silently does nothing.
-        */}
-        {sideSlug !== null && (
-          <aside
-            aria-label="右栏"
-            /*
-             * The pane takes the place of the outline rather than standing
-             * beside it: a page has one second column, and the document keeps
-             * its own measure either way (`ADR-0059`, `ADR-0060`) — the text is
-             * never the thing that gives way.
-             */
-            className={`${PAGE_PANEL_CLASS} sticky top-6 hidden w-[var(--app-context-width)] shrink-0 flex-col xl:flex`}
-            style={{ height: 'calc(100vh - 3rem)' }}
-          >
-            <div className="flex shrink-0 items-center gap-2 border-b border-border-toolbar bg-toolbar-surface py-2 pl-3 pr-2">
-              <p className="min-w-0 flex-1 truncate text-label font-medium text-text-secondary">
-                {sideNote == null ? sideSlug : sideNote.title}
-              </p>
-              <button
-                type="button"
-                aria-label="关掉右栏"
-                title="关掉右栏"
-                onClick={() => setSideSlug(null)}
-                className="rounded-control p-1 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
-              >
-                <PanelRightClose size={14} />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-              {sideNote == null ? (
-                <p className="text-small text-text-secondary">
-                  右栏里打开的是 <code>{sideSlug}</code>，工作区里没有这一篇。
-                </p>
-              ) : (
-                <OrgText
-                  content={sideNote.body}
-                  renderValues={settings.renderValues === true}
-                  onOpenReference={(reference, name) =>
-                      openLink(name === undefined ? classifyLink(reference) : { kind: 'name', name })
-                    }
-                  renderAttachment={(path, label) => <AttachmentMedia path={path} label={label} />}
-                />
-              )}
-            </div>
-          </aside>
-        )}
-
-        {/*
-          The outline of the note being written (`ADR-0060`, Obsidian's Outline
-          pane): the same tree the reading surface shows, marking the section the
-          caret is in and moving the caret when a section is chosen. Hidden below
-          `xl`, where a second column would cost more than it gives.
-
-          It is drawn as a pane rather than as a floating list of words
-          (`ADR-0069`): a surface of its own, named by a title, and beginning at
-          the top of the column the way the document's own header does. The pane
-          folds to a rail and back (`ADR-0078`), and where it stands is the
-          workspace's answer rather than this page's, so the width a writer
-          asked for is the width they get in the next note too.
-        */}
-        {/* One second column, decided by the address (`ADR-0172`). */}
-        {!isReading && sideSlug === null && outline.length >= OUTLINE_MINIMUM && (
-          <aside aria-label="大纲" className="sticky top-6 hidden w-[var(--app-context-width)] shrink-0 xl:block">
-            <OutlinePane
-              entries={outline}
-              current={caretSection?.anchor ?? null}
-              text={current}
-              onOpen={jumpToSection}
-              folded={settings.outlineFolded ?? false}
-              onFold={foldOutline}
-            />
-          </aside>
-        )}
-      </div>
 
       {/*
         The same picker the quick switcher uses, asked a different question: two
@@ -2849,7 +2762,7 @@ const NotePage = () => {
         title={data?.title ?? ''}
         onClose={() => setIsSharing(false)}
       />
-    </PageShell>
+    </DocumentSurface>
   );
 };
 

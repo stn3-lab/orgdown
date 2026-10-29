@@ -66,7 +66,8 @@ describe('going back to an earlier version', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '历史版本' }));
+    await user.click(await screen.findByRole('button', { name: '更多文稿操作' }));
+    await user.click(await screen.findByRole('menuitem', { name: '历史版本' }));
 
     // The version is shown against the note as it is, so the choice is about
     // content rather than about a timestamp.
@@ -95,7 +96,8 @@ describe('going back to an earlier version', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '历史版本' }));
+    await user.click(await screen.findByRole('button', { name: '更多文稿操作' }));
+    await user.click(await screen.findByRole('menuitem', { name: '历史版本' }));
 
     // The first write of a document has no earlier version, and an empty one
     // would be a version nobody wrote.

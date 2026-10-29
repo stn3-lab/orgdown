@@ -172,5 +172,40 @@ export const placeNodes = (
   return places;
 };
 
+/** Where the nth lane starts, for the label above it. */
+export const laneColumnX = (column: number): number =>
+  MARGIN + (column + 1) * (CARD_WIDTH + COLUMN_GAP);
+
+/**
+ * Lays the cards out in one column per lane (`ADR-0285`).
+ *
+ * The document's own sections, in the order it writes them, with whatever has
+ * not been filed into a section standing in the last column. Reading a
+ * workbench by section is the question "what does each part of the text lean
+ * on", which a grid of cards in index order cannot answer.
+ *
+ * The board and its output keep the first column, because the reading starts
+ * there.
+ *
+ * @param ownKeys - The board and, when it has one, the output.
+ * @param lanes - Material keys, one list per lane, in reading order.
+ * @returns Where each card sits in this arrangement.
+ */
+export const placeLanes = (
+  ownKeys: readonly string[],
+  lanes: readonly (readonly string[])[],
+): ReadonlyMap<string, CanvasPoint> => {
+  const places = new Map<string, CanvasPoint>();
+  ownKeys.forEach((key, index) => {
+    places.set(key, { x: MARGIN, y: MARGIN + index * (CARD_HEIGHT + ROW_GAP) });
+  });
+  lanes.forEach((keys, column) => {
+    keys.forEach((key, row) => {
+      places.set(key, { x: laneColumnX(column), y: MARGIN + row * (CARD_HEIGHT + ROW_GAP) });
+    });
+  });
+  return places;
+};
+
 /** The card's size on the canvas, for the edges and the layout alike. */
 export const CLUSTER_CARD_SIZE = { width: CARD_WIDTH, height: CARD_HEIGHT } as const;

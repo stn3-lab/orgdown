@@ -130,6 +130,19 @@ interface ClusterCanvasProps {
   readonly selected: string | null;
   /** Selects an object without opening or moving it. */
   readonly onSelect: (key: string) => void;
+  /**
+   * Lane titles above the columns when the canvas is arranged by section
+   * (`ADR-0285`), or `undefined` when the cards are where the hand put them.
+   */
+  readonly lanes?: readonly CanvasLane[] | undefined;
+}
+
+/** One lane's label, in canvas coordinates. */
+export interface CanvasLane {
+  /** What the lane holds: a section of the document, or the unfiled material. */
+  readonly title: string;
+  /** Left edge of the column it names. */
+  readonly x: number;
 }
 
 /** Where a drag started, and what it is moving. */
@@ -340,6 +353,7 @@ const ClusterCanvas = ({
   onToggleExpand,
   selected,
   onSelect,
+  lanes,
 }: ClusterCanvasProps) => {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -708,6 +722,22 @@ const ClusterCanvas = ({
             );
           })}
         </svg>
+
+        {/*
+          The names of the lanes, above the cards they hold (`ADR-0285`). They
+          scroll and zoom with the canvas because they are part of it: a label
+          that stayed on screen while its column moved would name the wrong
+          cards.
+        */}
+        {lanes?.map((lane) => (
+          <p
+            key={`${lane.title}:${String(lane.x)}`}
+            style={{ left: lane.x, top: 12, width: cardWidth }}
+            className="absolute truncate text-caption font-medium text-text-secondary"
+          >
+            {lane.title}
+          </p>
+        ))}
 
         {/*
           The workbench itself: the board you curate, and the output it names.

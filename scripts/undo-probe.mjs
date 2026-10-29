@@ -127,11 +127,11 @@ try {
 
   await page.waitForTimeout(4000);
   await page.goto('http://127.0.0.1:4317/timeline', { waitUntil: 'domcontentloaded' });
-  await page.getByPlaceholder('今天发生了什么？').waitFor({ timeout: 30_000 });
+  await page.getByLabel('写点什么').waitFor({ timeout: 30_000 });
 
   /* 1. Write an entry, and wait for the file to have it. */
   const wrote = Date.now();
-  await page.getByPlaceholder('今天发生了什么？').click();
+  await page.getByLabel('写点什么').click();
   await page.keyboard.type(TYPED);
   await page.keyboard.press('Enter');
   const wroteTook = await fileSays(TYPED, true);
@@ -176,7 +176,7 @@ try {
    * rule the opposite happened — measured — and the entry the box was *not*
    * about came out of the workspace.
    */
-  const composer = page.getByPlaceholder('今天发生了什么？');
+  const composer = page.getByLabel('写点什么');
   const halfTyped = '打到一半的文字';
   await composer.click();
   await page.keyboard.type(halfTyped);

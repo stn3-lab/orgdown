@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import {
   AlertCircle,
   ArrowUpRight,
+  Copy,
   FileText,
   Image as ImageIcon,
   LocateFixed,
@@ -8,6 +10,7 @@ import {
   PenLine,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { journalReference, noteReference } from '@orgdown/orgdown-core';
 import type { MaterialUsage } from './ClusterCanvas';
 import type { MaterialSection } from '../model/cluster-sections';
 
@@ -15,6 +18,8 @@ import type { MaterialSection } from '../model/cluster-sections';
 export interface InspectorSubject {
   /** Stable key shared with the canvas and annotation rail. */
   readonly key: string;
+  /** What the material's reference writes: a note slug or an entry id. */
+  readonly id: string;
   /** What kind of object is selected. */
   readonly kind: 'board' | 'output' | 'note' | 'journal' | 'picture';
   /** The name shown to the reader. */
@@ -81,7 +86,14 @@ const MaterialInspector = ({
 }: {
   readonly subject: InspectorSubject | null;
   readonly onLocateInAnnotations: (key: string) => void;
-}) => (
+}) => {
+  /*
+   * What was copied, for as long as the inspector says so: a copy with no
+   * answer is a button a user presses twice.
+   */
+  const [copied, setCopied] = useState(false);
+
+  return (
   <aside
     aria-label="资料检查器"
     data-material-inspector
@@ -165,6 +177,30 @@ const MaterialInspector = ({
               读原文
             </Link>
           )}
+          {/*
+            The reference in the form the text writes it (`ADR-0061`). What a
+            reader does with a material is quote it somewhere, and typing an
+            address by hand is how a link ends up wrong (`ADR-0285`).
+          */}
+          {(subject.kind === 'note' || subject.kind === 'journal') && !subject.missing && (
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard
+                  ?.writeText(
+                    subject.kind === 'note' ? noteReference(subject.id) : journalReference(subject.id),
+                  )
+                  .then(() => {
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 2000);
+                  });
+              }}
+              className="flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-border-panel bg-panel-strong text-caption text-text-secondary transition-colors hover:text-text-primary"
+            >
+              <Copy size={12} strokeWidth={1.8} aria-hidden="true" />
+              {copied ? '已复制' : '复制引文'}
+            </button>
+          )}
         </div>
 
         <p className="mt-5 flex items-start gap-1.5 border-t border-border-subtle pt-3 text-caption leading-[1.5] text-text-disabled">
@@ -174,6 +210,7 @@ const MaterialInspector = ({
       </>
     )}
   </aside>
-);
+  );
+};
 
 export default MaterialInspector;

@@ -350,7 +350,8 @@ describe('App Component', () => {
         .map((link) => link.textContent);
 
     await create('甲');
-    await user.click(screen.getByRole('button', { name: '固定这篇文稿' }));
+    await user.click(screen.getByRole('button', { name: '更多文稿操作' }));
+    await user.click(screen.getByRole('menuitemradio', { name: '固定' }));
     await create('乙');
     await create('丙');
 

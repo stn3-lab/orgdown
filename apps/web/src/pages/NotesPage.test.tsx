@@ -786,7 +786,7 @@ describe('NotesPage', () => {
 });
 
 describe('NotePage', () => {
-  it('wraps its header, so thirteen actions stay reachable on a narrow window', async () => {
+  it('wraps its header, so the title and its three controls share a narrow window', async () => {
     useWorkspaceWith({ 'notes/draft.org': '#+TITLE: Draft\n\nbefore\n' });
 
     render(
@@ -800,17 +800,21 @@ describe('NotePage', () => {
     );
 
     /*
-     * A note carries thirteen actions. At 320px they ran past the window
-     * (measured: the group's right edge at 396 in a 320px window) and the title
-     * was squeezed to 0px wide and 164px tall (`ADR-0142`). The rule: the header
+     * A note's bar carries three controls (`ADR-0285`): the reading toggle, the
+     * export menu and 更多文稿操作. At 320px they run past the window and the title
+     * is squeezed to 0px wide and 164px tall (`ADR-0142`). The rule: the header
      * wraps, the title keeps room for a few characters, and the actions wrap into
      * rows of their own instead of holding their full width.
      */
     const title = await screen.findByRole('heading', { level: 1, name: 'Draft' });
     expect(title.closest('header')).toHaveClass('flex-wrap');
-    expect(title.parentElement).toHaveClass('min-w-[8rem]');
-    const actions = screen.getByRole('button', { name: '删除文稿' }).parentElement;
-    expect(actions).toHaveClass('flex-wrap');
+    // The title's own line may clip; the block it sits in keeps the room.
+    expect(title.parentElement).toHaveClass('min-w-0');
+    expect(title.parentElement?.parentElement).toHaveClass('min-w-[8rem]');
+    const actions = screen
+      .getByRole('button', { name: '更多文稿操作' })
+      .closest('.flex-wrap');
+    expect(actions).not.toBeNull();
     expect(actions).not.toHaveClass('shrink-0');
   });
 
@@ -929,7 +933,8 @@ describe('NotePage', () => {
     renderNotes();
 
     await user.click(await screen.findByRole('link', { name: 'Draft' }));
-    await user.click(await screen.findByRole('button', { name: '删除文稿' }));
+    await user.click(await screen.findByRole('button', { name: '更多文稿操作' }));
+    await user.click(screen.getByRole('menuitem', { name: '删除文稿' }));
     await user.click(await screen.findByRole('button', { name: '确认删除' }));
     await waitFor(async () => {
       await expect(storage.readText('notes/draft.org')).resolves.toBeNull();

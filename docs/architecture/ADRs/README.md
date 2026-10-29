@@ -292,6 +292,7 @@ supersedes the old one.
 | [0282](0282-the-phone-bar-carries-three-places-and-one-capture.md) | The Phone Bar Carries Three Places and One Capture | Accepted |
 | [0283](0283-the-journal-names-itself-and-keeps-its-references-beside-it.md) | The Journal Names Itself, and Keeps What It Refers To Beside It | Accepted |
 | [0284](0284-each-reading-opens-with-one-thing.md) | Each Reading Opens With One Thing | Accepted |
+| [0285](0285-a-document-is-one-surface.md) | A Document Is One Surface, and Its Materials Stand Beside It | Accepted |
 
 ## Pending
 

@@ -861,6 +861,13 @@ writing surface. 引用 keeps that surface continuous and places its referenced 
 beside it. 画布 arranges the same material spatially. The three readings share one note
 identity and one reference source; none owns a second list or store.
 
+A document is **one surface** (`ADR-0285`): the title, its meta line, the reading
+switch and the actions all sit in one toolbar of one height, and 正文 and 画布 are
+the same page with a different body. The note's bar keeps the reading toggle, the
+export menu and 更多文稿操作; every capability that used to be an icon in a row —
+pin, recording, versions, the agent pass, sharing, the list, deleting — is a named
+row in that menu, so the bar says what the page is for and the menu holds the rest.
+
 **引用** keeps the page continuous. 当前文稿 is a writing surface, not a stack of
 content cards; at desk width its column is at most 680px and a 275px rail sits beside it.
 Each reference card identifies the line it came from, selecting it highlights that line,
@@ -869,6 +876,15 @@ the rail uses that label rather than replacing the author's words with the targe
 title. Anchors are read from the existing reference lines; if the line is gone, the reference is
 shown under 「还没放到正文」 and is never guessed onto a nearby sentence.
 
+While a note is being **read**, what it quotes stands in a 288px margin beside the
+text (`ADR-0285`), grouped by the section the link is written in: 开头 for links
+above the first heading, each section in the order the note writes it, and
+位置未知 when the line is gone. Every material there is anchored, because a
+reference in this workspace is written in the text (`ADR-0061`) — there is no
+「还没放进正文」 group, and inventing one would promise a model the files do not
+have. The margin is hidden below `xl`, where a second column would squeeze the
+measure it is meant to serve.
+
 **画布** is drawn as what it is (`ADR-0132`): a **canvas** with the note itself and its
 references around it, a hairline from each node to the ones its own text names. The
 canvas has **two cards of its own** — the **文稿** (an ordinary card: `bg-base`, a
@@ -876,7 +892,17 @@ canvas has **two cards of its own** — the **文稿** (an ordinary card: `bg-ba
 surface, `brand-primary/10` with a `brand-primary/40` border, because it is the thing the
 work is *for*). References are ordinary cards too, with a small muted line saying what they
 are (文稿 / 随记 / 找不到这篇了). A 294px inspector describes the selected object and offers
-「在引用里定位」, which changes the reading without losing the selection.
+「在引用里定位」, which changes the reading without losing the selection, and
+「复制引文」, which hands over the address the text itself writes
+(`orgdown://note/…` or `orgdown://journal/…`) — quoting a material begins with
+pasting its reference, and retyping an address is how a link ends up wrong.
+
+The canvas can also be read **by section** (`ADR-0285`): 按章节排列 gives every
+section its own column, with material not filed into a section in a last lane and
+the 文稿 and 产出物 in the first, because that is where the reading starts. The
+arrangement is computed from the text every time it is asked for and never
+written down: moving a card is the hand saying where things go, so a drag returns
+the canvas to the free arrangement.
 
 The view is part of the address (`?view=annotations` or `?view=canvas`), so refresh, history and
 shared links reopen the same reading. Selection is transient; card positions and zoom remain

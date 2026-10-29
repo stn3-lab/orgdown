@@ -24,7 +24,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { openPage } from './lib/browser.mjs';
+import { openPage, waitForWorkspace } from './lib/browser.mjs';
 
 const base = process.env.ORG_BASE;
 if (base === undefined) {
@@ -40,7 +40,7 @@ const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 
 
 /** Writes one entry at the top of the timeline. */
 const capture = async (lines) => {
-  await page.getByPlaceholder('今天发生了什么？').click();
+  await page.getByLabel('写点什么').click();
   for (const [index, line] of lines.entries()) {
     if (index > 0) {
       await page.keyboard.press('Shift+Enter');
@@ -53,7 +53,7 @@ const capture = async (lines) => {
 
 try {
   await page.goto(base, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1500);
+  await waitForWorkspace(page);
 
   await capture(['* 代码里的指令', '#+BEGIN_SRC org', DIRECTIVE, '#+END_SRC']);
   await capture(['* 顶格的指令', DIRECTIVE]);
