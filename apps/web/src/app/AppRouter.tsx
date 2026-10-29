@@ -12,6 +12,7 @@ import {
 import Layout from '@/shared/components/layouts/Layout';
 import JournalPage from '@/pages/JournalPage';
 import SettingsPage from '@/pages/SettingsPage';
+import WelcomePage from '@/pages/WelcomePage';
 import HomePage from '@/pages/HomePage';
 import NotesPage from '@/pages/NotesPage';
 import NoteSurfacePage from '@/pages/NoteSurfacePage';
@@ -368,6 +369,13 @@ const InsightsRedirect = () => {
  */
 const AppRoutes = () => (
   <Routes>
+    {/*
+      The welcome stands outside the layout on purpose (`ADR-0280`): on a first
+      visit there is no workspace to navigate yet, so the rail, the card and
+      the compact bar would all be doors into an empty room. It is still a
+      route, so it can be linked to and returned to.
+    */}
+    <Route path="welcome" element={<WelcomePage />} />
     <Route element={<AppLayout />}>
       {/* The start address: the timeline, or the chat when the workspace asks. */}
       <Route index element={<HomePage />} />

@@ -1,22 +1,21 @@
 import { useEffect, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
-import { BookText, History, ListTodo, Menu, NotebookPen, X } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
+import { BookText, ListTodo, Menu, NotebookPen, Plus, X } from 'lucide-react';
 import AppSidebar from '@/widgets/app-sidebar/AppSidebar';
 
 /**
- * The four places a narrow window is used for, in the rail's own order.
+ * The three places a narrow window is used for, in the rail's own order.
  *
- * The same three destinations as the rail plus 回看. Deliberately a short list
- * rather than the rail's: a bar that holds every destination is a rail lying
- * on its side, and **更多** opens the rail itself. The rail stays the one list
- * of everything — that is what keeps the two shapes from becoming two
- * navigations (`ADR-0123`, `ADR-0266`).
+ * Deliberately a short list rather than the rail's: a bar that holds every
+ * destination is a rail lying on its side, and **更多** opens the rail itself,
+ * where 回看 and the settings already live. The rail stays the one list of
+ * everything — that is what keeps the two shapes from becoming two
+ * navigations (`ADR-0123`, `ADR-0266`, `ADR-0282`).
  */
 const PRIMARY = [
   { to: '/timeline', label: '随记', icon: BookText },
   { to: '/notes', label: '文稿', icon: NotebookPen },
   { to: '/tasks', label: '待办', icon: ListTodo },
-  { to: '/review/time', label: '回看', icon: History },
 ] as const;
 
 /**
@@ -33,9 +32,6 @@ const PRIMARY = [
  */
 const CompactBar = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const { pathname } = useLocation();
-  /** 回看 is one destination with three readings, so any of them lights the tab. */
-  const isOnReview = pathname.startsWith('/review');
 
   /*
    * Escape closes it, the way it closes everything else in the interface.
@@ -64,20 +60,41 @@ const CompactBar = () => {
         aria-label="主要去处"
         className="app-material fixed inset-x-0 bottom-0 z-30 flex items-stretch gap-0.5 border-t border-border-content/60 px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl lg:hidden"
       >
-        {PRIMARY.map(({ to, label, icon: Icon }) => {
-          const isReview = to === '/review/time';
-          return (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/timeline'}
-              className={({ isActive }) => itemClass(isActive || (isReview && isOnReview))}
-            >
-              <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
-              <span className="w-full truncate text-center">{label}</span>
-            </NavLink>
-          );
-        })}
+        {PRIMARY.slice(0, 2).map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === '/timeline'}
+            className={({ isActive }) => itemClass(isActive)}
+          >
+            <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
+            <span className="w-full truncate text-center">{label}</span>
+          </NavLink>
+        ))}
+
+        {/*
+          The one solid mark in the bar (`ADR-0282`): writing is what the
+          application is for, so capture is the raised thing in the middle
+          rather than a fourth place beside the other three. It is a link, not
+          a sheet, because the record composer already is one — the address it
+          lands on is the composer's own (`?compose=1`), and the timeline
+          removes the request once the caret is in the box.
+        */}
+        <Link
+          to="/timeline?compose=1"
+          aria-label="记一条"
+          title="记一条"
+          className="mx-1 -mt-3 grid size-11 shrink-0 place-items-center self-center rounded-[12px] bg-text-primary text-bg-content shadow-[0_8px_20px_rgba(24,38,62,0.24)] transition-transform active:scale-95"
+        >
+          <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
+        </Link>
+
+        {PRIMARY.slice(2).map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} className={({ isActive }) => itemClass(isActive)}>
+            <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
+            <span className="w-full truncate text-center">{label}</span>
+          </NavLink>
+        ))}
         <button
           type="button"
           aria-expanded={isDrawerOpen}

@@ -119,6 +119,29 @@ describe('taking the workspace with you', () => {
   });
 });
 
+describe('where the window opens', () => {
+  it('writes the startup choice into the workspace settings', async () => {
+    /*
+     * `ADR-0280`: the choice belongs to the workspace, so it is in the same
+     * file the rest of the settings live in — and the start address reads it
+     * on the next launch.
+     */
+    const user = userEvent.setup();
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderSettings('settings-startup');
+
+    const group = await screen.findByRole('group', { name: '打开时' });
+    await user.click(within(group).getByRole('button', { name: '进入随记' }));
+
+    await waitFor(async () => {
+      const written = JSON.parse((await carrier.storage?.readText(SETTINGS_FILE)) ?? '{}') as {
+        readonly startup?: string;
+      };
+      expect(written.startup).toBe('journal');
+    });
+  });
+});
+
 describe('transcription', () => {
   it('names the program the workspace transcribes with, in the file the bridge reads', async () => {
     /*

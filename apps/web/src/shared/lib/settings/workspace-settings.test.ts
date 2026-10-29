@@ -31,6 +31,7 @@ describe('parseWorkspaceSettings', () => {
       notesLayout: 'list',
       tasksLayout: 'list',
       chatPlacement: 'dock',
+      startup: 'resume',
       exportLayout: DEFAULT_EXPORT_LAYOUT,
       captureShortcuts: DEFAULT_CAPTURE_SHORTCUTS,
       contextCapture: true,
@@ -87,6 +88,7 @@ describe('parseWorkspaceSettings', () => {
       notesLayout: 'list',
       tasksLayout: 'list',
       chatPlacement: 'dock',
+      startup: 'resume',
       exportLayout: DEFAULT_EXPORT_LAYOUT,
       captureShortcuts: DEFAULT_CAPTURE_SHORTCUTS,
       contextCapture: true,
@@ -323,6 +325,17 @@ describe('parseWorkspaceSettings', () => {
     expect(parseWorkspaceSettings('{}').chatPlacement).toBe('dock');
   });
 
+  it('resumes what was open unless the workspace asks for the timeline', () => {
+    /*
+     * The start address has meant "wherever I was" since the tab strip existed
+     * (`AC-OE-005.4`), so a file that says nothing keeps resuming; a word the
+     * reader does not understand must not send them somewhere else.
+     */
+    expect(parseWorkspaceSettings('{"startup":"journal"}').startup).toBe('journal');
+    expect(parseWorkspaceSettings('{"startup":"last-note"}').startup).toBe('resume');
+    expect(parseWorkspaceSettings('{}').startup).toBe('resume');
+  });
+
   it('treats a malformed preferred agent as "let the bridge decide"', () => {
     expect(parseWorkspaceSettings('{"preferredAgent":42}').preferredAgent).toBeNull();
     expect(parseWorkspaceSettings('{"preferredAgent":""}').preferredAgent).toBeNull();
@@ -372,6 +385,7 @@ describe('read/writeWorkspaceSettings', () => {
       notesLayout: 'grid',
       tasksLayout: 'board',
       chatPlacement: 'off',
+      startup: 'resume',
       exportLayout: {
         theme: 'serif',
         page: 'letter',
@@ -418,6 +432,7 @@ describe('read/writeWorkspaceSettings', () => {
       notesLayout: 'grid',
       tasksLayout: 'board',
       chatPlacement: 'off',
+      startup: 'resume',
       exportLayout: {
         theme: 'serif',
         page: 'letter',

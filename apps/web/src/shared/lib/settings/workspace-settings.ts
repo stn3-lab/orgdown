@@ -214,6 +214,20 @@ export interface WorkspaceSettings {
    */
   readonly chatPlacement?: ChatPlacement;
   /**
+   * What the start address opens on (`ADR-0280`).
+   *
+   * - `resume` — wherever the reader left off: the note that was in front, else
+   *   the timeline. This is what the start address has always meant
+   *   (`AC-OE-005.4`), so it is the default;
+   * - `journal` — always the timeline, for a reader whose first act of the day
+   *   is to write rather than to return to what was open.
+   *
+   * It is the workspace's rather than the device's, like the other choices
+   * about where things live: a workspace used for drafting may open on the
+   * timeline while another, used for reading, resumes.
+   */
+  readonly startup?: StartupPlacement;
+  /**
    * How exported documents look and print (`F-OI-002`).
    *
    * Beside the notes rather than in the browser, because an export is the
@@ -684,6 +698,16 @@ export const CHAT_PLACEMENTS: readonly ChatPlacement[] = ['dock', 'home', 'off']
 const isChatPlacement = (value: unknown): value is ChatPlacement =>
   typeof value === 'string' && (CHAT_PLACEMENTS as readonly string[]).includes(value);
 
+/** What the start address opens on (`ADR-0280`). */
+export type StartupPlacement = 'resume' | 'journal';
+
+/** Every startup placement, for validation and for the setting. */
+export const STARTUP_PLACEMENTS: readonly StartupPlacement[] = ['resume', 'journal'];
+
+/** Narrows a value to a startup placement. */
+export const isStartupPlacement = (value: unknown): value is StartupPlacement =>
+  typeof value === 'string' && (STARTUP_PLACEMENTS as readonly string[]).includes(value);
+
 /**
  * Reads the subscribed feed address.
  *
@@ -727,6 +751,7 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   pinnedNotes: [],
   tasksLayout: 'list',
   chatPlacement: 'dock',
+  startup: 'resume',
   exportLayout: DEFAULT_EXPORT_LAYOUT,
   captureShortcuts: DEFAULT_CAPTURE_SHORTCUTS,
   contextCapture: true,
@@ -791,6 +816,7 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly recentlyClosed?: unknown;
     readonly tasksLayout?: unknown;
     readonly chatPlacement?: unknown;
+    readonly startup?: unknown;
     readonly exportLayout?: unknown;
     readonly savedQueries?: unknown;
     readonly tagRules?: unknown;
@@ -868,6 +894,9 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     chatPlacement: isChatPlacement(record.chatPlacement)
       ? record.chatPlacement
       : DEFAULT_WORKSPACE_SETTINGS.chatPlacement,
+    startup: isStartupPlacement(record.startup)
+      ? record.startup
+      : DEFAULT_WORKSPACE_SETTINGS.startup,
     exportLayout: parseExportLayout(record.exportLayout),
     // One rule for the chords, in the package that also reads it for the shell.
     captureShortcuts: readCaptureShortcuts(text),

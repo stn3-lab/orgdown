@@ -287,6 +287,9 @@ supersedes the old one.
 | [0277](0277-the-ledger-says-what-a-document-is.md) | The Ledger Says What a Document Is | Accepted |
 | [0278](0278-tasks-read-as-tabs-and-the-work-in-hand.md) | Tasks Read as Tabs and the Work in Hand | Accepted |
 | [0279](0279-settings-are-a-panel-with-a-margin.md) | Settings Are a Panel With a Margin | Accepted |
+| [0280](0280-the-first-visit-is-a-page-and-the-start-is-a-choice.md) | The First Visit Is a Page, and the Start Is a Choice | Accepted |
+| [0281](0281-the-review-is-one-page-with-three-readings.md) | The Review Is One Page With Three Readings | Accepted |
+| [0282](0282-the-phone-bar-carries-three-places-and-one-capture.md) | The Phone Bar Carries Three Places and One Capture | Accepted |
 
 ## Pending
 

@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { createMemoryStorage } from '@/shared/lib/storage';
+import type { WorkspaceSettings } from '@/shared/lib/settings/workspace-settings';
+import { WELCOME_SEEN_KEY } from '@/shared/lib/settings/welcome';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
 import { ChatPanelProvider } from '@/features/universal-chat/store/ChatPanelProvider';
@@ -36,7 +38,10 @@ const LocationProbe = () => {
 };
 
 /** Points the start address at a workspace with one entry and one setting. */
-const useWorkspaceWith = (chatPlacement: 'dock' | 'home' | 'off'): void => {
+const useWorkspaceWith = (
+  chatPlacement: 'dock' | 'home' | 'off',
+  settings: Partial<WorkspaceSettings> = {},
+): void => {
   workspaceRef.current = {
     storage: createMemoryStorage({
       'journal/2026/2026-09-07.org': [
@@ -55,7 +60,7 @@ const useWorkspaceWith = (chatPlacement: 'dock' | 'home' | 'off'): void => {
     status: 'memory',
     isSovereign: false,
     canConnectDirectory: false,
-    settings: { journalGranularity: 'weekly', chatPlacement },
+    settings: { journalGranularity: 'weekly', chatPlacement, ...settings },
     connectDirectory: async () => false,
     updateSettings: async () => undefined,
   };
@@ -98,6 +103,7 @@ const renderStart = (
                 <Route path="/" element={<HomePage />} />
                 <Route path="/timeline" element={<JournalPage />} />
                 <Route path="/notes/:slug" element={<p>一篇文稿</p>} />
+                <Route path="/welcome" element={<p>第一次见面</p>} />
               </Routes>
             </MemoryRouter>
           </OpenDocumentsContext.Provider>
@@ -108,6 +114,39 @@ const renderStart = (
 };
 
 describe('HomePage', () => {
+  /*
+   * The welcome screen is the first visit only (`ADR-0280`); every other test
+   * here is about the morning after, so the device has seen it. The test
+   * environment has no `localStorage`, so this one is the device's memory.
+   */
+  const seen = new Map<string, string>();
+  beforeEach(() => {
+    seen.clear();
+    seen.set(WELCOME_SEEN_KEY, '1');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => seen.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          seen.set(key, value);
+        },
+        removeItem: (key: string) => {
+          seen.delete(key);
+        },
+      },
+    });
+  });
+
+  it('opens on the welcome screen the first time this device starts', async () => {
+    globalThis.localStorage.removeItem(WELCOME_SEEN_KEY);
+    useWorkspaceWith('dock');
+    renderStart('/', { tabs: ['周回顾'], active: '周回顾' });
+
+    expect(await screen.findByText('第一次见面')).toBeInTheDocument();
+    // It replaces the start address: the back key does not return to it.
+    expect(locationRef.path).toBe('/welcome');
+  });
+
   it('opens on the timeline by default, at the timeline’s own address', async () => {
     useWorkspaceWith('dock');
     renderStart();
@@ -158,6 +197,18 @@ describe('HomePage', () => {
 
     expect(await screen.findByText('一篇文稿')).toBeInTheDocument();
     await waitFor(() => expect(locationRef.path).toBe('/notes/%E5%91%A8%E5%9B%9E%E9%A1%BE'));
+  });
+
+  it('opens on the timeline when the workspace chose the journal', async () => {
+    /*
+     * `ADR-0280`: 进入随记 says the first act of the day is writing, so it wins
+     * over both the resume and a chat standing at home.
+     */
+    useWorkspaceWith('home', { startup: 'journal' });
+    renderStart('/', { tabs: ['周回顾'], active: '周回顾' });
+
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('随记');
+    await waitFor(() => expect(locationRef.path).toBe('/timeline'));
   });
 
   it('still hands a named request to the timeline when notes were open', async () => {

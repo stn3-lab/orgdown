@@ -52,7 +52,11 @@ import type { AppearancePreference } from '@/shared/lib/settings/appearance';
 import { DEFAULT_INTERFACE_THEME, INTERFACE_THEMES } from '@/shared/theme/interface-theme';
 import { DEFAULT_READING_WIDTH, type ReadingWidth } from '@/shared/lib/settings/reading-width';
 import { DEFAULT_TEXT_SIZE, type TextSize } from '@/shared/lib/settings/text-size';
-import type { ChatPlacement } from '@/shared/lib/settings/workspace-settings';
+import {
+  DEFAULT_WORKSPACE_SETTINGS,
+  type ChatPlacement,
+  type StartupPlacement,
+} from '@/shared/lib/settings/workspace-settings';
 
 const GRANULARITY_OPTIONS: readonly {
   readonly value: JournalGranularity;
@@ -108,6 +112,15 @@ const GROUPING_OPTIONS: readonly {
 }[] = [
   { value: 'day', label: '按天' },
   { value: 'month', label: '按月' },
+];
+
+/** What the start address opens on (`ADR-0280`), in the words the user reads. */
+const STARTUP_OPTIONS: readonly {
+  readonly value: StartupPlacement;
+  readonly label: string;
+}[] = [
+  { value: 'resume', label: '恢复上次的页面' },
+  { value: 'journal', label: '进入随记' },
 ];
 
 /** Where the chat lives (`F-IA-009`), in the words the user reads. */
@@ -343,6 +356,41 @@ const WorkspaceSection = ({
  *
  * @returns The rendered section.
  */
+/**
+ * What the window opens on (`ADR-0280`).
+ *
+ * One row, because there is one decision: the place the application returns
+ * to. The welcome screen is not a row — it is a first visit, not a setting —
+ * and it stays reachable at `/welcome` for anyone who wants to check what the
+ * workspace may touch.
+ *
+ * @returns The rendered section.
+ */
+const StartupSection = () => {
+  const { settings, updateSettings } = useWorkspace();
+
+  return (
+    <section id="settings-startup" data-settings-surface="startup">
+      <SectionHead title="启动" note="打开窗口时先到哪里。" />
+      <div>
+        <SettingRow
+          title="打开时"
+          note="恢复上次的页面：接着写上一篇文稿；进入随记：每天都从记录开始。"
+        >
+          <ChoiceGroup
+            label="打开时"
+            options={STARTUP_OPTIONS}
+            value={settings.startup ?? DEFAULT_WORKSPACE_SETTINGS.startup}
+            onChange={(startup) => {
+              void updateSettings({ startup: startup as StartupPlacement });
+            }}
+          />
+        </SettingRow>
+      </div>
+    </section>
+  );
+};
+
 const AppearanceSection = () => {
   const { settings, updateSettings } = useWorkspace();
 
@@ -958,6 +1006,7 @@ const SettingsSurface = ({ section, onExport }: SettingsSurfaceProps) => (
   <div data-settings-page>
     {section === 'settings-workspace' && <WorkspaceSection onExport={onExport} />}
     {section === 'settings-appearance' && <AppearanceSection />}
+    {section === 'settings-startup' && <StartupSection />}
     {section === 'settings-journal' && <JournalSection />}
     {section === 'settings-capture' && <CaptureSection />}
     {section === 'settings-intelligence' && <IntelligenceSection />}

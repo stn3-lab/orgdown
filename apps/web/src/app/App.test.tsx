@@ -1,14 +1,51 @@
 import '@testing-library/jest-dom';
-import { afterEach } from 'vitest';
+import { afterEach, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
+import { WELCOME_SEEN_KEY } from '@/shared/lib/settings/welcome';
 import App from './App';
+
+/**
+ * A Web Storage stand-in that answers synchronously.
+ *
+ * This runtime has none, and the application needs one for two things: the
+ * welcome flag (`ADR-0280`) and the cached appearance.
+ *
+ * @param entries - What the device already remembers.
+ * @returns The stub to install as `localStorage`.
+ */
+const storageStub = (entries: readonly (readonly [string, string])[] = []) => {
+  const cache = new Map(entries);
+  return {
+    getItem: (key: string) => cache.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      cache.set(key, value);
+    },
+    removeItem: (key: string) => {
+      cache.delete(key);
+    },
+    clear: () => cache.clear(),
+    key: () => null,
+    get length() {
+      return cache.size;
+    },
+  };
+};
 
 /**
  * @file Tests for the main App component.
  */
 describe('App Component', () => {
+  /*
+   * The welcome screen is the first visit only (`ADR-0280`), and this suite is
+   * about every visit after it; the one test that wants the first visit
+   * removes the flag itself.
+   */
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', storageStub([[WELCOME_SEEN_KEY, '1']]));
+  });
+
   afterEach(() => {
     // Each test starts at the address and material it means to test.
     window.history.replaceState({}, '', '/');
@@ -38,6 +75,19 @@ describe('App Component', () => {
      */
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('随记');
     expect(screen.getByText(/\d{4}年\d{1,2}月\d{1,2}日 周./)).toBeInTheDocument();
+  });
+
+  it('opens on the welcome the first time this window starts', async () => {
+    globalThis.localStorage.removeItem(WELCOME_SEEN_KEY);
+    render(<App />);
+
+    /*
+     * `ADR-0280`: the welcome stands outside the shell — no rail, no card, no
+     * compact bar — because there is no workspace to navigate yet.
+     */
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('先记下来');
+    expect(screen.queryByRole('complementary', { name: '工作区' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: '主要去处' })).not.toBeInTheDocument();
   });
 
   it('keeps the rail’s 回看 card true as the workspace is written to', async () => {
@@ -106,9 +156,15 @@ describe('App Component', () => {
      * phone instead of merely absent.
      */
     const bar = await screen.findByRole('navigation', { name: '主要去处' });
-    for (const label of ['随记', '文稿', '待办', '回看']) {
+    for (const label of ['随记', '文稿', '待办']) {
       expect(within(bar).getByRole('link', { name: label })).toBeInTheDocument();
     }
+    // The raised middle is the capture (`ADR-0282`), and it lands on the
+    // composer's own one-shot request rather than on a sheet of its own.
+    expect(within(bar).getByRole('link', { name: '记一条' })).toHaveAttribute(
+      'href',
+      '/timeline?compose=1',
+    );
 
     await user.click(within(bar).getByRole('button', { name: '更多' }));
     const drawer = await screen.findByRole('dialog', { name: '工作区' });
@@ -204,17 +260,8 @@ describe('App Component', () => {
 
   it('switches explicit light and dark from the rail and caches the choice', async () => {
     const user = userEvent.setup();
-    const cache = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (key: string) => cache.get(key) ?? null,
-      setItem: (key: string, value: string) => cache.set(key, value),
-      removeItem: (key: string) => cache.delete(key),
-      clear: () => cache.clear(),
-      key: () => null,
-      get length() {
-        return cache.size;
-      },
-    });
+    const store = storageStub([[WELCOME_SEEN_KEY, '1']]);
+    vi.stubGlobal('localStorage', store);
     render(<App />);
     await screen.findByRole('heading', { level: 1 });
 
@@ -225,7 +272,7 @@ describe('App Component', () => {
     await user.click(dark);
 
     await waitFor(() => expect(document.documentElement).not.toHaveClass('dark'));
-    expect(cache.get('orgdown.appearance')).toBe('light');
+    expect(store.getItem('orgdown.appearance')).toBe('light');
 
     const light = await screen.findByRole('button', { name: '当前为浅色，切换到深色' });
     expect(light).toHaveAttribute('aria-pressed', 'false');
@@ -233,7 +280,7 @@ describe('App Component', () => {
     await user.click(light);
 
     await waitFor(() => expect(document.documentElement).toHaveClass('dark'));
-    expect(cache.get('orgdown.appearance')).toBe('dark');
+    expect(store.getItem('orgdown.appearance')).toBe('dark');
   });
 
   it('redirects a legacy cluster address into the same note reading', async () => {
