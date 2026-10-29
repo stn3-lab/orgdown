@@ -115,9 +115,18 @@ try {
   await page.waitForTimeout(5000);
 
   const setRevisits = async (label) => {
-    await page.goto('http://127.0.0.1:4317/', { waitUntil: 'domcontentloaded' });
+    /*
+     * The workspace page, not `/`: a device that has not been welcomed opens the
+     * welcome there, and this probe is about the review (`ADR-0280`).
+     */
+    await page.goto('http://127.0.0.1:4317/timeline', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(2000);
     await page.getByRole('button', { name: '设置' }).first().click();
+    /* Settings shows one section at a time (`ADR-0279`), and 洞察 lives in 智能. */
+    await page
+      .getByRole('navigation', { name: '设置分节' })
+      .getByRole('button', { name: '智能' })
+      .click();
     const row = page.getByRole('region', { name: '洞察' }).getByRole('group', {
       name: '值得重温',
       exact: true,

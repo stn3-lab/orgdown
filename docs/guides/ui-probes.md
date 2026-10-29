@@ -48,6 +48,12 @@ directly.
   pointer on whatever slid under it, and a preview that needs a moment of
   stillness never appears. Scroll the target into view first, let the page
   settle, then move the mouse (`scripts/include-surface-probe.mjs`).
+* A probe that launches the **packaged** application starts on a device that has
+  never been welcomed, so the window opens on 欢迎 before the workspace the probe
+  prepared (`ADR-0280`). `passWelcome(page)` from `scripts/lib/welcome.mjs` takes
+  the path a person takes — 进入随记 — and is a no-op when the welcome is not
+  showing. Browser probes do not meet it: `--seed` marks a workspace somebody has
+  already written in.
 * Find a surface by the hook the page gives it (`[data-journal-layout]`,
   `[data-entry-id]`, `data-workspace-status`), not by a class list: the classes
   are the design's, and a probe built from them fails the first time a page is

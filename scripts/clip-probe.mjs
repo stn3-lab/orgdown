@@ -33,6 +33,7 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { passWelcome } from './lib/welcome.mjs';
 
 const repo = join(fileURLToPath(import.meta.url), '..', '..');
 const play = createRequire(import.meta.url);
@@ -71,6 +72,7 @@ try {
   })();
 
   await page.waitForTimeout(5000);
+  await passWelcome(page);
   const origin = new URL(page.url()).origin;
 
   await page.getByRole('button', { name: '设置' }).first().click();

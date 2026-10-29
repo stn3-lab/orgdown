@@ -32,6 +32,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { passWelcome } from './lib/welcome.mjs';
 
 const repo = join(fileURLToPath(import.meta.url), '..', '..');
 const play = createRequire(import.meta.url);
@@ -115,7 +116,13 @@ try {
   })();
 
   await page.waitForTimeout(5000);
+  await passWelcome(page);
+  /* Settings shows one section at a time (`ADR-0279`). */
   await page.getByRole('button', { name: '设置' }).first().click();
+  await page
+    .getByRole('navigation', { name: '设置分节' })
+    .getByRole('button', { name: '插件' })
+    .click();
   const section = page.getByRole('region', { name: '插件' });
   await section.waitFor({ timeout: 30000 });
 
