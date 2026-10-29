@@ -59,6 +59,24 @@ which is also what made the first version of this page fail thirty-two tests.
 The block is absent in the board layout and in 等待 / 搁置: a board is read as a
 whole, and waiting work is not in hand by definition.
 
+### 4. No margin: each of the prototype's three widgets costs more than it gives
+
+The prototype puts 时间去了哪里, 本周的重心 and 一个提醒 beside the lists. None is
+built, and each for its own reason:
+
+* **时间去了哪里** is read from every document's `CLOCK:` lines (`time-report`).
+  The review's 发现 view pays that cost because the whole workspace is its
+  subject; a list page reading every bucket and note to fill a column is the
+  cost this page's own clock code says it avoids.
+* **本周的重心** needs a chosen focus. The workspace has no priority or focus
+  field, and inventing one is a second place to keep in step with the files.
+* **一个提醒** is already said. A due deadline raises the floating notice with the
+  same title, the same detail and the same way in; a card in the margin would be
+  that sentence twice.
+
+The page is therefore one column at every width: the lists, the clock when one
+is running, and the work.
+
 ## Consequences
 
 * Every list is one press away at every width, and the rail no longer has to be
@@ -71,6 +89,8 @@ whole, and waiting work is not in hand by definition.
   is a saved selection, not a calendar.
 * With no clock running the page goes straight from the tabs to the work. The
   first row is the first thing to read, which is the point of dropping the block.
+* The page has no second column, so the lists keep their measure on a wide
+  window and the board keeps its three lanes.
 * Starting a clock from a row makes the block appear above it; stopping it from
   the block makes the block leave. The row and the block are the same clock
   (`F-TPM-007`), and `TasksPage.test.tsx` holds that both ways round.
