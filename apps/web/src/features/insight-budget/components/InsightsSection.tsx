@@ -1,6 +1,7 @@
 import { useWorkspace } from '@/app/providers/workspace-context';
-import Segmented from '@/shared/components/Segmented';
-import { PAGE_SETTINGS_SECTION_CLASS } from '@/shared/components/layouts/PageFrame';
+import ChoiceGroup from '@/shared/components/settings/ChoiceGroup';
+import SettingRow from '@/shared/components/settings/SettingRow';
+import SubSectionHead from '@/shared/components/settings/SubSectionHead';
 import {
   DEFAULT_INSIGHT_BUDGET,
   INSIGHT_BUDGET_MAX,
@@ -46,23 +47,23 @@ const InsightsSection = () => {
     <section
       aria-label="洞察"
       data-settings-surface="insights"
-      className={PAGE_SETTINGS_SECTION_CLASS}
+      className="mt-7 border-t border-border-toolbar pt-5"
     >
-      <h3 className="px-1 text-label font-semibold text-text-secondary">洞察</h3>
-      <p className="mt-2 px-1 text-label text-text-secondary">
-        每一种建议最多给你几条。<span className="text-text-primary">关</span>
-        掉的那一种就不再出现在页面上，也不会去问 agent——省下的不只是一行字，还有一次调用。
-      </p>
+      <SubSectionHead
+        title="洞察"
+        note="每一种建议最多几条；关掉的那一种不再出现在页面上，也不会去问 agent。"
+      />
       {INSIGHT_KINDS.map((kind) => (
-        <Segmented
-          key={kind}
-          label={INSIGHT_LABELS[kind]}
-          options={optionsFor(kind)}
-          value={String(budget[kind])}
-          onChange={(value) => {
-            void updateSettings({ insights: { ...budget, [kind]: Number(value) } });
-          }}
-        />
+        <SettingRow key={kind} title={INSIGHT_LABELS[kind]}>
+          <ChoiceGroup
+            label={INSIGHT_LABELS[kind]}
+            options={optionsFor(kind)}
+            value={String(budget[kind])}
+            onChange={(value) => {
+              void updateSettings({ insights: { ...budget, [kind]: Number(value) } });
+            }}
+          />
+        </SettingRow>
       ))}
     </section>
   );

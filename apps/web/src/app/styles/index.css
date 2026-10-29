@@ -163,6 +163,14 @@ html[data-host='electron'][data-platform='darwin'] [data-app-chrome] {
   padding-left: 84px;
 }
 
+/*
+ * The native capture window is its own window, so it carries a drag strip of
+ * the chrome's height rather than the chrome itself (`ADR-0268`).
+ */
+[data-window-drag-row] {
+  height: var(--app-toolbar-height);
+}
+
 html[data-host='electron'][data-platform='darwin'] [data-window-drag] {
   -webkit-app-region: drag;
 }

@@ -142,9 +142,10 @@ describe('TimePanel', () => {
     useSeededWorkspace();
     renderPage('/calendar?scale=month&anchor=2026-09-01');
 
-    // The period is the title, the four sizes are one segmented control, and
-    // today is one button rather than a trip back through the arrows.
-    expect(await screen.findByRole('heading', { level: 1, name: '2026年9月' })).toBeInTheDocument();
+    // The period is the calendar's own heading under the review shell's 回看,
+    // the four sizes are one segmented control, and today is one button rather
+    // than a trip back through the arrows.
+    expect(await screen.findByRole('heading', { level: 2, name: '2026年9月' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: '视图' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '月' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: '今天' })).toBeInTheDocument();
@@ -161,9 +162,9 @@ describe('TimePanel', () => {
      * (`ADR-0142`). jsdom computes no layout, so the test holds the rule that the
      * probe measured: the toolbar wraps and the period has a floor.
      */
-    const title = await screen.findByRole('heading', { level: 1, name: '2026年9月' });
+    const title = await screen.findByRole('heading', { level: 2, name: '2026年9月' });
     expect(title).toHaveClass('min-w-[6.5rem]');
-    expect(title.closest('header')).toHaveClass('flex-wrap');
+    expect(title.closest('[data-calendar-toolbar]')).toHaveClass('flex-wrap');
   });
 
   it('puts a plan, a promise and an appointment on their own days', async () => {
@@ -220,10 +221,10 @@ describe('TimePanel', () => {
     useSeededWorkspace();
     renderPage('/calendar?scale=month&anchor=2026-09-01');
 
-    await screen.findByRole('heading', { level: 1, name: '2026年9月' });
+    await screen.findByRole('heading', { level: 2, name: '2026年9月' });
     await user.click(screen.getByRole('button', { name: '下一个' }));
     await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: '2026年10月' })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { level: 2, name: '2026年10月' })).toBeInTheDocument(),
     );
 
     await user.click(screen.getByRole('button', { name: '周' }));
@@ -271,7 +272,7 @@ describe('TimePanel', () => {
     useSeededWorkspace();
     renderPage('/calendar?scale=year&anchor=2026-09-14');
 
-    expect(await screen.findByRole('heading', { level: 1, name: '2026年' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: '2026年' })).toBeInTheDocument();
     expect(screen.getAllByRole('region')).toHaveLength(12);
 
     await user.click(screen.getByRole('button', { name: '3月' }));

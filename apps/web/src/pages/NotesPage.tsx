@@ -70,6 +70,7 @@ import {
   PageShell,
   PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
+import { ACTIVE_PILL_CLASS, QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
 
 interface NoteLedgerRowProps {
   /** The note, as the card model has already arranged it. */
@@ -710,10 +711,8 @@ const NotesPage = () => {
                           aria-pressed={chosen}
                           onClick={() => setFilter(toggleTag(filter, tag))}
                           data-hit-target
-                          className={`h-[26px] rounded-[8px] px-1.5 text-caption transition-colors ${
-                            chosen
-                              ? 'bg-bg-active-pill font-medium text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]'
-                              : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                          className={`h-[26px] rounded-control px-1.5 text-caption transition-colors ${
+                            chosen ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
                           }`}
                         >
                           #{tag}
@@ -744,10 +743,8 @@ const NotesPage = () => {
                           aria-pressed={chosen}
                           onClick={() => setFilter(toggleStatus(filter, bucket))}
                           data-hit-target
-                          className={`h-[26px] rounded-[8px] px-1.5 text-caption transition-colors ${
-                            chosen
-                              ? 'bg-bg-active-pill font-medium text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]'
-                              : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                          className={`h-[26px] rounded-control px-1.5 text-caption transition-colors ${
+                            chosen ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
                           }`}
                         >
                           {statusLabelOf(bucket === 'unstated' ? null : bucket)}

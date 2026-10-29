@@ -208,11 +208,7 @@ const CaptureWindow = ({ request }: CaptureWindowProps) => {
      * every other host start at the content.
      */
     <div className="app-canvas min-h-screen px-5 pb-5 pt-5 text-text-primary">
-      <div
-        aria-hidden="true"
-        data-window-drag
-        className="window-drag-row -mx-5 -mt-5"
-      />
+      <div aria-hidden="true" data-window-drag data-window-drag-row className="-mx-5 -mt-5" />
       <div className="mx-auto w-full max-w-[560px] rounded-content-card border border-border-content bg-bg-content p-6 shadow-content">
         {isReady ? (
           <CaptureForm

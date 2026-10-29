@@ -40,8 +40,6 @@ import {
   PAGE_LEDGER_CLASS,
   PAGE_SECTION_CLASS,
   PageBody,
-  PageShell,
-  PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
 
 /*
@@ -200,26 +198,19 @@ const DiscoverPanel = () => {
   const isEmpty = insights !== null && insights.totals.entries === 0;
 
   return (
-    <PageShell className="pb-32">
-      <PageToolbar>
+    <>
+    <PageBody className="pb-24 pt-5">
+      <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <p className="min-w-0 text-label text-text-secondary">值得回头看的，和你写下的量。</p>
-        <div className="ml-auto">
-          {/*
-            The way in is the insight card, which lives in the rail — and the
-            rail is hidden on a narrow screen, so the page carries its own way
-            back like every other page does.
-          */}
-          <Link
-            to="/timeline"
-            aria-label="回到随记"
-            className={PAGE_ICON_ACTION_CLASS}
-          >
-            <ArrowLeft size={16} />
-          </Link>
-        </div>
-      </PageToolbar>
-
-      <PageBody className="pb-24 pt-5">
+        {/*
+          The way in is the insight card, which lives in the rail — and the
+          rail is hidden on a narrow screen, so the page carries its own way
+          back like every other page does.
+        */}
+        <Link to="/timeline" aria-label="回到随记" className={`${PAGE_ICON_ACTION_CLASS} ml-auto`}>
+          <ArrowLeft size={16} />
+        </Link>
+      </div>
             {/*
               The page is where the rail's 洞察 card leads, and it now says
               something before it counts something (`F-IA-005` US5) — so it is
@@ -477,7 +468,7 @@ const DiscoverPanel = () => {
           })();
         }}
       />
-    </PageShell>
+    </>
   );
 };
 

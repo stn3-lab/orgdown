@@ -1,6 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useAutoHideScrollbar } from '@/shared/hooks/use-auto-hide-scrollbar';
-import { ContentCardOverlayContext } from './content-card-overlay-context';
 
 interface ContentCardViewportProps {
   /** The page content that scrolls inside the rounded content card. */
@@ -8,35 +7,27 @@ interface ContentCardViewportProps {
 }
 
 /**
- * Splits the content card into its scrollport and a stationary overlay layer.
+ * The content card's scrollport.
  *
- * The card itself is the material and clipping boundary. Its child owns the
- * scrollbar, so controls that belong to the card rather than the document can
- * live in the sibling overlay without moving with the content.
+ * The card itself is the material and the clipping boundary; its child owns the
+ * scrollbar. Nothing is drawn above the content any more: the composer and the
+ * page tools are rows of the document, not overlays (`ADR-0269`, `ADR-0276`).
  *
  * @param props - The scrolling page content.
- * @returns The card's scrollport and overlay target.
+ * @returns The card's scrollport.
  */
 const ContentCardViewport = ({ children }: ContentCardViewportProps) => {
-  const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
   const scroller = useRef<HTMLDivElement | null>(null);
   useAutoHideScrollbar(scroller);
 
   return (
-    <ContentCardOverlayContext.Provider value={overlay}>
-      <div
-        ref={scroller}
-        data-main-scroll
-        className="h-full min-h-0 overflow-y-auto overscroll-contain rounded-[inherit] pb-14 lg:pb-0"
-      >
-        {children}
-      </div>
-      <div
-        ref={setOverlay}
-        data-content-card-overlay
-        className="pointer-events-none absolute inset-0 z-30 rounded-[inherit]"
-      />
-    </ContentCardOverlayContext.Provider>
+    <div
+      ref={scroller}
+      data-main-scroll
+      className="h-full min-h-0 overflow-y-auto overscroll-contain rounded-[inherit] pb-14 lg:pb-0"
+    >
+      {children}
+    </div>
   );
 };
 

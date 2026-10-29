@@ -18,6 +18,11 @@ import {
   useJournalRepository,
   useWorkspaceRevision,
 } from '@/app/providers/use-workspace-repositories';
+import {
+  ACTIVE_PILL_CLASS,
+  ACTIVE_SURFACE_CLASS,
+  QUIET_CHOICE_CLASS,
+} from '@/shared/components/ui/surface';
 
 /*
  * The rail's report carries Apple Journal's Insights *content* (`ADR-0275`): a
@@ -50,10 +55,8 @@ interface NavRowProps {
  * word is (`ADR-0273`).
  */
 const rowClass = ({ isActive }: { readonly isActive: boolean }): string =>
-  `flex h-8 items-center gap-[9px] rounded-[8px] px-[9px] text-label transition-colors ${
-    isActive
-      ? 'bg-bg-active-pill font-medium text-text-primary shadow-[0_1px_2px_rgba(16,24,40,0.05),inset_0_0_0_1px_var(--app-border-active-ring)]'
-      : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+  `flex h-8 items-center gap-[9px] rounded-control px-[9px] text-label transition-colors ${
+    isActive ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
   }`;
 
 const NavRow = ({ to, label, icon: Icon, end = false, onClick }: NavRowProps) => (
@@ -178,7 +181,7 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
             data-insight-card
             className={`mb-4 flex flex-col rounded-[12px] px-3 pb-3 pt-2.5 text-left transition-colors ${
               isOnReview
-                ? 'bg-bg-active-pill shadow-[0_1px_2px_rgba(16,24,40,0.05),inset_0_0_0_1px_var(--app-border-active-ring)]'
+                ? ACTIVE_SURFACE_CLASS
                 : 'bg-rail-card shadow-[0_1px_2px_rgba(16,24,40,0.04),inset_0_0_0_1px_var(--app-border-subtle)] hover:bg-rail-card-hover'
             }`}
           >

@@ -6,6 +6,7 @@ import SettingsSurface from '@/features/journal-settings/SettingsSurface';
 import { SETTINGS_SECTIONS } from '@/features/journal-settings/model/settings-sections';
 import { PageBody, PageShell, PageToolbar } from '@/shared/components/layouts/PageFrame';
 import Button from '@/shared/components/ui/Button';
+import { ACTIVE_PILL_CLASS, QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
 
 /** The section a bare `/settings` opens on. */
 const DEFAULT_SECTION = SETTINGS_SECTIONS[0].id;
@@ -101,10 +102,8 @@ const SettingsPage = () => {
                 type="button"
                 aria-current={section === option.id ? 'true' : undefined}
                 onClick={() => chooseSection(option.id)}
-                className={`h-8 shrink-0 whitespace-nowrap rounded-[8px] px-2.5 text-left text-label transition-colors ${
-                  section === option.id
-                    ? 'bg-bg-active-pill font-medium text-text-primary shadow-[0_1px_2px_rgba(16,24,40,0.05),inset_0_0_0_1px_var(--app-border-active-ring)]'
-                    : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                className={`h-8 shrink-0 whitespace-nowrap rounded-control px-2.5 text-left text-label transition-colors ${
+                  section === option.id ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
                 }`}
               >
                 {option.label}

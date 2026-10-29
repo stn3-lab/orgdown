@@ -51,6 +51,9 @@
   /* The drawer and overlays keep the glass; only the plane is flat. */
   --app-material: rgba(238, 242, 248, 0.86);
 
+  /* The flat scrim behind a dialog: no blur, no gradient (`ADR-0266`). */
+  --app-backdrop: rgba(9, 12, 17, 0.42);
+
   /* Lines — separators and the work card edge. */
   --app-border-subtle: rgba(17, 24, 39, 0.08);
   --app-border-default: rgba(17, 24, 39, 0.14);
@@ -146,6 +149,8 @@
 
   --app-surface: #0b0e13;
   --app-material: rgba(9, 12, 17, 0.6);
+
+  --app-backdrop: rgba(9, 12, 17, 0.42);
 
   --app-border-subtle: rgba(255, 255, 255, 0.08);
   --app-border-default: rgba(255, 255, 255, 0.14);
@@ -272,6 +277,7 @@
   --color-panel-surface: var(--app-panel-surface);
   --color-panel-strong: var(--app-panel-strong);
   --color-quiet-surface: var(--app-quiet-surface);
+  --color-backdrop: var(--app-backdrop);
   --color-border-subtle: var(--app-border-subtle);
   --color-border-default: var(--app-border-default);
   --color-border-content: var(--app-border-content);

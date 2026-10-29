@@ -79,7 +79,7 @@ const Modal = ({ open, title, onClose, children }: ModalProps) => {
         type="button"
         aria-label="关闭对话框"
         onClick={onClose}
-        className="fixed inset-0 cursor-default bg-[rgba(9,12,17,0.42)]"
+        className="fixed inset-0 cursor-default bg-backdrop"
       />
       <div
         ref={containerRef}

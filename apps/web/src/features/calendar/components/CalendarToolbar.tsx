@@ -1,9 +1,6 @@
 import { ChevronLeft, ChevronRight, Plus, Rss } from 'lucide-react';
-import {
-  PAGE_ICON_ACTION_CLASS,
-  PAGE_QUIET_PANEL_CLASS,
-  PageToolbar,
-} from '@/shared/components/layouts/PageFrame';
+import { PAGE_ICON_ACTION_CLASS } from '@/shared/components/layouts/PageFrame';
+import { QUIET_SURFACE_CLASS } from '@/shared/components/ui/surface';
 import { CALENDAR_SCALES, type CalendarScale } from '../model/calendar';
 
 interface CalendarToolbarProps {
@@ -45,14 +42,19 @@ const CalendarToolbar = ({
   onScale,
 }: CalendarToolbarProps) => (
   /*
-   * The toolbar wraps (`ADR-0142`). A calendar puts six controls and the period
-   * on one line, and a 320px window has room for none of that: the period was
-   * squeezed to nothing and the size switcher ran off the window where nothing
-   * could reach it. So below `lg` the period takes its own line and the controls
-   * flow under it — the shape a phone's calendar has — while a window with room
-   * keeps the one line this was designed as.
+   * The calendar's own row, not a second page toolbar: the review shell already
+   * owns the 46px strip with 回看 and the three readings (`ADR-0281`). The row
+   * wraps (`ADR-0142`). A calendar puts six controls and the period on one line,
+   * and a 320px window has room for none of that: the period was squeezed to
+   * nothing and the size switcher ran off the window where nothing could reach
+   * it. So below `lg` the period takes its own line and the controls flow under
+   * it — the shape a phone's calendar has — while a window with room keeps the
+   * one line this was designed as.
    */
-  <PageToolbar className="gap-x-2">
+  <div
+    data-calendar-toolbar
+    className="flex flex-wrap items-center gap-x-2 px-[var(--app-page-gutter)] pb-2 pt-3"
+  >
     <button
       type="button"
       aria-label="新建日程"
@@ -83,23 +85,23 @@ const CalendarToolbar = ({
       *about*, and a title that may be squeezed to nothing is how this read as
       vertical text at 320px. It still truncates rather than pushing things out.
     */}
-    <h1 className="min-w-[6.5rem] flex-1 truncate text-center text-h2-d font-semibold tracking-[-0.025em] text-text-primary">
+    <h2 className="min-w-[6.5rem] flex-1 truncate text-center text-h2-d font-semibold tracking-[-0.025em] text-text-primary">
       {title}
-    </h1>
+    </h2>
 
-    <div className={`${PAGE_QUIET_PANEL_CLASS} flex items-center gap-0.5 p-0.5`}>
+    <div className={`${QUIET_SURFACE_CLASS} flex items-center gap-0.5 p-0.5`}>
       <button
         type="button"
         aria-label="上一个"
         onClick={() => onStep(-1)}
-        className="grid size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
+        className="grid size-7 place-items-center rounded-control text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
       >
         <ChevronLeft size={16} strokeWidth={1.6} />
       </button>
       <button
         type="button"
         onClick={onToday}
-        className="h-7 rounded-[8px] px-2.5 text-caption text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
+        className="h-7 rounded-control px-2.5 text-caption text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
       >
         今天
       </button>
@@ -107,7 +109,7 @@ const CalendarToolbar = ({
         type="button"
         aria-label="下一个"
         onClick={() => onStep(1)}
-        className="grid size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
+        className="grid size-7 place-items-center rounded-control text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
       >
         <ChevronRight size={16} strokeWidth={1.6} />
       </button>
@@ -116,7 +118,7 @@ const CalendarToolbar = ({
     <div
       role="group"
       aria-label="视图"
-      className={`${PAGE_QUIET_PANEL_CLASS} flex items-center gap-0.5 p-0.5`}
+      className={`${QUIET_SURFACE_CLASS} flex items-center gap-0.5 p-0.5`}
     >
       {CALENDAR_SCALES.map((option) => (
         <button
@@ -124,7 +126,7 @@ const CalendarToolbar = ({
           type="button"
           aria-pressed={scale === option.value}
           onClick={() => onScale(option.value)}
-          className={`h-7 rounded-[8px] px-2.5 text-caption transition-colors ${
+          className={`h-7 rounded-control px-2.5 text-caption transition-colors ${
             scale === option.value
               ? 'bg-panel-strong font-medium text-text-primary'
               : 'text-text-secondary hover:text-text-primary'
@@ -134,7 +136,7 @@ const CalendarToolbar = ({
         </button>
       ))}
     </div>
-  </PageToolbar>
+  </div>
 );
 
 export default CalendarToolbar;

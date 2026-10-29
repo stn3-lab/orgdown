@@ -26,5 +26,23 @@ export const MATERIAL_CARD_CLASS =
 /** A quiet panel for metadata or tools inside a page. */
 export const QUIET_SURFACE_CLASS = 'rounded-[var(--app-panel-radius)] bg-quiet-surface';
 
+/**
+ * The one selected shape in the interface (`ADR-0266`, `ADR-0279`).
+ *
+ * Navigation, tabs, filters and settings choices all say "this is the current
+ * one" the same way: a paper pill, a hairline drawn inside its own edge, and a
+ * medium weight. Selection is never a saturated fill. One constant, because
+ * seven copies of the same inset shadow drift apart the moment one is edited.
+ */
+export const ACTIVE_PILL_CLASS =
+  'bg-bg-active-pill font-medium text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]';
+
+/** The same selection drawn on a larger object, such as the rail's 回看 card. */
+export const ACTIVE_SURFACE_CLASS =
+  'bg-bg-active-pill shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]';
+
+/** The unselected half of the same choice, so both are written once. */
+export const QUIET_CHOICE_CLASS = 'text-text-secondary hover:bg-bg-ui hover:text-text-primary';
+
 /** A control's own shape: 8px corners and the height of a row. */
-export const CONTROL_CLASS = 'rounded-[8px]';
+export const CONTROL_CLASS = 'rounded-control';

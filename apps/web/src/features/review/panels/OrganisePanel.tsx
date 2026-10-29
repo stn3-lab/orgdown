@@ -50,8 +50,6 @@ import {
   PAGE_NOTICE_CLASS,
   PAGE_SECTION_CLASS,
   PageBody,
-  PageShell,
-  PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
 
 /**
@@ -278,8 +276,9 @@ const OrganisePanel = () => {
   };
 
   return (
-    <PageShell className="pb-32">
-      <PageToolbar>
+    <>
+    <PageBody className="pb-24 pt-5">
+      <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <p className="min-w-0 text-label text-text-secondary">
           本周（{formatJournalDay(weekStart)} 起）记录 {review.thisWeek} 条 · 还没用过{' '}
           {review.thisWeekUnused} 条
@@ -288,9 +287,7 @@ const OrganisePanel = () => {
         <Link to="/timeline" className={`${PAGE_ACTION_CLASS} ml-auto shrink-0`}>
           打开随记
         </Link>
-      </PageToolbar>
-
-      <PageBody className="pb-24 pt-5">
+      </div>
 
         {notice !== '' && (
           <p role="status" className={`${PAGE_NOTICE_CLASS} mb-5`}>
@@ -515,7 +512,7 @@ const OrganisePanel = () => {
         }}
       />
 
-    </PageShell>
+    </>
   );
 };
 

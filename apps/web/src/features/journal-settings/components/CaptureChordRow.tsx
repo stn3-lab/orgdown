@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Keyboard } from 'lucide-react';
 import { isCaptureShortcut } from '@orgdown/orgdown-core';
-import { PAGE_SETTINGS_ROW_CLASS } from '@/shared/components/layouts/PageFrame';
+import SettingRow from '@/shared/components/settings/SettingRow';
 import { chordFromKeyEvent, describeChord } from '../model/capture-chord';
 
 interface CaptureChordRowProps {
@@ -71,12 +71,17 @@ const CaptureChordRow = ({
   };
 
   return (
-    <div className={`${PAGE_SETTINGS_ROW_CLASS} flex items-start justify-between gap-3 px-1`}>
-      <div className="min-w-0">
-        <p className="text-small text-text-secondary">{label}</p>
-        <p className="mt-0.5 text-label text-text-disabled">{detail}</p>
-        {problem !== null && <p className="mt-1 text-label text-functional-error">{problem}</p>}
-      </div>
+    <SettingRow
+      title={label}
+      note={
+        <>
+          {detail}
+          {problem !== null && (
+            <span className="mt-1 block text-functional-error">{problem}</span>
+          )}
+        </>
+      }
+    >
       <button
         type="button"
         aria-label={`${label}的快捷键：${describeChord(chord)}`}
@@ -96,7 +101,7 @@ const CaptureChordRow = ({
         <Keyboard size={12} aria-hidden="true" />
         {isRecording ? '按下想要的组合…' : describeChord(chord)}
       </button>
-    </div>
+    </SettingRow>
   );
 };
 

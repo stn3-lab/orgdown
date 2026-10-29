@@ -7,8 +7,8 @@ import {
   PAGE_LEDGER_CLASS,
   PAGE_LEDGER_ROW_CLASS,
   PAGE_NOTICE_CLASS,
-  PAGE_SETTINGS_SECTION_CLASS,
 } from '@/shared/components/layouts/PageFrame';
+import SubSectionHead from '@/shared/components/settings/SubSectionHead';
 import { useTemplates } from '../hooks/use-templates';
 import {
   deleteTemplate,
@@ -117,16 +117,20 @@ const TemplatesSection = () => {
     <section
       aria-label="模板"
       data-settings-surface="templates"
-      className={PAGE_SETTINGS_SECTION_CLASS}
+      className="mt-7 border-t border-border-toolbar pt-5"
     >
-      <h3 className="px-1 text-label font-semibold text-text-secondary">模板</h3>
-      <p className="mt-2 px-1 text-label text-text-secondary">
-        它们就是 <code className="font-mono">{TEMPLATE_DIRECTORY}/</code>
-        里的普通 Org 文件，随时可以用别的程序改；这里列的是菜单会给出的那些。
-      </p>
+      <SubSectionHead
+        title="模板"
+        note={
+          <>
+            它们就是 <code className="font-mono">{TEMPLATE_DIRECTORY}/</code>
+            里的普通 Org 文件，随时可以用别的程序改；这里列的是菜单会给出的那些。
+          </>
+        }
+      />
 
       {templates !== undefined && templates.length === 0 && (
-        <p className="mt-3 px-1 text-small text-text-secondary">
+        <p className="mt-3 text-small text-text-secondary">
           还没有模板。写下要重复用的那一段，再从它的「更多操作」里选「存为模板」。
         </p>
       )}
@@ -147,7 +151,7 @@ const TemplatesSection = () => {
                     aria-label="模板新名字"
                     onChange={(event: ChangeEvent<HTMLInputElement>) => setTyped(event.target.value)}
                     onKeyDown={(event) => keyDown(event, template)}
-                    className="w-full rounded-[8px] border border-border-default bg-bg-subtle px-2 py-1 text-small text-text-primary outline-none focus:border-brand-primary"
+                    className="w-full rounded-control border border-border-default bg-bg-subtle px-2 py-1 text-small text-text-primary outline-none focus:border-brand-primary"
                   />
                 ) : (
                   <span className="block truncate text-small text-text-primary">{template.name}</span>
@@ -251,7 +255,7 @@ const TemplatesSection = () => {
                     onClick={() => {
                       keep(template, draft);
                     }}
-                    className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
+                    className="inline-flex h-8 items-center justify-center rounded-control bg-brand-primary px-4 text-ui font-medium text-white"
                   >
                     保存模板
                   </button>
@@ -291,7 +295,7 @@ const TemplatesSection = () => {
       </ul>
 
       {notice !== '' && (
-        <p role="status" className="mt-2 px-1 text-small text-text-secondary">
+        <p role="status" className="mt-2 text-small text-text-secondary">
           {notice}
         </p>
       )}

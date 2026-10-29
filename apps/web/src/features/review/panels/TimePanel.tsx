@@ -46,7 +46,6 @@ import type { SubscriptionStatus } from '@/features/calendar/components/Calendar
 import { createCalendarBridge } from '@/shared/api/calendar-bridge';
 import type { PublishedFeeds } from '@/shared/api/calendar-bridge';
 import { clientEnv } from '@/shared/config/env';
-import { PageShell } from '@/shared/components/layouts/PageFrame';
 
 /**
  * The calendar (`F-OI-006`, `ADR-0028`), shaped like Apple's.
@@ -474,7 +473,7 @@ const TimePanel = () => {
   const year = yearOf(anchor);
 
   return (
-    <PageShell className="flex h-full min-h-0">
+    <div className="flex h-full min-h-0">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <CalendarToolbar
           title={title}
@@ -633,7 +632,7 @@ const TimePanel = () => {
         onSave={saveSubscription}
         onClose={() => setIsSubscribing(false)}
       />
-    </PageShell>
+    </div>
   );
 };
 

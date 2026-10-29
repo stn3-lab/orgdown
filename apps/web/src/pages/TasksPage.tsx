@@ -67,6 +67,7 @@ import {
   PageShell,
   PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
+import { ACTIVE_PILL_CLASS, QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
 import { taskClockKey } from '@/entities/journal-entry/api/journal-repository';
 import { documentHref } from '@/shared/lib/org/document-href';
 import OverflowMenu from '@/shared/components/OverflowMenu';
@@ -1064,10 +1065,8 @@ const TasksPage = () => {
                   aria-pressed={isActive}
                   title={option.description}
                   onClick={() => chooseView(option.value)}
-                  className={`flex h-[26px] shrink-0 items-center gap-1.5 rounded-[8px] px-2 text-label transition-colors ${
-                    isActive
-                      ? 'bg-bg-active-pill font-medium text-text-primary shadow-[0_1px_2px_rgba(16,24,40,0.05),inset_0_0_0_1px_var(--app-border-active-ring)]'
-                      : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                  className={`flex h-[26px] shrink-0 items-center gap-1.5 rounded-control px-2 text-label transition-colors ${
+                    isActive ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
                   }`}
                 >
                   <Icon size={13} strokeWidth={1.6} aria-hidden="true" />

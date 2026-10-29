@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useRequest } from 'ahooks';
 import {
   DEFAULT_CAPTURE_SHORTCUTS,
@@ -31,6 +31,14 @@ import {
 import { DEFAULT_DEADLINE_WARNING_DAYS } from '@/shared/lib/settings/deadline-warning';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '@/shared/lib/settings/editor-mode';
 import { DEFAULT_PREVIEW_MODE, type PreviewMode } from '@/shared/lib/settings/preview-mode';
+import {
+  ChoiceGroup,
+  SectionHead,
+  SettingRow,
+  SettingSwitch,
+  ValueCode,
+  VALUE_BUTTON_CLASS,
+} from '@/shared/components/settings';
 import CaptureChordRow from './components/CaptureChordRow';
 import WorkspaceSwitcher from './components/WorkspaceSwitcher';
 import TranscriberSection from './components/TranscriberSection';
@@ -224,185 +232,6 @@ const WARNING_DAY_OPTIONS = [
   { value: '14', label: '14 天' },
   { value: '30', label: '30 天' },
 ] as const;
-
-/**
- * The head of one settings section (`ADR-0279`).
- *
- * A section used to begin with a 13px label, the same size as the names of its
- * rows; nothing said that one subject had ended and another begun. The head is
- * a chapter title — a reading-face line and one sentence saying what the
- * section decides.
- *
- * Its size is `text-section`, not the page title's: a chapter named at the
- * page's own size stops being a chapter (`ADR-0279`).
- *
- * @param props - The section's name and the sentence under it.
- * @returns The rendered head.
- */
-const SectionHead = ({ title, note }: { readonly title: string; readonly note: string }) => (
-  <div className="mb-1">
-    <h2 className="font-content-serif text-section font-medium tracking-[-0.01em] text-text-primary">
-      {title}
-    </h2>
-    <p className="mt-1.5 text-label text-text-secondary">{note}</p>
-  </div>
-);
-
-/**
- * One decision, with its name and its control on the same line (`ADR-0279`).
- *
- * The prototype's grammar: the words on the left, the thing you press on the
- * right, a hairline between one decision and the next. It replaces a stack of
- * full-width controls, where the name of a setting and the setting itself were
- * separated by a paragraph and a horizontal scan.
- *
- * Below `sm` the two halves stack: there is no right-hand column to put a
- * control in when the window is a phone.
- *
- * @param props - The row's name, its one-line note, and the control.
- * @returns The rendered row.
- */
-const SettingRow = ({
-  title,
-  note,
-  children,
-}: {
-  readonly title: string;
-  readonly note?: ReactNode;
-  readonly children: ReactNode;
-}) => (
-  <div className="flex flex-col gap-2.5 border-b border-border-subtle py-[18px] last:border-b-0 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-7">
-    <div className="min-w-0 sm:max-w-[34rem]">
-      <p className="text-ui font-medium text-text-soft">{title}</p>
-      {note !== undefined && <p className="mt-1 text-caption text-text-secondary">{note}</p>}
-    </div>
-    <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[320px] sm:justify-end">
-      {children}
-    </div>
-  </div>
-);
-
-/** One option of a {@link ChoiceGroup}. */
-interface Choice {
-  /** What is written to the workspace. */
-  readonly value: string;
-  /** What the option is called. */
-  readonly label: string;
-  /** An optional line under the name, for choices that need one. */
-  readonly note?: string;
-}
-
-/**
- * A short list of answers, drawn as compact pills (`ADR-0279`).
- *
- * Not a segmented bar: a segmented control stretches to the width of its
- * container, which on a wide settings panel draws a three-metre underline for a
- * two-word choice. The pills keep their own width and sit in the row's value
- * column, where the decision is.
- *
- * @param props - The group's name, its options, and the chosen value.
- * @returns The rendered group.
- */
-const ChoiceGroup = ({
-  label,
-  options,
-  value,
-  onChange,
-  vertical = false,
-}: {
-  readonly label: string;
-  readonly options: readonly Choice[];
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-  /** Stack full-width options, for choices that carry a sentence each. */
-  readonly vertical?: boolean;
-}) => (
-  <div
-    role="group"
-    aria-label={label}
-    className={
-      vertical ? 'flex w-full flex-col gap-1 sm:w-[260px]' : 'flex flex-wrap gap-1 sm:justify-end'
-    }
-  >
-    {options.map((option) => {
-      const chosen = option.value === value;
-      return (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={chosen}
-          onClick={() => onChange(option.value)}
-          className={`rounded-[8px] border px-2.5 py-1.5 text-left text-caption transition-colors ${
-            chosen
-              ? 'border-border-default bg-bg-active-pill text-text-primary'
-              : 'border-border-subtle text-text-secondary hover:border-border-default hover:text-text-primary'
-          }`}
-        >
-          <span className={chosen ? 'block font-medium' : 'block'}>{option.label}</span>
-          {option.note !== undefined && (
-            <span className="mt-0.5 block text-text-disabled">{option.note}</span>
-          )}
-        </button>
-      );
-    })}
-  </div>
-);
-
-/**
- * A switch, with its state written beside it (`ADR-0279`).
- *
- * The settings page used to draw every boolean as a checkbox with the name and
- * a paragraph under it — a writing surface for a decision that has two answers.
- * A switch says "this is a state of the workspace", and the state is said in
- * words as well as drawn, so the row reads without the reader decoding a track.
- *
- * @param props - The switch's accessible name and current state.
- * @returns The rendered switch.
- */
-const SettingSwitch = ({
-  label,
-  checked,
-  onChange,
-  disabled = false,
-}: {
-  readonly label: string;
-  readonly checked: boolean;
-  readonly onChange: (checked: boolean) => void;
-  readonly disabled?: boolean;
-}) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-label={label}
-    disabled={disabled}
-    onClick={() => onChange(!checked)}
-    className="inline-flex items-center gap-2 py-1.5 text-caption text-text-secondary transition-colors hover:text-text-primary disabled:opacity-50"
-  >
-    <span
-      aria-hidden="true"
-      className={`relative block h-[17px] w-[30px] rounded-full border transition-colors ${
-        checked ? 'border-brand-primary bg-brand-primary/20' : 'border-border-default bg-bg-subtle'
-      }`}
-    >
-      <span
-        className={`absolute left-0.5 top-0.5 size-[11px] rounded-full transition-transform ${
-          checked ? 'translate-x-[13px] bg-brand-primary' : 'bg-text-disabled'
-        }`}
-      />
-    </span>
-    <span>{checked ? '已开启' : '已关闭'}</span>
-  </button>
-);
-
-/** The quiet button that opens a folder or rebuilds something. */
-const VALUE_BUTTON_CLASS =
-  'inline-flex h-8 items-center rounded-[8px] border border-border-default px-3 text-label text-text-primary transition-colors hover:bg-bg-ui';
-
-/** A path or identifier, drawn as what it is rather than as prose. */
-const ValueCode = ({ children }: { readonly children: ReactNode }) => (
-  <code className="break-all font-mono text-caption text-text-secondary">{children}</code>
-);
 
 /**
  * Where the workspace lives (`ADR-0007`, `ADR-0180`).
