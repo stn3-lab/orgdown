@@ -129,7 +129,7 @@ try {
   };
 
   const ask = async () => {
-    await page.goto('http://127.0.0.1:4317/insights', { waitUntil: 'domcontentloaded' });
+    await page.goto('http://127.0.0.1:4317/review/discover', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(2500);
     const button = page.getByRole('button', { name: /让 agent 挑一挑|再挑一次/ });
     await button.waitFor({ timeout: 30000 });

@@ -122,7 +122,7 @@ try {
   await page.getByRole('button', { name: '列表布局' }).click();
   console.log('✓ tasks: list and board are continuous rules, not cards');
 
-  await page.goto(`${base}/calendar`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/review/time`, { waitUntil: 'networkidle' });
   await page.locator('[data-calendar-surface="month"]').waitFor();
   assertContinuous(
     await readSurfaces(
@@ -256,7 +256,7 @@ try {
   await page.goto(`${base}/tasks`, { waitUntil: 'networkidle' });
   await page.locator('[data-task-surface="ledger"]').first().waitFor();
   await page.screenshot({ path: `${screens}/content-tasks-mobile.png` });
-  await page.goto(`${base}/calendar`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/review/time`, { waitUntil: 'networkidle' });
   await page.locator('[data-calendar-surface="month"]').waitFor();
   await page.screenshot({ path: `${screens}/content-calendar-mobile.png` });
   const mobile = await page.evaluate(() => ({

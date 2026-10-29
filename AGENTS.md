@@ -251,7 +251,7 @@ src/
     * **`ADRs/` (Architecture Decision Records)**: `Markdown` files documenting significant architectural choices, their context, rationale, and consequences (e.g., `001-feature-sliced-design-adoption.md`, `002-state-management-strategy.md`).
     * High-level diagrams or explanations of the overall system structure.
   * **`docs/guides/`**: Practical how-to guides for developers, such as setting up specific development environments, using complex features, or common troubleshooting steps (e.g., `how-to-add-a-new-ai-provider.md`, `debugging-vite-issues.md`).
-  * **`docs/design/` (`prototype.md`)**: `UI/UX` prototypes, mockups, user flow diagrams, and visual design specifications.
+  * **`docs/design/` (`prototype/`)**: `UI/UX` prototypes, mockups, user flow diagrams, and visual design specifications.
   * **`docs/product/` (`PRD.md`)**: Product Requirement Documents, including user stories, feature specifications, business rules, and acceptance criteria.
   * **`docs/design-system.md`**: The rules the interface follows — materials, colour, type, spacing, interaction, accessibility. Values live in `packages/design-tokens/src/tokens.css`; component states live in `Storybook`. There is deliberately no separate design-system application.
   * **Synchronization**: When code changes impact design, product requirements, or `UI/UX`, you **must** also suggest updates to the relevant `Markdown` files in `docs/`.

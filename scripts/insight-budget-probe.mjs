@@ -59,7 +59,7 @@ try {
   /* One, so "how many" is a number the page can be asked about. */
   await (await budgetRow('值得重温')).getByRole('button', { name: '1', exact: true }).click();
   await closeSettings();
-  await page.goto(`${base}/insights`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${base}/review/discover`, { waitUntil: 'domcontentloaded' });
   await waitForWorkspace(page);
   await page.waitForTimeout(2000);
 
@@ -81,7 +81,7 @@ try {
   }
   await offRow.getByRole('button', { name: '关' }).click();
   await closeSettings();
-  await page.goto(`${base}/insights`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${base}/review/discover`, { waitUntil: 'domcontentloaded' });
   await waitForWorkspace(page);
   await page.waitForTimeout(2000);
 
