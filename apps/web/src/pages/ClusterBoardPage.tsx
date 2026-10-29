@@ -76,6 +76,7 @@ import {
   PageShell,
   PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 /** How many candidates the gathering row offers at once. */
 const SECTION_LIMIT = 30;
@@ -1017,6 +1018,9 @@ const ClusterBoardPage = () => {
                 value={naming}
                 onChange={(event) => setNaming(event.target.value)}
                 onKeyDown={(event) => {
+                  if (isImeComposing(event)) {
+                    return;
+                  }
                   if (event.key === 'Enter') {
                     void nameOutput(naming);
                   }

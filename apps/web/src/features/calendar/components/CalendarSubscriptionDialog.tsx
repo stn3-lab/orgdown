@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
 import type { PublishedFeeds } from '@/shared/api/calendar-bridge';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 /** What the subscription is doing, as the page can tell it. */
 export interface SubscriptionStatus {
@@ -106,6 +107,9 @@ const CalendarSubscriptionDialog = ({
           placeholder="https://example.com/work.ics"
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
+            if (isImeComposing(event)) {
+              return;
+            }
             if (event.key === 'Enter') {
               event.preventDefault();
               commit();

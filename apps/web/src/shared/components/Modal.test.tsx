@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Modal from './Modal';
 
@@ -23,6 +23,19 @@ describe('Modal', () => {
 
     expect(second).toHaveBeenCalled();
     expect(first).not.toHaveBeenCalled();
+  });
+
+  it("leaves the Escape an input method is using to the candidate window", () => {
+    const onClose = vi.fn();
+    render(<Field onClose={onClose} />);
+    const field = screen.getByLabelText('视图名称');
+
+    // The press cancels the candidate window; it does not also close the sheet.
+    fireEvent.keyDown(field, { key: 'Escape', keyCode: 229 });
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('does not take the caret away from its own field', async () => {

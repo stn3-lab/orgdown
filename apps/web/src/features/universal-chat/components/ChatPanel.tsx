@@ -18,6 +18,7 @@ import { useRelatedMaterial } from '../hooks/use-related-material';
 import { useAutoHideScrollbar } from '@/shared/hooks/use-auto-hide-scrollbar';
 import ConversationMenu from './ConversationMenu';
 import { useChatPanel } from '../store/chat-panel-context';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 /** The three verbs the box offers, in the order the prototype names them. */
 const MODES: readonly {
@@ -417,6 +418,9 @@ const ChatPanel = () => {
             value={composer.draft}
             onChange={(event) => composer.setDraft(event.target.value)}
             onKeyDown={(event) => {
+              if (isImeComposing(event)) {
+                return;
+              }
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
                 void composer.send(material);

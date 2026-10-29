@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import Modal from '@/shared/components/Modal';
 import type { ConsolidatedNote } from '../model/consolidate-note';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface ConsolidateDialogProps {
   /** Whether the dialog is visible. */
@@ -67,6 +68,9 @@ const ConsolidateDialog = ({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (isImeComposing(event)) {
+      return;
+    }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       ask();

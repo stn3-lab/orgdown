@@ -3,6 +3,7 @@ import { useState, type KeyboardEvent } from 'react';
 import DocumentEditReview from './DocumentEditReview';
 import type { DocumentEdit } from '../use-document-edit';
 import { PAGE_SECTION_CLASS } from '@/shared/components/layouts/PageFrame';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface DocumentEditPanelProps {
   /** The pass over this document. */
@@ -53,6 +54,9 @@ const DocumentEditPanel = ({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (isImeComposing(event)) {
+      return;
+    }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       ask();

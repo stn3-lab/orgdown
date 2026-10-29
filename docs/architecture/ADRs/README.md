@@ -294,6 +294,7 @@ supersedes the old one.
 | [0284](0284-each-reading-opens-with-one-thing.md) | Each Reading Opens With One Thing | Accepted |
 | [0285](0285-a-document-is-one-surface.md) | A Document Is One Surface, and Its Materials Stand Beside It | Accepted |
 | [0286](0286-an-overlay-opens-the-same-way.md) | Every Overlay Opens the Same Way, and Says What It Is | Accepted |
+| [0287](0287-the-input-method-owns-the-keys-it-is-using.md) | The Input Method Owns the Keys It Is Using | Accepted |
 
 ## Pending
 

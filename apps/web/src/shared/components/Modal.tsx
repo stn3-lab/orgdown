@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface ModalProps {
   /** Whether the dialog is visible. */
@@ -41,6 +42,14 @@ const Modal = ({ open, title, onClose, children }: ModalProps) => {
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      /*
+       * Escape cancels an input method's candidate window before it means
+       * "close" (`ADR-0287`): closing here would throw away the sentence
+       * somebody was in the middle of composing.
+       */
+      if (isImeComposing(event)) {
+        return;
+      }
       if (event.key === 'Escape') {
         event.stopPropagation();
         closeRef.current();

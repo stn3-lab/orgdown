@@ -12,6 +12,7 @@ import { useVoiceNote } from '@/features/voice-capture/hooks/use-voice-note';
 import { insertAtCaret } from '@/shared/lib/text/insert-at-caret';
 import type { CaptureOrigin, CaptureSeed } from '../model/capture-seed';
 import type { ShellCaptureContext } from '../model/capture-window';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface CaptureFormProps {
   /**
@@ -151,6 +152,9 @@ const CaptureForm = ({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isImeComposing(event)) {
+      return;
+    }
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       submit();

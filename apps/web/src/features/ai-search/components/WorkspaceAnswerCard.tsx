@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import type { WorkspaceAnswer } from '../hooks/use-workspace-answer';
 import { sourcesNewToTurn } from '../model/follow-up-material';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface WorkspaceAnswerCardProps {
   /** The exchange so far, oldest first (`F-IA-003`). */
@@ -130,6 +131,9 @@ const WorkspaceAnswerCard = ({
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
+                  if (isImeComposing(event)) {
+                    return;
+                  }
                   if (event.key === 'Enter') {
                     event.preventDefault();
                     send();

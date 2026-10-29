@@ -51,6 +51,34 @@ describe('JournalComposer', () => {
     expect(composer).toHaveValue('先写着');
   });
 
+  it('lets the input method commit with Enter instead of sending the pinyin', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(
+      <WorkspaceProvider>
+        <JournalComposer onSubmit={onSubmit} isSaving={false} />
+      </WorkspaceProvider>,
+    );
+
+    const composer = screen.getByLabelText('写点什么');
+    await user.click(composer);
+    await user.keyboard('jiangechongfu');
+
+    /*
+     * The press a pinyin keyboard uses to commit: the browser reports Enter,
+     * with the input method owning it (`ADR-0287`). Sending here wrote the
+     * pinyin as one record and the sentence as the next.
+     */
+    fireEvent.keyDown(composer, { key: 'Enter', keyCode: 229 });
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(composer).toHaveValue('jiangechongfu');
+
+    // The plain Enter after the commit is the box's own, as it always was.
+    fireEvent.change(composer, { target: { value: '间隔重复' } });
+    fireEvent.keyDown(composer, { key: 'Enter', keyCode: 13 });
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('间隔重复'));
+  });
+
   it('adds a line on Shift+Enter instead of submitting', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);

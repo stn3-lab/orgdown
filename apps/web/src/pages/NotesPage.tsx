@@ -73,6 +73,7 @@ import {
   PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
 import { ACTIVE_PILL_CLASS, QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface NoteLedgerRowProps {
   /** The note, as the card model has already arranged it. */
@@ -637,6 +638,9 @@ const NotesPage = () => {
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
                   onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+                    if (isImeComposing(event)) {
+                      return;
+                    }
                     if (event.key === 'Enter') {
                       event.preventDefault();
                       void createAndOpen();

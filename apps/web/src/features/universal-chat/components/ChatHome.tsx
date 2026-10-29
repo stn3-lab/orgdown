@@ -10,6 +10,7 @@ import { useSaveAnswer } from '../hooks/use-save-answer';
 import { useChatDraft } from '../hooks/use-chat-draft';
 import ConversationMenu from './ConversationMenu';
 import { PageShell } from '@/shared/components/layouts/PageFrame';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 /**
  * The chat as the app's opening surface (`F-IA-009`, `ADR-0026`).
@@ -76,6 +77,9 @@ const ChatHome = () => {
           value={composer.draft}
           onChange={(event) => composer.setDraft(event.target.value)}
           onKeyDown={(event) => {
+            if (isImeComposing(event)) {
+              return;
+            }
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
               void composer.send([]);

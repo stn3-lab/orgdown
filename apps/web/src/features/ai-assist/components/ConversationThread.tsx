@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import { X } from 'lucide-react';
 import type { ConversationTurn } from '@/ai/types/conversationTypes';
 import { extractProposedRewrite } from '../model/proposed-rewrite';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface ConversationThreadProps {
   /** Turns so far, oldest first. */
@@ -48,6 +49,9 @@ const ConversationThread = ({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isImeComposing(event)) {
+      return;
+    }
     // Enter sends, Shift+Enter keeps the newline: the same contract the
     // composer uses, so the page has one muscle memory rather than two.
     if (event.key === 'Enter' && !event.shiftKey) {

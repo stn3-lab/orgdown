@@ -154,6 +154,7 @@ import {
   RECORD_FILTERS,
   type RecordFilter,
 } from '@/widgets/journal-stream/record-filter';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 /**
  * The local day a record belongs to.
@@ -2258,6 +2259,9 @@ const JournalPage = () => {
                   querySuggestions.onCaret(event.currentTarget.selectionStart ?? 0)
                 }
                 onKeyDown={(event) => {
+                  if (isImeComposing(event)) {
+                    return;
+                  }
                   /*
                    * The menu gets the keys it asks for first: someone looking at
                    * a list of suggestions and pressing Enter means "take this

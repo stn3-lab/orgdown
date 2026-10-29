@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createCommandRegistry, type Command, type CommandRegistry } from './model/command';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 import { matchesShortcut, parseShortcut } from './model/shortcut';
 import { CommandContext, type CommandHost } from './command-context';
 import CommandPalette from './components/CommandPalette';
@@ -92,6 +93,16 @@ export const CommandProvider = ({ children }: { readonly children: ReactNode }) 
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       if (!(target instanceof HTMLElement)) {
+        return;
+      }
+
+      /*
+       * A press the input method is consuming is not a chord (`ADR-0287`). A
+       * pinyin keyboard commits with Enter, and a command read from that press
+       * would run instead of letting the candidate through — the same bug the
+       * page's own boxes had, one layer up.
+       */
+      if (isImeComposing(event)) {
         return;
       }
 

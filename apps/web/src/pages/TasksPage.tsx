@@ -71,6 +71,7 @@ import { ACTIVE_PILL_CLASS, QUIET_CHOICE_CLASS } from '@/shared/components/ui/su
 import { taskClockKey } from '@/entities/journal-entry/api/journal-repository';
 import { documentHref } from '@/shared/lib/org/document-href';
 import OverflowMenu from '@/shared/components/OverflowMenu';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 /**
  * What to say when a list is empty.
@@ -1149,6 +1150,9 @@ const TasksPage = () => {
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
+                  if (isImeComposing(event)) {
+                    return;
+                  }
                   if (event.key === 'Enter') {
                     event.preventDefault();
                     void handleAdd();

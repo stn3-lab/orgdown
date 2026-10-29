@@ -16,6 +16,7 @@ import {
   saveTemplate,
   type TemplateSummary,
 } from '../model/templates';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 /**
  * The templates a workspace holds, and the two things you can do to one
@@ -104,6 +105,9 @@ const TemplatesSection = () => {
   };
 
   const keyDown = (event: KeyboardEvent<HTMLInputElement>, template: TemplateSummary): void => {
+    if (isImeComposing(event)) {
+      return;
+    }
     if (event.key === 'Enter') {
       event.preventDefault();
       save(template);

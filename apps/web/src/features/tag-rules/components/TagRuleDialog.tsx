@@ -3,6 +3,7 @@ import { useRequest } from 'ahooks';
 import Modal from '@/shared/components/Modal';
 import { parseRuleTagInput } from '../model/tag-rules';
 import type { TagRule } from '@/shared/lib/settings/workspace-settings';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface TagRuleDialogProps {
   /** Whether the dialog is visible. */
@@ -81,6 +82,9 @@ const TagRuleDialog = ({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (isImeComposing(event)) {
+      return;
+    }
     if (event.key === 'Enter') {
       event.preventDefault();
       submit();

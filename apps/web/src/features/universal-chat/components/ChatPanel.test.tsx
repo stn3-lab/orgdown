@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
@@ -205,6 +205,22 @@ describe('ChatPanel', () => {
 
     expect(box).toHaveValue('把复盘写成一篇文章');
     expect(box).toHaveAttribute('placeholder', '问一个问题…');
+  });
+
+  it('does not take the Enter an input method commits for its own', async () => {
+    const user = userEvent.setup();
+    useWorkspaceWith();
+    const fetchMock = stubBridge('回答');
+    renderPanel('/');
+
+    const box = await screen.findByLabelText('对工作区说话');
+    await user.type(box, 'jiangechongfu');
+    fireEvent.keyDown(box, { key: 'Enter', keyCode: 229 });
+
+    // The candidate window owns that press (`ADR-0287`); the question is not
+    // sent with the pinyin still in the field.
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(box).toHaveValue('jiangechongfu');
   });
 
   it('does not pretend to keep nothing', async () => {

@@ -5,6 +5,7 @@ import type {
   SavedQueryGroup,
   SavedQuerySort,
 } from '@/shared/lib/settings/workspace-settings';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 /**
  * The orders a view can be kept in, and how each one is said.
@@ -83,6 +84,9 @@ const SaveQueryDialog = ({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (isImeComposing(event)) {
+      return;
+    }
     if (event.key === 'Enter') {
       event.preventDefault();
       submit();

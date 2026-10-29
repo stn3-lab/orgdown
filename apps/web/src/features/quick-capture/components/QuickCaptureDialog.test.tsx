@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
@@ -89,6 +89,32 @@ describe('QuickCaptureDialog', () => {
     const recent = screen.getByRole('region', { name: '刚刚记下的' });
     expect(within(recent).getByText('买燕麦奶')).toBeInTheDocument();
     expect(within(recent).getByText('间隔重复比死记硬背省时间')).toBeInTheDocument();
+  });
+
+  it('keeps the input method\'s Enter to itself', () => {
+    const onSubmit = vi.fn();
+    render(
+      <QuickCaptureDialog
+        open
+        isSaving={false}
+        seed={{ text: '', origin: null }}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const box = screen.getByLabelText('捕捉内容');
+    fireEvent.change(box, { target: { value: 'jiangechongfu' } });
+    // The chord the box sends with, on a press the input method owns.
+    fireEvent.keyDown(box, { key: 'Enter', keyCode: 229, metaKey: true });
+
+    // Committing the pinyin is not recording it (`ADR-0287`).
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(box).toHaveValue('jiangechongfu');
+
+    // The same chord after the commit still records, once.
+    fireEvent.keyDown(box, { key: 'Enter', keyCode: 13, metaKey: true });
+    expect(onSubmit).toHaveBeenCalledWith('jiangechongfu', null);
   });
 
   it('records the origin along with the capture', async () => {

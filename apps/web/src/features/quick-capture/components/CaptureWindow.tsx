@@ -10,6 +10,7 @@ import {
   type CaptureWindowRequest,
 } from '../model/capture-window';
 import CaptureForm from './CaptureForm';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface CaptureWindowProps {
   /** What the URL asked this window to be (`ADR-0012` stage C2). */
@@ -146,6 +147,11 @@ const CaptureWindow = ({ request }: CaptureWindowProps) => {
    */
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
+      // The input method's Escape cancels its candidate window, not this window
+      // (`ADR-0287`).
+      if (isImeComposing(event)) {
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         bridge?.dismissCapture();

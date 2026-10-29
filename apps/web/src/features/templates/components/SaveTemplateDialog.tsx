@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import Modal from '@/shared/components/Modal';
 import { TEMPLATE_DIRECTORY } from '@orgdown/orgdown-core';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface SaveTemplateDialogProps {
   /** Whether the dialog is visible. */
@@ -45,6 +46,9 @@ const SaveTemplateDialog = ({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (isImeComposing(event)) {
+      return;
+    }
     if (event.key === 'Enter') {
       event.preventDefault();
       submit();

@@ -39,6 +39,7 @@ import VoiceNoteButton from '@/features/voice-capture/components/VoiceNoteButton
 import { useDismissOnOutsidePointer } from '@/shared/hooks/use-dismiss-on-outside-pointer';
 import { useVoiceNote } from '@/features/voice-capture/hooks/use-voice-note';
 import { insertAtCaret } from '@/shared/lib/text/insert-at-caret';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface JournalComposerProps {
   /**
@@ -465,6 +466,14 @@ const JournalComposer = ({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    /*
+     * The input method's Enter commits what the candidate window is showing;
+     * it is not this box's Enter (`ADR-0287`). Acting on it sent the pinyin as
+     * the first record of every capture typed in Chinese.
+     */
+    if (isImeComposing(event)) {
+      return;
+    }
     /*
      * An open link picker owns the keys first: while the user is choosing a
      * note, Enter writes the link rather than posting a half-finished one.

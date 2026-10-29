@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useWorkspace } from '@/app/providers/workspace-context';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 /**
  * Which program turns a recording into text (`F-CI-005`, `ADR-0164`).
@@ -69,6 +70,9 @@ const TranscriberSection = () => {
             onChange={(event) => setCommand(event.target.value)}
             onBlur={save}
             onKeyDown={(event) => {
+              if (isImeComposing(event)) {
+                return;
+              }
               if (event.key === 'Enter') {
                 save();
                 event.currentTarget.blur();
@@ -92,6 +96,9 @@ const TranscriberSection = () => {
             onChange={(event) => setArgs(event.target.value)}
             onBlur={save}
             onKeyDown={(event) => {
+              if (isImeComposing(event)) {
+                return;
+              }
               if (event.key === 'Enter') {
                 save();
                 event.currentTarget.blur();

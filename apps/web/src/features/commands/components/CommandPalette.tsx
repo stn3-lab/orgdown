@@ -3,6 +3,7 @@ import Modal from '@/shared/components/Modal';
 import SheetHeader from '@/shared/components/SheetHeader';
 import { describeKeys } from '@/shared/lib/text/key-glyphs';
 import { useCommandHost } from '../command-context';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface CommandPaletteProps {
   /** Whether the palette is visible. */
@@ -43,6 +44,9 @@ const CommandPalette = ({ open, onClose }: CommandPaletteProps) => {
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isImeComposing(event)) {
+      return;
+    }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       setActiveIndex((index) => (matches.length === 0 ? 0 : (index + 1) % matches.length));

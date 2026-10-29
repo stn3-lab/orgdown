@@ -3,6 +3,7 @@ import { History, Pin } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
 import SheetHeader from '@/shared/components/SheetHeader';
 import { rankQuickTargets, type QuickTarget } from '../model/quick-switcher';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface QuickSwitcherProps {
   /** Whether the switcher is on screen. */
@@ -68,6 +69,9 @@ const QuickSwitcher = ({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isImeComposing(event)) {
+      return;
+    }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       setActiveIndex((index) => (matches.length === 0 ? 0 : (index + 1) % matches.length));

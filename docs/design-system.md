@@ -303,6 +303,20 @@ saves — and the standard keys come with it rather than being re-invented: page
 of the document, word-at-a-time movement and deletion, select-all. An unbound key is not an
 error, it is silence, and the silence is felt exactly where the writing is longest.
 
+**A key the input method is using is not the page's** (`ADR-0287`). Writing Chinese
+means pressing `Enter` to commit the candidate window, and the browser hands that press
+to the field as an ordinary `Enter`. So every handler that reads a key as an action — send,
+submit, accept a suggestion, run the highlighted row, close a sheet — returns early while
+`isImeComposing` says the press belongs to the input method, read from
+`@/shared/lib/dom/ime` rather than rewritten in place; `Escape` included, because it cancels
+the candidate window before it means anything to the page. Without the check a composer
+sends the pinyin first and the sentence second, and the journal files the pinyin as a
+record. The editor is the one place that needs nothing: CodeMirror ignores key events
+during composition already, so a keymap must not add the check. It is measured by
+`scripts/ime-probe.mjs` (`node scripts/ui-probe.mjs scripts/ime-probe.mjs --seed demo`),
+which dispatches both shapes of composing `Enter` — the flag and the legacy `keyCode: 229`
+— and then an ordinary one.
+
 **The shell has two shapes** (`ADR-0123`). At `lg` and above: a 176px rail on the
 left, the work card, the tab strip and, when it is open, the chat as a dock on the
 right of the same plane. Below `lg` — where a rail would leave a 768px document

@@ -129,6 +129,7 @@ import {
 } from '@/shared/components/layouts/PageFrame';
 import DocumentSurface from '@/shared/components/layouts/DocumentSurface';
 import MaterialsPane from '@/features/note-references/components/MaterialsPane';
+import { isImeComposing } from '@/shared/lib/dom/ime';
 
 type SaveState = 'idle' | 'saving' | 'saved';
 
@@ -1747,6 +1748,9 @@ const NotePage = () => {
                 value={titleDraft}
                 onChange={(event) => setTitleDraft(event.target.value)}
                 onKeyDown={(event) => {
+                  if (isImeComposing(event)) {
+                    return;
+                  }
                   if (event.key === 'Enter') {
                     event.preventDefault();
                     void commitRename();
@@ -1877,6 +1881,9 @@ const NotePage = () => {
                   value={audienceDraft}
                   onChange={(event) => setAudienceDraft(event.target.value)}
                   onKeyDown={(event) => {
+                    if (isImeComposing(event)) {
+                      return;
+                    }
                     if (event.key === 'Enter') {
                       event.preventDefault();
                       void commitAudience();
@@ -1921,6 +1928,9 @@ const NotePage = () => {
                   value={aliasesDraft}
                   onChange={(event) => setAliasesDraft(event.target.value)}
                   onKeyDown={(event) => {
+                    if (isImeComposing(event)) {
+                      return;
+                    }
                     if (event.key === 'Enter') {
                       event.preventDefault();
                       void commitAliases();
