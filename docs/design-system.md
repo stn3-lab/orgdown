@@ -34,31 +34,31 @@ agree — both are ink on white paper.
 
 ## 2. The language
 
-OrgDown is **one plane with one work card on it** (`ADR-0266`). The host window
-is the only window; the application fills it with a soft neutral stage, the rail
-paints nothing, and all work happens on a single white card resting above that
-stage. Structure comes from bands, rules and whitespace, not from a card around
-every section. There is one indigo accent, one neutral ramp, and no warm
-surface.
+OrgDown is **one flat plane with one work card on it, under the window's own
+chrome** (`ADR-0266`, `ADR-0268`). The host window is the only window; the
+application fills it with one solid neutral colour, the rail paints nothing, and
+all work happens on a single white card resting above that plane. Structure
+comes from bands, rules and whitespace, not from a card around every section.
+There is one indigo accent, one neutral ramp, and no warm surface.
 
 | Layer | Rule |
 | :--- | :--- |
-| Chrome | The host owns the window; the renderer owns only its viewport. The stage is `--app-surface` under a 3.5% grain; the rail is a **176px transparent column with no divider and no material of its own**; the work card is the only large white object, at an 18px radius with one restrained ambient shadow. macOS Electron reserves an empty strip for the native traffic lights and marks the strip and page topbar (`data-app-topbar`) as native drag regions; the renderer never draws window buttons, a desktop wallpaper, an outer window edge or a second window shadow. The rail carries the **next action** first, then three destinations (随记 / 文稿 / 待办) and one **回看 week card** — the calendar and insights have folded into that review (`ADR-0266`), and the task lists live in the task page's own header rather than as rail sublists. The page header is a 46px sticky toolbar carrying history and the primary actions. The next action is named (`收集此刻`) and can be requested from another page with `?compose=1`, which focuses the composer once and then leaves the address clean. Below `md` the rail is gone and the compact bar carries 随记 / 文稿 / 待办 / 回看 plus a drawer. |
-| Stream | 随记 is one **continuous stream**, not a stack of cards. Each entry is a two-column moment: a dashed time capsule in a narrow rail (`09:12`), then a dashed vertical track with a node and the entry text. The text is `text-record` (14.5 / 24) in the interface face, with no default card fill, radius, shadow or outline; 32px of space below the row and the day separator establish rhythm. Selection or a followed link may tint the row, but it never restores a card edge. The commands appear on hover or focus. The desktop rail carries the clock; a phone hides that rail and prints the full stamp (`2026年9月14日 周一 09:12`) above the text. `ADR-0034`'s reason survives the change: a permanent toolbar on every row would turn reading into scanning controls. Days are separators. Beside it stands a **pinned** (`fixed`, at the x its column measured) **ruler of days**: evenly spaced graduations, newest at the top, the first of a month drawn longer and the first of a year longer still, a day something was written on drawn in amber and thicker than the one-pixel grey of an empty one, the reader's position solid and a size larger, the graduation under the pointer magnified with a falloff over its neighbours (the dock effect) with a preview of that day's records beside it, and a click that scrolls those records to the middle. Even spacing is the point: a gap in the journal has to look like a gap. Every graduation is drawn inside a **lane of its own** and grows by `transform`, so neither the dock nor the change of position can move the one a pointer is on; the ruler does not move with the text, and the wheel over it is handed to the column explicitly — it is outside the flow, so it is outside the scroll chain. A span longer than the window is re-grained (days sampled, months and years always kept) rather than truncated. |
-| Review · time | The calendar is the review's time view (`/review/time`), reached from the week card, keeping **Apple Calendar's structure and gestures** (`ADR-0033`): day/week are an hour grid with an all-day row and a red "now" line, month is a six-week grid whose selected day lists below, year is twelve shaded months, and the surface carries a calendar list on the left. Colours are Apple's own system colours from `packages/design-tokens` — indigo for appointments, teal for plans, red for deadlines and for today/now, grey for recorded time, amber for a subscribed calendar — because the calendar is the one place where colour *is* the information. An imported event is the one thing on the grid that is **not a link**: it is somebody else's calendar passing through (`ADR-0037`), so it is drawn as text, cannot be dragged, and is never written down — but the **day list under the month** gives that row one control, 收到我的日历, which copies it into the user's own files under the feed's identity (`ADR-0148`); once kept, the row says 已经在你的日历里 instead of offering to keep it twice. The subscription's own state — which calendar, how many items this period, or exactly what went wrong — is one line under the toolbar rather than a toast, because a broken address is a thing to fix in place. `ADR-0264`'s reflection contract still holds for `/review/organise` and `/review/discover`; the three views are tabs in one 回看 shell, addressed by path. |
+| Chrome | The host owns the window; the renderer owns only its viewport. The plane is the flat `--app-surface`; the rail is a **176px transparent column with no divider, no material and no brand block** — the host already names the application, so the first row of the rail is the first destination (`ADR-0270`); the work card is the only large white object, at an 18px radius with one restrained ambient shadow. Above both stands the window's **46px chrome row** (`data-app-chrome`, `ADR-0268`): one drag strip holding only what belongs to the window — 命令面板, 记, 对话 and 外观 — with its left side left as the drag handle. The **open documents** stand on the work card's own top edge instead (`data-document-tabs`, `ADR-0270`): a 40px strip above the scrolling column, ending in the card's hairline, drawn as a **ledger** — 32px rows, a 12px name, and a 2px `brand-primary` rule under the open one. The open tab paints the card's own colour, so it covers the hairline beneath it and the paper continues upward into the tab; every other tab is transparent and the line runs under it. The strip scrolls inside itself when the window is narrow while keeping the open tab in view, and draws nothing while no document is open. A page's own actions stay in its 46px sticky page toolbar (`data-app-topbar`). macOS Electron reserves the traffic lights' width inside the chrome row; the renderer never draws window buttons, a desktop wallpaper, an outer window edge or a second window shadow. The rail begins level with the work card's top edge (`ADR-0273`) and carries one **回看 card** above three destinations (随记 / 文稿 / 待办), 16px apart — a report is read before a map is walked, and the gap keeps a card with a figure in it from reading as a fourth place. The card carries **one figure large and two small** (`ADR-0275`): this year's records beside the days they were written on and the characters written altogether, each figure in primary ink over a quiet label. The arrangement is Apple Journal's Insights card; the drawing is Mist's — the rail's quiet panel, four ink levels and two 12px marks, with no accent fill, no gradient and no white type, because the rail is a neutral plane and the work card is the window's one surface. The whole card is one link to 回看. The calendar and insights have folded into that review (`ADR-0266`), and the task lists are the task page's own tabs at the top of its body rather than rail sublists (`ADR-0278`). Each destination is a **14px mark beside a 13px word**, the mark at 75% ink until the row is current (`ADR-0273`): a glyph at the size of its label competes with it, and the rail is read by its words. 记 can also be requested from another page with `?compose=1`, which focuses the composer once and then leaves the address clean. Below `md` the rail is gone and the compact bar carries 随记 / 文稿 / 待办 / 回看 plus a drawer. |
+| Stream | 随记 is one **continuous stream**, not a stack of cards. Each entry is a two-column moment: a dashed time capsule in a narrow rail (`09:12`), then a dashed vertical track with a node and the entry text. The text is `text-record` (14.5 / 24) in the interface face, with no default card fill, radius, shadow or outline; the rhythm is **0 above the text, 4px below it** — one day reads as one passage rather than as a list of separate events — 20px between days and 12px between a day's heading and its first record (`ADR-0271`, `ADR-0273`). Selection or a followed link may tint the row, but it never restores a card edge. The commands appear on hover or focus. The desktop rail carries the clock; a phone hides that rail and prints the full stamp (`2026年9月14日 周一 09:12`) above the text. `ADR-0034`'s reason survives the change: a permanent toolbar on every row would turn reading into scanning controls. Days are separators, and today has one like every other day (`今天 · N 条随记`); its disclosure chevron is centred on the date rather than baselined, and holds a 16px box of its own, so folding a day never moves the heading (`ADR-0273`). The stream reads **forward only** (`ADR-0269`, `ADR-0272`): a diary, newest at the bottom, with no second reading to choose. The composer is a record row at the live end — `现在`, a dashed track, a hollow node and **two rows of writing** — and sticks to the bottom of the column; once the reader is 120px away it detaches into a **panel of its own**: a 12px radius, `prompt-surface`, one hairline, the overlay shadow and a single word (`现在`). The slot it stands in is the card's own paper — `bg-bg-content`, with its 8px of spacing inside the painted area rather than above it — because the row is sticky while it is still inline: at sixty pixels from the live end it has not detached yet, and a slot that painted nothing let the record it was scrolling over — a checkbox, usually — show through the box being written in (`ADR-0276`). Detached, the panel paints `prompt-surface` over that paper; there is no gradient in the slot, because a fade only lets the row underneath show through. The stream itself is an isolated stacking layer, so the slot's `z-[4]` is above every record: a record's 24px hit target carries `z-10`, and without that isolation it was painted over the panel (`ADR-0276`). The prompt **wears no focus ring**: it holds the caret whenever it is on screen, so a ring around it would be permanent frame. It states focus with the caret and with its axis — the dashed rule under the words, and the dashed capsule around `现在`, go solid while it writes (`ADR-0273`). While it is detached the page offers **`回到最新`** — a 32px pill, one 16px arrow and one word, standing 10px over the composer — which returns the reader to the live end and disappears on arrival (`ADR-0271`, `ADR-0273`): it is the one control that moves the reader somewhere they cannot see, so it says where it goes. A row names itself only when it is **more than a capture**: `读到这里` for an entry captured from another document, `下一步` for a checkbox; a plain record carries no label. A page carries no introductory prose: it arranges, it does not explain. Beside it stands a **pinned** (`fixed`, at the x its column measured) **ruler of days**: evenly spaced graduations, newest at the top, the first of a month drawn longer and the first of a year longer still, a day something was written on drawn in amber and thicker than the one-pixel grey of an empty one, the reader's position solid and a size larger, the graduation under the pointer magnified with a falloff over its neighbours (the dock effect) with a preview of that day's records beside it, and a click that scrolls those records to the middle. Even spacing is the point: a gap in the journal has to look like a gap. Every graduation is drawn inside a **lane of its own** and grows by `transform`, so neither the dock nor the change of position can move the one a pointer is on; the ruler does not move with the text, and the wheel over it is handed to the column explicitly — it is outside the flow, so it is outside the scroll chain. A span longer than the window is re-grained (days sampled, months and years always kept) rather than truncated. |
+| Review · time | The calendar is the review's time view (`/review/time`), reached from the rail's 回看 card, keeping **Apple Calendar's structure and gestures** (`ADR-0033`): day/week are an hour grid with an all-day row and a red "now" line, month is a six-week grid whose selected day lists below, year is twelve shaded months, and the surface carries a calendar list on the left. Colours are Apple's own system colours from `packages/design-tokens` — indigo for appointments, teal for plans, red for deadlines and for today/now, grey for recorded time, amber for a subscribed calendar — because the calendar is the one place where colour *is* the information. An imported event is the one thing on the grid that is **not a link**: it is somebody else's calendar passing through (`ADR-0037`), so it is drawn as text, cannot be dragged, and is never written down — but the **day list under the month** gives that row one control, 收到我的日历, which copies it into the user's own files under the feed's identity (`ADR-0148`); once kept, the row says 已经在你的日历里 instead of offering to keep it twice. The subscription's own state — which calendar, how many items this period, or exactly what went wrong — is one line under the toolbar rather than a toast, because a broken address is a thing to fix in place. `ADR-0264`'s reflection contract still holds for `/review/organise` and `/review/discover`; the three views are tabs in one 回看 shell, addressed by path. |
 | Menus | An overflow menu is drawn in a **portal on `document.body`**, positioned from its trigger's rectangle (`shared/components/OverflowMenu`). Two things in this interface force it: lists clip their rows (`overflow-hidden`, for the card's rounded corners) and a pressed card scales itself (`active:scale-[0.99]`, which makes it the containing block for a fixed descendant) — either one alone breaks a menu rendered beside its trigger. It follows its trigger on scroll and resize, and flips above it when the window has no room below. |
 | Hand-offs | A capture is stored before it asks anything else. One session row may offer `成文稿`, `成待办`, `加进今天`, and `这次先留着`; it never repeats the record's text, because the stream below already shows it. A review row carries the same destinations directly. `这次先放着` is reversible view state and writes nothing. Machine suggestions remain proposals until a dialog shows the output and the user accepts it. |
 | Outline | A document's sections are drawn as the document's **tree**, not as a list indented by stars (`ADR-0069`): a subsection is a row inside its parent's row, so a step is 13px and the indent guide is the nested list's own hairline. Beside the writing it is a **pane** — a material card with a **header** (glyph, 「大纲」, the number of sections, and the control that folds it) over a hairline, and a tree that holds its own scroll; inside a note the same tree is drawn on a card's inset fill and has no title, because there the document around it is the answer. Exactly one row is marked as the reader's place. The pane **folds to a rail** (`ADR-0078`): a 48px column that holds a **map of the note** (`ADR-0108`) — the writing as blocks of their own length, one mark per section on top of them, and the section the caret is in inside the pane's own `brand-primary/15` pill; the rail is the same landmark, so folding moves nothing but the width. |
-| Scrollport | The window does not scroll. The rounded work card is the card surface and clipping boundary; inside it, **the `[data-main-scroll]` content viewport is the only page scrollport** (`h-screen` + `overflow-hidden` on the shell, `overflow-hidden` on `main`, `overflow-y-auto` on the inner viewport). A stationary `[data-content-card-overlay]` sibling carries controls that belong to the card rather than its document — most visibly, the journal composer. The transparent rail and the chat dock are columns of the shared stage, not of the document: the rail's feet, such as settings, and the composer remain on screen at every scroll position. Anything that can be taller than the window and is drawn outside that column — a dialog — carries its own scrollport (`shared/components/Modal`). A sticky rail inside a scrolling document was not enough: the document could be scrolled past the end of its content, which dragged the rail off the window. |
-| Selection | The current destination is a **white pill with an inset hairline** (`bg-active-pill`, `text-primary`, medium weight) on the bare rail. The review week card marks itself current on any `/review/*` route the same way. Everything else stays neutral until hovered; selection is never a saturated fill. |
-| Background | `app-canvas` fills the host viewport with the single `--app-surface` stage, its four radial fields and the 3.5% grain. It is not a simulated desktop or a floating window inside a window. The transparent rail belongs to this stage. Pages draw no background of their own; they inherit `bg-content` from the work card. |
+| Scrollport | The window does not scroll. The rounded work card is the card surface and clipping boundary; inside it, **the `[data-main-scroll]` content viewport is the only page scrollport** (`h-screen` + `overflow-hidden` on the `app-canvas`, `overflow-hidden` on `main`, `overflow-y-auto` on the inner viewport). The journal composer is a row of that document, not an overlay parked above it (`ADR-0269`): it stays on screen by `position: sticky` at the live end. The **open documents are not in this viewport**: they stand on the card's top edge, above it (`ADR-0270`), so they stay where they are when the column scrolls and do not change shape with the page. The transparent rail and the chat dock are columns of the shared plane, not of the document: the rail's feet, such as settings, remain on screen at every scroll position. Anything that can be taller than the window and is drawn outside that column — a dialog — carries its own scrollport (`shared/components/Modal`). A sticky rail inside a scrolling document was not enough: the document could be scrolled past the end of its content, which dragged the rail off the window. |
+| Selection | The current destination is a **white pill with an inset hairline** (`bg-active-pill`, `text-primary`, medium weight) on the bare rail. The rail's 回看 card marks itself current on any `/review/*` route the same way. Everything else stays neutral until hovered; selection is never a saturated fill. |
+| Background | `app-canvas` fills the host viewport with the single flat `--app-surface` plane — no gradient, no radial fields, no grain (`ADR-0268`). It is not a simulated desktop or a floating window inside a window. The chrome row and the transparent rail belong to this plane. Pages draw no background of their own; they inherit `bg-content` from the work card. |
 | Surfaces | Content follows three material roles, in this order. **Continuous sheet:** ordinary page content uses `PAGE_SECTION_CLASS`, `PAGE_LEDGER_CLASS` and `PAGE_LEDGER_ROW_CLASS` — rules and whitespace on `bg-content`, never a rounded card around every section, row or suggestion. The default journal, note list, task list and board, review views, settings groups and cluster-member ledgers all use this layer. Settings add `PAGE_SETTINGS_SECTION_CLASS`, `PAGE_SETTINGS_GROUP_CLASS` and `PAGE_SETTINGS_ROW_CLASS`; only true overlays are independent objects. **Control group:** `PAGE_QUIET_PANEL_CLASS` belongs to compact tools such as a segmented view switcher or filter cluster; it groups controls without turning them into content. **Independent object:** `PAGE_PANEL_CLASS` is reserved for a form, inspector, floating panel, dialog, material-canvas node or calendar event — something that can be opened, moved or acted on as a unit. `PAGE_PANEL_CLASS` is not a default for page sections or list rows. The work card uses `bg-content`, `border-content`, the 18px content radius and `shadow-content`; the chat dock is part of the same plane and paints no card of its own. In dark mode inner surfaces separate by colour, and the work card keeps an inset hairline rather than a shadow. |
 | Page frame | Every page starts with `PageShell`, uses `PageToolbar` for its 46px sticky strip and `PageBody` for its one gutter/width rhythm. Pages do not repaint the application surface, invent another toolbar height, or import page-local copies of the panel classes. `PageHeading`, `PAGE_ACTION_CLASS` and `PAGE_ICON_ACTION_CLASS` keep page controls at the same density. |
 | Fills | Secondary areas inside a card — suggestions, related entries, a conversation — use `quiet-surface`, a translucent fill, never another border or shadow. |
 | Text | Four levels only: `text-primary`, `text-soft`, `text-secondary`, `text-disabled`. A fifth grey is a bug. |
 | Tint | `brand-primary` is an indigo (`#4F5BD5` light, `#8B93FF` dark): actions, links, tags, focus and the one filled action in a view. Navigation selection uses the neutral `bg-nav-selected` / `bg-active-pill` tokens rather than a saturated fill. |
 | Warmth | There is no warm surface. The writing prompt (`bg-prompt-surface`) is a quiet neutral panel; the journal marks where writing starts by its place on the page, not by hue. |
-| Appearance | Light, dark or the system, chosen per workspace and applied through `.dark` on `<html>`. The rail carries a quick light/dark control that writes `updateSettings({ appearance })`; `system` remains a third choice in settings. Every material and colour token carries both values, so no component branches on appearance. |
+| Appearance | Light, dark or the system, chosen per workspace and applied through `.dark` on `<html>`. The window chrome carries a quick light/dark control that writes `updateSettings({ appearance })`; `system` remains a third choice in settings. Every material and colour token carries both values, so no component branches on appearance. |
 
 ### Interface theme and appearance are independent
 
@@ -98,6 +98,7 @@ rather than flashing between themes and then falling back.
   `semantic-overdue`. These describe a task's state, not decoration.
 * **Accent**: `ai-accent` marks something a machine produced. It is the only
   colour allowed to mean "not the user's own writing".
+
 * **Syntax**: `syntax-keyword`, `syntax-string`, `syntax-comment`,
   `syntax-number`, `syntax-function`, `syntax-type` — the code inside a
   `#+BEGIN_SRC` block, and nothing else (`ADR-0052`). Six roles and no more: a
@@ -126,8 +127,8 @@ systems (`ADR-0266`, revising `ADR-0055`).
 | Token | Size / line height | Used for |
 | :--- | :--- | :--- |
 | `text-h1-m` | 30 / 36 | The week's large figure on a narrow screen. |
-| `text-h1-d` | 26 / 30 | A page title. |
 | `text-doc-title` | 34 / 37 | A document's title. |
+| `text-section` | 25 / 32 | A settings section's name (`ADR-0279`). |
 | `text-h2-d` | 20 / 25 | A note row, a section heading. |
 | `text-h3-d` | 16 / 22 | A subsection inside a card. |
 | `text-body` | 16 / 26.4 | Interface prose. |
@@ -153,7 +154,7 @@ The scale is measured in both directions by `scripts/type-scale-probe.mjs`
 declared size in the page (a token nothing uses generates no CSS at all — the
 probe names that failure), and then checks that every piece of text the seven
 routes draw is one of those pairs. Measured: **twelve pairs effective** and
-**528 texts inside the scale, none outside**.
+**892 texts inside the scale, none outside**.
 
 The prototype and future interface work also follow
 [`docs/design/typography.md`](design/typography.md): readable sizes, a `12px`
@@ -191,13 +192,12 @@ spaces. A drawn table is a grid, and needs no such face.
   ≤760). Surfaces that are not documents (a grid of cards, a board) keep the
   width their layout needs.
 * **Radius**: seven values and a pill. The work card is 18px; a material card or
-  panel is 13px; an overlay, menu or the week card is 12px; inputs, buttons and
-  rows use the control radius, 8px; an inline token (a tag or a code span inside
-  a sentence, where a pill would push the line apart) is 3px, as is the 12×12
-  swatch in a heatmap; a bar inside the rail's week card is 1px; the shell and
-  the drawer are 26px; pills and chips are `rounded-full`. New page content gets
-  these through `PageFrame` and the semantic panel classes rather than choosing
-  a local card radius. The set is closed and measured over the seven routes by
+  panel is 13px; an overlay, a menu or the rail's 回看 card is 12px; inputs,
+  buttons and rows use the control radius, 8px; an inline token (a tag or a code
+  span inside a sentence, where a pill would push the line apart) is 3px, as is
+  the 12×12 swatch in a heatmap; the shell and the drawer are 26px; pills and
+  chips are `rounded-full`. New page content gets these through `PageFrame` and
+  the semantic panel classes rather than choosing a local card radius. The set is closed and measured over the seven routes by
   `scripts/shape-probe.mjs` (`ADR-0234`, revised by `ADR-0266`); an eighth value
   fails it by name.
 * **Elevation**: `shadow-card` lifts a `PAGE_PANEL_CLASS` object off the grouped
@@ -209,7 +209,11 @@ spaces. A drawn table is a grid, and needs no such face.
   sitting on it. All three facts are measured in both modes (by toggling the
   `dark` class the way the application does) by `scripts/shape-probe.mjs`
   (`ADR-0234`).
-* **Layers** (`ADR-0162`, `ADR-0267`): a page's own sticky header sits at `z-30`;
+* **Layers** (`ADR-0162`, `ADR-0267`, `ADR-0268`, `ADR-0276`): the window chrome
+  sits at `z-20`, above the rail and the work card; a page's own sticky header
+  sits at `z-30`; inside a journal, the stream is an **isolated stacking
+  context** and the composer slot sits above it at `z-[4]`, so a record's own
+  `z-10` never paints over the writing surface;
   a floating card, a menu and a panel showing full-screen on a phone sit at
   `z-40`; a dialog (`Modal`, the compact drawer, the quick-capture lid) sits at
   `z-50`. The demo dataset is **not page content**: it is a 28px status row in
@@ -223,9 +227,15 @@ spaces. A drawn table is a grid, and needs no such face.
   thumb is an eight-pixel rounded capsule with a 12px hit area, using the
   semantic `scrollbar-thumb` colours rather than the platform's high-contrast
   grey. It is invisible until a surface is actually scrolling, shows while it
-  moves, and fades 700ms after it stops; hover is not a trigger, because the
-  pointer rests over the column most of the time. The same rule covers the work
-  card, the rail, dialogs, menus and inner lists.
+  moves, and fades 1200ms after it stops; hover is not a trigger, because the
+  pointer rests over the column most of the time. The thumb is painted at
+  **40% ink**, not 20%: after its 2px transparent inset it is four pixels wide,
+  and at 20% inside a 700ms window it measured as absent — which is the same as
+  having no scrollbar in a stream that may be twenty weeks long (`ADR-0271`).
+  The same rule covers the work card, the rail, dialogs, menus and inner lists.
+  The one exception is the **open documents** strip: it scrolls sideways on the
+  card's top edge and draws no bar at all, because a bar under it would be a
+  second line in a 40px strip that already ends in a hairline (`ADR-0270`).
 
 ## 6. Icons
 
@@ -236,8 +246,9 @@ component's own `strokeWidth`**, which is the point of it: measured on the seven
 routes, all 127 Lucide icons draw at 1.6px (`ADR-0232`, revised by `ADR-0266`).
 
 Sizes, measured rather than prescribed (`scripts/icon-style-probe.mjs`,
-`ADR-0232`): **16px** for a control's own icon and for the rail's destinations,
-**14px** for the rows *inside* a list and for icons beside `text-label`, **13px**
+`ADR-0232`): **16px** for a control's own icon, **14px** for the rows *inside* a
+list, for icons beside `text-label` and for **every destination in the rail**
+(whose word is that size, `ADR-0273`), **13px**
 for a mark inside metadata, **12px** for the smallest inline marks (the demo
 strip's flask, a chip's leading glyph), **18px** for a toolbar button, and
 **10px** for the calendar legend's hand-drawn tick (which is not a Lucide icon
@@ -251,7 +262,7 @@ colour of what it sits in; it is never its own colour except for status.
 | :--- | :--- |
 | Hover | A translucent fill (`bg-ui`). Never a colour change of the label. |
 | Press | Cards `active:scale-[0.995]`; circular primary buttons `active:scale-95`. |
-| Focus | A 2px `brand-primary` ring at 2px offset, from `:focus-visible`, so it appears for keyboards and not for mouse clicks. The ring takes the **shape of the field the user sees**: a field that is one rounded element rings itself, and a bare input on a rounded surface (the composer, a filter row, the row that makes a note) rings the surface — the element carries `data-field`, and the input inside gives up the ring it cannot shape. A rectangle drawn inside a rounded card is the same control drawn two ways. The list of fields this rule is about is `scripts/focus-ring-probe.mjs` (`node scripts/ui-probe.mjs scripts/focus-ring-probe.mjs --seed demo`), so adding one is a row there rather than a thing to remember (`docs/guides/ui-probes.md`). |
+| Focus | A 2px `brand-primary` ring at 2px offset, from `:focus-visible`, so it appears for keyboards and not for mouse clicks. The ring takes the **shape of the field the user sees**: a field that is one rounded element rings itself, and a bare input on a rounded surface (the composer, a filter row, the row that makes a note) rings the surface — the element carries `data-field`, and the input inside gives up the ring it cannot shape. A rectangle drawn inside a rounded card is the same control drawn two ways. One field draws **no ring**: the journal's prompt carries `data-field-focus="caret"`, because it takes the caret whenever it is on screen and a ring there would be permanent frame; it states focus with the caret and with its axis going solid, and the probe measures that cue rather than the declaration (`ADR-0273`). The list of fields this rule is about is `scripts/focus-ring-probe.mjs` (`node scripts/ui-probe.mjs scripts/focus-ring-probe.mjs --seed demo`), so adding one is a row there rather than a thing to remember (`docs/guides/ui-probes.md`). |
 | Disabled | 50% opacity, and the control keeps its size. |
 | Selected | A filter or segment the user is on is a solid `brand-primary` pill; the rest stay `bg-ui`. One filled shape per row of choices, so the current answer is legible at a glance. |
 | Motion | Colour and opacity only, under 300ms, and honour `prefers-reduced-motion`. Nothing moves on its own; every animation is the user's doing. The media query is measured by `scripts/reduced-motion-probe.mjs` (`node scripts/ui-probe.mjs scripts/reduced-motion-probe.mjs --seed demo`, `ADR-0228`): a chip's transition is `0.15s` with the system saying nothing and `0.01ms` when it asks for less, with each half asserting which preference it is measuring. |
@@ -327,12 +338,16 @@ the list is what the decision is made against; below `lg` the panel is a sheet
 like every other side surface (`ADR-0123`). The row's `⋯` menu stays as the way
 that acts *without* opening anything, and both write through the same writers.
 
-So: the list you are on is the `h1`, its description sits in the pill's tooltip,
-and the lists themselves are a row of pills under the title, inside the sticky
-header. Each pill is an icon, a name and a count; the current one is the filled
-`brand-primary` pill and nothing else in the row is coloured. The row scrolls
-sideways on a narrow screen rather than wrapping or hiding — the lists are the
-navigation, so they may never be out of reach.
+So: the list you are on is the `h1`, the day it is read against stands beside it
+as `meta` (`10月28日 ·`, `text-label`, `tabular-nums`), and the lists themselves
+are a tab row at the top of the body — under the sticky toolbar, not inside it,
+so they belong to the list rather than to the window. Each tab is 26px tall,
+`rounded-[8px]`, an icon, a name and a `tabular-nums` count; the current one sits
+on `bg-bg-active-pill` with an inset ring, and nothing else in the row is
+coloured. The row **wraps** on a narrow screen rather than scrolling sideways: a
+strip whose end is off screen hides the list a reader might want most
+(`ADR-0278`). The tabs are drawn at every width — a desktop that could only
+reach the list it was already on was a page with one list.
 
 Switching a list is switching the page, not filtering a table: the title, the
 empty state and the sections all belong to the chosen list. Each list also has
@@ -348,6 +363,14 @@ keyword after the one that means "in progress", then mark a headline with it), b
 where somebody who sees no tasks is standing — and it has **no composer**: adding a task writes a
 checkbox line, a checkbox can never carry a parked keyword (`ADR-0024`), and a field that cannot
 put a row in the list it belongs to is a control that cannot do what it says.
+
+**The work in hand is the clock, not a suggestion** (`ADR-0278`). While a clock is running, the
+list is followed by a 「现在做」 block bounded by the page's hairlines: the task's total, its title
+in the serif at `text-h1-m`, its due state, a primary **停止** and a quiet **打开这一件**. The
+block is absent whenever no clock runs, in the board layout and in 等待 / 搁置 — it reports work
+that is happening, and picking a task the reader has not started would be the page deciding what
+to do next. It draws no card: a recommendation that looks like an object is a recommendation the
+page is making.
 
 ### Settings
 
@@ -411,7 +434,34 @@ Settings are **a page at `/settings`**, not a dialog (`ADR-0266`). The rail's
 foot row, the journal toolbar's own trigger (on a page whose rail is gone) and
 the command palette's `设置` (⌘,) all navigate to the same address, so the
 content has one rendering, can be linked, and survives reload and back/forward.
-The twelve `[data-settings-surface]` groups are the page's body.
+The page's body is one `[data-settings-surface]` panel at a time.
+
+**The page is a panel with a margin** (`ADR-0279`). The body takes the card's
+full width, so the margin's first name and the page title share a left edge; the
+title and 完成 stay in the 46px toolbar and `本地工作区 · 没有账户` is the body's
+first line under it, because the shell's toolbar is one line and the prototype's
+head is two. Above `xl` the body is `grid-cols-[180px_minmax(0,1fr)]` with a
+44px gap and a hairline above both, and the panel is capped at 820px: a control
+spanning a 1440px window is a line nobody can follow from label to value. The margin **chooses** a section rather than
+listing all of them — the page renders exactly one at a time, the chosen name on
+`bg-bg-active-pill` with an inset ring and `aria-current="true"`. The choice is
+the address, `/settings?section=settings-export`, written with `replace` so the
+back button does not collect sections; bare `/settings` is 工作区, and an unknown
+id falls back to it. Below `xl` the margin is one horizontally scrolling row of
+names above the panel, and the window does not scroll sideways.
+
+Each section opens with its name in `font-content-serif text-section` and one
+line at `text-label` saying what the group decides and, where it matters, what it
+does not touch (`不会改变文件`, `不会上传`, `不抢占其他应用的快捷键`). Below it, each
+decision is a row — its name at `text-ui` in `text-soft` ink, an optional note at
+`text-caption` in `text-secondary`, its control on the right, hairline-separated
+with 18px of air. Above `sm` the row is `minmax(0,1fr) auto` with a 28px gap, the
+control right-aligned and no wider than 320px; below it the control sits under
+the name. Choices are compact pills (`text-caption`, chosen on
+`bg-bg-active-pill` with `aria-pressed`), switches are the 30×17 switch used
+elsewhere, and nothing spans the panel. The list of names and ids is
+`SETTINGS_SECTIONS`, and it is the only list: the margin and the panel both read
+it.
 
 ### The dock
 
@@ -1051,7 +1101,7 @@ describe it as something else.
   this document, which is the value ARIA defines for it (R53, `ADR-0069`) — and
   a destination in the rail carries `page`.
   These four promises — names, focus order, the rail's destinations and the
-  week card's current state, the outline's `location` — are measured on the
+  回看 card's current state, the outline's `location` — are measured on the
   seven routes by
   `scripts/accessible-controls-probe.mjs`
   (`node scripts/ui-probe.mjs scripts/accessible-controls-probe.mjs --seed demo`,

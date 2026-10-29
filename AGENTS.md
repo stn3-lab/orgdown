@@ -17,6 +17,7 @@
 * **Proactive Suggestions**: Feel free to suggest improvements, optimizations, or point out potential issues based on these instructions and best practices.
 * **Iterative Approach**: For complex tasks, propose a step-by-step plan. We will work iteratively.
 * **Code Reusability**: Before generating any new code, first assess whether the goal can be achieved by enhancing the reusability of existing code or by utilizing shared modules.
+* **No explanatory copy on the page**: A working surface says what a thing is and what can be done; it does not explain how to use it. If a control needs a sentence to be understood, the control is wrong — redesign it. Explanations belong in `docs/` or in help; empty states, errors and the consequence of a setting may still speak, briefly.
 
 ## 2. Core Technologies & Project Stack
 

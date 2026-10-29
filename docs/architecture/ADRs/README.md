@@ -275,6 +275,18 @@ supersedes the old one.
 | [0265](0265-one-fold-mark-across-browser-dock-and-menu-bar.md) | One Fold Mark Across Browser, Dock, and Menu Bar | Accepted |
 | [0266](0266-mist-replaces-da-vinci.md) | Mist Replaces Da Vinci | Accepted |
 | [0267](0267-demo-dates-follow-today.md) | Demo Dates Follow Today, and the Dataset Reports from the Rail | Accepted |
+| [0268](0268-the-window-has-a-chrome-and-a-solid-plane.md) | The Window Has a Chrome, and Its Plane Is One Solid Colour | Accepted |
+| [0269](0269-the-journal-reads-in-both-directions.md) | The Journal Reads in Both Directions | Accepted |
+| [0270](0270-the-window-strip-holds-the-open-documents.md) | The Window's Strip Holds the Open Documents | Accepted |
+| [0271](0271-the-journal-says-less-and-sits-closer.md) | The Journal Says Less, and Sits Closer | Accepted |
+| [0272](0272-the-journal-reads-forward-only.md) | The Journal Reads Forward Only | Accepted |
+| [0273](0273-the-rail-stands-level-and-the-prompt-wears-no-frame.md) | The Rail Stands Level, and the Prompt Wears No Frame | Accepted |
+| [0274](0274-the-rail-reports-the-writing-as-a-calendar.md) | The Rail Reports the Writing as a Calendar | Superseded by ADR-0275 |
+| [0275](0275-the-rails-report-is-three-figures.md) | The Rail’s Report Is Three Figures | Accepted |
+| [0276](0276-the-composer-stands-on-paper-above-the-stream.md) | The Composer Stands on Paper, Above the Stream | Accepted |
+| [0277](0277-the-ledger-says-what-a-document-is.md) | The Ledger Says What a Document Is | Accepted |
+| [0278](0278-tasks-read-as-tabs-and-the-work-in-hand.md) | Tasks Read as Tabs and the Work in Hand | Accepted |
+| [0279](0279-settings-are-a-panel-with-a-margin.md) | Settings Are a Panel With a Margin | Accepted |
 
 ## Pending
 
