@@ -49,6 +49,33 @@ describe('CommandProvider shortcuts', () => {
     expect(onChord).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves a chord that somebody else has already handled', async () => {
+    const user = userEvent.setup();
+    const onChord = vi.fn();
+    /*
+     * The editor's own key map claims its chords before the window sees them
+     * (`ADR-0292`). This listener stands in for it: capture runs before the
+     * provider's bubble listener, and the provider must not run the command on
+     * top of the press that was already handled.
+     */
+    const claim = (event: KeyboardEvent): void => {
+      if (event.ctrlKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('keydown', claim, true);
+    try {
+      renderFixture({ onChord, onBare: vi.fn() });
+
+      await user.click(screen.getByLabelText('普通输入框'));
+      await user.keyboard('{Control>}k{/Control}');
+
+      expect(onChord).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', claim, true);
+    }
+  });
+
   it('leaves a bare key to the text field while typing', async () => {
     const user = userEvent.setup();
     const onBare = vi.fn();

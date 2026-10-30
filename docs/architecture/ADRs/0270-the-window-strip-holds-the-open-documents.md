@@ -1,6 +1,9 @@
 # ADR-0270: The Window's Strip Holds the Open Documents
 
-* **Status**: Accepted
+* **Status**: Accepted, amended by
+  [ADR-0292](0292-a-tab-is-a-document-history-is-the-windows.md) (the chrome's
+  left side carries the window's back and forward controls, and the marked tab
+  is the document the address is showing)
 * **Date**: 2026-10-28
 * **Deciders**: OrgDown product owner and maintainers (third pass of the Mist
   comparison against the prototype)
@@ -44,7 +47,9 @@ object. The reader asked for the two to be one surface.
 * inside the card, so it is painted on the same paper as the page it opens.
 
 `AppChrome` goes back to holding only window actions, and its left side is the
-window's drag handle again. The strip draws **nothing while nothing is open**,
+window's drag handle again — with the two history controls at its start since
+[ADR-0292](0292-a-tab-is-a-document-history-is-the-windows.md). The strip draws
+**nothing while nothing is open**,
 exactly as `ADR-0089` requires; a window with no documents has no strip, and the
 card begins with its page.
 

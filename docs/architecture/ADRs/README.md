@@ -299,6 +299,7 @@ supersedes the old one.
 | [0289](0289-one-face-for-a-document.md) | A Document Has One Face, Whether It Is Read or Written | Accepted, amended by ADR-0291 |
 | [0290](0290-a-reference-stands-beside-its-line.md) | A Reference Stands Beside the Line That Quotes It | Accepted |
 | [0291](0291-an-entry-is-always-the-editor.md) | An Entry Is Always the Editor | Accepted |
+| [0292](0292-a-tab-is-a-document-history-is-the-windows.md) | A Tab Is a Document, History Is the Window's | Accepted |
 
 ## Pending
 

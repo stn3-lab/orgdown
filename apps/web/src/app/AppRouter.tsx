@@ -40,6 +40,34 @@ function AppLayout() {
   const land = useTabLanding();
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
   /*
+   * The window's own history (`ADR-0292`).
+   *
+   * `Alt+←/→` is the pair a browser gives a page, and the pair this window now
+   * offers on every screen. `Mod+[` would be the other familiar one, and it is
+   * CodeMirror's `indentLess` while a document is open — a chord cannot mean
+   * two things. Where the editor has already taken a chord, the window leaves
+   * it alone (`CommandProvider` reads `defaultPrevented`), so this fires
+   * between documents and from pages rather than mid-sentence.
+   */
+  useCommand({
+    id: 'app.back',
+    title: '后退',
+    keywords: ['back', 'history', 'previous', '后退', '返回'],
+    shortcut: 'Alt+ArrowLeft',
+    inEditor: true,
+    run: () => navigate(-1),
+  });
+
+  useCommand({
+    id: 'app.forward',
+    title: '前进',
+    keywords: ['forward', 'history', 'next', '前进', '向前'],
+    shortcut: 'Alt+ArrowRight',
+    inEditor: true,
+    run: () => navigate(1),
+  });
+
+  /*
    * The chords that walk the strip.
    *
    * `Ctrl+Tab` is what a desktop application uses and what a **browser keeps

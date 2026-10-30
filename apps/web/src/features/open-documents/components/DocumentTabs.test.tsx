@@ -8,6 +8,7 @@ import DocumentTabs from './DocumentTabs';
 const renderStrip = (
   host: Partial<OpenDocumentsHost> = {},
   onClosed = vi.fn(),
+  path = '/notes/写作',
 ) => {
   const value: OpenDocumentsHost = {
     tabs: ['读书', '写作'],
@@ -26,7 +27,7 @@ const renderStrip = (
     ...host,
   };
   const view = render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <OpenDocumentsContext.Provider value={value}>
         <DocumentTabs onClosed={onClosed} />
       </OpenDocumentsContext.Provider>
@@ -51,6 +52,31 @@ describe('the strip of open notes', () => {
       'href',
       '/notes/%E8%AF%BB%E4%B9%A6',
     );
+  });
+
+  it('marks no tab when the window is showing another place', () => {
+    renderStrip(undefined, undefined, '/timeline');
+
+    /*
+     * The strip says what is open; the address says where the reader is
+     * (`ADR-0292`). A tab left underlined while the timeline was on screen was
+     * saying "you are here" about a place the reader was not.
+     */
+    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
+    for (const link of within(strip).getAllByRole('link')) {
+      expect(link).not.toHaveAttribute('aria-current');
+      expect((link.closest('li') as HTMLElement).className).toContain('border-transparent');
+    }
+  });
+
+  it('marks the tab of the document being read, whichever way it is read', () => {
+    renderStrip(undefined, undefined, '/notes/%E5%86%99%E4%BD%9C?view=canvas');
+
+    // `?view=canvas` is the same document as a board, so the tab is current
+    // there too — the query says how, not where (`ADR-0292`).
+    const current = screen.getByRole('link', { name: '写作' });
+    expect(current).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: '读书' })).not.toHaveAttribute('aria-current');
   });
 
   it('is a ledger on the card edge, not a row of pills', () => {

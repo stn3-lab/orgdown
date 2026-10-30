@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { resolveJournalBucket } from '@orgdown/orgdown-core';
 import type { StoragePort } from '@/shared/lib/storage';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
@@ -24,6 +24,16 @@ const StorageProbe = () => {
   return null;
 };
 
+/** Stands in for the window's back control, which is above this harness. */
+const BackControl = () => {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      历史后退
+    </button>
+  );
+};
+
 const renderPage = () =>
   render(
     <WorkspaceProvider>
@@ -34,6 +44,7 @@ const renderPage = () =>
               <Route path="*" element={<JournalPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Routes>
+            <BackControl />
           </MemoryRouter>
       </CommandProvider>
     </WorkspaceProvider>,
@@ -145,7 +156,7 @@ describe('JournalPage context capture', () => {
     // The clipboard switch lives in the capture section (`ADR-0279`).
     await user.click(screen.getByRole('button', { name: '采集' }));
     await user.click(await screen.findByLabelText('允许上下文捕捉读取剪贴板'));
-    await user.click(screen.getByRole('button', { name: '完成' }));
+    await user.click(screen.getByRole('button', { name: '历史后退' }));
 
     await user.keyboard('{Control>}{Shift>}s{/Shift}{/Control}');
 

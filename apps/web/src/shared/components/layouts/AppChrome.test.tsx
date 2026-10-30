@@ -57,6 +57,28 @@ describe('AppChrome', () => {
     expect(chrome).toHaveAttribute('data-window-drag');
   });
 
+  it('walks the window history from the chrome, on every screen', async () => {
+    const user = userEvent.setup();
+    seedWorkspace('dark');
+    render(
+      <MemoryRouter initialEntries={['/notes', '/timeline']} initialIndex={1}>
+        <AppChrome />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+
+    /*
+     * History belongs to the window (`ADR-0292`): the journal used to be the
+     * only screen with these two, so walking back from the settings meant
+     * finding a control that page happened to draw.
+     */
+    await user.click(screen.getByRole('button', { name: '后退' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/notes');
+
+    await user.click(screen.getByRole('button', { name: '前进' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/timeline');
+  });
+
   it('opens the command palette from the window, not from a page', async () => {
     const user = userEvent.setup();
     seedWorkspace('dark');

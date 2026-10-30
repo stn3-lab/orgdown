@@ -11,8 +11,9 @@
  * the paper continues into it. jsdom computes no layout, so all of it is
  * measured here in Chromium: the strip is in the card and outside the
  * scrollport, its box does not move when the column scrolls, closing the open
- * tab lands on its neighbour, and at 390×844 the strip scrolls inside itself
- * without the window gaining a horizontal scrollbar.
+ * tab lands on its neighbour, no tab is marked away from a note's own page
+ * (`ADR-0292`), and at 390×844 the strip scrolls inside itself without the
+ * window gaining a horizontal scrollbar.
  *
  * Run with the realistic workspace:
  *
@@ -233,6 +234,27 @@ try {
   assert.equal(await page.evaluate(() => location.pathname.startsWith('/notes/')), true, 'closing a tab left the note reading');
   console.log('✓ desktop: two tabs on the card edge, 32px rows, 12px names, a 2px rule');
   console.log('✓ closing the open tab lands on its neighbour, and the strip does not scroll away');
+
+  /*
+   * A tab is marked by the address, not by memory (`ADR-0292`). Standing on the
+   * timeline, every tab is unmarked: the strip says what is open, and the rail
+   * and the page's head say where the reader is.
+   */
+  // Walked in through the rail rather than by address: a reload would ask the
+  // workspace to restore the strip, and this measurement is about the strip
+  // that is already open.
+  await page.getByRole('link', { name: '随记' }).first().click();
+  await page.waitForURL('**/timeline');
+  await page.getByRole('navigation', { name: '打开的文稿' }).waitFor();
+  const elsewhere = await readStrip();
+  assert.ok(elsewhere !== null, 'leaving the note closed the strip');
+  assert.equal(
+    elsewhere.activeLabel,
+    '',
+    'a tab is still marked while the window shows the timeline',
+  );
+  assert.equal(elsewhere.rows, 1, 'leaving the note changed which documents are open');
+  console.log('✓ elsewhere: no tab is marked off a document’s own page');
 
   /*
    * At a phone width the card is narrow, so the strip has to scroll inside

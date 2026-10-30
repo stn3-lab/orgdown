@@ -1,9 +1,31 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Pin, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { noteDropTarget } from '@/shared/lib/drag/note-drop-target';
 import { tabOrder, type TabDrop } from '../model/open-documents';
 import { useOpenDocuments } from '../store/open-documents-context';
+
+/**
+ * The note a path is showing, or `null` when it is showing something else.
+ *
+ * The query is not part of the answer: `?view=canvas` is the same document read
+ * as a board, so its tab is the current one there too (`ADR-0292`).
+ *
+ * @param pathname - The route's path, without its query or hash.
+ * @returns The note's slug, or `null` for any other page.
+ */
+const documentAt = (pathname: string): string | null => {
+  const encoded = /^\/notes\/([^/]+)\/?$/u.exec(pathname)?.[1];
+  if (encoded === undefined) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    // A malformed address is not a note; the route will say so itself.
+    return null;
+  }
+};
 
 interface DocumentTabsProps {
   /**
@@ -32,6 +54,12 @@ interface DocumentTabsProps {
  * name, and a 2px `brand-primary` rule under the open one. The open tab paints
  * the card's own colour, which covers the hairline under the strip, so the
  * paper continues into the tab and the line stops at the tab's edges.
+ *
+ * The marked tab is the document the window is **showing**, not the last one
+ * the strip remembers (`ADR-0292`). Standing on the timeline, the tasks or the
+ * settings leaves every tab unmarked: the strip says what is open, and only the
+ * address says where the reader is. A tab remembers which note came forward, so
+ * it can be brought into view and restored, but that is a fact about the strip.
  *
  * Nothing is rendered while nothing is open: an empty strip would be a piece of
  * chrome that exists only to be ignored, and the notes list is the state a
@@ -70,6 +98,9 @@ interface DocumentTabsProps {
  */
 const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
   const documents = useOpenDocuments();
+  const { pathname } = useLocation();
+  /** The note the address is showing; no tab is marked on any other page. */
+  const shown = documentAt(pathname);
   /** The tab being dragged, and where it would land. */
   const [dragging, setDragging] = useState<string | null>(null);
   const [drop, setDrop] = useState<TabDrop | null>(null);
@@ -125,13 +156,14 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
       >
         <ul className="flex h-8 min-w-max items-end">
           {tabs.map(({ slug, pinned }, index) => {
-            const isActive = slug === documents.active;
+            const isCurrent = slug === shown;
+            const isRemembered = slug === documents.active;
             const landing = drop?.slug === slug ? drop : null;
             return (
               <li
                 key={slug}
                 className={`group relative flex h-8 items-center border-b-2 ${
-                  isActive ? 'border-brand-primary bg-bg-content' : 'border-transparent'
+                  isCurrent ? 'border-brand-primary bg-bg-content' : 'border-transparent'
                 } ${dragging === slug ? 'opacity-50' : ''} [&[data-org-note-drop-over='move']]:bg-brand-primary/15 [&[data-org-note-drop-over='copy']]:bg-brand-primary/15 [&[data-org-note-drop-over='copy']]:outline-2 [&[data-org-note-drop-over='copy']]:-outline-offset-2 [&[data-org-note-drop-over='copy']]:outline-dashed [&[data-org-note-drop-over='copy']]:outline-brand-primary`}
                 {...noteDropTarget(slug)}
                 draggable
@@ -197,12 +229,12 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
                   expects to work (`F-OE-005`, `ADR-0049`).
                 */}
                 <Link
-                  ref={isActive ? activeRef : undefined}
+                  ref={isRemembered ? activeRef : undefined}
                   to={`/notes/${encodeURIComponent(slug)}`}
-                  aria-current={isActive ? 'page' : undefined}
+                  aria-current={isCurrent ? 'page' : undefined}
                   title={slug}
                   className={`flex h-full max-w-[10rem] items-center pl-2.5 pr-[54px] text-caption transition-colors sm:max-w-[12rem] ${
-                    isActive
+                    isCurrent
                       ? 'font-medium text-text-primary'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
@@ -227,7 +259,7 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
                       pinned
                         ? 'bg-brand-primary/15 text-brand-primary'
                         : `text-text-disabled hover:bg-bg-ui hover:text-text-primary ${
-                            isActive ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                            isCurrent ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
                           }`
                     }`}
                   >
@@ -241,7 +273,7 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
                     }}
                     data-hover-affordance
                     className={`grid size-6 shrink-0 place-items-center rounded-[3px] text-text-disabled transition-opacity hover:bg-bg-ui hover:text-text-primary ${
-                      isActive ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                      isCurrent ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
                     }`}
                   >
                     <X size={12} />

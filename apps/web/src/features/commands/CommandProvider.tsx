@@ -107,6 +107,16 @@ export const CommandProvider = ({ children }: { readonly children: ReactNode }) 
       }
 
       /*
+       * A chord somebody else has already handled is not ours (`ADR-0292`).
+       * CodeMirror binds `Mod+[`, `Mod+]`, `Mod+Arrow*` and the rest in its own
+       * key map; without this check one press would fold a document *and* run
+       * the application's command for the same keys.
+       */
+      if (event.defaultPrevented) {
+        return;
+      }
+
+      /*
        * A block editor owns every key while it is open, so Cmd+Z there stays the
        * field's own native undo instead of reaching into the journal.
        *

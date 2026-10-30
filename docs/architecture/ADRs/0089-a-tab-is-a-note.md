@@ -1,6 +1,9 @@
 # ADR-0089: A Tab Is a Note
 
-* **Status**: Accepted
+* **Status**: Accepted, amended by
+  [ADR-0292](0292-a-tab-is-a-document-history-is-the-windows.md) (the marked tab
+  follows the address, so no tab is marked away from a note; the window owns
+  back and forward)
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`features/open-documents/**`, `app/{App,AppRouter}.tsx`,

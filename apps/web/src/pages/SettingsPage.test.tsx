@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigationType } from 'react-router-dom';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
 import { SETTINGS_SECTIONS } from '@/features/journal-settings/model/settings-sections';
 import SettingsPage from './SettingsPage';
@@ -18,6 +18,11 @@ const stubCatalogue = (): void => {
   );
 };
 
+/** Says what the last navigation was, so "a setting" can be told from "a place". */
+const NavigationTypeProbe = () => (
+  <p data-testid="navigation-type">{useNavigationType()}</p>
+);
+
 const renderPage = (entry = '/settings') =>
   render(
     <MemoryRouter initialEntries={[entry]}>
@@ -25,6 +30,7 @@ const renderPage = (entry = '/settings') =>
         <Routes>
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
+        <NavigationTypeProbe />
       </WorkspaceProvider>
     </MemoryRouter>,
   );
@@ -75,6 +81,13 @@ describe('SettingsPage', () => {
 
     // The address carries the choice, so a reload lands on the same section.
     expect(screen.getByRole('group', { name: '明暗' })).toBeInTheDocument();
+
+    /*
+     * Choosing a subject is a setting, not a place (`ADR-0292`): walking back
+     * from the settings page must leave it, not tour its sections. Page after
+     * page of "back" is how a history stops being a history.
+     */
+    expect(screen.getByTestId('navigation-type')).toHaveTextContent('REPLACE');
   });
 
   it('opens the section named by the address', async () => {

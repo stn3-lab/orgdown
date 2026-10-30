@@ -2,7 +2,7 @@ import { inflateRawSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
 import { CommandProvider } from '@/features/commands';
 import { toLocalDay } from '@/shared/lib/date/format-captured-at';
@@ -15,6 +15,22 @@ import SettingsPage from './SettingsPage';
  * jsdom has no IndexedDB and no directory picker, so the workspace resolves to
  * the in-memory carrier — exactly the fallback path we want to exercise.
  */
+/**
+ * Stands in for the window's back control.
+ *
+ * The chrome lives above the router and is not drawn in this harness; leaving
+ * the settings page is a history step rather than a button on the page
+ * (`ADR-0292`), so the test walks back the way the window does.
+ */
+const BackControl = () => {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      历史后退
+    </button>
+  );
+};
+
 const renderPage = () =>
   render(
     <WorkspaceProvider>
@@ -24,6 +40,7 @@ const renderPage = () =>
               <Route path="*" element={<JournalPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Routes>
+            <BackControl />
           </MemoryRouter>
       </CommandProvider>
     </WorkspaceProvider>,
@@ -998,7 +1015,7 @@ describe('JournalPage', () => {
       await user.click(
         within(screen.getByRole('group', { name: '方向' })).getByRole('button', { name: '横向' }),
       );
-      await user.click(screen.getByRole('button', { name: '完成' }));
+      await user.click(screen.getByRole('button', { name: '历史后退' }));
 
       const composer = await screen.findByLabelText('写点什么');
       await user.click(composer);

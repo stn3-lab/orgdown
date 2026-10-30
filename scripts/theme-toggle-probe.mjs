@@ -288,10 +288,15 @@ try {
   assert.equal(composerBefore.floating, null, 'the composer detached before anyone scrolled');
   assert.ok(composerBefore.distance < 120, 'the journal did not open at the live end');
 
+  /*
+   * A wheel first: only a gesture tells the journal the reader moved, because
+   * the page also moves this column itself when it places an entry (`ADR-0291`).
+   * Far enough from the live end that the row must detach.
+   */
   await page.evaluate(() => {
     const scrollport = document.querySelector('[data-main-scroll]');
     if (scrollport !== null) {
-      // Far enough from the live end that the row must detach.
+      scrollport.dispatchEvent(new WheelEvent('wheel', { deltaY: -300 }));
       scrollport.scrollTop = 0;
     }
   });
@@ -375,9 +380,7 @@ try {
    */
   const otherPages = [
     ['tasks', 'live-tasks-dark.png'],
-    ['review/time', 'live-review-time-dark.png'],
-    ['review/organise', 'live-review-organise-dark.png'],
-    ['review/discover', 'live-review-discover-dark.png'],
+    ['insight', 'live-insight-dark.png'],
     ['notes', 'live-notes-dark.png'],
     ['settings', 'live-settings-dark.png'],
   ];

@@ -1,4 +1,4 @@
-import { MessageCircle, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MessageCircle, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import AppearanceToggle from '@/widgets/appearance-toggle/AppearanceToggle';
 import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
@@ -15,7 +15,9 @@ import { useCommandHost } from '@/features/commands';
  *
  * The open documents do **not** stand here (`ADR-0270`): a tab is part of the
  * paper it opens, so the strip is the card's own top edge rather than a row on
- * the plane. The chrome keeps its left side as the window's drag handle.
+ * the plane. The chrome keeps its left side as the window's drag handle, and
+ * the two history controls sit at its start: back and forward are properties of
+ * the window's address, not of a page (`ADR-0292`).
  *
  * The row is also the window's drag region. On macOS the native traffic lights
  * sit inside it, and the stylesheet reserves their width only in that host.
@@ -33,6 +35,32 @@ const AppChrome = () => {
       data-window-drag
       className="relative z-20 flex h-[var(--app-toolbar-height)] shrink-0 items-center gap-3 px-3 text-text-secondary"
     >
+      {/*
+        History belongs to the window, not to a page (`ADR-0292`). The journal
+        used to be the only screen with back and forward, which said that
+        travelling between places was something one page could do; every screen
+        stands in the same history, so the two controls stand here.
+      */}
+      <div className="flex shrink-0 items-center gap-[2px]">
+        <button
+          type="button"
+          aria-label="后退"
+          title="后退 · Alt+←"
+          onClick={() => navigate(-1)}
+          className="grid size-7 place-items-center rounded-[8px] transition-colors hover:bg-bg-ui hover:text-text-primary"
+        >
+          <ChevronLeft size={16} strokeWidth={1.6} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="前进"
+          title="前进 · Alt+→"
+          onClick={() => navigate(1)}
+          className="grid size-7 place-items-center rounded-[8px] transition-colors hover:bg-bg-ui hover:text-text-primary"
+        >
+          <ChevronRight size={16} strokeWidth={1.6} aria-hidden="true" />
+        </button>
+      </div>
       <div className="ml-auto flex shrink-0 items-center gap-1">
         <button
           type="button"

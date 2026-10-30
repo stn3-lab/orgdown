@@ -3,7 +3,6 @@ import { useDebounceFn, useInterval, useMemoizedFn, useRequest } from 'ahooks';
 import {
   ArrowDown,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   ListChecks,
   ListTodo,
@@ -2381,27 +2380,6 @@ const JournalPage = () => {
           visible introduction is the diary's own sentence.
         */}
         <PageToolbar className="h-[var(--app-toolbar-height)] flex-nowrap gap-2 px-4 sm:gap-[14px] sm:px-[22px] sm:pl-[24px]">
-          <div
-            data-topbar-history
-            className="hidden shrink-0 items-center gap-[2px] text-text-secondary sm:flex"
-          >
-            <button
-              type="button"
-              aria-label="后退"
-              onClick={() => navigate(-1)}
-              className={TOPBAR_ICON_ACTION_CLASS}
-            >
-              <ChevronLeft size={16} strokeWidth={1.6} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label="前进"
-              onClick={() => navigate(1)}
-              className={TOPBAR_ICON_ACTION_CLASS}
-            >
-              <ChevronRight size={16} strokeWidth={1.6} aria-hidden="true" />
-            </button>
-          </div>
           {/*
             The name is drawn, not hidden (`ADR-0283`). A visitor arriving from
             another page used to find history controls and a date where a title

@@ -1,11 +1,10 @@
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { useJournalExport } from '@/features/journal-export/use-journal-export';
 import SettingsSurface from '@/features/journal-settings/SettingsSurface';
 import { SETTINGS_SECTIONS } from '@/features/journal-settings/model/settings-sections';
 import { PageBody, PageShell, PageToolbar } from '@/shared/components/layouts/PageFrame';
-import Button from '@/shared/components/ui/Button';
 import { ACTIVE_PILL_CLASS, QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
 
 /** The section a bare `/settings` opens on. */
@@ -32,7 +31,6 @@ const DEFAULT_SECTION = SETTINGS_SECTIONS[0].id;
  */
 const SettingsPage = () => {
   const { storage, settings } = useWorkspace();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const requested = searchParams.get('section');
@@ -65,17 +63,6 @@ const SettingsPage = () => {
         <h1 className="truncate text-h1-m font-semibold tracking-[-0.032em] text-text-primary">
           设置
         </h1>
-        <div className="ml-auto">
-          <Button
-            variant="primary"
-            onClick={() => {
-              // Settings are one page with one address; leaving it is a step back.
-              navigate(-1);
-            }}
-          >
-            完成
-          </Button>
-        </div>
       </PageToolbar>
       {/* The page ends 70px below its last line, as the prototype's does. */}
       <PageBody width="full" className="pb-[70px] pt-0">
