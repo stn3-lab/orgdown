@@ -26,6 +26,8 @@ import {
   namedBlockNames,
   outdentLines,
   readTodoKeywords,
+  resolveAnchor,
+  tokenizeOrgLine,
   type LineRange,
   type TodoKeywordSet,
 } from '@orgdown/orgdown-core';
@@ -1072,6 +1074,54 @@ const openLinkUnderPointer = (
 };
 
 /**
+ * Goes to the block a `((name))` reference names, in this document.
+ *
+ * The reading surface has always made a block reference a way to get to the
+ * block it names (`ADR-0061`). With one editing surface, the same act has to
+ * work while writing: the caret is where the reference is, so a modifier-click
+ * keeps the plain click for placing the caret and follows the reference.
+ *
+ * @param event - The mouse event.
+ * @param view - Editor view.
+ * @returns `true` when the click was consumed.
+ */
+const revealBlockReferenceUnderPointer = (event: MouseEvent, view: EditorView): boolean => {
+  if (event.button !== 0 || !(event.metaKey || event.ctrlKey)) {
+    return false;
+  }
+  const position = view.posAtCoords({ x: event.clientX, y: event.clientY });
+  if (position === null) {
+    return false;
+  }
+  const text = view.state.doc.toString();
+  const line = view.state.doc.lineAt(position);
+  const offset = position - line.from;
+  const token = tokenizeOrgLine(line.text, readTodoKeywords(text)).find(
+    (candidate) =>
+      candidate.kind === 'block-reference' && candidate.start <= offset && offset <= candidate.end,
+  );
+  if (token === undefined) {
+    return false;
+  }
+  /*
+   * The name is the same namespace a section link uses (`ADR-0018`): one
+   * resolver, so a `((name))` and a `?section=name` land on the same line.
+   */
+  const landing = resolveAnchor(text, line.text.slice(token.start + 2, token.end - 2));
+  if (landing === null) {
+    return false;
+  }
+  event.preventDefault();
+  const target = view.state.doc.line(landing.line + 1);
+  view.dispatch({
+    selection: { anchor: target.from },
+    effects: EditorView.scrollIntoView(target.from, { y: 'center' }),
+  });
+  view.focus();
+  return true;
+};
+
+/**
  * Builds the editor's extensions.
  *
  * @param callbacks - Returns the current save and cancel handlers.
@@ -1178,13 +1228,19 @@ export const orgEditorExtensions = (
   ]),
   // Clicking away saves, which is what the text field used to do.
   EditorView.domEventHandlers({
-    mousedown: (event, view) =>
-      openLinkUnderPointer(
+    mousedown: (event, view) => {
+      // A block reference names a place in this document, so it is followed
+      // here rather than through the page's routing (`ADR-0061`).
+      if (revealBlockReferenceUnderPointer(event, view)) {
+        return true;
+      }
+      return openLinkUnderPointer(
         event,
         view,
         callbacks().onOpenLink,
         callbacks().resolveName ?? slugOfName,
-      ),
+      );
+    },
     blur: (event) => {
       /*
        * A blur from a surface that is no longer on the page is not the user

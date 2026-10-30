@@ -22,6 +22,7 @@ import VideoEmbed from '@/shared/components/VideoEmbed';
 import { WidgetHost } from '../model/widget-host';
 import { forgetFocusedEditor, rememberFocusedEditor } from '../model/focused-editor';
 import { orgDecorations, orgEditorExtensions, type OrgEditorCallbacks } from '../model/editor-extensions';
+import { checkboxToggle } from './checkbox-widget';
 
 /**
  * Marks one line, or none.
@@ -436,7 +437,10 @@ const OrgEditor = ({
           // a surface that only wants to show the line leaves the caret alone.
           ...(options?.focus === true ? { selection: { anchor: target.from } } : {}),
           effects: [
-            EditorView.scrollIntoView(target.from, { y: 'start' }),
+            // The line lands in the middle of the view: a heading at the very
+            // top of a scrollport sits under the toolbar, and a section is
+            // read from what comes before it as much as from itself.
+            EditorView.scrollIntoView(target.from, { y: 'center' }),
             setHighlightedLine.of(highlight ? line : null),
           ],
         });
@@ -572,6 +576,14 @@ const OrgEditor = ({
             if (!adopting.current) {
               callbacks.current.onChange(update.state.doc.toString());
             }
+          }
+          /*
+           * A tick is a finished edit (`checkbox-widget.ts`): the pointer may
+           * never have entered the editor, so waiting for a blur would leave
+           * the file behind what is on screen.
+           */
+          if (update.transactions.some((transaction) => transaction.annotation(checkboxToggle) === true)) {
+            callbacks.current.onSave(update.state.doc.toString());
           }
           if (update.docChanged || update.selectionSet) {
             /*

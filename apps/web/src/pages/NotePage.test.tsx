@@ -168,92 +168,31 @@ describe('mentions that nobody linked yet', () => {
     const user = userEvent.setup();
     renderApp();
 
-    // Writing is the default; the outline belongs to reading a document.
-    await user.click(await screen.findByRole('button', { name: '阅读这篇文稿' }));
-
     const outline = await screen.findByRole('navigation', { name: '目录' });
     await user.click(within(outline).getByRole('button', { name: 'Detail' }));
 
     /*
-     * Following the outline is following a section reference: the same anchor
-     * travels in the address, and the line it names is the one marked.
+     * Following the outline is following a section reference: the line it
+     * names is marked, and the editor is still the surface — the same one the
+     * writer was already in (`ADR-0289`). The caret goes there, so the
+     * heading's stars are revealed: that is the line about to be written.
      */
     await waitFor(() => {
-      // The heading is drawn as a heading — its stars are markup, and this
-      // surface reads (`ADR-0057`) — but it is still the line that was named.
-      expect(document.querySelector('[data-highlighted="true"]')).toHaveTextContent('Detail');
-      expect(document.querySelector('[data-highlighted="true"]')).not.toHaveTextContent('* Detail');
+      expect(document.querySelector('[data-highlighted="true"]')).toHaveTextContent('* Detail');
     });
+    expect(screen.getByLabelText('文稿正文')).toBeInTheDocument();
   });
 
   it('leaves the outline out of a short note', async () => {
     seed(['* Summary', 'about it', '* Detail', 'more'].join('\n'));
-    const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '阅读这篇文稿' }));
-    // The reading surface is up, which is where an outline would be.
-    await screen.findByText(/正在阅读这篇文稿/);
+    // The document is up, which is where an outline would be.
+    await screen.findByLabelText('文稿正文');
 
     // Two sections fit on one screen; a list of them would take the room it
     // means to save.
     expect(screen.queryByRole('navigation', { name: '目录' })).not.toBeInTheDocument();
-  });
-
-  /** A note that quotes three documents, one of them above its first heading. */
-  const seedForMaterials = (): StoragePort => {
-    const storage = createMemoryStorage({
-      'notes/reading.org': [
-        '#+TITLE: Reading notes',
-        '',
-        '开头就引了 [[orgdown://note/interval-repetition][间隔重复]]。',
-        '',
-        '* Summary',
-        '  - [[orgdown://note/spacing][间隔]]',
-        '* Detail',
-        '  more',
-        '* Sources',
-        '  - [[orgdown://note/recall][回忆]]',
-        '',
-      ].join('\n'),
-      'notes/interval-repetition.org': '#+TITLE: 间隔重复\n\n关于间隔重复\n',
-      'notes/spacing.org': '#+TITLE: 间隔\n\n间隔多久\n',
-      'notes/recall.org': '#+TITLE: 回忆\n\n回忆什么\n',
-    });
-    workspaceRef.current = {
-      storage,
-      status: 'memory',
-      isSovereign: false,
-      canConnectDirectory: false,
-      settings: { journalGranularity: 'weekly' },
-      connectDirectory: async () => false,
-      updateSettings: async () => undefined,
-    };
-    return storage;
-  };
-
-  it('keeps the materials beside the reading, grouped by the section that quotes them', async () => {
-    /*
-     * A document is read with what it quotes in sight (`ADR-0285`). The groups
-     * are the note's own sections, in the order it writes them, and the link
-     * above the first heading has nowhere else to stand than 开头.
-     */
-    seedForMaterials();
-    const user = userEvent.setup();
-    renderApp('/notes/reading');
-
-    await user.click(await screen.findByRole('button', { name: '阅读这篇文稿' }));
-
-    const pane = await screen.findByRole('complementary', { name: '段落旁' });
-    expect(within(pane).getByText('这篇文稿引用 3 份材料')).toBeInTheDocument();
-    expect(
-      within(pane)
-        .getAllByRole('heading', { level: 2 })
-        .map((heading) => heading.textContent),
-    ).toEqual(['开头', 'Summary', 'Sources']);
-    const summary = within(pane).getByRole('heading', { name: 'Summary' }).closest('section');
-    expect(summary?.textContent).toContain('间隔');
-    expect(summary?.textContent).not.toContain('回忆');
   });
 
   /*
@@ -1009,15 +948,16 @@ describe('linking to another note while writing', () => {
     renderApp('/notes/reading?section=summary');
 
     /*
-     * Landing at the top of a long note is not landing on the section, so the
-     * section decides the surface — reading, where it can be shown — and the
-     * line it names is marked.
+     * Landing at the top of a long note is not landing on the section: the
+     * editor is asked to reveal the line the anchor names, and marks it
+     * (`ADR-0289`). The caret does not go there — a link into somebody else's
+     * document should not start writing at the landing place.
      */
     await waitFor(() => {
       expect(document.querySelector('[data-highlighted="true"]')).toHaveTextContent('Summary');
       expect(document.querySelector('[data-highlighted="true"]')).not.toHaveTextContent('* Summary');
     });
-    expect(screen.queryByLabelText('文稿正文')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('文稿正文')).toBeInTheDocument();
   });
 
   it('lands on a named block, which shares the section namespace', async () => {
@@ -1051,11 +991,16 @@ describe('linking to another note while writing', () => {
     const user = userEvent.setup();
     renderApp();
 
-    // The reading surface is where a reference can be activated, so it is
-    // entered first — the reference itself is still there to click.
-    await user.click(await screen.findByRole('button', { name: '阅读这篇文稿' }));
-    const reference = await screen.findByRole('button', { name: '间隔的那句话' });
-    await user.click(reference);
+    const editor = await screen.findByLabelText('文稿正文');
+    await user.click(editor);
+    /*
+     * A click in an editor places the caret rather than following what it
+     * landed on, so the move from a reference is the chip beside the caret
+     * (`ADR-0289`). The reference is the last thing in the document, so the
+     * caret is put on it from the end.
+     */
+    await user.keyboard('{Control>}a{/Control}{ArrowRight}{ArrowLeft}{ArrowLeft}');
+    await user.click(await screen.findByRole('button', { name: '跳到这里' }));
 
     await waitFor(() => {
       expect(document.querySelector('[data-highlighted="true"]')).toHaveTextContent(
@@ -1669,27 +1614,22 @@ describe('attachments in a note', () => {
     );
   });
 
-  it('takes a dropped file while the note is being read, and goes back to writing', async () => {
+  it('takes a dropped file while the note is being written, where the caret is', async () => {
     /*
-     * A paper dragged onto the page while reading lands in the note all the
-     * same: reading has no caret, so the drop is the reason to return to the
-     * writing, and the file waits for the editor that is about to exist.
+     * A paper dragged onto the page lands in the note, at the caret: there is
+     * one surface now, so there is no mode to come back from (`ADR-0289`).
      */
     seed('第一段\n');
-    const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '阅读这篇文稿' }));
-    expect(screen.queryByLabelText('文稿正文')).not.toBeInTheDocument();
-
-    const page = document.querySelector('div[class*="min-h-full"]') as HTMLElement;
+    const editor = await screen.findByLabelText('文稿正文');
+    const page = editor.closest('div[class*="min-h-full"]') as HTMLElement;
     fireEvent.drop(page, {
       dataTransfer: droppedFiles(
         new File(['pages'], 'handout.pdf', { type: 'application/pdf' }),
       ),
     });
 
-    const editor = await screen.findByLabelText('文稿正文');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     await waitFor(() => {
       expect(view.state.doc.toString()).toContain('handout.pdf');
@@ -1707,13 +1647,11 @@ describe('attachments in a note', () => {
       'journal/attachments/handout.pdf',
       new Blob(['pages'], { type: 'application/pdf' }),
     );
-    const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '阅读这篇文稿' }));
-
     // The accessible name is the words the note used; the caption keeps the
-    // file's own name, which a viewer cannot show.
+    // file's own name, which a viewer cannot show. The editor draws the file
+    // inline, so a paper is shown while it is being written around.
     const viewer = await screen.findByTitle('讲义');
     expect(viewer.tagName).toBe('IFRAME');
     expect(screen.getByText('讲义 · handout.pdf')).toBeInTheDocument();

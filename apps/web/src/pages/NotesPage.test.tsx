@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { EditorView } from '@codemirror/view';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { createMemoryStorage } from '@/shared/lib/storage';
@@ -466,25 +467,29 @@ describe('NotesPage', () => {
     await user.click(await screen.findByRole('link', { name: 'Reading notes' }));
 
     /*
-     * A note opens for writing, as it always has. The caret starts on the
-     * first line, which is the line holding the attachment, and live preview
-     * shows the source of the line being edited (`ADR-0044`) — so the picture
-     * appears when the caret is elsewhere, and always in the reading view.
+     * A note has one surface now (`ADR-0289`). The caret starts on the first
+     * line, which is the line holding the attachment, and live preview shows
+     * the line being edited as source (`ADR-0044`) — so the picture appears as
+     * soon as the caret is elsewhere, with no mode to change.
      */
-    expect(await screen.findByLabelText('文稿正文')).toBeInTheDocument();
+    const editor = await screen.findByLabelText('文稿正文');
+    await user.click(editor);
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '阅读这篇文稿' }));
+    // jsdom cannot measure a caret, so the move is made on the view itself.
+    const view = EditorView.findFromDOM(editor as HTMLElement)!;
+    act(() => {
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+    });
 
-    // Reading it shows what is in it: an attachment is an image, not a link.
+    // What is in the note is drawn: an attachment is an image, not a link.
     expect(await screen.findByRole('img', { name: 'photo.png' })).toHaveAttribute(
       'src',
       'blob:note-image',
     );
     expect(screen.getByText(/间隔重复比死记硬背省时间/)).toBeInTheDocument();
-    expect(screen.queryByLabelText('文稿正文')).not.toBeInTheDocument();
 
-    // And a checkbox can be ticked where it is read, which edits the file.
+    // And a checkbox can be ticked where it is drawn, which edits the file.
     await user.click(screen.getByRole('checkbox', { name: '切换任务状态' }));
 
     await waitFor(async () => {

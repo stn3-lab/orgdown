@@ -1,6 +1,12 @@
 # ADR-0285: A Document Is One Surface, and Its Materials Stand Beside It
 
-* **Status**: Accepted
+* **Status**: Accepted, **superseded in part**: §2's reading toggle and the
+  reading-mode half of §3 (materials grouped by section beside the reading) are
+  superseded by [ADR-0289](0289-one-face-for-a-document.md) — a document has one
+  surface, so there is no mode to toggle and no reading to stand beside. The
+  materials return beside the document, anchored to the line that quotes them,
+  in the record that builds that column. §1 (one surface), §4 (the canvas by
+  section), §5 (the citation) and §6 (the short window) stand.
 * **Date**: 2026-10-29
 * **Deciders**: OrgDown product owner and maintainers
 * **Revises**: `ADR-0061` (a reference is written in the text — unchanged; this
@@ -143,9 +149,9 @@ is not lost: it stays pending and speaks again on the agenda surface.
 
 ## Compliance
 
-* `NotePage.test.tsx` asserts the materials margin's groups (开头, the note's own
-  sections, in reading order) and that a section shows only its own material; it
-  also pins the overflow's rows (`menuitem`, `menuitemradio` for the pin).
+* `NotePage.test.tsx` pins the overflow's rows (`menuitem`, `menuitemradio` for
+  the pin). Its materials-margin assertions went with the reading mode
+  (`ADR-0289`); the column that replaces them will pin its own geometry.
 * `ClusterBoardPage.test.tsx` asserts the arrangement toggle's pressed state, the
   lane for material above the first heading, that turning it off returns to the
   free arrangement, and that 复制引文 writes `orgdown://note/资料`.

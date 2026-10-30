@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useMemoizedFn, useRequest } from 'ahooks';
-import { Download, Link2, Unlink } from 'lucide-react';
-import { BookOpen, PanelRightClose, PenLine, Sparkles } from 'lucide-react';
+import { ArrowUpRight, CornerDownRight, Download, Link2, Unlink } from 'lucide-react';
+import { PanelRightClose, Sparkles } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
 import {
@@ -95,7 +95,6 @@ import { useOpenDocuments } from '@/features/open-documents';
 import { useFileDrop } from '@/features/drag-and-drop/hooks/use-file-drop';
 import type { ChatContextItem } from '@/features/universal-chat/model/context';
 import NoteViewSwitch, { type NoteView } from '@/features/clusters/components/NoteViewSwitch';
-import NoteOutline from '@/features/note-outline/components/NoteOutline';
 import OutlinePane from '@/features/note-outline/components/OutlinePane';
 import { oldKnowledgeFor } from '@/features/old-knowledge/model/old-knowledge';
 import { useOldKnowledge } from '@/features/old-knowledge/hooks/use-old-knowledge';
@@ -109,18 +108,17 @@ import { useContentGaps } from '@/features/content-gaps/hooks/use-content-gaps';
 import ContentGapsSection from '@/features/content-gaps/components/ContentGapsSection';
 import {
   lineOfCaret,
-  offsetOfLine,
   OUTLINE_MINIMUM,
   outlineOf,
   sectionAt,
 } from '@/features/note-outline/model/outline';
 import { OrgEditor, type OrgEditorHandle } from '@/features/org-editor';
+import { caretActionAt, type CaretAction } from '@/features/org-editor/model/caret-action';
 import OrgText from '@/shared/components/OrgText';
 import OverflowMenu from '@/shared/components/OverflowMenu';
 import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
 import ShareNoteDialog from '@/features/note-sharing/components/ShareNoteDialog';
 import {
-  PAGE_ACTION_CLASS,
   PAGE_ICON_ACTION_CLASS,
   PAGE_LEDGER_CLASS,
   PAGE_LEDGER_ROW_CLASS,
@@ -128,7 +126,6 @@ import {
   PAGE_SECTION_CLASS,
 } from '@/shared/components/layouts/PageFrame';
 import DocumentSurface from '@/shared/components/layouts/DocumentSurface';
-import MaterialsPane from '@/features/note-references/components/MaterialsPane';
 import { isImeComposing } from '@/shared/lib/dom/ime';
 
 type SaveState = 'idle' | 'saving' | 'saved';
@@ -386,14 +383,6 @@ const NotePage = () => {
   } | null>(null);
   const [slashIndex, setSlashIndex] = useState(0);
   const editorRef = useRef<OrgEditorHandle>(null);
-  /**
-   * Whether the note is being read rather than written.
-   *
-   * Writing stays the default — a note is a draft until the user says it is
-   * done — but a note is also a document, and an attachment inside one has to
-   * be visible without opening the file in something else.
-   */
-  const [isReading, setIsReading] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   /** What the last attachment gesture could not take, said where it happened. */
   const [notice, setNotice] = useState<string | null>(null);
@@ -951,21 +940,27 @@ const NotePage = () => {
 
   /*
    * A reference can name a section, or a block someone wrote a `#+NAME:` for
-   * (`F-OE-009`, `F-OE-001`). Arriving with one means "show me that thing",
-   * which the reading surface is for — so the anchored line decides the surface
-   * and is marked. The two share one namespace: an anchor is "where in this
-   * document", and `ADR-0018` explains why splitting that in two would mean a
-   * syntax that has to say which kind it meant.
+   * (`F-OE-009`, `F-OE-001`). Arriving with one means "show me that thing":
+   * the line is revealed in the editor and marked (`ADR-0289`), rather than a
+   * reading surface being chosen for it. The two share one namespace — an
+   * anchor is "where in this document" — and `ADR-0018` explains why splitting
+   * that in two would mean a syntax that has to say which kind it meant.
    */
   const sectionAnchor = searchParams.get('section');
-  const landing =
-    sectionAnchor === null || data === undefined || data === null
-      ? null
-      : resolveAnchor(data.body, sectionAnchor);
-  const section =
-    landing === null || sectionAnchor === null
-      ? null
-      : { anchor: sectionAnchor, line: landing.line, title: landing.title };
+  const landing = useMemo(
+    () =>
+      sectionAnchor === null || data === undefined || data === null
+        ? null
+        : resolveAnchor(data.body, sectionAnchor),
+    [sectionAnchor, data],
+  );
+  const section = useMemo(
+    () =>
+      landing === null || sectionAnchor === null
+        ? null
+        : { anchor: sectionAnchor, line: landing.line, title: landing.title },
+    [landing, sectionAnchor],
+  );
   /** The note's own table of contents, drawn from the text on screen. */
   const outline = useMemo(() => outlineOf(current), [current]);
 
@@ -1258,6 +1253,22 @@ const NotePage = () => {
   const caretSection = useMemo(() => sectionAt(outline, caretLine), [outline, caretLine]);
 
   /**
+   * The link or block reference under the caret, and where to draw its action.
+   *
+   * A document being written is not a document being read: a click puts the
+   * caret, so the two things that were ordinary buttons on the reading
+   * surface — a link and a `((name))` reference — offer the move from a chip
+   * beside the caret instead (`ADR-0289`). It goes away while there is a
+   * selection, because a chip over text someone just picked out sits on top of
+   * what they picked.
+   */
+  const [caretAction, setCaretAction] = useState<{
+    readonly action: CaretAction;
+    readonly top: number | null;
+    readonly left: number | null;
+  } | null>(null);
+
+  /**
    * Moves the caret to a section, without touching the text.
    *
    * An empty replacement at the section's first character: the editor puts the
@@ -1269,8 +1280,12 @@ const NotePage = () => {
     if (entry === undefined) {
       return;
     }
-    const offset = offsetOfLine(current, entry.line);
-    editorRef.current?.replaceRange(offset, offset, '');
+    /*
+     * The caret goes to the heading and the heading is marked: the outline is
+     * a map of the document, and a map that moved the view without saying
+     * where it went would leave the reader looking for the place.
+     */
+    editorRef.current?.revealLine(entry.line, { focus: true, highlight: true });
   };
   /*
    * Folding the outline is a workspace setting rather than this page's own
@@ -1293,6 +1308,36 @@ const NotePage = () => {
     text: '',
     from: 0,
     to: 0,
+  });
+
+  /**
+   * Follows what the caret action chip names.
+   *
+   * A link goes through the same `openLink` the reading surface used, so a
+   * link is followed one way in both places. A block reference is a place in
+   * **this** document (`ADR-0061`), so it is revealed here and written into the
+   * address under the same `section` name a heading uses (`ADR-0018`) — the
+   * block and the heading share one namespace rather than two. The reveal
+   * reads `caretRef`, which is the text on screen: the address is resolved
+   * against the saved file, and a block somebody named a moment ago is not in
+   * it yet.
+   */
+  const followCaretAction = useMemoizedFn(() => {
+    const standing = caretAction;
+    if (standing === null) {
+      return;
+    }
+    setCaretAction(null);
+    if (standing.action.kind === 'link') {
+      openLink(standing.action.action);
+      return;
+    }
+    const name = standing.action.name;
+    const target = resolveAnchor(caretRef.current.text, name);
+    if (target !== null) {
+      editorRef.current?.revealLine(target.line, { focus: true, highlight: true });
+    }
+    withParams({ section: name });
   });
   const { store } = useAttachmentStore();
   /** For the export that embeds a picture rather than linking it (`F-DP-006`). */
@@ -1381,74 +1426,36 @@ const NotePage = () => {
    * whole page rather than the editor alone.
    */
   const drop = useFileDrop((files) => {
-    /*
-     * Reading has no caret to land on, so a drop is a reason to go back to the
-     * writing, where the file can be seen arriving. The editor does not exist
-     * yet at this moment, so the files wait for it rather than being written
-     * into nothing.
-     */
-    if (isReading) {
-      pendingDrop.current = files;
-      setHasPendingDrop(true);
-      setIsReading(false);
-      return;
-    }
     void attachFiles(files);
   });
-  const pendingDrop = useRef<readonly File[] | null>(null);
-  const [hasPendingDrop, setHasPendingDrop] = useState(false);
-
-  /*
-   * The waiting files, once the editor is on screen. Effects run bottom-up, so
-   * the editor has mounted by the time this one asks it to write.
-   */
-  useEffect(() => {
-    const files = pendingDrop.current;
-    if (files === null || isReading) {
-      return;
-    }
-    pendingDrop.current = null;
-    setHasPendingDrop(false);
-    void attachFiles(files);
-  }, [hasPendingDrop, isReading, insertAttachments]);
-  const readingRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (section !== null) {
-      setIsReading(true);
-    }
-  }, [section]);
 
   /*
    * Arriving at a section means going to it, not just marking it: without this
-   * a link into the middle of a long note lands on the top of the note.
+   * a link into the middle of a long note lands on the top of the note. The
+   * editor is the surface that knows where a line is, so the page asks it —
+   * the same call a reference beside the text makes (`ADR-0289`).
    */
+  const revealedAnchor = useRef<string | null>(null);
   useEffect(() => {
     if (section === null) {
+      // Leaving the address is what lets the same anchor land again later.
+      revealedAnchor.current = null;
       return;
     }
-    // jsdom has no layout, so the call is optional rather than assumed.
-    readingRef.current
-      ?.querySelector('[data-highlighted="true"]')
-      ?.scrollIntoView?.({ block: 'center' });
-  }, [section]);
-
-  const toggleReading = useMemoizedFn(async () => {
-    if (isReading) {
-      setIsReading(false);
+    if (revealedAnchor.current === `${section.anchor}:${section.line}`) {
       return;
     }
-    await save(current);
-    refresh();
-    setIsReading(true);
-  });
-
-  /** Toggles a checkbox in the note, by line, from the reading surface. */
-  const toggleTaskAt = useMemoizedFn(async (lineIndex: number) => {
-    await repository.toggleTask(slug, lineIndex);
-    setBody(null);
-    refresh();
-  });
+    /*
+     * The editor may still be adopting the document this anchor was resolved
+     * in, so the effect waits for the file that carries it: `data.body` is the
+     * note's own text, while the line came from the file on arrival.
+     */
+    if (data?.body === undefined) {
+      return;
+    }
+    revealedAnchor.current = `${section.anchor}:${section.line}`;
+    editorRef.current?.revealLine(section.line, { highlight: true });
+  }, [section, data?.body]);
 
   /**
    * Writes one document out of the app (`F-OI-001`).
@@ -1641,10 +1648,8 @@ const NotePage = () => {
   });
 
   /*
-   * The one second column (`ADR-0059`, `ADR-0172`, `ADR-0285`): the note a link
-   * opened, else the materials this note quotes while it is being read, else
-   * its outline while it is being written. The text keeps its measure either
-   * way — the column is what gives way, never the document.
+   * The note another link opened, standing beside this one (`ADR-0059`,
+   * `ADR-0172`). The column is what gives way, never the document.
    */
   const sidePane = (
           <aside
@@ -1704,16 +1709,19 @@ const NotePage = () => {
           </aside>
   );
 
+  /*
+   * The one second column (`ADR-0059`, `ADR-0172`): the note a link opened,
+   * else the document's own outline. A note read and a note written are the
+   * same surface now, so the column no longer changes with a mode (`ADR-0289`).
+   * The text keeps its measure either way — the column is what gives way,
+   * never the document.
+   */
   const noteMargin =
     sideSlug !== null
       ? sidePane
-      : isReading
-        ? (references ?? []).length > 0
-          ? <MaterialsPane references={references ?? []} sections={outline} />
-          : undefined
-        : outline.length >= OUTLINE_MINIMUM
-          ? outlinePane
-          : undefined;
+      : outline.length >= OUTLINE_MINIMUM
+        ? outlinePane
+        : undefined;
 
   return (
     <DocumentSurface
@@ -1981,26 +1989,11 @@ const NotePage = () => {
             ) : (
               <>
                 {/*
-                  Reading and writing are two ways to look at one document, so
-                  the control names the one you would switch *to*.
+                  No reading toggle (`ADR-0289`): a document is written and read
+                  in the same surface, so the way to read it is to look at it.
+                  What is left in the bar is what leaves the page — the export
+                  menu — and the deliberate step away from it.
                 */}
-                <button
-                  type="button"
-                  aria-pressed={isReading}
-                  aria-label={isReading ? '编辑这篇文稿' : '阅读这篇文稿'}
-                  title={isReading ? '编辑' : '阅读'}
-                  onClick={() => {
-                    void toggleReading();
-                  }}
-                  className={PAGE_ACTION_CLASS}
-                >
-                  {isReading ? (
-                    <PenLine size={14} strokeWidth={1.6} aria-hidden="true" />
-                  ) : (
-                    <BookOpen size={14} strokeWidth={1.6} aria-hidden="true" />
-                  )}
-                  {isReading ? '编辑' : '阅读'}
-                </button>
                 <OverflowMenu
                   label="导出文稿"
                   triggerClassName={PAGE_ICON_ACTION_CLASS}
@@ -2301,72 +2294,11 @@ const NotePage = () => {
             )}
 
             <div data-note-sheet className="border-y border-border-toolbar py-4">
-              {isReading ? (
-                /*
-                 * The reading surface is the same renderer the journal cards
-                 * use, so an attachment shows up as itself here too — which is
-                 * the whole reason a note can hold a screenshot.
-                 */
-                <div ref={readingRef} className="[&_.font-content]:font-content-serif">
-                  {/*
-                    Only when there are enough headings to navigate by: a note
-                    read in one screen does not need a list of its sections.
-                  */}
-                  {outline.length >= OUTLINE_MINIMUM && (
-                    /*
-                     * The tree, on a card's inset fill (`docs/design-system.md`
-                     * §2): inside the document the material is a fill rather
-                     * than a surface, and the surrounding note is what says
-                     * what the list is — which is why this copy carries no
-                     * title and the pane beside the writing does (`ADR-0069`).
-                     */
-                    <div className="mt-4 border-y border-border-subtle py-2">
-                      <NoteOutline
-                        entries={outline}
-                        current={section?.anchor ?? null}
-                        onOpen={(anchor) => {
-                          // The other parameters travel: going to a section must
-                          // not close the pane beside this note (`ADR-0172`).
-                          withParams({ section: anchor });
-                        }}
-                      />
-                    </div>
-                  )}
-                  <OrgText
-                    content={current}
-                    /*
-                     * A document keeps the face it is written in: the reading
-                     * surface is the editor's twin here, so opening it for
-                     * writing does not change the type or the ink (`ADR-0289`).
-                     */
-                    face="document"
-                    renderValues={settings.renderValues === true}
-                    highlightLine={section?.line}
-                    onOpenReference={(reference, name) =>
-                      openLink(name === undefined ? classifyLink(reference) : { kind: 'name', name })
-                    }
-                    /*
-                     * A block reference is a place in *this* note, so it is a
-                     * landing like any other: the anchored line decides the
-                     * surface and is marked, exactly as a section link does.
-                     */
-                    onOpenBlock={(name) => {
-                      withParams({ section: name });
-                    }}
-                    renderAttachment={(path, label) => (
-                      <AttachmentMedia path={path} label={label} />
-                    )}
-                    onToggleCheckbox={(lineIndex) => {
-                      void toggleTaskAt(lineIndex);
-                    }}
-                  />
-                </div>
-              ) : (
-                /*
+                {/*
                  * The picker sits inside a `relative` wrapper so the editor can
                  * report caret coordinates without knowing where it is on the
                  * page (`F-OE-009`).
-                 */
+                 */}
                 <div
                   ref={editorShellRef}
                   className="relative"
@@ -2429,6 +2361,22 @@ const NotePage = () => {
                       };
                       setCaretLine(lineOfCaret(context.text, context.caret));
                       setSelection(context.selection);
+                      /*
+                       * Somewhere to go, rather than text to write: a link and
+                       * a `((name))` reference offer their move from a chip
+                       * beside the caret (`ADR-0289`). A selection owns the
+                       * place under the caret instead, and a chip over it would
+                       * cover what was just picked out.
+                       */
+                      const standing =
+                        context.selection === null
+                          ? caretActionAt(context.text, context.caret)
+                          : null;
+                      setCaretAction(
+                        standing === null
+                          ? null
+                          : { action: standing, top: context.bottom, left: context.left },
+                      );
                       const fragment = detectSlashFragment(context.text, context.caret);
                       setSlashMenu(
                         fragment === null
@@ -2510,11 +2458,46 @@ const NotePage = () => {
                       />
                     </div>
                   )}
+                  {/*
+                    Where the caret stands on something that leads elsewhere
+                    (`ADR-0289`). `onMouseDown` is prevented so pressing the
+                    chip does not take the caret away from the thing it is
+                    about; the two menus and this chip cannot be open together,
+                    because a slash fragment or a `[[` picker is a fragment of
+                    text the user is still writing.
+                  */}
+                  {caretAction !== null && !showsSlashMenu && link.menu === null && (
+                    <div
+                      className="absolute z-20"
+                      style={{
+                        top: caretAction.top === null ? undefined : caretAction.top + 4,
+                        left: caretAction.left ?? undefined,
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={followCaretAction}
+                        className="inline-flex h-7 items-center gap-1 rounded-control border border-border-subtle bg-bg-subtle px-2.5 text-label font-medium text-text-secondary shadow-overlay transition-colors hover:text-text-primary"
+                      >
+                        {caretAction.action.kind === 'link' ? (
+                          <>
+                            <ArrowUpRight size={12} aria-hidden="true" />
+                            打开
+                          </>
+                        ) : (
+                          <>
+                            <CornerDownRight size={12} aria-hidden="true" />
+                            跳到这里
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
                 </div>
-              )}
             </div>
             <p className="mt-3 text-label text-text-disabled">
-              {isReading ? '正在阅读这篇文稿' : 'Cmd/Ctrl + Enter 或失焦即保存'}
+              Cmd/Ctrl + Enter 或失焦即保存
             </p>
             {/*
               Said where the gesture happened, rather than as a banner: a file
@@ -2664,31 +2647,27 @@ const NotePage = () => {
           the moment the old note matters, and the citation it writes goes into
           the document the user has open.
         */}
-        {!isReading && (
-          <OldKnowledgeSection
-            old={old}
-            onCite={citeOldKnowledge}
-            cited={citedOld}
-            feedback={feedback}
-            target={slug}
-          />
-        )}
+        <OldKnowledgeSection
+          old={old}
+          onCite={citeOldKnowledge}
+          cited={citedOld}
+          feedback={feedback}
+          target={slug}
+        />
 
         {/*
           What the note is missing, judged against the user's own other writing
           on the same subject (`F-IA-005` US3). It draws itself only when the
           comparison found something, so most notes never see it.
         */}
-        {!isReading && (
-          <ContentGapsSection
-            gaps={contentGaps}
-            onAddSection={addGapSection}
-            onAddTask={addGapTask}
-            written={writtenGaps}
-            feedback={feedback}
-            target={slug}
-          />
-        )}
+        <ContentGapsSection
+          gaps={contentGaps}
+          onAddSection={addGapSection}
+          onAddTask={addGapTask}
+          written={writtenGaps}
+          feedback={feedback}
+          target={slug}
+        />
 
       {/*
         The same picker the quick switcher uses, asked a different question: two

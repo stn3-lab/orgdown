@@ -14,6 +14,8 @@
   `apps/web/src/features/org-editor/ui/checkbox-widget.ts`,
   `apps/web/src/features/org-editor/model/live-preview.ts`,
   `apps/web/src/features/org-editor/model/editor-extensions.ts`,
+  `apps/web/src/features/org-editor/model/caret-action.ts`,
+  `apps/web/src/pages/NotePage.tsx`,
   `apps/web/src/widgets/journal-stream/JournalBlock.tsx`,
   `apps/web/src/widgets/journal-stream/JournalComposer.tsx`
 
@@ -87,6 +89,25 @@ throw away what the writer typed. A replacement the caller marks with
 `externalRevision` is adopted at once, because an undo from the workspace's own
 history is meant for now.
 
+### 5. A link or a block reference is followed from the caret
+
+While a document was read, a link and a `((name))` reference were buttons. While
+it is written, a plain click has to place the caret, so the move is offered
+where the caret already is: `caretActionAt(text, caret)` finds what the caret
+stands in, and the page draws one small chip beside it — 打开 for a link,
+跳到这里 for a block. The rule is shared with the reading surface's classifier,
+so a target the application refuses to follow is not offered here either, and a
+bare name this document claimed with `#+NAME:` stays text (`ADR-0018`).
+
+A block reference is a place in **this** document, so it goes through the same
+`section` namespace a heading uses: the line is revealed and marked, and the
+address says where the writer is. `Mod/Ctrl`-click still follows a link directly
+for someone who prefers the gesture.
+
+The chip is not drawn while a selection exists or while a menu owns the place
+under the caret — in both cases it would cover what the reader just picked out
+or is still writing.
+
 ## Consequences
 
 * Entering either surface no longer changes type, ink, heading height, tag shape
@@ -106,8 +127,19 @@ history is meant for now.
 * A focused editor that receives a replacement without an `externalRevision`
   waits for the writer to leave. A caller that replaces text while the writer is
   still there must say so, or the page will look one edit behind.
-* The note page and the journal still choose between their two surfaces; what
-  removes that choice is now a page-level edit rather than a new capability.
+* The note page no longer has a reading mode: the toolbar's toggle, the reading
+  body and the materials pane that lived in it are gone together, and
+  `?section=`, an outline row and a block reference all reveal their line in
+  the editor instead of switching surfaces. The reference column that stood
+  beside the reading returns beside the document, by line rather than by
+  section, in the record that builds it (`ADR-0285` §3 is superseded in part).
+* A ticked checkbox writes the document once and asks for a save at once; it no
+  longer waits for the editor to lose focus for the file to change.
+* The chip follows the caret, so it is drawn while the editor has the keyboard
+  and disappears when the caret moves off the link. A page that wants it gone
+  on blur has to say so when the editor learns to report a blur.
+* The journal still chooses between its two surfaces; what removes that choice
+  is now a page-level edit rather than a new capability.
 
 ## Alternatives considered
 
@@ -143,3 +175,9 @@ history is meant for now.
   `revealLine`/`lineTop` (the mark, its removal, and `null` past the end), and
   the adoption rule (deferred while typing, immediate for an external revision,
   landing on blur).
+* `caret-action.test.ts` pins what the caret stands in: a link's edges, a bare
+  name, a name the document claimed, a target it refuses, and a block
+  reference. `NotePage.test.tsx` pins the page end to end: `?section=` marks its
+  line with the editor still up, the outline jumps in the same surface, the
+  chip on a `((block))` reveals the named line, and a dropped file lands where
+  the caret is.

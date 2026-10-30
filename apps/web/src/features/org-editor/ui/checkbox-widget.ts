@@ -1,9 +1,20 @@
+import { Annotation } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
 import { toggleCheckboxOnLine, type OrgCheckbox } from '@orgdown/orgdown-core';
 import {
   CHECKBOX_BOX_CLASS,
   CHECKBOX_TARGET_CLASS,
 } from '@/shared/components/checkbox-geometry';
+
+/**
+ * Says a change came from ticking a box, not from typing.
+ *
+ * A tick is the whole of the edit: there is no cursor left in the text and
+ * nothing more to type, so the surface that owns the file can write it at once
+ * (`ADR-0289`). Without this, a tick made by a pointer that never entered the
+ * editor would sit in the draft until something else blurred it.
+ */
+export const checkboxToggle = Annotation.define<boolean>();
 
 /**
  * A checkbox in live preview: something that can be ticked (`F-TPM-001`).
@@ -76,7 +87,10 @@ export class OrgCheckboxWidget extends WidgetType {
       if (next === line.text) {
         return;
       }
-      view.dispatch({ changes: { from: line.from, to: line.to, insert: next } });
+      view.dispatch({
+        changes: { from: line.from, to: line.to, insert: next },
+        annotations: checkboxToggle.of(true),
+      });
     });
 
     return target;
