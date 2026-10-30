@@ -10,7 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Compartment, EditorState, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
-import type { LineRange } from '@orgdown/orgdown-core';
+import { tokenizeOrgLine, type LineRange } from '@orgdown/orgdown-core';
 import type { LinkAction } from '@/shared/lib/org/classify-link';
 import { slugOfName, type ResolveNoteName } from '@/shared/lib/org/note-names';
 import type { EditorMode } from '@/shared/lib/settings/editor-mode';
@@ -138,6 +138,18 @@ export interface OrgEditorHandle {
    *   caret inside the block it just wrote.
    */
   readonly replaceRange: (from: number, to: number, insert: string, caret?: number) => void;
+  /**
+   * Puts the caret where the pointer landed.
+   *
+   * An entry that was being read mounts its editor under the hand that clicked
+   * it. Without this the caret would go to the start of the text and the first
+   * keystroke would arrive in the wrong sentence; the click said *where*
+   * (`ADR-0288`).
+   *
+   * @param clientX - Viewport x of the click.
+   * @param clientY - Viewport y of the click.
+   */
+  readonly focusAtPoint: (clientX: number, clientY: number) => void;
 }
 
 interface OrgEditorProps {
@@ -186,6 +198,15 @@ interface OrgEditorProps {
   readonly onSave: (value: string) => void;
   /** Called when the user asks to discard the edit. */
   readonly onCancel: () => void;
+  /**
+   * Called when a tag is activated with an ordinary click.
+   *
+   * The reading surface draws a tag as a button that searches for it. A stream
+   * whose entries are always the editor keeps that promise from here: the
+   * editor knows which token sits under the pointer, and hands over the
+   * spelling the file contains (`ADR-0288`).
+   */
+  readonly onTagClick?: ((tagToken: string) => void) | undefined;
   /**
    * Opens a link the user asked for with Cmd/Ctrl-click.
    *
@@ -299,6 +320,7 @@ const OrgEditor = ({
   onChange,
   onSave,
   onCancel,
+  onTagClick,
   onOpenLink,
   ariaLabel,
   onCaretContext,
@@ -397,6 +419,7 @@ const OrgEditor = ({
     onChange,
     onSave,
     onCancel,
+    onTagClick,
     onOpenLink,
     onCaretContext,
     onMenuKey,
@@ -411,6 +434,7 @@ const OrgEditor = ({
       onChange,
       onSave,
       onCancel,
+      onTagClick,
       onOpenLink,
       onCaretContext,
       onMenuKey,
@@ -494,6 +518,24 @@ const OrgEditor = ({
            */
           effects: EditorView.scrollIntoView(from + (caret ?? insert.length), { y: 'center' }),
         });
+        view.focus();
+      },
+      focusAtPoint: (clientX, clientY) => {
+        const view = viewRef.current;
+        if (view === null) {
+          return;
+        }
+        /*
+         * A page with no layout cannot answer, and neither can a click that
+         * landed outside the text: the caret then goes where a freshly focused
+         * editor puts it rather than to a guessed offset.
+         */
+        const pos = view.posAtCoords({ x: clientX, y: clientY });
+        if (pos === null) {
+          view.focus();
+          return;
+        }
+        view.dispatch({ selection: { anchor: pos } });
         view.focus();
       },
     }),
@@ -677,11 +719,42 @@ const OrgEditor = ({
     };
     view.contentDOM.addEventListener('blur', leave);
 
+    /*
+     * An always-editable entry keeps the reading surface's tag click
+     * (`ADR-0288`): the editor knows which token sits under the pointer, and
+     * hands the caller the spelling the file contains — `#work`, or `:work:`
+     * for a headline's list — because that is what a search query matches.
+     */
+    const activateTag = (event: MouseEvent): void => {
+      const report = callbacks.current.onTagClick;
+      if (report === undefined || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+      if (pos === null) {
+        return;
+      }
+      const line = view.state.doc.lineAt(pos);
+      const offset = pos - line.from;
+      const token = tokenizeOrgLine(line.text).find(
+        (candidate) =>
+          candidate.kind === 'tag' && offset >= candidate.start && offset <= candidate.end,
+      );
+      if (token === undefined) {
+        return;
+      }
+      const written = line.text.slice(token.start, token.end);
+      event.preventDefault();
+      report(written.startsWith('#') ? written : `:${written.slice(1)}:`);
+    };
+    view.contentDOM.addEventListener('click', activateTag);
+
     return () => {
       if (focusFrame !== null) {
         cancelAnimationFrame(focusFrame);
       }
       view.contentDOM.removeEventListener('blur', leave);
+      view.contentDOM.removeEventListener('click', activateTag);
       forgetFocusedEditor(view);
       view.destroy();
       viewRef.current = null;

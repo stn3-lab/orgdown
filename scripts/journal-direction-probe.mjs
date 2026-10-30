@@ -164,9 +164,16 @@ try {
    * row is still the inline one, records travel under it, and none of them may
    * be reached through the paper it stands on.
    */
+  /*
+   * A wheel first: only a gesture tells the journal the reader moved, because
+   * the page also moves this column itself when it places an entry
+   * (`ADR-0291`). The position is then set exactly, so the distance under test
+   * does not depend on how far one wheel notch travels.
+   */
   await page.evaluate(() => {
     const scrollport = document.querySelector('[data-main-scroll]');
     if (scrollport !== null) {
+      scrollport.dispatchEvent(new WheelEvent('wheel', { deltaY: -60 }));
       scrollport.scrollTop = scrollport.scrollHeight - scrollport.clientHeight - 60;
     }
   });
@@ -194,6 +201,7 @@ try {
   await page.evaluate(() => {
     const scrollport = document.querySelector('[data-main-scroll]');
     if (scrollport !== null) {
+      scrollport.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
       scrollport.scrollTop = 0;
     }
   });
@@ -227,6 +235,7 @@ try {
     await page.evaluate((d) => {
       const scrollport = document.querySelector('[data-main-scroll]');
       if (scrollport !== null) {
+        scrollport.dispatchEvent(new WheelEvent('wheel', { deltaY: -d }));
         scrollport.scrollTop = scrollport.scrollHeight - scrollport.clientHeight - d;
       }
     }, distance);

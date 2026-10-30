@@ -18,7 +18,9 @@
  *
  * * **the editor** (`.cm-editor`): it shows the file, and the author may have
  *   typed a timestamp there;
- * * **rendered Org text** (`.font-content`): the author's own words, previewed;
+ * * **rendered Org text** (`[class*="font-content"]`: `font-content` for the
+ *   interface's face, `font-content-serif` for a document's): the author's own
+ *   words, previewed;
  * * **a preview of the author's words** (`line-clamp`): same thing, clipped;
  * * **a path** (`journal/…`, `notes/…`, a name ending in `.org`/`.md`/`.zip`):
  *   a file name, which is what §9 says the ISO spelling is for.
@@ -56,7 +58,11 @@ try {
         if (element === null || !/\d{4}-\d{2}-\d{2}/.test(text)) {
           continue;
         }
-        if (element.closest('[aria-hidden="true"], code, pre, .cm-editor, .font-content, [class*="line-clamp"]') !== null) {
+        if (
+          element.closest(
+            '[aria-hidden="true"], code, pre, .cm-editor, [class*="font-content"], [class*="line-clamp"]',
+          ) !== null
+        ) {
           continue;
         }
         // A path is where the ISO spelling belongs.

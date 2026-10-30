@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { journalReference, toggleCheckboxOnLine } from '@orgdown/orgdown-core';
+import { journalReference } from '@orgdown/orgdown-core';
 import type { RelatedEntry } from '@orgdown/orgdown-index';
-import DocumentText from '@/shared/components/DocumentText';
 import OverflowMenu, { type OverflowMenuItem } from '@/shared/components/OverflowMenu';
 import {
   formatEntryStamp,
@@ -11,10 +10,7 @@ import {
 import { classifyLink } from '@/shared/lib/org/classify-link';
 import { useNoteNames } from '@/shared/lib/org/note-names';
 import type { JournalEntryRef } from '@/entities/journal-entry/api/journal-repository';
-import { OrgEditor, type OrgEditorHandle } from '@/features/org-editor';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '@/shared/lib/settings/editor-mode';
-import LinkMenu from '@/features/link-completion/components/LinkMenu';
-import { useLinkCompletion } from '@/features/link-completion';
 import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
 import { useTranscribe } from '@/features/voice-capture/hooks/use-transcribe';
 import { appendTranscript } from '@/features/voice-capture/model/append-transcript';
@@ -27,6 +23,7 @@ import { useDeclareChatContext } from '@/features/universal-chat/model/declared-
 import type { ChatContextItem } from '@/features/universal-chat/model/context';
 import type { AppliedRules } from '@/features/tag-rules/model/tag-rules';
 import { isNextStepContent } from '@/widgets/journal-stream/record-filter';
+import EntrySurface, { type EntrySurfaceHandle } from '@/widgets/journal-stream/EntrySurface';
 
 interface JournalBlockProps {
   /** Entry to display, together with the bucket file that holds it. */
@@ -235,16 +232,18 @@ const JournalBlock = ({
   /** How the entry is named when a screen reader reads the choice. */
   const entryLabel = formatEntryStamp(entry.createdAt);
   const rootRef = useRef<HTMLDivElement>(null);
-  const editorRef = useRef<OrgEditorHandle>(null);
+  /** The one writing surface for this entry (`ADR-0291`). */
+  const surfaceRef = useRef<EntrySurfaceHandle>(null);
   /** Which note a name written in a link points at (`ADR-0153`). */
   const notes = useNoteNames();
   // Written from the shared name, so the capture command that reads it back
   // cannot be looking for an attribute nothing sets.
   const entryAnchor = { [ENTRY_ID_ATTRIBUTE]: entry.id } as const;
-  const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState(entry.content);
+  /** The text as the entry has it now, including keystrokes not yet written. */
+  const [text, setText] = useState(entry.content);
+  const textRef = useRef(entry.content);
   /**
-   * What is selected in this entry's editor, when one is open.
+   * What is selected in this entry's editor.
    *
    * The chat may read it (`F-IA-009`, `ADR-0026`): a paragraph someone is
    * halfway through is exactly the material a question is about.
@@ -252,49 +251,38 @@ const JournalBlock = ({
   const [selection, setSelection] = useState<{ readonly from: number; readonly to: number } | null>(
     null,
   );
-  /*
-   * An entry can point at a note as easily as a note can point at another one
-   * (`F-OE-009`): the same picker, over the same editor, writing through the
-   * same one-dispatch edit.
-   */
-  const link = useLinkCompletion({
-    onWrite: ({ from, to }, insertion) => {
-      editorRef.current?.replaceRange(from, to, insertion);
-    },
-  });
 
   /*
-   * Leaving the editor takes the selection with it: material that is no longer
-   * on screen must not stay attached to the chat.
+   * The entry follows the file when the file moves on its own — an undo in the
+   * workspace's history, another surface writing the same record.
    */
   useEffect(() => {
-    if (!isEditing) {
-      setSelection(null);
-    }
-  }, [isEditing]);
+    textRef.current = entry.content;
+    setText(entry.content);
+  }, [entry.content]);
 
   const chatContext = useMemo<readonly ChatContextItem[]>(() => {
-    const text = selection === null ? '' : draft.slice(selection.from, selection.to).trim();
-    if (text === '') {
+    const selected = selection === null ? '' : text.slice(selection.from, selection.to).trim();
+    if (selected === '') {
       return [];
     }
 
     return [
       {
         id: `entry-selection:${entry.id}:${selection?.from}:${selection?.to}`,
-        label: `选中的 ${text.split('\n').length} 行`,
-        size: text.replace(/\s/gu, '').length,
+        label: `选中的 ${selected.split('\n').length} 行`,
+        size: selected.replace(/\s/gu, '').length,
         sources: [
           {
             reference: journalReference(entry.id),
             label: `${entryLabel} · 选中的一段`,
             day: entry.day,
-            text,
+            text: selected,
           },
         ],
       },
     ];
-  }, [draft, selection, entry.id, entry.day, entryLabel]);
+  }, [text, selection, entry.id, entry.day, entryLabel]);
 
   useDeclareChatContext(chatContext);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
@@ -333,18 +321,6 @@ const JournalBlock = ({
       isTranscribing={speech.isRunning}
     />
   );
-
-  /**
-   * Writes the edited text back.
-   * @param text - Content to save, taken from the editor itself.
-   */
-  const commit = async (text: string) => {
-    if (text.trim() === '') {
-      return;
-    }
-    await onSave(entryRef, text);
-    setIsEditing(false);
-  };
 
   /**
    * The part of this record the user has highlighted, if any.
@@ -394,7 +370,7 @@ const JournalBlock = ({
     if (text === null) {
       return;
     }
-    await onSave(entryRef, appendTranscript(entry.content, path, text));
+    await onSave(entryRef, appendTranscript(textRef.current, path, text));
   };
 
   /*
@@ -418,7 +394,8 @@ const JournalBlock = ({
    * @param tag - Tag name to add.
    */
   const acceptTag = async (tag: string) => {
-    const [firstLine = '', ...rest] = entry.content.split('\n');
+    await surfaceRef.current?.flush();
+    const [firstLine = '', ...rest] = textRef.current.split('\n');
     const tagged = firstLine === '' ? `#${tag}` : `${firstLine} #${tag}`;
     await onSave(entryRef, [tagged, ...rest].join('\n'));
     onTagAccepted?.(entryRef, tag);
@@ -431,22 +408,45 @@ const JournalBlock = ({
    * that provides no handlers simply offers fewer rows, and no row has to be
    * written twice.
    */
+  /*
+   * The entry as it stands now, for an action that reads its text. The page
+   * mutated its copy after a save, but a queued write may still be in flight,
+   * and this is the sentence the user sees.
+   *
+   * @param ref - The entry and the bucket that holds it.
+   * @returns The same entry, with the text on screen.
+   */
+  const liveRef = (ref: JournalEntryRef): JournalEntryRef =>
+    textRef.current === ref.entry.content
+      ? ref
+      : { ...ref, entry: { ...ref.entry, content: textRef.current } };
+
+  /*
+   * An action on the entry acts on what the file will hold, so it asks the
+   * surface to finish writing first (`ADR-0291`). Otherwise a move or a
+   * promotion can read the previous sentence while the corrected one is still
+   * in the queue.
+   *
+   * @param action - What to do once the write has landed.
+   * @returns A handler that waits, then acts.
+   */
+  const afterFlush =
+    (action: () => void) =>
+    (): void => {
+      void (async () => {
+        await surfaceRef.current?.flush();
+        action();
+      })();
+    };
+
   const actions: readonly OverflowMenuItem[] = [
-    {
-      id: 'edit',
-      label: '编辑',
-      onSelect: () => {
-        setDraft(entry.content);
-        setIsEditing(true);
-      },
-    },
     ...(onPromote === undefined
       ? []
       : [
           {
             id: 'promote',
             label: '提升…',
-            onSelect: () => onPromote(entryRef, selectedText()),
+            onSelect: afterFlush(() => onPromote(liveRef(entryRef), selectedText())),
           },
         ]),
     ...(onSaveAsTemplate === undefined
@@ -455,7 +455,7 @@ const JournalBlock = ({
           {
             id: 'save-as-template',
             label: '存为模板',
-            onSelect: () => onSaveAsTemplate(entryRef),
+            onSelect: afterFlush(() => onSaveAsTemplate(liveRef(entryRef))),
           },
         ]),
     ...(onPolish === undefined
@@ -465,7 +465,7 @@ const JournalBlock = ({
             id: 'polish',
             label: isPolishing ? '润色中…' : 'AI 润色',
             disabled: isPolishing,
-            onSelect: () => onPolish(entryRef),
+            onSelect: afterFlush(() => onPolish(liveRef(entryRef))),
           },
         ]),
     ...(onSuggestTags === undefined
@@ -475,28 +475,34 @@ const JournalBlock = ({
             id: 'suggest-tags',
             label: isSuggesting ? '分析中…' : '建议标签',
             disabled: isSuggesting,
-            onSelect: () => onSuggestTags(entryRef),
+            onSelect: afterFlush(() => onSuggestTags(liveRef(entryRef))),
           },
         ]),
     ...(onConverse === undefined
       ? []
-      : [{ id: 'converse', label: '与 AI 对话', onSelect: () => onConverse(entryRef) }]),
+      : [
+          {
+            id: 'converse',
+            label: '与 AI 对话',
+            onSelect: afterFlush(() => onConverse(liveRef(entryRef))),
+          },
+        ]),
     ...(onMove === undefined
       ? []
       : [
           {
             id: 'move-up',
             label: '上移',
-            onSelect: () => {
-              void onMove(entryRef, 'up');
-            },
+            onSelect: afterFlush(() => {
+              void onMove(liveRef(entryRef), 'up');
+            }),
           },
           {
             id: 'move-down',
             label: '下移',
-            onSelect: () => {
-              void onMove(entryRef, 'down');
-            },
+            onSelect: afterFlush(() => {
+              void onMove(liveRef(entryRef), 'down');
+            }),
           },
         ]),
     {
@@ -588,7 +594,7 @@ const JournalBlock = ({
             {isSelected ? '已选' : '选择'}
           </label>
         )}
-        {!isEditing && entryKind !== null && (
+        {entryKind !== null && (
           <div
             data-entry-kind
             className="mb-1 flex items-center gap-1.5 text-caption leading-none text-text-secondary"
@@ -603,123 +609,40 @@ const JournalBlock = ({
           the stream and another in the editor (`ADR-0289`).
         */}
         <div className="min-w-0 [--text-content:14.5px] [--text-content--line-height:24px]">
-        {isEditing ? (
-          <div>
-            <OrgEditor
-              ref={editorRef}
-              mode={editorMode}
-              renderValues={renderValues}
-              /*
-               * An entry is a field in a stream, not a document anybody
-               * arranges: without this the editor's margin (fold chevrons,
-               * block handles) pushed the writing 28.8px right of the reading
-               * it replaced (`ADR-0121`).
-               */
-              gutters={false}
-              renderAttachment={renderAttachment}
-              value={draft}
-              onChange={setDraft}
-              onSave={(text) => {
-                setDraft(text);
-                void commit(text);
-              }}
-              onCancel={() => {
-                setDraft(entry.content);
-                setIsEditing(false);
-              }}
-              onOpenLink={onOpenLink}
-              /*
-               * The same lookup the reading surface uses (`ADR-0153`): what a
-               * name points at is a fact about the workspace, not about which
-               * surface is drawing the link.
-               */
-              resolveName={notes.slugOf}
-              onCaretContext={(context) => {
-                // The picker wants the caret; the chat wants the selection, and
-                // both come from the same report.
-                link.onCaretContext(context);
-                setSelection(context.selection);
-              }}
-              onMenuKey={link.onMenuKey}
-              ariaLabel="编辑条目"
-            />
-            {link.menu !== null && (
-              <div
-                className="absolute z-20 w-full max-w-sm"
-                style={{
-                  top: link.menu.top ?? undefined,
-                  left: link.menu.left ?? undefined,
-                }}
-              >
-                <LinkMenu
-                  scope={link.scope}
-                  rows={link.rows}
-                  query={link.menu.fragment.query}
-                  activeIndex={link.activeIndex}
-                  onSelect={link.select}
-                  onHover={link.setActiveIndex}
-                />
-              </div>
-            )}
-          </div>
-        ) : (
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => {
-              if (choose) {
-                onToggleSelect(entryRef.entry.id);
-                return;
-              }
-              setDraft(entry.content);
-              setIsEditing(true);
+          {/*
+            There is no reading mode and no editing mode (`ADR-0291`): the text
+            is the editor while the entry is near, and the same text drawn by
+            the reading renderer while it is not. The surface owns the saves, so
+            keystrokes reach the file without anybody pressing a button.
+          */}
+          <EntrySurface
+            ref={surfaceRef}
+            content={entry.content}
+            onSave={(next) => onSave(liveRef(entryRef), next)}
+            onSaved={(next) => {
+              setText(next);
+              textRef.current = next;
             }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                if (choose) {
-                  onToggleSelect(entryRef.entry.id);
-                  return;
-                }
-                setDraft(entry.content);
-                setIsEditing(true);
-              }
+            onTextChange={(next) => {
+              setText(next);
+              textRef.current = next;
             }}
-            className="cursor-text"
-          >
-            {/*
-              The stream is a reading surface too: an entry that quoted another
-              file reads as that file's text, framed and read-only, and the
-              entry's own lines around it keep their checkboxes (`F-OE-006` US5).
-            */}
-            <DocumentText
-              content={entry.content}
-              renderValues={renderValues}
-              /*
-               * The face the editor draws (`ADR-0289`): a record that changes
-               * typeface and ink the moment somebody clicks into it is the page
-               * moving under the hand. The entry's own size stays the stream's
-               * (14.5/24, on the wrapper above).
-               */
-              face="document"
-              onTagClick={onTagClick}
-              onOpenReference={(reference, name) =>
-                onOpenLink?.(
-                  name === undefined
-                    ? { kind: 'internal', reference }
-                    : { kind: 'name', name },
-                )
-              }
-              renderAttachment={renderAttachment}
-              onToggleCheckbox={(lineIndex) => {
-                void onSave(entryRef, toggleCheckboxOnLine(entry.content, lineIndex));
-              }}
-            />
-            {speech.error !== null && (
-              <p className="mt-1 text-label text-functional-error">{speech.error}</p>
-            )}
-          </div>
-        )}
+            onCaretContext={(context) => {
+              setSelection(context.selection);
+            }}
+            onOpenLink={onOpenLink}
+            onTagClick={onTagClick}
+            onDeleteRequest={() => setIsConfirmingDelete(true)}
+            onChoose={choose ? () => onToggleSelect(entryRef.entry.id) : undefined}
+            editorMode={editorMode}
+            renderValues={renderValues}
+            /* The same lookup the reading surface uses (`ADR-0153`). */
+            resolveName={notes.slugOf}
+            renderAttachment={renderAttachment}
+          />
+          {speech.error !== null && (
+            <p className="mt-1 text-label text-functional-error">{speech.error}</p>
+          )}
 
         {/*
           The conversation sits directly under the text it is about, so the
@@ -859,14 +782,14 @@ const JournalBlock = ({
               相关 {related.length}
             </button>
           )}
-          {isEditing ? null : isConfirmingDelete ? (
+          {isConfirmingDelete ? (
             <>
               <span className="text-label text-functional-error">删除这条？</span>
               <button
                 type="button"
-                onClick={() => {
+                onClick={afterFlush(() => {
                   void onDelete(entryRef);
-                }}
+                })}
                 className="rounded-[3px] px-1.5 py-0.5 text-label font-medium text-functional-error hover:bg-bg-ui"
               >
                 确认删除

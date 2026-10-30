@@ -1,0 +1,144 @@
+# ADR-0291: An Entry Is Always the Editor
+
+* **Status**: Accepted
+* **Date**: 2026-10-31
+* **Deciders**: OrgDown product owner and maintainers (raised in use: a record
+  changed shape when clicked, and writing it needed a mode and a save key)
+* **Amends**: `ADR-0289` §4 — the primitives it added are now used by the
+  journal itself, so an entry no longer chooses between two surfaces
+* **Scope**: `apps/web/src/widgets/journal-stream/EntrySurface.tsx`,
+  `apps/web/src/widgets/journal-stream/JournalBlock.tsx`,
+  `apps/web/src/widgets/journal-stream/model/entry-flush.ts`,
+  `apps/web/src/features/org-editor/ui/OrgEditor.tsx`,
+  `apps/web/src/pages/JournalPage.tsx`,
+  `scripts/journal-entry-editing-probe.mjs`
+
+## Context
+
+A note became one surface when `ADR-0289` removed its reading mode, but the
+journal kept the older shape: a record was drawn by `OrgText`, and clicking it
+replaced that reading with an `OrgEditor`. Even with one face on both sides the
+swap still meant a mode — a click that only opened a field, a save key that had
+to be remembered, and a component that changed under the writer.
+
+The journal is the place where writing is most immediate: a thought is captured
+and corrected while it is still the thought. Asking for a mode there costs more
+than it does in a long document, because the record is short and the correction
+is usually one word.
+
+The obstacle was cost. Sixty records do not want sixty CodeMirror views, and a
+view that is built while the writer is typing somewhere else can steal the
+caret, the save, or the scroll position.
+
+## Decision
+
+### 1. Near the window, the text is the editor; far away it is the same text
+
+There is no reading mode. `EntrySurface` mounts `OrgEditor` for entries within
+800px of the viewport and releases it beyond 1600px; between those two edges
+nothing changes, so a row on the boundary is not rebuilt on every scroll tick.
+An entry that is being written in, or holds text the file has not seen, is never
+released. An entry that is not mounted shows the same text through
+`DocumentText`, which is the reading renderer — not a second editor and not a
+summary.
+
+Clicking the reading opens the editor **under the pointer**: `focusAtPoint` asks
+CodeMirror for the offset at the click's coordinates rather than dropping the
+caret at the start of the entry.
+
+The budget is part of the decision: the document holds no more editors than the
+entries a viewport could reach, plus two.
+
+### 2. The entry writes itself
+
+Typing rests for half a second and writes. Leaving the entry writes at once, and
+so do `pagehide`, a hidden page, entering selection mode, and the unmount that a
+route change causes. `Cmd/Ctrl+Enter` still writes immediately; it is no longer
+the way the file changes.
+
+Writes leave one at a time through a queue. A write that would put text the file
+already holds does nothing, so the same sentence cannot land twice and become
+two undo steps. A failed write keeps the text, says so on the card, and offers a
+retry; nothing retries itself.
+
+Emptying an entry is not a write. The card says the entry is empty and offers the
+delete, because an empty record is a record nobody meant to keep, and a blank
+line in the journal is worse than a question.
+
+`JournalPage` folds a finished write into its own copy of that one entry instead
+of re-reading the journal. The derived snapshot — tags, backlinks, related
+records — follows after 1.5 seconds of quiet, so what the writer is looking at
+does not blink. A page action that must read the files (capturing from the
+composer, a move, a promotion, a delete) asks every mounted entry to finish
+writing first (`entry-flush.ts`).
+
+### 3. Choosing a record is not writing it
+
+Selection mode is a state of the card, not a mode of the surface. Entering it
+writes what is pending, then the entry is drawn as a read-only reading and the
+whole card is the choice. There is no overlay swallowing clicks: the reading has
+no editor to focus, no checkbox to toggle and no tag to follow, so a click can
+only mean "this one".
+
+### 4. The two undo layers stay two
+
+Inside an entry, `Cmd/Ctrl+Z` is CodeMirror's history: keystrokes. Outside it,
+the workspace's history is the file's history, and one completed write is one
+step. Text replaced from outside is adopted when nobody is typing; while the
+writer is in the entry, their text wins until it is written.
+
+### 5. A tag is still a way to search
+
+The reading surface draws a tag as a button. The editor draws text, so
+`OrgEditor` resolves the token under an ordinary click and hands the caller the
+spelling the file contains (`#work`, or `:work:` in a headline). The promise
+that clicking a tag in the journal searches for it survives the removal of the
+reading mode.
+
+## Consequences
+
+* A record has one surface, one face and one save path; clicking it puts the
+  caret where it was clicked rather than changing what it is.
+* An entry far down a long journal costs a reading, not an editor. The number of
+  editors in the document is bounded by the viewport, not by the number of
+  records.
+* A save can happen without the writer asking, so an entry can be written while
+  the page holds the record in a stale copy. Folding the write into the page's
+  copy and refreshing derived data on idle is what keeps the two in step.
+* The reading and the editor are still different DOM trees, so a swap can change
+  an entry's height by a few pixels. When the entry is above the window, the
+  scroll position absorbs the difference instead of moving the reader's place.
+* A reader parked at the live end stays there while entries mount around them.
+  The page treats only a gesture — a wheel, a finger, the scrollbar itself, or a
+  page key — as moving the column, because the mount swap and the browser's own
+  corrections also emit scroll events. Scroll anchoring is off in the content
+  column (`ContentCardViewport`): it moves the column after the page has placed
+  it, which is the same correction read backwards.
+* A failing disk or a denied write shows on the card rather than closing the
+  editor; the text is never discarded on failure.
+* Selection mode no longer offers a tag search or a checkbox toggle inside the
+  chosen record. Choosing is the one thing that card means while it is a choice.
+* The journal's own probes ask about `.cm-editor` counts and file contents; a
+  regression that mounts every record, or that stops writing without a key, now
+  fails a measurement rather than a look.
+
+## Alternatives considered
+
+* **Keep the reading and the editor, and only unify their face.** That was
+  `ADR-0289`, and it left the mode in place: the click still changed the
+  component, and the save key still existed. The record is where the mode was
+  most expensive.
+* **Mount an editor for every entry.** Simple and wrong: sixty views on a page
+  that is mostly read, and every one of them a candidate for a caret it did not
+  ask for.
+* **Unmount an entry as soon as it leaves the viewport.** A record that sits on
+  the boundary would be built and destroyed on every scroll tick, losing the
+  focus ring, the selection and the undo history exactly when the reader is
+  near it. Two margins are the cheaper answer.
+* **Save on every keystroke.** A write per character is a file operation per
+  character, and it makes the workspace's history unusable as a history.
+* **Keep the full reload after each save.** It replaces every card under the
+  reader and hands the entry being written a copy from before the keystroke.
+* **Intercept clicks with an overlay in selection mode.** It hides the text it
+  is meant to let the reader choose, and it is the same mechanism that made the
+  old reading a mode.

@@ -1,6 +1,8 @@
 # ADR-0289: A Document Has One Face, Whether It Is Read or Written
 
-* **Status**: Accepted
+* **Status**: Accepted, amended by
+  [ADR-0291](0291-an-entry-is-always-the-editor.md) (the journal now uses the
+  same primitives, so an entry no longer chooses between two surfaces)
 * **Date**: 2026-10-30
 * **Deciders**: OrgDown product owner and maintainers
 * **Revises**: `ADR-0057` (one heading scale — unchanged; both surfaces now take
@@ -139,8 +141,9 @@ or is still writing.
 * The chip follows the caret, so it is drawn while the editor has the keyboard
   and disappears when the caret moves off the link. A page that wants it gone
   on blur has to say so when the editor learns to report a blur.
-* The journal still chooses between its two surfaces; what removes that choice
-  is now a page-level edit rather than a new capability.
+* The journal's choice between its two surfaces is removed by
+  [ADR-0291](0291-an-entry-is-always-the-editor.md), which is a page-level edit
+  built on the primitives recorded here rather than a new capability.
 
 ## Alternatives considered
 

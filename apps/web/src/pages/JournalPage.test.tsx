@@ -202,7 +202,14 @@ describe('JournalPage', () => {
     // At the live end the composer is right there, so nothing is offered.
     expect(screen.queryByRole('button', { name: '回到最新' })).not.toBeInTheDocument();
 
+    /*
+     * A wheel, then the scroll it causes. The wheel is what says the reader
+     * moved: a scroll event on its own can also be the page putting an entry
+     * into place, and the journal does not treat that as somebody leaving
+     * (`ADR-0291`).
+     */
     act(() => {
+      scroller.dispatchEvent(new Event('wheel'));
       scroller.dispatchEvent(new Event('scroll'));
     });
 
@@ -452,9 +459,9 @@ describe('JournalPage', () => {
      */
     expect(editor.closest('.cm-editor')?.querySelector('.cm-gutters')).toBeNull();
     /*
-     * The keys still save and cancel; the sentence about them is gone
-     * (`ADR-0271`). An editor standing in a stream does not explain itself, and
-     * the hint sat under every edit as a line of small print.
+     * There is no save key to explain and no mode to leave (`ADR-0291`): the
+     * entry writes itself once the typing rests. An editor standing in a stream
+     * does not put a line of small print under every edit (`ADR-0271`).
      */
     expect(screen.queryByText(/Cmd\/Ctrl \+ Enter/)).not.toBeInTheDocument();
     /*
@@ -462,15 +469,14 @@ describe('JournalPage', () => {
      * handles a paste synchronously, whereas per-character typing depends on
      * DOM observation that jsdom never flushes. The editor's interactive
      * behaviour is verified in a browser; what matters here is that the edit is
-     * saved and comes back from storage.
+     * kept on the page.
      */
     await user.click(editor);
     await user.keyboard('{Control>}a{/Control}');
     await user.paste('改过的内容');
-    await user.keyboard('{Meta>}{Enter}{/Meta}');
 
     await waitFor(() => {
-      expect(screen.getByText('改过的内容')).toBeInTheDocument();
+      expect(editor).toHaveTextContent('改过的内容');
     });
   });
 
@@ -658,7 +664,8 @@ describe('JournalPage', () => {
     await user.click(screen.getByRole('button', { name: 'editing target' }));
     await screen.findByLabelText('编辑条目');
     await user.keyboard('{Control>}z{/Control}');
-    // Leave the editor so the block renders as text again.
+    // Escape leaves the entry where it is: there is no reading mode to return
+    // to (`ADR-0291`).
     await user.keyboard('{Escape}');
 
     /*

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useInterval, useMemoizedFn, useRequest } from 'ahooks';
+import { useDebounceFn, useInterval, useMemoizedFn, useRequest } from 'ahooks';
 import {
   ArrowDown,
   ChevronDown,
@@ -123,6 +123,7 @@ import {
   sortNoteResults,
 } from '@/features/journal-search/model/view-order';
 import JournalBlock from '@/widgets/journal-stream/JournalBlock';
+import { flushJournalEntries } from '@/widgets/journal-stream/model/entry-flush';
 import PromoteDialog, {
   type PromotionTarget,
 } from '@/features/promotion/components/PromoteDialog';
@@ -186,6 +187,21 @@ const RECENT_CAPTURE_LIMIT = 3;
  * so that "already placed" is still a fact the effect can check.
  */
 const LIVE_END = 'bottom';
+
+/**
+ * The keys that scroll a page rather than type into it.
+ *
+ * They are how the reader says they are moving, for a keyboard with no wheel;
+ * a key pressed inside a field is that field's and is not counted.
+ */
+const SCROLLING_KEYS: ReadonlySet<string> = new Set([
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  ' ',
+  'Spacebar',
+]);
 
 /**
  * A one-line explanation of something the user can act on.
@@ -861,6 +877,12 @@ const JournalPage = () => {
 
   const captureContent = useMemoizedFn(
     async (content: string, context: CaptureContext = {}) => {
+      /*
+       * The capture reads the journal again to show what landed. An entry that
+       * is still being written must reach the file first, or the snapshot it
+       * reads is one keystroke behind what the writer sees (`ADR-0291`).
+       */
+      await flushJournalEntries();
       // The URL is inferred from the text; everything else is what the caller
       // knew about the moment the capture was made.
       const written = await repository.capture(content, {
@@ -1247,9 +1269,47 @@ const JournalPage = () => {
     quickCapture.openWith(clipboard === null ? { text: '', origin: null } : clipboardSeed(clipboard));
   });
 
+  /**
+   * Re-reads what an edit may have changed besides the text.
+   *
+   * Tags, backlinks and the related suggestions are derived from the files, but
+   * they are not what the writer is looking at. They are refreshed once the
+   * typing has rested, so the entry in front of them never blinks (`ADR-0291`).
+   */
+  const refreshDerived = useDebounceFn(
+    () => {
+      void journal.refresh();
+    },
+    { wait: 1500 },
+  );
+
+  /**
+   * Writes one entry, and folds the result into the page without re-reading it.
+   *
+   * A full reload after every save would replace every entry under the reader,
+   * and the entry being written would be handed a copy of itself from before
+   * the keystroke. Updating the one record keeps the page and the file in step;
+   * the derived snapshot follows on idle (`ADR-0291`).
+   */
   const handleSave = useMemoizedFn(async (ref: JournalEntryRef, content: string) => {
     await repository.update(ref, content);
-    reload();
+    journal.mutate((previous) => {
+      if (previous === undefined) {
+        return previous;
+      }
+      return {
+        ...previous,
+        entries: previous.entries.map((item) =>
+          item.entry.id === ref.entry.id
+            ? {
+                ...item,
+                entry: { ...item.entry, content, updatedAt: new Date().toISOString() },
+              }
+            : item,
+        ),
+      };
+    });
+    refreshDerived.run();
   });
 
   const handleDelete = useMemoizedFn(async (ref: JournalEntryRef) => {
@@ -1603,6 +1663,15 @@ const JournalPage = () => {
   const positionKeyRef = useRef<string | null>(null);
   /** Whether the composer has detached from the live end. */
   const [isFloating, setIsFloating] = useState(false);
+  /**
+   * Whether the reader has moved the column since the page last placed them.
+   *
+   * Only a gesture scrolls the journal: growing the stream, an editor replacing
+   * a reading, and the browser's own corrections all move the column and all
+   * emit scroll events. Reading those as the reader leaving the end is what
+   * stopped the page following the record being written (`ADR-0291`).
+   */
+  const readerMovedRef = useRef(false);
 
   /*
    * `useRequest` reports `loading: false` for the very first render, before its
@@ -1641,6 +1710,23 @@ const JournalPage = () => {
     return () => observer.disconnect();
   }, [hasMore]);
 
+  /**
+   * Places the reader at the live end.
+   *
+   * The scroll event this produces belongs to the page, not to the reader;
+   * `readerMovedRef` is what tells the two apart afterwards (`ADR-0291`).
+   *
+   * @param scroller - The page's own scrolling column.
+   */
+  const pinToLiveEnd = useMemoizedFn((scroller: HTMLElement) => {
+    // A page shorter than its frame is already at its end; assigning the
+    // position would only invent a scroll the reader never made.
+    if (scroller.scrollHeight <= scroller.clientHeight) {
+      return;
+    }
+    scroller.scrollTop = scroller.scrollHeight;
+  });
+
   /*
    * The reader's place, read against the scrolling column rather than the
    * window (`shared/lib/dom/scrollport.ts`). Two facts come out of it: whether
@@ -1653,14 +1739,74 @@ const JournalPage = () => {
       return;
     }
     const read = () => {
+      /*
+       * Without a gesture the column has not been moved by the reader: this
+       * event is the page placing them, an entry growing into an editor, or the
+       * browser correcting for content that changed height above the window.
+       * None of those means "look, somebody left the end".
+       */
+      if (!readerMovedRef.current) {
+        atLiveEndRef.current = true;
+        setIsFloating(false);
+        /*
+         * Put the column back at the end. A transient shrink — entries trading
+         * their reading for an editor — makes the browser clamp the offset, and
+         * the growth after it does not always resize the stream an observer can
+         * see. Correcting on the event is cheaper than trusting a report.
+         */
+        pinToLiveEnd(scroller);
+        return;
+      }
       const distance = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
       atLiveEndRef.current = distance < 120;
+      if (distance < 120) {
+        readerMovedRef.current = false;
+      }
       setIsFloating(!search.isOpen && distance > 120);
+    };
+    /*
+     * What counts as a gesture: a wheel, a finger, a drag on the scrollbar
+     * itself, or one of the keys that scroll a page. A click on an entry
+     * (which bubbles here) is not one — it is how the reader starts writing.
+     */
+    const noteReader = () => {
+      readerMovedRef.current = true;
+    };
+    const noteScrollbar = (event: PointerEvent) => {
+      if (event.target === scroller) {
+        readerMovedRef.current = true;
+      }
+    };
+    const notePageKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) {
+        return;
+      }
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+      ) {
+        return;
+      }
+      if (!SCROLLING_KEYS.has(event.key)) {
+        return;
+      }
+      readerMovedRef.current = true;
     };
     read();
     scroller.addEventListener('scroll', read, { passive: true });
-    return () => scroller.removeEventListener('scroll', read);
-  }, [search.isOpen, hasLoadedOnce]);
+    scroller.addEventListener('wheel', noteReader, { passive: true });
+    scroller.addEventListener('touchmove', noteReader, { passive: true });
+    scroller.addEventListener('pointerdown', noteScrollbar);
+    window.addEventListener('keydown', notePageKey);
+    return () => {
+      scroller.removeEventListener('scroll', read);
+      scroller.removeEventListener('wheel', noteReader);
+      scroller.removeEventListener('touchmove', noteReader);
+      scroller.removeEventListener('pointerdown', noteScrollbar);
+      window.removeEventListener('keydown', notePageKey);
+    };
+  }, [search.isOpen, hasLoadedOnce, pinToLiveEnd]);
 
   /**
    * Takes the reader back to the live end.
@@ -1697,8 +1843,39 @@ const JournalPage = () => {
       return;
     }
     positionKeyRef.current = LIVE_END;
-    scroller.scrollTop = scroller.scrollHeight;
-  }, [search.isOpen, journal.data]);
+    pinToLiveEnd(scroller);
+    readerMovedRef.current = false;
+    atLiveEndRef.current = true;
+  }, [search.isOpen, journal.data, pinToLiveEnd]);
+
+  /*
+   * An editor mounts when its row comes near the window, and a mounted row can
+   * be a few pixels taller than the reading it replaces. A reader parked at the
+   * live end is looking at the last record, not at a scroll offset, so the
+   * bottom stays the bottom when the stream grows underneath it (`ADR-0291`).
+   * Nobody who has scrolled away is moved: the scroll listener has already
+   * cleared `atLiveEndRef`.
+   */
+  useEffect(() => {
+    const scroller = scrollportOf(layoutRef.current);
+    const stream =
+      layoutRef.current?.querySelector<HTMLElement>('[data-journal-stream]') ?? null;
+    if (
+      scroller === null ||
+      stream === null ||
+      typeof ResizeObserver === 'undefined'
+    ) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      if (search.isOpen || positionKeyRef.current !== LIVE_END || !atLiveEndRef.current) {
+        return;
+      }
+      pinToLiveEnd(scroller);
+    });
+    observer.observe(stream);
+    return () => observer.disconnect();
+  }, [search.isOpen, pinToLiveEnd]);
 
   /*
    * How the stream is sectioned: a workspace setting, because it is a reading

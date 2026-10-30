@@ -1,0 +1,588 @@
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
+import { useMemoizedFn } from 'ahooks';
+import { toggleCheckboxOnLine } from '@orgdown/orgdown-core';
+import DocumentText from '@/shared/components/DocumentText';
+import type { EditorMode } from '@/shared/lib/settings/editor-mode';
+import type { LinkAction } from '@/shared/lib/org/classify-link';
+import type { ResolveNoteName } from '@/shared/lib/org/note-names';
+import {
+  OrgEditor,
+  type OrgCaretContext,
+  type OrgEditorHandle,
+} from '@/features/org-editor';
+import LinkMenu from '@/features/link-completion/components/LinkMenu';
+import { useLinkCompletion } from '@/features/link-completion';
+import { registerEntryFlush } from './model/entry-flush';
+
+/** How long typing rests before the entry writes itself. */
+const SAVE_DELAY = 500;
+
+/**
+ * How far outside the window an entry still keeps its editor.
+ *
+ * Mounting happens at the closer edge and releasing at the farther one, so a
+ * row that hovers around the boundary is not built and destroyed on every
+ * scroll tick. The numbers are distances from the viewport, not screen rows:
+ * the plan's budget is "one viewport plus two rows" of editors in the document
+ * (`ADR-0291`).
+ */
+const NEAR_MARGIN = '800px 0px';
+const FAR_MARGIN = '1600px 0px';
+
+/** What a card can ask of the surface that holds its text. */
+export interface EntrySurfaceHandle {
+  /** Writes whatever is waiting, and resolves when the queue is idle. */
+  readonly flush: () => Promise<void>;
+  /** Whether the text on screen is ahead of the file. */
+  readonly isDirty: () => boolean;
+}
+
+interface EntrySurfaceProps {
+  /** The text as the file has it. */
+  readonly content: string;
+  /**
+   * Writes one entry's text.
+   *
+   * Rejects when the file could not be written; the surface then says so and
+   * keeps the text, rather than pretending the write happened.
+   */
+  readonly onSave: (text: string) => Promise<void>;
+  /** Reports a successful write, so the page's own copy can follow. */
+  readonly onSaved?: ((text: string) => void) | undefined;
+  /** Reports typing, for a surface that reads the current text. */
+  readonly onTextChange?: ((text: string) => void) | undefined;
+  /** Reports the caret and selection inside the entry. */
+  readonly onCaretContext?: ((context: OrgCaretContext) => void) | undefined;
+  /** Opens a link the writer asked for. */
+  readonly onOpenLink?: ((action: LinkAction) => void) | undefined;
+  /** Turns a clicked tag into whatever the page does with tags. */
+  readonly onTagClick?: ((tagToken: string) => void) | undefined;
+  /** Offers to remove an entry the writer emptied. */
+  readonly onDeleteRequest?: (() => void) | undefined;
+  /**
+   * Makes the whole card a choice instead of a writing surface.
+   *
+   * Present means the journal is picking entries: the text stops being editable
+   * and a click anywhere on it chooses the entry.
+   */
+  readonly onChoose?: (() => void) | undefined;
+  /** How Org's syntax is drawn. */
+  readonly editorMode?: EditorMode | undefined;
+  /** Whether Org's values are drawn as shapes. */
+  readonly renderValues?: boolean | undefined;
+  /** Which note a written name points at. */
+  readonly resolveName?: ResolveNoteName | undefined;
+  /** Draws an attachment the entry links to. */
+  readonly renderAttachment?:
+    | ((path: string, label: string | null) => ReactNode)
+    | undefined;
+}
+
+/** A height taken just before the reading and the editor trade places. */
+interface HeightMark {
+  readonly height: number;
+  readonly top: number;
+  readonly portTop: number;
+  readonly scroller: HTMLElement;
+}
+
+/**
+ * One entry's text: an editor when the entry is near, a reading when it is not.
+ *
+ * There is no reading mode and no editing mode (`ADR-0291`). An entry in view
+ * is the editor; an entry far down the stream is the same text drawn by the
+ * reading renderer, so a hundred records do not become a hundred CodeMirror
+ * views. Clicking the far reading opens the editor under the pointer.
+ *
+ * The text is saved by the surface, not by a dialog: typing rests for half a
+ * second and writes, leaving the entry or the page writes immediately, and the
+ * writes leave one at a time so two saves cannot race over one file.
+ *
+ * @param props - Component props.
+ * @param ref - Handle a card uses to finish writing before it acts on the entry.
+ * @returns The rendered surface.
+ */
+const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
+  (
+    {
+      content,
+      onSave,
+      onSaved,
+      onTextChange,
+      onCaretContext,
+      onOpenLink,
+      onTagClick,
+      onDeleteRequest,
+      onChoose,
+      editorMode,
+      renderValues,
+      resolveName,
+      renderAttachment,
+    },
+    ref,
+  ) => {
+    const rootRef = useRef<HTMLDivElement>(null);
+    const editorRef = useRef<OrgEditorHandle>(null);
+    /** Whether the entry is close enough to the window to keep an editor. */
+    const [isNear, setIsNear] = useState(false);
+    /** Whether a click asked for the editor while the entry was far away. */
+    const [isOpened, setIsOpened] = useState(false);
+    /** The text as the writer has it, which may be ahead of the file. */
+    const [draft, setDraft] = useState(content);
+    /** An emptied entry says so instead of writing a blank line. */
+    const [isEmpty, setIsEmpty] = useState(false);
+    /** A failed write stays visible until it succeeds or the text changes. */
+    const [saveFailed, setSaveFailed] = useState(false);
+    const draftRef = useRef(content);
+    const savedRef = useRef(content);
+    const dirtyRef = useRef(false);
+    const focusedRef = useRef(false);
+    const choosingRef = useRef(onChoose !== undefined);
+    /** The place the pointer landed, so the caret can arrive there. */
+    const pendingPoint = useRef<{ readonly x: number; readonly y: number } | null>(null);
+    /** The height and place the entry had before the two surfaces traded. */
+    const heightMark = useRef<HeightMark | null>(null);
+    /** The last queued write; each new one waits for it. */
+    const queue = useRef<Promise<void>>(Promise.resolve());
+    const timer = useRef<number | undefined>(undefined);
+    const onChange = useMemoizedFn((text: string) => onTextChange?.(text));
+    const onSavedNow = useMemoizedFn((text: string) => onSaved?.(text));
+    const saveNow = useMemoizedFn((text: string) => onSave(text));
+
+    const choosing = onChoose !== undefined;
+
+    /**
+     * Notes the entry's size and where the window is, before a swap.
+     * @returns The mark, or `null` when the page has no layout.
+     */
+    const measure = useMemoizedFn((): HeightMark | null => {
+      const node = rootRef.current;
+      const scroller = node?.closest<HTMLElement>('[data-main-scroll]') ?? null;
+      if (node === null || node === undefined || scroller === null) {
+        return null;
+      }
+      const box = node.getBoundingClientRect();
+      return {
+        height: box.height,
+        top: box.top,
+        portTop: scroller.getBoundingClientRect().top,
+        scroller,
+      };
+    });
+
+    /*
+     * The editor follows the window. One observer mounts and a farther one
+     * releases, so a row that sits on the boundary is not rebuilt on every
+     * scroll tick. An entry being written in, or holding unsaved text, is never
+     * released: the surface waits until the writer is done with it.
+     */
+    useEffect(() => {
+      const node = rootRef.current;
+      if (node === null || typeof IntersectionObserver === 'undefined') {
+        return;
+      }
+      const near = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            setIsNear(true);
+          }
+        },
+        { rootMargin: NEAR_MARGIN },
+      );
+      const far = new IntersectionObserver(
+        (entries) => {
+          const stillNear = entries.some((entry) => entry.isIntersecting);
+          if (stillNear || dirtyRef.current || focusedRef.current || choosingRef.current) {
+            return;
+          }
+          heightMark.current = measure();
+          setIsOpened(false);
+          setIsNear(false);
+        },
+        { rootMargin: FAR_MARGIN },
+      );
+      near.observe(node);
+      far.observe(node);
+      return () => {
+        near.disconnect();
+        far.disconnect();
+      };
+    }, [measure]);
+
+    const flush = useMemoizedFn(async (): Promise<void> => {
+      window.clearTimeout(timer.current);
+      timer.current = undefined;
+      const text = draftRef.current;
+      if (text === savedRef.current) {
+        dirtyRef.current = false;
+        return;
+      }
+      if (text.trim() === '') {
+        /*
+         * An empty record is not an edit to write: it is a record nobody meant
+         * to keep. The card says so and offers the delete, rather than leaving
+         * a blank line in the journal (`ADR-0291`).
+         */
+        setIsEmpty(true);
+        return;
+      }
+      setIsEmpty(false);
+      dirtyRef.current = true;
+      const writing = text;
+      const run = queue.current
+        .catch(() => undefined)
+        .then(async () => {
+          /*
+           * A write that was queued before an earlier one landed has nothing
+           * left to do: the file already holds this text, and writing it twice
+           * would make one undo step look like two (`ADR-0291`).
+           */
+          if (writing === savedRef.current) {
+            dirtyRef.current = draftRef.current !== savedRef.current;
+            return;
+          }
+          let failed = false;
+          try {
+            await saveNow(writing);
+            savedRef.current = writing;
+            setSaveFailed(false);
+            onSavedNow(writing);
+          } catch {
+            failed = true;
+            setSaveFailed(true);
+          } finally {
+            dirtyRef.current = draftRef.current !== savedRef.current;
+            /*
+             * Text typed while the write was in flight still needs its turn;
+             * a failed write does not retry itself — the card says so and the
+             * writer decides (`ADR-0291`).
+             */
+            if (!failed && dirtyRef.current && timer.current === undefined) {
+              timer.current = window.setTimeout(() => {
+                timer.current = undefined;
+                if (dirtyRef.current) {
+                  void flush();
+                }
+              }, SAVE_DELAY);
+            }
+          }
+        });
+      queue.current = run;
+      await run;
+    });
+
+    const handleChange = useMemoizedFn((text: string) => {
+      draftRef.current = text;
+      dirtyRef.current = text !== savedRef.current;
+      setDraft(text);
+      setIsEmpty(false);
+      onChange(text);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => {
+        timer.current = undefined;
+        void flush();
+      }, SAVE_DELAY);
+    });
+
+    /*
+     * A replacement from outside — an undo in the workspace's history, another
+     * surface writing the same file — is adopted when nobody is typing. While
+     * the writer is in the entry, their text wins: a save that would arrive
+     * over it is the page being one keystroke behind, not a correction.
+     */
+    useEffect(() => {
+      if (content === savedRef.current || content === draftRef.current) {
+        return;
+      }
+      /*
+       * Text the writer has not saved yet wins over anything that arrives; the
+       * write is either in flight or about to be, and adopting a snapshot that
+       * predates it would put the file's old words under their hands.
+       */
+      if (dirtyRef.current) {
+        return;
+      }
+      savedRef.current = content;
+      draftRef.current = content;
+      setDraft(content);
+    }, [content]);
+
+    /*
+     * Typing is not the only way text changes: a checkbox in the reading is
+     * still a task, and the click writes through the same queue.
+     */
+    const toggleCheckbox = (lineIndex: number) => {
+      const next = toggleCheckboxOnLine(draftRef.current, lineIndex);
+      draftRef.current = next;
+      dirtyRef.current = next !== savedRef.current;
+      setDraft(next);
+      void flush();
+    };
+
+    /*
+     * The page's own writes — a capture, a move, a promotion — must not read
+     * the files while an entry is mid-save, so they ask every mounted entry to
+     * finish first (`entry-flush.ts`).
+     */
+    useEffect(() => registerEntryFlush(() => flush()), [flush]);
+
+    /*
+     * A page that is being left, hidden or taken away writes before it goes:
+     * the debounce must never be the difference between a thought and a file.
+     */
+    useEffect(() => {
+      const write = (): void => {
+        if (dirtyRef.current) {
+          void flush();
+        }
+      };
+      const onHide = (): void => {
+        if (document.visibilityState === 'hidden') {
+          write();
+        }
+      };
+      window.addEventListener('pagehide', write);
+      document.addEventListener('visibilitychange', onHide);
+      return () => {
+        window.removeEventListener('pagehide', write);
+        document.removeEventListener('visibilitychange', onHide);
+        write();
+        window.clearTimeout(timer.current);
+      };
+    }, [flush]);
+
+    /*
+     * Choosing entries is not editing them: whatever was typed is written, and
+     * the reading becomes the whole click target (`ADR-0291`).
+     */
+    useEffect(() => {
+      choosingRef.current = choosing;
+      if (choosing) {
+        void flush();
+      }
+    }, [choosing, flush]);
+
+    const editing = !choosing && (isNear || isOpened);
+
+    /*
+     * The swap between reading and editor changes the entry's height by a few
+     * pixels. When the entry is above the window, keeping its top where it was
+     * would move everything the reader is looking at; instead the scroll
+     * position absorbs the difference.
+     */
+    useLayoutEffect(() => {
+      const mark = heightMark.current;
+      heightMark.current = null;
+      if (mark !== null && rootRef.current !== null) {
+        const after = rootRef.current.getBoundingClientRect();
+        if (after.height !== mark.height && mark.top < mark.portTop) {
+          mark.scroller.scrollTop += after.height - mark.height;
+        }
+      }
+      const point = pendingPoint.current;
+      pendingPoint.current = null;
+      if (!editing || point === null) {
+        return;
+      }
+      /*
+       * A frame of waiting: the view is built after this effect, and a caret
+       * asked for too early lands at offset zero instead of under the pointer.
+       */
+      const frame = requestAnimationFrame(() => {
+        editorRef.current?.focusAtPoint(point.x, point.y);
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+      };
+    }, [editing]);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        flush: () => flush(),
+        isDirty: () => dirtyRef.current,
+      }),
+      [flush],
+    );
+
+    /**
+     * Opens the editor where the pointer asked.
+     * @param event - The click or key that activated the reading.
+     */
+    const open = (event: MouseEvent | KeyboardEvent): void => {
+      if (choosing) {
+        onChoose?.();
+        return;
+      }
+      /*
+       * A checkbox, a link or a tag inside the reading has its own meaning;
+       * those clicks are not a request to put the caret in the sentence.
+       */
+      const inside = event.target as HTMLElement;
+      if (inside.closest('input, a, button') !== null) {
+        return;
+      }
+      heightMark.current = measure();
+      if ('clientX' in event) {
+        pendingPoint.current = { x: event.clientX, y: event.clientY };
+      }
+      setIsOpened(true);
+    };
+
+    const link = useLinkCompletion({
+      onWrite: ({ from, to }, insertion) => {
+        editorRef.current?.replaceRange(from, to, insertion);
+      },
+    });
+
+    return (
+      <div
+        ref={rootRef}
+        onFocus={() => {
+          focusedRef.current = true;
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            focusedRef.current = false;
+            if (dirtyRef.current) {
+              void flush();
+            }
+          }
+        }}
+      >
+        {editing ? (
+          <div className="relative min-w-0">
+            <OrgEditor
+              ref={editorRef}
+              mode={editorMode}
+              renderValues={renderValues}
+              /*
+               * An entry is a field in a stream, not a document anybody
+               * arranges: without this the editor's margin (fold chevrons,
+               * block handles) pushed the writing 28.8px right of the reading
+               * it replaced (`ADR-0121`).
+               */
+              gutters={false}
+              focusOnMount={false}
+              renderAttachment={renderAttachment}
+              value={draft}
+              onChange={handleChange}
+              onSave={() => {
+                void flush();
+              }}
+              onCancel={() => {
+                // There is nothing to close: the entry is always the editor.
+              }}
+              onTagClick={onTagClick}
+              onOpenLink={onOpenLink}
+              resolveName={resolveName}
+              onCaretContext={(context) => {
+                link.onCaretContext(context);
+                onCaretContext?.(context);
+              }}
+              onMenuKey={link.onMenuKey}
+              ariaLabel="编辑条目"
+            />
+            {link.menu !== null && (
+              <div
+                className="absolute z-20 w-full max-w-sm"
+                style={{
+                  top: link.menu.top ?? undefined,
+                  left: link.menu.left ?? undefined,
+                }}
+              >
+                <LinkMenu
+                  scope={link.scope}
+                  rows={link.rows}
+                  query={link.menu.fragment.query}
+                  activeIndex={link.activeIndex}
+                  onSelect={link.select}
+                  onHover={link.setActiveIndex}
+                />
+              </div>
+            )}
+          </div>
+        ) : (
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={open}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                open(event);
+              }
+            }}
+            className="cursor-text"
+          >
+            {/*
+              The same text, drawn by the same renderer the rest of the
+              application reads with: an entry away from the window is still a
+              reading, and it becomes the editor when the reader reaches it.
+            */}
+            <DocumentText
+              content={draft}
+              renderValues={renderValues}
+              face="document"
+              /* Choosing an entry is not a moment for following a tag. */
+              onTagClick={choosing ? undefined : onTagClick}
+              onOpenReference={(reference, name) =>
+                onOpenLink?.(
+                  name === undefined
+                    ? { kind: 'internal', reference }
+                    : { kind: 'name', name },
+                )
+              }
+              renderAttachment={renderAttachment}
+              onToggleCheckbox={choosing ? undefined : toggleCheckbox}
+            />
+          </div>
+        )}
+
+        {isEmpty && (
+          <p className="mt-1 flex items-center gap-2 text-label text-functional-error" role="status">
+            这条是空的。
+            {onDeleteRequest !== undefined && (
+              <button
+                type="button"
+                onClick={onDeleteRequest}
+                className="underline hover:text-text-primary"
+              >
+                删除这条
+              </button>
+            )}
+          </p>
+        )}
+
+        {saveFailed && (
+          <p className="mt-1 flex items-center gap-2 text-label text-functional-error" role="alert">
+            没存上。
+            <button
+              type="button"
+              onClick={() => {
+                void flush();
+              }}
+              className="underline hover:text-text-primary"
+            >
+              重试
+            </button>
+          </p>
+        )}
+      </div>
+    );
+  },
+);
+
+EntrySurface.displayName = 'EntrySurface';
+
+export default EntrySurface;
