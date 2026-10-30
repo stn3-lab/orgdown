@@ -42,7 +42,7 @@ if (base === undefined) {
 }
 
 const repo = join(fileURLToPath(import.meta.url), '..', '..');
-const ROUTES = ['/timeline', '/notes', '/tasks', '/review/time', '/review/organise', '/review/discover', '/settings'];
+const ROUTES = ['/timeline', '/notes', '/tasks', '/insight', '/settings'];
 
 /** The scale as the tokens file declares it: name → `size/line-height`. */
 const declaredScale = (() => {

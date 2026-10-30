@@ -53,7 +53,7 @@ try {
   await page.keyboard.press('Escape');
 
   // 2. The month it landed in, by tag.
-  await page.goto(`${base}/review/time?scale=month&anchor=2026-09-01`, {
+  await page.goto(`${base}/insight?scale=month&anchor=2026-09-01`, {
     waitUntil: 'domcontentloaded',
   });
   const sidebar = page.getByRole('navigation', { name: '日历来源' });
@@ -89,7 +89,7 @@ try {
   }
 
   // 3. A month with nothing recorded: the report follows the grid.
-  await page.goto(`${base}/review/time?scale=month&anchor=2026-08-01`, {
+  await page.goto(`${base}/insight?scale=month&anchor=2026-08-01`, {
     waitUntil: 'domcontentloaded',
   });
   await page.waitForTimeout(1200);

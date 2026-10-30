@@ -14,7 +14,7 @@
  * | Chord | What it promises |
  * | :--- | :--- |
  * | `⌘⇧P` | 命令面板 |
- * | `⌘1` … `⌘6` | the six places |
+ * | `⌘1` … `⌘4` | the four places |
  * | `⌘,` | 设置 |
  * | `⌘I` | 对话 |
  * | `⌘P` | 跳到文稿… |
@@ -107,25 +107,11 @@ const CASES = [
     done: '地址落在 /notes',
   },
   {
-    what: '⌘4 回看·发现',
+    what: '⌘4 光阴',
     chord: 'Meta+4',
     from: '/timeline',
-    check: async (page) => page.url().endsWith('/review/discover'),
-    done: '地址落在 /review/discover',
-  },
-  {
-    what: '⌘5 回看·时间',
-    chord: 'Meta+5',
-    from: '/timeline',
-    check: async (page) => page.url().endsWith('/review/time'),
-    done: '地址落在 /review/time',
-  },
-  {
-    what: '⌘6 回看·整理',
-    chord: 'Meta+6',
-    from: '/timeline',
-    check: async (page) => page.url().endsWith('/review/organise'),
-    done: '地址落在 /review/organise',
+    check: async (page) => page.url().endsWith('/insight'),
+    done: '地址落在 /insight',
   },
   {
     what: '⌘, 设置',

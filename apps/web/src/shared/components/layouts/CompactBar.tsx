@@ -8,7 +8,7 @@ import AppSidebar from '@/widgets/app-sidebar/AppSidebar';
  *
  * Deliberately a short list rather than the rail's: a bar that holds every
  * destination is a rail lying on its side, and **更多** opens the rail itself,
- * where 回看 and the settings already live. The rail stays the one list of
+ * where 光阴 and the settings already live. The rail stays the one list of
  * everything — that is what keeps the two shapes from becoming two
  * navigations (`ADR-0123`, `ADR-0266`, `ADR-0282`).
  */
@@ -26,7 +26,7 @@ const PRIMARY = [
  * on screen unreachable on a phone or a narrow window. This is the rail's
  * answer to that: the four places a phone is used for are one tap away at the
  * bottom of the window, and **更多** opens the rail itself as a drawer, so the
- * 回看 card, the chat and the settings stay one tap away as well.
+ * 光阴 card, the chat and the settings stay one tap away as well.
  *
  * @returns The bar, and the drawer it opens.
  */

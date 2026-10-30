@@ -36,7 +36,7 @@ if (base === undefined) {
   throw new Error('ORG_BASE is not set; run this through scripts/ui-probe.mjs');
 }
 
-const ROUTES = ['/timeline', '/notes', '/tasks', '/review/time', '/review/organise', '/review/discover', '/settings'];
+const ROUTES = ['/timeline', '/notes', '/tasks', '/insight', '/settings'];
 
 /** Every radius the interface draws, and what each one is for. */
 const RADII = new Map([

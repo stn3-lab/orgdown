@@ -2,16 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import {
-  appendJournalEntry,
-  createJournalEntry,
-  formatClockStamp,
-  resolveJournalBucket,
-} from '@orgdown/orgdown-core';
+import { formatClockStamp } from '@orgdown/orgdown-core';
 import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
-import TimePanel from './TimePanel';
+import InsightCalendar from './InsightCalendar';
 
 // The calendar is a view over the files, so these tests point it at a workspace
 // that already holds a plan, a promise and a recorded session, and then read
@@ -62,12 +57,12 @@ const LocationProbe = () => {
   return null;
 };
 
-const renderPage = (path = '/calendar') =>
+const renderPage = (path = '/insight') =>
   render(
     <CommandProvider>
       <MemoryRouter initialEntries={[path]}>
         <LocationProbe />
-        <TimePanel />
+        <InsightCalendar />
       </MemoryRouter>
     </CommandProvider>,
   );
@@ -94,7 +89,7 @@ const useSeededWorkspace = (): StoragePort => {
   });
 };
 
-describe('TimePanel', () => {
+describe('InsightCalendar', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -130,7 +125,7 @@ describe('TimePanel', () => {
         '',
       ].join('\n'),
     });
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
 
     const sidebar = await screen.findByRole('navigation', { name: '日历来源' });
     expect(await within(sidebar).findByText('#技术')).toBeInTheDocument();
@@ -143,51 +138,9 @@ describe('TimePanel', () => {
     expect(within(sidebar).getByText(/各项相加会大于总时长/u)).toBeInTheDocument();
   });
 
-  it('opens with the week it names, counted from the files', async () => {
-    /*
-     * `ADR-0284`: the row above the grid is about *this* week whatever size the
-     * calendar is drawing, and every number in it is read rather than kept — the
-     * records from the journal, the minutes from the `CLOCK:` lines, the promises
-     * from the deadlines.
-     */
-    const now = new Date();
-    now.setHours(9, 0, 0, 0);
-    const bucket = resolveJournalBucket(now, 'weekly');
-    const draft = createJournalEntry('写在这一周的一条', {
-      id: 'week-record',
-      now: now.toISOString(),
-    });
-    if (draft === null) {
-      throw new Error('Fixture content must not be empty.');
-    }
-    const today = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const year = now.getFullYear();
-
-    useWorkspaceWith({
-      [bucket.path]: appendJournalEntry('', draft, bucket),
-      'notes/week.org': [
-        '#+TITLE: Week',
-        '',
-        '* TODO 写周报',
-        `  DEADLINE: <${String(year)}-${today} Thu>`,
-        '  :LOGBOOK:',
-        `  CLOCK: ${formatClockStamp(new Date(now))}--${formatClockStamp(new Date(now.getTime() + 30 * 60_000))} => 0:30`,
-        '  :END:',
-        '',
-      ].join('\n'),
-    });
-    renderPage('/calendar?scale=month');
-
-    const row = await screen.findByRole('group', { name: '本周' });
-    expect(await within(row).findByText('1')).toBeInTheDocument();
-    expect(within(row).getByText('随记')).toBeInTheDocument();
-    expect(within(row).getByText('30 分')).toBeInTheDocument();
-    expect(within(row).getByText('0/1')).toBeInTheDocument();
-  });
-
   it('opens as a month, with the toolbar Apple arranges', async () => {
     useSeededWorkspace();
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
 
     // The period is the calendar's own heading under the review shell's 回看,
     // the four sizes are one segmented control, and today is one button rather
@@ -200,7 +153,7 @@ describe('TimePanel', () => {
 
   it('wraps the toolbar, and keeps the period wide enough to read', async () => {
     useSeededWorkspace();
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
 
     /*
      * Six controls and the period on one line do not fit at 320px: measured, the
@@ -216,7 +169,7 @@ describe('TimePanel', () => {
 
   it('puts a plan, a promise and an appointment on their own days', async () => {
     useSeededWorkspace();
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
 
     // A task with two dates is drawn twice — the day it starts and the day it is
     // due — because those are two facts about the calendar.
@@ -236,7 +189,7 @@ describe('TimePanel', () => {
   it('selects a day with one click and opens it with two', async () => {
     const user = userEvent.setup();
     useSeededWorkspace();
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
 
     const cell = (await screen.findByText('standup', { selector: 'a' })).closest('[data-day]');
     await user.click(cell as HTMLElement);
@@ -251,7 +204,7 @@ describe('TimePanel', () => {
 
   it('draws the day as an hour grid, with the all-day row above it', async () => {
     useSeededWorkspace();
-    renderPage('/calendar?scale=day&anchor=2026-09-14');
+    renderPage('/insight?scale=day&anchor=2026-09-14');
 
     // The timed appointment is a block on its hour; the recorded session is
     // another; and the plans live in the all-day row, because a date is a day
@@ -266,7 +219,7 @@ describe('TimePanel', () => {
   it('navigates by the size on screen, and the address says where', async () => {
     const user = userEvent.setup();
     useSeededWorkspace();
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
 
     await screen.findByRole('heading', { level: 2, name: '2026年9月' });
     await user.click(screen.getByRole('button', { name: '下一个' }));
@@ -288,7 +241,7 @@ describe('TimePanel', () => {
       today.getDate(),
     ).padStart(2, '0')}`;
     const storage = useWorkspaceWith({});
-    renderPage(`/calendar?scale=day&anchor=${day}`);
+    renderPage(`/insight?scale=day&anchor=${day}`);
 
     const column = await screen.findByRole('gridcell', {
       name: `${today.getMonth() + 1}月${today.getDate()}日 ${['周日', '周一', '周二', '周三', '周四', '周五', '周六'][today.getDay()]}`,
@@ -317,10 +270,13 @@ describe('TimePanel', () => {
   it('shows a year as twelve months, and opens one', async () => {
     const user = userEvent.setup();
     useSeededWorkspace();
-    renderPage('/calendar?scale=year&anchor=2026-09-14');
+    renderPage('/insight?scale=year&anchor=2026-09-14');
 
     expect(await screen.findByRole('heading', { level: 2, name: '2026年' })).toBeInTheDocument();
-    expect(screen.getAllByRole('region')).toHaveLength(12);
+    // The calendar's own region wraps the twelve months (`ADR-0288`).
+    expect(
+      screen.getAllByRole('region').filter((region) => region.getAttribute('aria-label') !== '日历'),
+    ).toHaveLength(12);
 
     await user.click(screen.getByRole('button', { name: '3月' }));
     expect(locationRef.search).toContain('scale=month');
@@ -330,7 +286,7 @@ describe('TimePanel', () => {
   it('saves the address of a subscribed calendar into the workspace', async () => {
     const user = userEvent.setup();
     useSeededWorkspace();
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
 
     await user.click(await screen.findByRole('button', { name: '订阅日历' }));
     await user.type(
@@ -381,7 +337,7 @@ describe('TimePanel', () => {
     const user = userEvent.setup();
     // The day list under the month is the day that is *selected*, so this stands
     // on the day the event is on.
-    renderPage('/calendar?scale=month&anchor=2026-09-01&day=2026-09-14');
+    renderPage('/insight?scale=month&anchor=2026-09-01&day=2026-09-14');
 
     /*
      * `ADR-0037` §2: a subscription is read-only and stored nowhere, and what a
@@ -442,7 +398,7 @@ describe('TimePanel', () => {
       })),
     );
 
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
 
     // An imported event is not in a file, so it is drawn as text: a link that
     // went nowhere would be worse than no link at all (`ADR-0037`).
@@ -479,7 +435,7 @@ describe('TimePanel', () => {
       ),
     );
 
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
     await user.click(await screen.findByRole('button', { name: '订阅日历' }));
 
     const address = await screen.findByLabelText('OrgDown · 日程 的地址');
@@ -528,7 +484,7 @@ describe('TimePanel', () => {
       }),
     );
 
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
     await user.click(await screen.findByRole('button', { name: '订阅日历' }));
     await user.click(await screen.findByRole('button', { name: '打开发布' }));
 
@@ -596,7 +552,7 @@ describe('TimePanel', () => {
       }),
     );
 
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
     await user.click(await screen.findByRole('button', { name: '订阅日历' }));
 
     // Off by default: no network address is offered at all.
@@ -634,7 +590,7 @@ describe('TimePanel', () => {
       })),
     );
 
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
     await user.click(await screen.findByRole('button', { name: '订阅日历' }));
 
     // Nothing here claims it can turn that off: the operator's override wins.
@@ -655,7 +611,7 @@ describe('TimePanel', () => {
       }),
     );
 
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('连不上本地 agent 桥接');
@@ -668,7 +624,7 @@ describe('TimePanel', () => {
      * timestamp in one file — and the time of day travels with the day.
      */
     const storage = useSeededWorkspace();
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
 
     // The bar is a link inside the draggable wrapper: the link follows a click,
     // and the wrapper answers the drag.
@@ -709,7 +665,7 @@ describe('TimePanel', () => {
      * is not in the file at all.
      */
     useSeededWorkspace();
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
 
     // The plan is drawn in two cells (it has a start day and a due day), so the
     // first bar is enough: none of them may answer a drag.
@@ -721,7 +677,7 @@ describe('TimePanel', () => {
   it('switches a source off from the calendar list', async () => {
     const user = userEvent.setup();
     useSeededWorkspace();
-    renderPage('/calendar?scale=month&anchor=2026-09-01');
+    renderPage('/insight?scale=month&anchor=2026-09-01');
 
     await screen.findByText('standup', { selector: 'a' });
     await user.click(screen.getByRole('checkbox', { name: '日程' }));

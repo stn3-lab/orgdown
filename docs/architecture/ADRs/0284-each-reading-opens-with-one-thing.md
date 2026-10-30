@@ -1,6 +1,6 @@
 # ADR-0284: Each Reading Opens With One Thing
 
-* **Status**: Accepted
+* **Status**: Superseded by `ADR-0288`
 * **Date**: 2026-10-29
 * **Deciders**: OrgDown product owner and maintainers
 * **Revises**: `ADR-0281` (the frame and the tabs — unchanged; this record fills

@@ -146,26 +146,24 @@ elevation is a colour change for cards and a shadow only for overlays.
 ### 7. Navigation is three destinations and one week
 
 The rail carries **随记 `/timeline` · 文稿 `/notes` · 待办 `/tasks`**, then one
-**回看** week card. It carries no counts, no task sublists and no saved views:
+**光阴** week card. It carries no counts, no task sublists and no saved views:
 
-* 日历 folds into **回看 · 时间** (`/review/time`);
-* 洞察 folds into **回看 · 发现** (`/review/discover`);
-* the separate 回顾 row is gone; **回看** is one destination with three views;
+* 日历 and 洞察 fold into one page, **光阴** (`/insight`);
+* the separate 回顾 row is gone; the week is one destination, not three views
+  (`ADR-0288`, which supersedes `ADR-0281`'s three readings);
 * saved views move to the command palette as `视图：名称`, because a saved query
   is a way back to the record and the record is where the rail already is.
 
-The review is addressed by **path**, not query:
-`/review/time`, `/review/organise`, `/review/discover`. `/review` redirects to
-`/review/time`, `/calendar` to `/review/time` (keeping its query) and
-`/insights` to `/review/discover` (keeping its hash). This revises
-`ADR-0264`'s `/review?view=…` addresses and its five-destination list; the rest
-of that decision — one reflection surface, two working modes, no feed —
-stands.
+The week's page is addressed by **path**, not query: `/insight`. `/review`,
+`/review/*`, `/calendar` and `/insights` redirect to it, keeping their query
+and hash. This revises `ADR-0264`'s `/review?view=…` addresses and its
+five-destination list; the rest of that decision — one reflection surface, two
+working modes, no feed — stands.
 
 The week card is the rail's one piece of evidence: this week's record count,
 seven day bars from `repository.activity()`, and focused time from
-`repository.clockRecords()`. It links to `/review/time`, marks itself current on
-any `/review/*` route, and is absent when the workspace is empty.
+`repository.clockRecords()`. It links to `/insight`, marks itself current there (`ADR-0288`), and is
+absent when the workspace is empty.
 
 ### 8. Settings are a page with an address
 
@@ -211,7 +209,7 @@ Every claim above is measured on the running application at 1440×1024,
   key and the workspace setting all remain, so a second language is still an
   addition rather than a rewrite.
 * The rail has three destinations and a week card. Calendar and insights are
-  reached through 回看; saved views through the palette. A destination that is
+  reached through 光阴, one page (`ADR-0288`); saved views through the palette. A destination that is
   not in the rail is still addressable and still in the palette.
 * Documents are serif; records and chrome are not. A workspace that prefers a
   single face must change the tokens, not the pages.
@@ -243,10 +241,10 @@ The decision is satisfied when:
 
 * `interface-theme.ts` registers only `mist`, and a stored `da-vinci` renders as
   `mist` without an error;
-* the rail is 176px, paints no material, carries 随记 / 文稿 / 待办 and the review
+* the rail is 176px, paints no material, carries 随记 / 文稿 / 待办 and the 光阴
   week card, and carries no counts, sublists or saved views;
-* `/review/time`, `/review/organise` and `/review/discover` render the three
-  readings, and `/review`, `/calendar` and `/insights` redirect to them;
+* `/insight` renders the week's numbers and its calendar, and `/review`,
+  `/review/*`, `/calendar` and `/insights` redirect to it (`ADR-0288`);
 * `/settings` is a page and all three entry points navigate to it;
 * a document is serif at `text-content`; a record is `text-record`; chrome is
   `text-ui` / `text-label`;

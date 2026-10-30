@@ -42,8 +42,8 @@ const CalendarToolbar = ({
   onScale,
 }: CalendarToolbarProps) => (
   /*
-   * The calendar's own row, not a second page toolbar: the review shell already
-   * owns the 46px strip with 回看 and the three readings (`ADR-0281`). The row
+   * The calendar's own row, not a second page toolbar: 光阴's page toolbar
+   * already owns the 46px strip with the name and the week (`ADR-0288`). The row
    * wraps (`ADR-0142`). A calendar puts six controls and the period on one line,
    * and a 320px window has room for none of that: the period was squeezed to
    * nothing and the size switcher ran off the window where nothing could reach

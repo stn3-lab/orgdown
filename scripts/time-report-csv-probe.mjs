@@ -64,7 +64,7 @@ try {
   await dialog.getByLabel('结束时间').waitFor({ timeout: 15000 });
   await page.keyboard.press('Escape');
 
-  await page.goto(`${base}/review/discover`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${base}/insight`, { waitUntil: 'domcontentloaded' });
   await waitForWorkspace(page);
   await page.waitForTimeout(1500);
   const card = page.getByRole('region', { name: '时间花在哪' });

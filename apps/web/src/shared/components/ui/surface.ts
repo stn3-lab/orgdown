@@ -37,7 +37,7 @@ export const QUIET_SURFACE_CLASS = 'rounded-[var(--app-panel-radius)] bg-quiet-s
 export const ACTIVE_PILL_CLASS =
   'bg-bg-active-pill font-medium text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]';
 
-/** The same selection drawn on a larger object, such as the rail's 回看 card. */
+/** The same selection drawn on a larger object, such as the rail's 光阴 card. */
 export const ACTIVE_SURFACE_CLASS =
   'bg-bg-active-pill shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]';
 

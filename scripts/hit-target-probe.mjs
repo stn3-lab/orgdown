@@ -58,7 +58,7 @@ if (base === undefined) {
 }
 
 /** The screens a reader walks through, with the demo dataset behind them. */
-const ROUTES = ['/timeline', '/notes', '/tasks', '/review/time', '/review/organise', '/review/discover', '/settings'];
+const ROUTES = ['/timeline', '/notes', '/tasks', '/insight', '/settings'];
 
 /** WCAG 2.2 AA's Target Size (Minimum), in CSS pixels. */
 const FLOOR = 24;

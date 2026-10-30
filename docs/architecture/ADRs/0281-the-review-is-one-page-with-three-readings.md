@@ -1,6 +1,6 @@
 # ADR-0281: The Review Is One Page With Three Readings
 
-* **Status**: Accepted
+* **Status**: Superseded by `ADR-0288`
 * **Date**: 2026-10-29
 * **Deciders**: OrgDown product owner and maintainers
 * **Revises**: `ADR-0266` (回看 as a destination — the address is unchanged; this

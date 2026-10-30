@@ -122,7 +122,7 @@ try {
   await page.getByRole('button', { name: '列表布局' }).click();
   console.log('✓ tasks: list and board are continuous rules, not cards');
 
-  await page.goto(`${base}/review/time`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/insight`, { waitUntil: 'networkidle' });
   await page.locator('[data-calendar-surface="month"]').waitFor();
   assertContinuous(
     await readSurfaces(
@@ -166,20 +166,13 @@ try {
     '✓ calendar: day, week, month, year, source list and selected day use one sheet',
   );
 
-  await page.goto(`${base}/review/discover`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/insight`, { waitUntil: 'networkidle' });
   await page.locator('[data-content-surface]').first().waitFor();
-  const insights = await readSurfaces('[data-content-surface]');
-  assert.ok(insights.length >= 4, 'discover: expected the metrics and analysis sections');
-  assertContinuous(insights, 'discover');
-  await page.screenshot({ path: `${screens}/content-discover-dark.png` });
-  console.log(`✓ discover: ${String(insights.length)} content sections share the page sheet`);
-
-  await page.goto(`${base}/review/organise`, { waitUntil: 'networkidle' });
-  await page.locator('[data-content-surface="review-unused"]').waitFor();
-  const review = await readSurfaces('[data-content-surface]');
-  assertContinuous(review, 'review');
-  await page.screenshot({ path: `${screens}/content-review-dark.png` });
-  console.log(`✓ review: ${String(review.length)} sections and their ledgers are continuous`);
+  const insight = await readSurfaces('[data-content-surface]');
+  assert.ok(insight.length >= 4, 'insight: expected the metrics and analysis sections');
+  assertContinuous(insight, 'insight');
+  await page.screenshot({ path: `${screens}/content-insight-dark.png` });
+  console.log(`✓ insight: ${String(insight.length)} content sections share the page sheet`);
 
   await page.goto(`${base}/notes`, {
     waitUntil: 'networkidle',
@@ -234,9 +227,7 @@ try {
 
   const lightPages = [
     ['tasks', 'content-tasks-light.png'],
-    ['review/time', 'content-calendar-month-light.png'],
-    ['review/discover', 'content-discover-light.png'],
-    ['review/organise', 'content-review-light.png'],
+    ['insight', 'content-insight-light.png'],
     ['notes', 'content-notes-light.png'],
   ];
   for (const [route, screenshot] of lightPages) {
@@ -256,7 +247,7 @@ try {
   await page.goto(`${base}/tasks`, { waitUntil: 'networkidle' });
   await page.locator('[data-task-surface="ledger"]').first().waitFor();
   await page.screenshot({ path: `${screens}/content-tasks-mobile.png` });
-  await page.goto(`${base}/review/time`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/insight`, { waitUntil: 'networkidle' });
   await page.locator('[data-calendar-surface="month"]').waitFor();
   await page.screenshot({ path: `${screens}/content-calendar-mobile.png` });
   const mobile = await page.evaluate(() => ({

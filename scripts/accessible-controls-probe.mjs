@@ -42,10 +42,8 @@ const ROUTES = [
   { route: '/timeline', destination: '随记' },
   { route: '/notes', destination: '文稿' },
   { route: '/tasks', destination: '待办' },
-  // 回看 is one destination read three ways; all three light the 回看 card.
-  { route: '/review/time', destination: '回看' },
-  { route: '/review/organise', destination: '回看' },
-  { route: '/review/discover', destination: '回看' },
+  // 光阴 and its calendar are one page, so the card says where the reader is.
+  { route: '/insight', destination: '光阴' },
   { route: '/settings', destination: '设置' },
 ];
 

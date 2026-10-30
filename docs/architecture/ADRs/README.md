@@ -220,7 +220,7 @@ supersedes the old one.
 | [0210](0210-the-tag-report-leaves-as-a-table-without-a-total.md) | The Tag Report Leaves as a Table Without a Total | Accepted |
 | [0211](0211-a-url-typed-as-itself-is-a-link.md) | A URL Typed as Itself Is a Link | Accepted |
 | [0212](0212-a-code-block-can-be-copied.md) | A Code Block Can Be Copied | Accepted |
-| [0213](0213-a-note-can-ask-to-be-seen.md) | A Note Can Ask to Be Seen | Accepted |
+| [0213](0213-a-note-can-ask-to-be-seen.md) | A Note Can Ask to Be Seen | Superseded by ADR-0288 |
 | [0214](0214-what-the-clipboard-holds.md) | What the Clipboard Holds | Accepted |
 | [0215](0215-a-mailto-typed-as-itself-is-a-link-too.md) | A `mailto:` Typed as Itself Is a Link Too | Accepted |
 | [0216](0216-a-video-is-a-card-or-a-player.md) | A Video Is a Card or a Player | Accepted |
@@ -288,13 +288,14 @@ supersedes the old one.
 | [0278](0278-tasks-read-as-tabs-and-the-work-in-hand.md) | Tasks Read as Tabs and the Work in Hand | Accepted |
 | [0279](0279-settings-are-a-panel-with-a-margin.md) | Settings Are a Panel With a Margin | Accepted |
 | [0280](0280-the-first-visit-is-a-page-and-the-start-is-a-choice.md) | The First Visit Is a Page, and the Start Is a Choice | Accepted |
-| [0281](0281-the-review-is-one-page-with-three-readings.md) | The Review Is One Page With Three Readings | Accepted |
+| [0281](0281-the-review-is-one-page-with-three-readings.md) | The Review Is One Page With Three Readings | Superseded by ADR-0288 |
 | [0282](0282-the-phone-bar-carries-three-places-and-one-capture.md) | The Phone Bar Carries Three Places and One Capture | Accepted |
 | [0283](0283-the-journal-names-itself-and-keeps-its-references-beside-it.md) | The Journal Names Itself, and Keeps What It Refers To Beside It | Accepted |
-| [0284](0284-each-reading-opens-with-one-thing.md) | Each Reading Opens With One Thing | Accepted |
+| [0284](0284-each-reading-opens-with-one-thing.md) | Each Reading Opens With One Thing | Superseded by ADR-0288 |
 | [0285](0285-a-document-is-one-surface.md) | A Document Is One Surface, and Its Materials Stand Beside It | Accepted |
 | [0286](0286-an-overlay-opens-the-same-way.md) | Every Overlay Opens the Same Way, and Says What It Is | Accepted |
 | [0287](0287-the-input-method-owns-the-keys-it-is-using.md) | The Input Method Owns the Keys It Is Using | Accepted |
+| [0288](0288-one-page-for-the-week.md) | One Page for the Week, Called 光阴 | Accepted |
 
 ## Pending
 

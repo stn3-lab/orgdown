@@ -77,6 +77,22 @@ describe('App Component', () => {
     expect(screen.getByText(/\d{4}年\d{1,2}月\d{1,2}日 周./)).toBeInTheDocument();
   });
 
+  it('lands the old reading addresses on 光阴', async () => {
+    /*
+     * `/review/time`, `/review/organise`, `/review/discover`, `/calendar` and
+     * `/insights` were five addresses for one door (`ADR-0288`). The query and
+     * the hash travel with the redirect because they name the week and the
+     * section somebody meant to open.
+     */
+    window.history.replaceState({}, '', '/review/discover?scale=week&anchor=2026-09-14#时间花在哪');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('光阴');
+    await waitFor(() => expect(window.location.pathname).toBe('/insight'));
+    expect(window.location.search).toBe('?scale=week&anchor=2026-09-14');
+    expect(decodeURIComponent(window.location.hash)).toBe('#时间花在哪');
+  });
+
   it('opens on the welcome the first time this window starts', async () => {
     globalThis.localStorage.removeItem(WELCOME_SEEN_KEY);
     render(<App />);
@@ -90,7 +106,7 @@ describe('App Component', () => {
     expect(screen.queryByRole('navigation', { name: '主要去处' })).not.toBeInTheDocument();
   });
 
-  it('keeps the rail’s 回看 card true as the workspace is written to', async () => {
+  it('keeps the rail’s 光阴 card true as the workspace is written to', async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -99,7 +115,7 @@ describe('App Component', () => {
      * a card reading "0 条记录" every first morning is furniture, not a fact.
      */
     const rail = await screen.findByRole('complementary', { name: '工作区' });
-    expect(within(rail).queryByRole('link', { name: '回看' })).not.toBeInTheDocument();
+    expect(within(rail).queryByRole('link', { name: '光阴' })).not.toBeInTheDocument();
 
     const composer = await screen.findByLabelText('写点什么');
     await user.click(composer);
@@ -108,8 +124,8 @@ describe('App Component', () => {
 
     // The card and the page behind it read the same workspace snapshot, so the
     // count refreshes when the file does.
-    const review = await within(rail).findByRole('link', { name: '回看' });
-    await waitFor(() => expect(review).toHaveTextContent(/1\s*条记录/));
+    const insight = await within(rail).findByRole('link', { name: '光阴' });
+    await waitFor(() => expect(insight).toHaveTextContent(/1\s*条记录/));
   });
 
   it('takes a rail capture to the composer and consumes the request', async () => {
@@ -152,7 +168,7 @@ describe('App Component', () => {
      * Below `lg` the rail has no room to be a column (`ADR-0123`), so the same
      * three destinations and the week stand at the bottom of the window — and
      * **更多** opens the rail itself, which is what keeps everything the bar
-     * deliberately leaves out (settings, chat, the 回看 card) reachable on a
+     * deliberately leaves out (settings, chat, the 光阴 card) reachable on a
      * phone instead of merely absent.
      */
     const bar = await screen.findByRole('navigation', { name: '主要去处' });

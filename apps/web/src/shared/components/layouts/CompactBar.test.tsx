@@ -35,13 +35,13 @@ describe('CompactBar', () => {
     );
   });
 
-  it('keeps 回看 and the settings behind 更多', () => {
-    renderBar('/review/time');
+  it('keeps 光阴 and the settings behind 更多', () => {
+    renderBar('/insight');
     const nav = screen.getByRole('navigation', { name: '主要去处' });
 
-    // 回看 is one destination with three readings, and it is not a bar tab:
-    // the drawer's review card is where it lives on a phone.
-    expect(within(nav).queryByRole('link', { name: '回看' })).not.toBeInTheDocument();
+    // 光阴 is its own page, and it is not a bar tab:
+    // the drawer's insight card is where it lives on a phone.
+    expect(within(nav).queryByRole('link', { name: '光阴' })).not.toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: '更多' })).toHaveAttribute(
       'aria-expanded',
       'false',

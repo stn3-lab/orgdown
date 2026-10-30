@@ -25,12 +25,12 @@ if (base === undefined) {
   throw new Error('ORG_BASE is not set; run this through scripts/ui-probe.mjs');
 }
 
-const ROUTES = ['/', '/notes', '/tasks', '/review/time', '/review/organise', '/review/discover', '/settings'];
+const ROUTES = ['/', '/notes', '/tasks', '/insight', '/settings'];
 
 /** Sentences that are only true once something has been written. */
 const MUST_NOT_APPEAR = [
   // Nothing has been recorded, so nothing can have a home.
-  { route: '/review/time', text: '每一条记录都有了去处' },
+  { route: '/insight', text: '最活跃的一天是' },
   // The suggestions are a section of that very list, and there is nothing in it.
   { route: '/tasks', text: '从下面的建议里挑几条' },
 ];

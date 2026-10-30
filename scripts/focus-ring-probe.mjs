@@ -45,9 +45,7 @@ const SCREENS = [
   { name: '/timeline（书写框）', route: '/timeline' },
   { name: '/timeline（搜索行）', route: '/timeline', open: 'search' },
   { name: '快速切换器', route: '/notes', open: 'switcher' },
-  { name: '/review/time', route: '/review/time' },
-  { name: '/review/organise', route: '/review/organise' },
-  { name: '/review/discover', route: '/review/discover' },
+  { name: '/insight', route: '/insight' },
   { name: '/settings', route: '/settings' },
   { name: '命令面板', route: '/timeline', open: 'palette' },
 ];

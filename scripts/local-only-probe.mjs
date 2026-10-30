@@ -35,7 +35,7 @@ if (base === undefined) {
 }
 
 const appOrigin = new URL(base).origin;
-const ROUTES = ['/', '/notes', '/tasks', '/review/time', '/review/organise', '/review/discover', '/settings'];
+const ROUTES = ['/', '/notes', '/tasks', '/insight', '/settings'];
 
 const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 } });
 

@@ -118,12 +118,12 @@ describe('AppSidebar', () => {
     expect(screen.queryByRole('heading', { name: '产出' })).not.toBeInTheDocument();
   });
 
-  it('reports the writing as one card that opens 回看', async () => {
+  it('reports the writing as one card that opens 光阴', async () => {
     seed();
     renderSidebar();
 
-    const card = await screen.findByRole('link', { name: '回看' });
-    expect(card).toHaveAttribute('href', '/review/time');
+    const card = await screen.findByRole('link', { name: '光阴' });
+    expect(card).toHaveAttribute('href', '/insight');
 
     /*
      * Apple Journal's Insights card, content only (`ADR-0275`): this year's
@@ -148,7 +148,7 @@ describe('AppSidebar', () => {
     expect(card.querySelector('[data-activity-heatmap]')).toBeNull();
 
     /*
-     * The 回看 card stands above the three destinations (`ADR-0273`), with a gap
+     * The 光阴 card stands above the three destinations (`ADR-0273`), with a gap
      * under it: a report is read before a map is walked, and the gap keeps it
      * from reading as a fourth destination.
      */
@@ -158,20 +158,20 @@ describe('AppSidebar', () => {
     expect(card).toHaveClass('mb-4');
   });
 
-  it('marks the 回看 card while any reading of 回看 is open', async () => {
+  it('marks the 光阴 card while 光阴 is open', async () => {
     seed();
-    renderSidebar('/review/organise');
+    renderSidebar('/insight');
 
-    const card = await screen.findByRole('link', { name: '回看' });
+    const card = await screen.findByRole('link', { name: '光阴' });
     expect(card).toHaveAttribute('aria-current', 'page');
   });
 
-  it('omits the 回看 card while the workspace is empty', async () => {
+  it('omits the 光阴 card while the workspace is empty', async () => {
     setWorkspaceFiles({});
     renderSidebar();
 
     await screen.findByRole('navigation', { name: '三个目的地' });
-    expect(screen.queryByRole('link', { name: '回看' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '光阴' })).not.toBeInTheDocument();
   });
 
   it('starts with the first place, not with a brand block', async () => {
@@ -226,7 +226,7 @@ describe('AppSidebar', () => {
 
     /*
      * The rail takes the window's height rather than the document's: the shell
-     * gives it one, and its body — the 回看 card and the destinations — is the
+     * gives it one, and its body — the 光阴 card and the destinations — is the
      * only thing inside that scrolls (`ADR-0273`). A rail that instead grew
      * with the page pushed this row below the fold on a long timeline — the bug
      * this test exists to keep out. jsdom computes no layout, so the contract is

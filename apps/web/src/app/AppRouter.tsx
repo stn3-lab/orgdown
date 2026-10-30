@@ -17,7 +17,7 @@ import HomePage from '@/pages/HomePage';
 import NotesPage from '@/pages/NotesPage';
 import NoteSurfacePage from '@/pages/NoteSurfacePage';
 import TasksPage from '@/pages/TasksPage';
-import ReviewPage from '@/pages/ReviewPage';
+import InsightPage from '@/pages/InsightPage';
 import { useCommand } from '@/features/commands';
 import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
 import { useShellCapture } from '@/features/quick-capture/hooks/use-shell-capture';
@@ -235,28 +235,17 @@ function AppLayout() {
     run: () => navigate('/notes'),
   });
 
+  /*
+   * One place for the week: its numbers and its calendar are one page now
+   * (`ADR-0288`), so one chord reaches it. The former 回看 · 时间 / 整理 / 发现
+   * commands are gone with the tabs they switched.
+   */
   useCommand({
-    id: 'app.openInsights',
-    title: '回看 · 发现',
-    keywords: ['insights', 'stats', '统计', '洞察', '发现'],
+    id: 'app.openInsight',
+    title: '打开光阴',
+    keywords: ['insight', 'stats', 'calendar', '统计', '日历', '光阴', '时间'],
     shortcut: 'Mod+4',
-    run: () => navigate('/review/discover'),
-  });
-
-  useCommand({
-    id: 'app.openReview',
-    title: '回看 · 整理',
-    keywords: ['review', 'weekly', '回顾', '复盘', '整理'],
-    shortcut: 'Mod+6',
-    run: () => navigate('/review/organise'),
-  });
-
-  useCommand({
-    id: 'app.openCalendar',
-    title: '回看 · 时间',
-    keywords: ['calendar', 'agenda', 'calendar', '日历', '日程', '时间'],
-    shortcut: 'Mod+5',
-    run: () => navigate('/review/time'),
+    run: () => navigate('/insight'),
   });
 
   /*
@@ -346,20 +335,21 @@ const LegacyClusterNoteRedirect = () => {
 };
 
 /**
- * The calendar kept its address for years; it is now 回看 · 时间.
+ * The addresses of the old three readings, and of the calendar and 洞察 pages
+ * before them, all land on 光阴 (`ADR-0288`).
  *
- * The query travels with the redirect because the query *is* the view: a scale
- * and an anchor say which week somebody meant to open.
+ * The query and the hash travel with the redirect because they *are* the view:
+ * a scale and an anchor say which week somebody meant to open, and a hash names
+ * the section a link pointed at.
  */
-const CalendarRedirect = () => {
+const InsightRedirect = () => {
   const location = useLocation();
-  return <Navigate to={{ pathname: '/review/time', search: location.search }} replace />;
-};
-
-/** 洞察 is 回看 · 发现; the hash names the section a link pointed at. */
-const InsightsRedirect = () => {
-  const location = useLocation();
-  return <Navigate to={{ pathname: '/review/discover', hash: location.hash }} replace />;
+  return (
+    <Navigate
+      to={{ pathname: '/insight', search: location.search, hash: location.hash }}
+      replace
+    />
+  );
 };
 
 /**
@@ -384,20 +374,18 @@ const AppRoutes = () => (
       <Route path="journal" element={<Navigate to="/timeline" replace />} />
       <Route path="tasks" element={<TasksPage />} />
       {/*
-        The calendar is a view of the agenda's timestamps, not a second store
-        (`ADR-0028`): it sits beside the task lists because it answers the same
-        question about a longer stretch of time.
+        One page for the week (`ADR-0288`): what the time went on, and what is
+        coming. The calendar and the statistics are views of the same files
+        (`ADR-0028`), so they share one scroll rather than two tabs.
       */}
-      <Route path="calendar" element={<CalendarRedirect />} />
-      {/*
-        The review is where records nothing has come of are collected
-        (`ADR-0032`): promotion's other half, one word away from the timeline.
-      */}
-      <Route path="review" element={<Navigate to="/review/time" replace />} />
-      <Route path="review/:view" element={<ReviewPage />} />
+      <Route path="insight" element={<InsightPage />} />
+      <Route path="calendar" element={<InsightRedirect />} />
+      <Route path="insights" element={<InsightRedirect />} />
+      {/* The three readings that used to share this place keep their addresses. */}
+      <Route path="review" element={<InsightRedirect />} />
+      <Route path="review/*" element={<InsightRedirect />} />
       <Route path="notes" element={<NotesPage />} />
       <Route path="notes/:slug" element={<NoteSurfacePage />} />
-      <Route path="insights" element={<InsightsRedirect />} />
       <Route path="settings" element={<SettingsPage />} />
       {/*
         References and the canvas are readings of one note (`ADR-0262`), not a

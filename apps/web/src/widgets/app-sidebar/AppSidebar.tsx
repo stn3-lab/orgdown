@@ -115,7 +115,7 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
   const location = useLocation();
 
   /*
-   * The rail's body scrolls, not just its destinations: the 回看 card stands
+   * The rail's body scrolls, not just its destinations: the 光阴 card stands
    * above them (`ADR-0273`), so it travels with the same scrollport.
    */
   const body = useRef<HTMLDivElement | null>(null);
@@ -125,7 +125,7 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
 
   /*
    * One read, three figures (`ADR-0275`). The activity days are the same
-   * snapshot the review page counts, so the rail's "this year" and the page's
+   * snapshot 光阴 counts, so the rail's "this year" and the page's
    * totals are two readings of one record rather than two records.
    */
   const { data: activity } = useRequest(
@@ -148,7 +148,7 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
 
   /** Whether the card has anything to report. An untouched workspace has not. */
   const hasActivity = characters > 0 || days.length > 0;
-  const isOnReview = location.pathname.startsWith('/review');
+  const isOnInsight = location.pathname.startsWith('/insight');
 
   return (
     <aside
@@ -174,19 +174,19 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
         */}
         {hasActivity && (
           <Link
-            to="/review/time"
+            to="/insight"
             onClick={onNavigate}
-            aria-current={isOnReview ? 'page' : undefined}
-            aria-label="回看"
+            aria-current={isOnInsight ? 'page' : undefined}
+            aria-label="光阴"
             data-insight-card
             className={`mb-4 flex flex-col rounded-[12px] px-3 pb-3 pt-2.5 text-left transition-colors ${
-              isOnReview
+              isOnInsight
                 ? ACTIVE_SURFACE_CLASS
                 : 'bg-rail-card shadow-[0_1px_2px_rgba(16,24,40,0.04),inset_0_0_0_1px_var(--app-border-subtle)] hover:bg-rail-card-hover'
             }`}
           >
             <span className="flex items-center justify-between text-label font-semibold text-text-secondary">
-              回看
+              光阴
               <ChevronRight size={13} strokeWidth={1.6} aria-hidden="true" className="opacity-70" />
             </span>
             {/*

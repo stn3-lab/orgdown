@@ -18,7 +18,7 @@
  * legend's hand-drawn tick — are outside the rule on purpose).
  *
  * The **sizes** the interface draws, measured: **16px** for a control's own icon,
- * **13px** for a mark inside the rail's 回看 card, **12px** for the capture row's
+ * **13px** for a mark inside the rail's 光阴 card, **12px** for the capture row's
  * plus, **18px** for the compact bar, **14px** for icons beside `text-label` —
  * including every destination in the rail, whose word is that size (`ADR-0273`) —
  * and **10px** for the calendar legend's tick.
@@ -43,7 +43,7 @@ if (base === undefined) {
   throw new Error('ORG_BASE is not set; run this through scripts/ui-probe.mjs');
 }
 
-const ROUTES = ['/timeline', '/notes', '/tasks', '/review/time', '/review/organise', '/review/discover', '/settings'];
+const ROUTES = ['/timeline', '/notes', '/tasks', '/insight', '/settings'];
 
 /** The stroke width §6 states, and the sizes the interface draws. */
 const STROKE = '1.6px';

@@ -1,6 +1,7 @@
 # ADR-0213: A Note Can Ask to Be Seen
 
-* **Status**: Accepted
+* **Status**: Superseded by `ADR-0288` (the list it fed was removed with 回看's
+  整理; the parsing and the reminder remain)
 * **Date**: 2026-09-17
 * **Deciders**: OrgDown maintainers (`F-LR-003` US3.1, which `D4`'s record
   carried as "给单篇笔记排回顾")

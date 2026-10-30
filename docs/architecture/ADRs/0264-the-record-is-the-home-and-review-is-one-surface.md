@@ -84,6 +84,11 @@ understanding what the material is becoming. Keeping them as separate
 destinations made the person choose a mode before knowing which question they
 had.
 
+> Revised by `ADR-0266` (the readings were addressed by path) and `ADR-0288`
+> (the readings are gone): the rail's fourth destination is **光阴** at
+> `/insight`, one page holding the week's numbers, the statistics and the
+> calendar. `整理` and `发现` were removed with their proposal surfaces.
+
 ### 4. Review is one route with two deliberate views
 
 The review is addressed as `/review` with one of two views:
@@ -174,9 +179,9 @@ The decision is satisfied when:
 * the brand action opens 随记;
 * `⌘N` / `Ctrl+N` opens the capture sheet and the dock remains available on the
   record;
-* the five primary destinations are 随记, 文稿, 待办, 日历 and 回看;
-* `/review?view=organise` and `/review?view=discover` are distinct, URL-addressable
-  readings of one review surface;
+* the four primary destinations are 随记, 文稿, 待办 and 光阴 (`ADR-0288`);
+* 光阴 is one page at `/insight`, and the old review and calendar addresses
+  redirect to it;
 * the reflection card shows real evidence or is absent;
 * no recommendation, reflection card or review proposal writes durable data
   without an explicit user action.

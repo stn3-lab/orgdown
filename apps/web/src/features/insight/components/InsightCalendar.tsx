@@ -46,13 +46,9 @@ import type { SubscriptionStatus } from '@/features/calendar/components/Calendar
 import { createCalendarBridge } from '@/shared/api/calendar-bridge';
 import type { PublishedFeeds } from '@/shared/api/calendar-bridge';
 import { clientEnv } from '@/shared/config/env';
-import {
-  bucketsInWeek,
-  formatTrackedMinutes,
-  weekStats,
-  type ReviewWeek,
-} from '@/features/review/model/week-stats';
-import { StatCell, StatGrid } from '@/shared/components/ui/StatGrid';
+
+/** How tall the day and week grids stand on the scrolling page. */
+const TIME_GRID_HEIGHT = '32rem';
 
 /**
  * The calendar (`F-OI-006`, `ADR-0028`), shaped like Apple's.
@@ -64,12 +60,15 @@ import { StatCell, StatGrid } from '@/shared/components/ui/StatGrid';
  * an entry for that day, and dragging an event rewrites its timestamp in place.
  *
  * The address carries the size and the day it is anchored on, so a month is a
- * place that can be linked to and walked back to, and the source list's choice
- * is kept with the workspace because it is a way of reading these notes.
+ * place that can be linked to and walked back to.
  *
- * @returns The rendered page.
+ * It stands at the end of 光阴 (`ADR-0288`), on a page that scrolls: the grids
+ * that used to fill the card now take the height they need, and the month and
+ * year read in the page's own scroll rather than in a second one.
+ *
+ * @returns The calendar section.
  */
-const TimePanel = () => {
+const InsightCalendar = () => {
   const { settings, updateSettings } = useWorkspace();
   const repository = useJournalRepository();
   const noteRepository = useNoteRepository();
@@ -120,57 +119,11 @@ const TimePanel = () => {
   );
   /*
    * Where the time in this window went (`ADR-0184`): the same range the grid is
-   * drawing, because "this month" is what the reader is looking at — and derived
-   * on every read like everything else here.
+   * drawing, because "this month" is what the reader is looking at.
    */
   const { data: timeByTag } = useRequest(
     async () => repository.clockByTag(range),
     { refreshDeps: [repository, revision, range.from, range.to] },
-  );
-
-  /*
-   * The week the page names, counted (`ADR-0284`): the same Monday-to-Sunday
-   * stretch the header writes, whatever size the calendar is drawing. The
-   * journal is read through the files that can hold those days rather than the
-   * whole inbox, so the calendar does not pay for the timeline to put three
-   * numbers above itself.
-   */
-  const weekRange: ReviewWeek = useMemo(
-    () => ({ start: startOfWeek(today), end: addDays(startOfWeek(today), 6) }),
-    [today],
-  );
-  const { data: weekRecords } = useRequest(
-    async () =>
-      repository.readEntries(
-        bucketsInWeek(
-          await repository.listBuckets(),
-          weekRange,
-          settings.journalGranularity,
-        ),
-      ),
-    {
-      refreshDeps: [
-        repository,
-        revision,
-        weekRange.start,
-        weekRange.end,
-        settings.journalGranularity,
-      ],
-    },
-  );
-  const { data: weekClocks } = useRequest(
-    async () => repository.clockRecords({ from: weekRange.start, to: addDays(weekRange.end, 1) }),
-    { refreshDeps: [repository, revision, weekRange.start, weekRange.end] },
-  );
-  const counts = useMemo(
-    () =>
-      weekStats(
-        weekRecords ?? [],
-        weekClocks ?? [],
-        tasks ?? { open: [], done: [], total: 0 },
-        weekRange,
-      ),
-    [weekRecords, weekClocks, tasks, weekRange],
   );
 
   /*
@@ -193,7 +146,10 @@ const TimePanel = () => {
     },
   );
   const imported = useMemo(
-    () => (feed !== undefined && feed !== null && 'feed' in feed ? importedItems(feed.feed.events, range) : []),
+    () =>
+      feed !== undefined && feed !== null && 'feed' in feed
+        ? importedItems(feed.feed.events, range)
+        : [],
     [feed, range],
   );
 
@@ -201,9 +157,7 @@ const TimePanel = () => {
    * What to say about the subscription, if anything.
    *
    * Silence while it is working and nothing is wrong: a line that is always
-   * there stops being read. A failure is the one thing worth saying out loud,
-   * and it says what to do about it, because the bridge's message is written
-   * where the address was known (`apps/api/src/calendar/feed.ts`).
+   * there stops being read. A failure is the one thing worth saying out loud.
    */
   const subscriptionStatus: SubscriptionStatus | null = (() => {
     if (feedUrl === null || !wanted) {
@@ -245,10 +199,7 @@ const TimePanel = () => {
       ),
     [stamps],
   );
-  const days = useMemo(
-    () => buildDays(range, { items, today }),
-    [range, items, today],
-  );
+  const days = useMemo(() => buildDays(range, { items, today }), [range, items, today]);
 
   /** The day whose list shows under the month grid. */
   const selected: CalendarDay | undefined = days.find((day) => day.day === selectedDay) ?? days[0];
@@ -325,7 +276,9 @@ const TimePanel = () => {
   const toggleSource = useMemoizedFn((source: CalendarSource) => {
     const next = sources.includes(source)
       ? sources.filter((candidate) => candidate !== source)
-      : CALENDAR_SOURCES.filter((candidate) => candidate === source || sources.includes(candidate));
+      : CALENDAR_SOURCES.filter(
+          (candidate) => candidate === source || sources.includes(candidate),
+        );
     void updateSettings({ calendarSources: next });
   });
 
@@ -350,14 +303,6 @@ const TimePanel = () => {
     { ready: isSubscribing, refreshDeps: [bridge] },
   );
 
-  /**
-   * Turns publishing on, off, or over.
-   *
-   * The answer *is* the new state, so the dialog updates from what the service
-   * said rather than from what was asked for — which is the difference that
-   * makes a service controlled by `ORGDOWN_CALENDAR_TOKEN` visible here instead
-   * of silently disagreeing with the screen.
-   */
   const changePublishing = useMemoizedFn(
     async (input: { readonly enabled: boolean; readonly rotate?: boolean }) => {
       const answer = await bridge.setPublishing(input);
@@ -377,10 +322,7 @@ const TimePanel = () => {
    * Writes a new appointment into the day's own journal.
    *
    * An event is text, so creating one is writing an entry: the title becomes the
-   * entry's headline and the stamp underneath it is the moment, which is exactly
-   * what an Org user would have typed. `:CREATED:` is the event's own time, so
-   * the timeline sorts it where it belongs rather than where the user was
-   * standing when they typed it.
+   * entry's headline and the stamp underneath it is the moment.
    */
   const createEvent = useMemoizedFn(async () => {
     const open = draft;
@@ -407,11 +349,8 @@ const TimePanel = () => {
    *
    * A subscription writes nothing (`ADR-0037` §2), and the one thing a user may
    * want from somebody else's calendar is to *have* an appointment — so this is
-   * the copy that `ADR-0037` calls promotion: an entry in the day the event is
-   * about, with the moment written the way Org writes one, and the **feed's own
-   * identity** in the drawer. That identity is what stops a round trip from
-   * duplicating: publishing this workspace hands it back verbatim, so a
-   * subscriber updates the event it already has (`ADR-0037` §3).
+   * the copy that `ADR-0037` calls promotion, with the feed's own identity in
+   * the drawer so a round trip does not duplicate it.
    */
   const keepImported = useMemoizedFn(async (item: CalendarItem) => {
     const event = item.imported;
@@ -419,11 +358,6 @@ const TimePanel = () => {
       return;
     }
     const stamp = formatStamp(item.day, item.startMinutes, item.endMinutes);
-    /*
-     * What the invitation said, when it said anything: an appointment without
-     * its place and its details is a title and a time, which is exactly what the
-     * feed's own row already shows.
-     */
     const details = [event.location, event.description]
       .map((line) => (line ?? '').trim())
       .filter((line) => line !== '');
@@ -435,7 +369,11 @@ const TimePanel = () => {
       at.setMinutes(item.startMinutes);
     }
 
-    await repository.capture(content, { calendarUid: event.uid }, { day: item.day, at: at.toISOString() });
+    await repository.capture(
+      content,
+      { calendarUid: event.uid },
+      { day: item.day, at: at.toISOString() },
+    );
     reload();
   });
 
@@ -443,9 +381,7 @@ const TimePanel = () => {
    * Saves the address of a subscribed calendar, and makes sure it is visible.
    *
    * Turning the source on as well is the point of subscribing: an address that
-   * was saved but not drawn would look like a subscription that failed. Turning
-   * it off again when the address goes away keeps the source list honest — a row
-   * that can only ever be empty is a row that lies about what it does.
+   * was saved but not drawn would look like a subscription that failed.
    */
   const saveSubscription = useMemoizedFn((url: string | null) => {
     if (url === null) {
@@ -474,11 +410,6 @@ const TimePanel = () => {
       item: CalendarItem,
       next: {
         readonly day: string;
-        /**
-         * The times move with the day, or stay absent: a whole-day appointment
-         * dragged to another day is still a whole-day appointment, and inventing
-         * midnight for it would be the drag changing what the file says.
-         */
         readonly startMinutes: number | null;
         readonly endMinutes: number | null;
       },
@@ -525,102 +456,69 @@ const TimePanel = () => {
   const year = yearOf(anchor);
 
   return (
-    <div className="flex h-full min-h-0">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <CalendarToolbar
-          title={title}
-          scale={scale}
-          onCreate={() => {
-            setDraft({ day: selectedDay, startMinutes: 9 * 60 });
-            setDraftTitle('新日程');
-          }}
-          onSubscribe={() => setIsSubscribing(true)}
-          onStep={step}
-          onToday={goToday}
-          onScale={chooseScale}
-        />
+    <section aria-label="日历" data-content-surface="calendar">
+      <CalendarToolbar
+        title={title}
+        scale={scale}
+        onCreate={() => {
+          setDraft({ day: selectedDay, startMinutes: 9 * 60 });
+          setDraftTitle('新日程');
+        }}
+        onSubscribe={() => setIsSubscribing(true)}
+        onStep={step}
+        onToday={goToday}
+        onScale={chooseScale}
+      />
 
+      {/*
+        The subscription's own line, above the grid rather than in a toast: an
+        address that failed is an address to fix, and this is where the calendar
+        says which calendar it is drawing.
+      */}
+      {subscriptionStatus !== null && (
+        <p
+          role={subscriptionStatus.isError ? 'alert' : 'status'}
+          className={`pb-1 pt-2 text-label ${
+            subscriptionStatus.isError ? 'text-functional-error' : 'text-text-secondary'
+          }`}
+        >
+          {subscriptionStatus.text}
+        </p>
+      )}
+
+      <div className="mt-3 flex gap-4">
         {/*
-          What the week held, before the grid asks which day (`ADR-0284`). Three
-          numbers, each read from a file: what was written, what was timed, and
-          which promises came due. There is no 深度: nothing in the workspace
-          says which of those minutes were deep work.
+          Apple's calendar list: the four things a day holds, each with a colour
+          and a checkbox. It is the calendar's own pane, not a second rail.
         */}
-        <div className="px-[var(--app-page-gutter)] pt-1">
-          <StatGrid label="本周" columns={3}>
-            <StatCell
-              size="compact"
-              value={String(counts.records)}
-              label="随记"
-              hint="本周写下"
-            />
-            <StatCell
-              size="compact"
-              value={formatTrackedMinutes(counts.trackedMinutes)}
-              label="计时"
-              hint="本周记下"
-            />
-            <StatCell
-              size="compact"
-              value={
-                counts.promisesTotal === 0
-                  ? '0'
-                  : `${String(counts.promisesDone)}/${String(counts.promisesTotal)}`
-              }
-              label="到期"
-              hint="本周截止"
-            />
-          </StatGrid>
+        <div className="hidden shrink-0 lg:block">
+          <CalendarSourceList
+            sources={sources}
+            onToggle={toggleSource}
+            timeByTag={timeByTag ?? []}
+            period={title}
+          />
         </div>
 
-        {/*
-          The subscription's own line, above the grid rather than in a toast:
-          an address that failed is an address to fix, and this is where the
-          calendar says which calendar it is drawing.
-        */}
-        {subscriptionStatus !== null && (
-          <p
-            role={subscriptionStatus.isError ? 'alert' : 'status'}
-            className={`px-[var(--app-page-gutter)] pb-1 pt-2 text-label ${
-              subscriptionStatus.isError ? 'text-functional-error' : 'text-text-secondary'
-            }`}
-          >
-            {subscriptionStatus.text}
-          </p>
-        )}
-
-        <div className="flex min-h-0 flex-1 gap-4 overflow-hidden px-[var(--app-page-gutter)] pb-4 pt-3">
-          {/*
-            Apple's calendar list: the four things a day holds, each with a
-            colour and a checkbox. It is the calendar's own toolbar pane, not a
-            second rail, so it sits on the shared card with no dividing line.
-          */}
-          <div className="hidden lg:block">
-            <CalendarSourceList
-              sources={sources}
-              onToggle={toggleSource}
-              timeByTag={timeByTag ?? []}
-              period={title}
-            />
-          </div>
-
-          <div className="min-h-0 min-w-0 flex-1">
+        <div className="min-w-0 flex-1">
           {(scale === 'day' || scale === 'week') && (
-            <CalendarTimeGrid
-              days={days}
-              nowMinutes={nowMinutes}
-              onCreate={(day, startMinutes) => {
-                setDraft({ day, startMinutes });
-                setDraftTitle('新日程');
-              }}
-              onMoveItem={(item, next) => {
-                void moveItem(item, next);
-              }}
-            />
+            <div className="flex flex-col overflow-hidden rounded-control border border-border-toolbar" style={{ height: TIME_GRID_HEIGHT }}>
+              <CalendarTimeGrid
+                days={days}
+                nowMinutes={nowMinutes}
+                onCreate={(day, startMinutes) => {
+                  setDraft({ day, startMinutes });
+                  setDraftTitle('新日程');
+                }}
+                onMoveItem={(item, next) => {
+                  void moveItem(item, next);
+                }}
+              />
+            </div>
           )}
 
           {scale === 'month' && (
-            <div className="h-full overflow-y-auto pr-1">
+            <>
               <CalendarMonthGrid
                 days={days}
                 month={anchor.slice(0, 7)}
@@ -642,26 +540,21 @@ const TimePanel = () => {
               {selected !== undefined && (
                 <CalendarSelectedDay
                   day={selected}
-                  /* Built from the same read the calendar already did: a record
-                     that carries a feed's identity *is* that event, kept. */
                   keptUids={keptUids}
                   onKeep={(item) => {
                     void keepImported(item);
                   }}
                 />
               )}
-            </div>
+            </>
           )}
 
           {scale === 'year' && (
-            <div className="h-full overflow-y-auto pr-1">
-              <CalendarYearGrid
-                months={buildYear(year, { today, counts: yearCounts })}
-                onOpenMonth={openMonth}
-              />
-            </div>
+            <CalendarYearGrid
+              months={buildYear(year, { today, counts: yearCounts })}
+              onOpenMonth={openMonth}
+            />
           )}
-          </div>
         </div>
       </div>
 
@@ -717,8 +610,8 @@ const TimePanel = () => {
         onSave={saveSubscription}
         onClose={() => setIsSubscribing(false)}
       />
-    </div>
+    </section>
   );
 };
 
-export default TimePanel;
+export default InsightCalendar;
