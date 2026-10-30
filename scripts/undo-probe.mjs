@@ -136,6 +136,15 @@ try {
   await page.keyboard.press('Enter');
   const wroteTook = await fileSays(TYPED, true);
   console.log(`写入一条记录${' '.repeat(20)} ${String(Date.now() - wrote).padStart(6)}ms  ← 文件里有了（落盘 ${wroteTook}ms）`);
+  /*
+   * The box keeps the words until it can file them (`JournalComposer.submit`),
+   * so an empty box is the state right after a submit — and the state the chord
+   * rule is about. Waiting for it is what the reader does too.
+   */
+  await page.waitForFunction(() => {
+    const box = document.querySelector('textarea[aria-label="写点什么"]');
+    return box === null || box.value === '';
+  });
 
   /*
    * 2. The caret is still in the composer — exactly where it is after pressing
