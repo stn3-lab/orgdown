@@ -6,6 +6,8 @@ import { EditorView } from '@codemirror/view';
 import { CommandProvider, useCommandHost, type CommandHost } from '@/features/commands';
 import EditorCommands from './EditorCommands';
 import { ORG_TOKEN_CLASSES } from '@/shared/components/org-token-classes';
+import { CHECKBOX_BOX_CLASS, CHECKBOX_TARGET_CLASS } from '@/shared/components/checkbox-geometry';
+import { focusedEditor, rememberFocusedEditor } from '../model/focused-editor';
 import type { EditorMode } from '@/shared/lib/settings/editor-mode';
 import OrgEditor, { type OrgEditorHandle } from './OrgEditor';
 
@@ -200,10 +202,20 @@ describe('OrgEditor', () => {
     await waitFor(() => {
       expect(editor.querySelector(selectorFor('tag'))).not.toBeNull();
     });
-    // The caret is on this line, so its own syntax is shown — the checkbox is
-    // drawn when the line is not the one being edited, which the next test
-    // covers.
-    expect(editor.querySelector('input[type="checkbox"]')).toBeNull();
+    /*
+     * The caret is on this line but not on the box itself, so the box stays
+     * drawn: the element is the marker, not the line (`ADR-0289`), and a line
+     * somebody is writing keeps the shape it reads with.
+     */
+    expect(editor.querySelector('input[type="checkbox"]')).not.toBeNull();
+
+    // A caret inside the marker is what brings `[ ]` back.
+    const boxView = EditorView.findFromDOM(editor as HTMLElement);
+    act(() => {
+      boxView?.dispatch({ selection: { anchor: 3 } });
+    });
+    await waitFor(() => expect(editor.querySelector('input[type="checkbox"]')).toBeNull());
+    expect(editor.textContent).toContain('[ ]');
   });
 
   it('marks a reference to a named block while it is being typed', async () => {
@@ -295,6 +307,13 @@ describe('OrgEditor', () => {
       return found as HTMLInputElement;
     });
     expect(box.checked).toBe(false);
+    /*
+     * The box is drawn from the same geometry as the reading surface's
+     * (`checkbox-geometry.ts`): opened for writing, the line must not move
+     * (`ADR-0289`).
+     */
+    expect(box.className).toBe(CHECKBOX_BOX_CLASS);
+    expect(box.parentElement?.className).toBe(CHECKBOX_TARGET_CLASS);
 
     fireEvent.click(box);
 
@@ -304,6 +323,134 @@ describe('OrgEditor', () => {
      * else on the line moves (`ADR-0044`).
      */
     await waitFor(() => expect(documentTextOf(editor)).toBe('今天\n- [X] buy milk'));
+  });
+
+  it('claims the keyboard only when it asked for it', async () => {
+    /*
+     * A stream scrolls past an entry and mounts its editor; that is not the
+     * writer arriving, so the window's commands must still act on the document
+     * being written, not on whichever entry happened to mount last
+     * (`ADR-0062`, `ADR-0289`).
+     */
+    rememberFocusedEditor(null);
+    const quiet = render(
+      <OrgEditor
+        value="一段话"
+        focusOnMount={false}
+        onChange={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        ariaLabel="编辑条目"
+      />,
+    );
+    await screen.findByLabelText('编辑条目');
+    expect(focusedEditor()).toBeNull();
+    quiet.unmount();
+
+    render(
+      <OrgEditor
+        value="一段话"
+        onChange={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        ariaLabel="编辑条目"
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor);
+    expect(view).not.toBeNull();
+    await waitFor(() => expect(focusedEditor()).toBe(view));
+  });
+
+  it('stops taking writing without being swapped for another component', async () => {
+    const props = {
+      value: '正文',
+      onChange: () => undefined,
+      onSave: () => undefined,
+      onCancel: () => undefined,
+      ariaLabel: '编辑条目',
+    };
+    const { rerender } = render(<OrgEditor {...props} editable={false} />);
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor);
+
+    // Selection mode turns the writing off and keeps the surface — and with it
+    // the reader's place — as it was.
+    expect(editor).toHaveAttribute('contenteditable', 'false');
+
+    rerender(<OrgEditor {...props} editable />);
+    await waitFor(() => expect(editor).toHaveAttribute('contenteditable', 'true'));
+    expect(EditorView.findFromDOM(editor)).toBe(view);
+  });
+
+  it('waits to adopt a replacement until the writer leaves, unless the caller says it is theirs', async () => {
+    const props = {
+      onChange: () => undefined,
+      onSave: () => undefined,
+      onCancel: () => undefined,
+      ariaLabel: '编辑条目',
+    };
+    const { rerender } = render(<OrgEditor {...props} value="一" />);
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor);
+    expect(view).not.toBeNull();
+    /*
+     * A page with no layout reports no focus, and the question here is about
+     * the rule, not the browser: say the writer is at the keyboard.
+     */
+    Object.defineProperty(view, 'hasFocus', { configurable: true, get: () => true });
+
+    // The writer has typed something the parent has not written back yet.
+    act(() => {
+      view?.dispatch({ changes: { from: 1, insert: 'x' } });
+    });
+    rerender(<OrgEditor {...props} value="家长版本" />);
+    await waitFor(() => expect(documentTextOf(editor)).toBe('一x'));
+
+    // An undo from the workspace's history is a replacement meant for now.
+    rerender(<OrgEditor {...props} value="二" externalRevision={1} />);
+    await waitFor(() => expect(documentTextOf(editor)).toBe('二'));
+
+    act(() => {
+      view?.dispatch({ changes: { from: 1, insert: 'y' } });
+    });
+    rerender(<OrgEditor {...props} value="三" />);
+    await waitFor(() => expect(documentTextOf(editor)).toBe('二y'));
+
+    // Leaving the field is when a replacement that waited can land.
+    fireEvent.blur(editor);
+    await waitFor(() => expect(documentTextOf(editor)).toBe('三'));
+  });
+
+  it('brings a line into view, marks it, and refuses lines the document does not have', async () => {
+    const handle = createRef<OrgEditorHandle>();
+    render(
+      <OrgEditor
+        ref={handle}
+        value={'* 一节\n  正文\n  再一行'}
+        onChange={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        ariaLabel="编辑条目"
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+
+    act(() => handle.current?.revealLine(1, { highlight: true }));
+    await waitFor(() =>
+      expect(editor.querySelector('[data-highlighted="true"]')).toHaveTextContent('正文'),
+    );
+
+    // Going somewhere else is leaving the mark behind.
+    act(() => handle.current?.revealLine(2));
+    await waitFor(() => expect(editor.querySelector('[data-highlighted="true"]')).toBeNull());
+
+    // A line the document does not have is not a place to go, and has no top.
+    act(() => handle.current?.revealLine(9, { highlight: true, focus: true }));
+    expect(editor.querySelector('[data-highlighted="true"]')).toBeNull();
+    expect(handle.current?.lineTop(0)).toEqual(expect.any(Number));
+    expect(handle.current?.lineTop(-1)).toBeNull();
+    expect(handle.current?.lineTop(3)).toBeNull();
   });
 
   it('draws an attachment with the host’s own renderer', async () => {
@@ -580,9 +727,18 @@ describe('OrgEditor', () => {
     await waitFor(() => expect(lines()).toEqual(['• 牛奶', '3. 第三步', '', '之后']));
     expect(documentTextOf(editor)).toBe(value);
 
-    // The caret on the item brings its own marker back.
+    /*
+     * The marker is the element, not the line (`ADR-0289`): a caret on the
+     * word leaves the bullet drawn, and only a caret at the marker itself
+     * brings the `-` back.
+     */
     act(() => {
       view.dispatch({ selection: { anchor: 2 } });
+    });
+    await waitFor(() => expect(lines()).toEqual(['• 牛奶', '3. 第三步', '', '之后']));
+
+    act(() => {
+      view.dispatch({ selection: { anchor: 0 } });
     });
     await waitFor(() => expect(lines()).toEqual(['- 牛奶', '3. 第三步', '', '之后']));
     expect(documentTextOf(editor)).toBe(value);

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { headingClassFor, ORG_HEADING_CLASSES, ORG_HEADING_EM } from './org-heading';
+import {
+  headingClassFor,
+  ORG_HEADING_CLASSES,
+  ORG_HEADING_EM,
+  ORG_HEADING_LEADING,
+} from './org-heading';
 
 describe('the heading scale', () => {
   it('steps down from the first level toward the body text', () => {
@@ -13,8 +18,9 @@ describe('the heading scale', () => {
   it('gives every level a size and a weight', () => {
     for (const classes of ORG_HEADING_CLASSES) {
       expect(classes).toContain('font-semibold');
-      // A ratio, so a heading scales its own leading with its own size.
-      expect(classes).toContain('leading-[1.529]');
+      // A ratio, so a heading scales its own leading with its own size —
+      // and the editor draws the same one (`ADR-0289`).
+      expect(classes).toContain(`leading-[${ORG_HEADING_LEADING}]`);
     }
   });
 

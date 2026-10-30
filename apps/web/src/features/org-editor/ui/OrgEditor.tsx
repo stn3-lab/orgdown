@@ -8,8 +8,8 @@ import {
   type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Compartment } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { Compartment, EditorState, StateEffect, StateField } from '@codemirror/state';
+import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import type { LineRange } from '@orgdown/orgdown-core';
 import type { LinkAction } from '@/shared/lib/org/classify-link';
 import { slugOfName, type ResolveNoteName } from '@/shared/lib/org/note-names';
@@ -22,6 +22,54 @@ import VideoEmbed from '@/shared/components/VideoEmbed';
 import { WidgetHost } from '../model/widget-host';
 import { forgetFocusedEditor, rememberFocusedEditor } from '../model/focused-editor';
 import { orgDecorations, orgEditorExtensions, type OrgEditorCallbacks } from '../model/editor-extensions';
+
+/**
+ * Marks one line, or none.
+ *
+ * The mark is a line decoration rather than a class the caller adds to the
+ * DOM, because CodeMirror redraws the line whenever it is edited and anything
+ * written into its elements would be lost (`ADR-0289`). The attribute is the
+ * same one the reading surface puts on the line it was asked about, so the two
+ * surfaces answer the same question.
+ */
+const setHighlightedLine = StateEffect.define<number | null>();
+
+const highlightedLineMark = Decoration.line({ attributes: { 'data-highlighted': 'true' } });
+
+const highlightedLine = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update: (marks, transaction) => {
+    let next = marks.map(transaction.changes);
+    for (const effect of transaction.effects) {
+      if (!effect.is(setHighlightedLine)) {
+        continue;
+      }
+      const { doc } = transaction.state;
+      next =
+        effect.value === null || effect.value < 0 || effect.value >= doc.lines
+          ? Decoration.none
+          : Decoration.set([highlightedLineMark.range(doc.line(effect.value + 1).from)]);
+    }
+    return next;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
+/**
+ * What makes the text writable, or only readable.
+ *
+ * Both halves are needed and they say different things: `editable` is about the
+ * browser — whether the content is a field somebody can type into — while
+ * `readOnly` is about the document, and keeps a command the editor already
+ * knows from changing text a surface has decided to show (`ADR-0289`).
+ *
+ * @param editable - Whether the text may change.
+ * @returns The extensions to configure in the editing compartment.
+ */
+const editabilityOf = (editable: boolean) => [
+  EditorView.editable.of(editable),
+  EditorState.readOnly.of(!editable),
+];
 
 /** Where the caret is, in coordinates relative to the editor's container. */
 export interface OrgCaretContext {
@@ -45,6 +93,34 @@ export interface OrgCaretContext {
 /** What a caller can ask the editor to do (`F-OE-009`). */
 export interface OrgEditorHandle {
   /**
+   * Brings a line into view, optionally marking it and putting the caret there.
+   *
+   * A reference, an outline entry or a `?section=` address all mean one line of
+   * the document, and each of them has to be able to say so without knowing
+   * where CodeMirror keeps its layout (`ADR-0289`). The mark is the same
+   * `data-highlighted` attribute the reading surface uses, so a probe or a test
+   * asks the same question of either surface.
+   *
+   * @param line - Zero-based line, as the document reports it.
+   * @param options - `highlight` marks the line; `focus` puts the caret at its
+   *   start and gives the editor the keyboard.
+   */
+  readonly revealLine: (
+    line: number,
+    options?: { readonly highlight?: boolean; readonly focus?: boolean },
+  ) => void;
+  /**
+   * Where a line's top edge sits, in coordinates relative to this container.
+   *
+   * A rail that draws something beside a line needs the line's position, and
+   * only the editor's layout knows it. `null` answers for a line the document
+   * does not have, and for a page with no layout at all.
+   *
+   * @param line - Zero-based line.
+   * @returns The top edge in pixels, or `null`.
+   */
+  readonly lineTop: (line: number) => number | null;
+  /**
    * Replaces a range and puts the caret after what was written.
    *
    * The editor holds the only copy of the text, so a caller that wants to write
@@ -64,6 +140,35 @@ export interface OrgEditorHandle {
 interface OrgEditorProps {
   /** Text the editor starts with. Later changes are owned by the editor. */
   readonly value: string;
+  /**
+   * Whether the editor takes the keyboard when it mounts (`ADR-0289`).
+   *
+   * A note being opened is waiting for its writer, so this is `true` by
+   * default. An editor mounted as one entry of a stream is not: it appears
+   * because the stream scrolled past it, and stealing the caret from the line
+   * the user is typing in would be the surface taking an action nobody asked
+   * for.
+   */
+  readonly focusOnMount?: boolean | undefined;
+  /**
+   * Whether the text may be changed here.
+   *
+   * Selecting several entries, or showing a saved entry while a stream moves
+   * under it, needs the same surface without the writing; a caller that would
+   * otherwise swap in a different component can turn the writing off instead,
+   * so what is on screen keeps its shape and its scroll position.
+   */
+  readonly editable?: boolean | undefined;
+  /**
+   * A counter the parent raises when it replaced the text from outside.
+   *
+   * Typing belongs to the editor, so a `value` that changes while the writer is
+   * working there is usually the page echoing something back, and adopting it
+   * would fight the caret. An undo from the workspace's own history is the
+   * exception: it is a deliberate replacement, and the editor has to show it at
+   * once even when it has the keyboard (`ADR-0289`).
+   */
+  readonly externalRevision?: number | undefined;
   /** Called on every edit. */
   readonly onChange: (value: string) => void;
   /**
@@ -185,6 +290,9 @@ interface OrgEditorProps {
  */
 const OrgEditor = ({
   value,
+  focusOnMount = true,
+  editable = true,
+  externalRevision,
   onChange,
   onSave,
   onCancel,
@@ -209,6 +317,20 @@ const OrgEditor = ({
    * selection and the undo history all survive it.
    */
   const modeCompartment = useRef(new Compartment()).current;
+  /*
+   * Whether the text may change, in its own compartment for the same reason:
+   * a stream that enters selection mode turns the writing off without losing
+   * the reader's place or the undo history underneath.
+   */
+  const editCompartment = useRef(new Compartment()).current;
+  /** What the view was last configured to allow, so a redundant rebuild is skipped. */
+  const builtEditable = useRef(editable);
+  /*
+   * Whether this mount waits for the pointer rather than taking the keyboard.
+   * Read from a ref: mounting is what it decides, and a later change of prop
+   * must not reach back and focus an editor that has long been on screen.
+   */
+  const initialFocusOnMount = useRef(focusOnMount);
   const initialMode = useRef(mode);
   /**
    * The value setting as the view was *built* with.
@@ -248,6 +370,24 @@ const OrgEditor = ({
    * The dispatch below is synchronous, so the flag only has to live across it.
    */
   const adopting = useRef(false);
+  /**
+   * The text a focused editor was asked to show and has not shown yet.
+   *
+   * A `value` that arrives while the writer is working is usually the page
+   * echoing an edit back; replacing the document then would take the caret
+   * away mid-word. It waits here until the editor is left, which is the first
+   * moment the replacement cannot surprise anybody (`ADR-0289`).
+   */
+  const deferredValue = useRef<string | null>(null);
+  /** The external revision seen by the last adoption, so a rehearsal is skipped. */
+  const adoptedRevision = useRef(externalRevision);
+  /**
+   * The last text the parent handed down.
+   *
+   * A document that has moved on from it holds keystrokes the parent has not
+   * written back yet, and replacing it would throw them away.
+   */
+  const parentValue = useRef(value);
   /** Whether a host can actually draw an attachment. */
   const canDrawMedia = renderAttachment !== undefined;
   const callbacks = useRef({
@@ -280,6 +420,49 @@ const OrgEditor = ({
   useImperativeHandle(
     ref,
     () => ({
+      revealLine: (line, options) => {
+        const view = viewRef.current;
+        if (view === null) {
+          return;
+        }
+        const { doc } = view.state;
+        if (!Number.isInteger(line) || line < 0 || line >= doc.lines) {
+          return;
+        }
+        const target = doc.line(line + 1);
+        const highlight = options?.highlight === true;
+        view.dispatch({
+          // A line is where the writer is now, so the caret goes to its start;
+          // a surface that only wants to show the line leaves the caret alone.
+          ...(options?.focus === true ? { selection: { anchor: target.from } } : {}),
+          effects: [
+            EditorView.scrollIntoView(target.from, { y: 'start' }),
+            setHighlightedLine.of(highlight ? line : null),
+          ],
+        });
+        if (options?.focus === true) {
+          view.focus();
+        }
+      },
+      lineTop: (line) => {
+        const view = viewRef.current;
+        const container = containerRef.current;
+        if (view === null || container === null) {
+          return null;
+        }
+        const { doc } = view.state;
+        if (!Number.isInteger(line) || line < 0 || line >= doc.lines) {
+          return null;
+        }
+        /*
+         * `lineBlockAt` speaks in document coordinates and `documentTop` says
+         * where the document's top is in the viewport, so their sum is where
+         * the line is on screen; the container's own top turns that into an
+         * offset the host can reason about.
+         */
+        const block = view.lineBlockAt(doc.line(line + 1).from);
+        return view.documentTop + block.top - container.getBoundingClientRect().top;
+      },
       replaceRange: (from, to, insert, caret) => {
         const view = viewRef.current;
         if (view === null) {
@@ -374,7 +557,17 @@ const OrgEditor = ({
           ),
           { gutters },
         ),
+        highlightedLine,
+        editCompartment.of(editabilityOf(builtEditable.current)),
         EditorView.updateListener.of((update) => {
+          /*
+           * An editor that did not ask for the keyboard when it mounted still
+           * becomes "the one I am writing in" the moment somebody puts the
+           * caret there.
+           */
+          if (update.focusChanged && update.view.hasFocus) {
+            rememberFocusedEditor(update.view);
+          }
           if (update.docChanged) {
             if (!adopting.current) {
               callbacks.current.onChange(update.state.doc.toString());
@@ -402,7 +595,15 @@ const OrgEditor = ({
     });
 
     viewRef.current = view;
-    rememberFocusedEditor(view);
+    /*
+     * Only a surface that asked for the keyboard claims to be the editor being
+     * written in. A stream mounts dozens of views as it scrolls, and any of
+     * them registering here would leave a window command acting on whichever
+     * one happened to mount last (`ADR-0062`).
+     */
+    if (initialFocusOnMount.current) {
+      rememberFocusedEditor(view);
+    }
     builtWith.current = {
       mode: initialMode.current,
       canDrawMedia: renderAttachment !== undefined,
@@ -424,13 +625,40 @@ const OrgEditor = ({
      * pending frame is cancelled when the view goes away, so a destroyed view
      * never reaches for focus it should not have.
      */
-    const focusFrame = requestAnimationFrame(() => {
-      view.focus();
-    });
+    const focusFrame = initialFocusOnMount.current
+      ? requestAnimationFrame(() => {
+          view.focus();
+        })
+      : null;
     reportCaret(view);
 
+    /*
+     * Leaving the editor is the moment a replacement that waited can land: the
+     * caret is gone, so nothing about it can be taken away (`ADR-0289`).
+     */
+    const leave = (): void => {
+      const waiting = deferredValue.current;
+      if (waiting === null) {
+        return;
+      }
+      deferredValue.current = null;
+      if (waiting === view.state.doc.toString()) {
+        return;
+      }
+      adopting.current = true;
+      try {
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: waiting } });
+      } finally {
+        adopting.current = false;
+      }
+    };
+    view.contentDOM.addEventListener('blur', leave);
+
     return () => {
-      cancelAnimationFrame(focusFrame);
+      if (focusFrame !== null) {
+        cancelAnimationFrame(focusFrame);
+      }
+      view.contentDOM.removeEventListener('blur', leave);
       forgetFocusedEditor(view);
       view.destroy();
       viewRef.current = null;
@@ -442,23 +670,60 @@ const OrgEditor = ({
    * without claiming the user typed it. The reader is not moved either: the
    * caret goes to the end of what arrived, which is where the text of a note
    * the writer just asked for begins to be theirs.
+   *
+   * A replacement that arrives while the writer has the keyboard waits for
+   * them to leave it (`ADR-0289`): taking the caret away mid-word is a worse
+   * answer than a page that is one keystroke behind. An undo from the
+   * workspace's history is the exception — `externalRevision` says the caller
+   * meant *this* replacement now, not an echo of the last edit.
    */
   useEffect(() => {
     const view = viewRef.current;
     if (view === null) {
       return;
     }
+    /*
+     * The counter is only compared when the caller has one: a surface that
+     * stops passing it is not thereby asking for a replacement.
+     */
+    const forced =
+      externalRevision !== undefined && adoptedRevision.current !== externalRevision;
+    adoptedRevision.current = externalRevision;
     const current = view.state.doc.toString();
+    const handedDown = parentValue.current;
+    parentValue.current = value;
     if (current === value) {
+      deferredValue.current = null;
       return;
     }
+    // Edits the parent has not written back yet are the writer's; an incoming
+    // value must not take them away while they are still at the keyboard.
+    const unsaved = current !== handedDown;
+    if (!forced && view.hasFocus && unsaved) {
+      deferredValue.current = value;
+      return;
+    }
+    deferredValue.current = null;
     adopting.current = true;
     try {
       view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
     } finally {
       adopting.current = false;
     }
-  }, [value]);
+  }, [value, externalRevision]);
+
+  /*
+   * Follow the editable setting while the editor stays open, for the same
+   * reason the drawing mode is a compartment: a stream that enters selection
+   * mode must not lose the reader's place to show that the text cannot change.
+   */
+  useEffect(() => {
+    if (builtEditable.current === editable) {
+      return;
+    }
+    builtEditable.current = editable;
+    viewRef.current?.dispatch({ effects: editCompartment.reconfigure(editabilityOf(editable)) });
+  }, [editable, editCompartment]);
 
   /*
    * Follow the mode setting while the editor stays open. Reconfiguring rather

@@ -302,13 +302,22 @@ export const previewSpans = (
    * A list item is an item on both surfaces, or the two disagree about the same
    * line. The reading surface has drawn a bullet for a while; the editor drew
    * the marker. The indentation is left alone either way, so a nested item still
-   * sits under its parent, and the line is the element — putting the caret there
-   * brings the `-` back for editing.
+   * sits under its parent.
+   *
+   * The element is the marker itself, not the line (`ADR-0289`): a caret
+   * anywhere on the line used to bring the raw `-` back, which meant a line
+   * somebody was writing could not keep the shape it reads with. The marker
+   * comes back where the marker is, and only there.
    */
   const item = listItemOf(line);
   if (item !== null && !item.ordered && item.marker.length > 0) {
     const from = item.indent.length;
-    spans.push({ kind: 'bullet', from, to: from + item.marker.length, element: wholeLine });
+    spans.push({
+      kind: 'bullet',
+      from,
+      to: from + item.marker.length,
+      element: { from, to: from + item.marker.length },
+    });
   }
 
   for (let index = 0; index < tokens.length; index += 1) {
@@ -434,6 +443,10 @@ export const previewSpans = (
    * Checkboxes last, and as one span over the whole marker: a control replaces
    * `[ ]`. Org only reads one inside a list item, which is the tokenizer's rule
    * and not this module's (`ADR-0010`).
+   *
+   * The element is the marker, so writing elsewhere on the line leaves the box
+   * a box (`ADR-0289`). Clicking it still ticks it — the widget owns its own
+   * clicks — and putting the caret on the marker itself brings `[ ]` back.
    */
   for (const token of tokens) {
     if (!token.kind.startsWith('checkbox')) {
@@ -443,7 +456,7 @@ export const previewSpans = (
       kind: 'checkbox',
       from: token.start,
       to: token.end,
-      element: wholeLine,
+      element: { from: token.start, to: token.end },
       state:
         token.kind === 'checkbox-done'
           ? 'done'

@@ -23,6 +23,19 @@ describe('OrgText structure', () => {
     expect(screen.getByText('子项')).toBeInTheDocument();
   });
 
+  it('draws a document in the face it is written in, and a summary in the interface’s', () => {
+    const { container, rerender } = render(<OrgText content={'一段话'} />);
+
+    // A summary in a list is part of the interface.
+    expect(container.firstElementChild?.classList.contains('font-content')).toBe(true);
+    expect(container.firstElementChild?.classList.contains('font-content-serif')).toBe(false);
+
+    // A document keeps the face its editor uses, so opening it for writing does
+    // not change the type (`ADR-0289`).
+    rerender(<OrgText content={'一段话'} face="document" />);
+    expect(container.firstElementChild?.classList.contains('font-content-serif')).toBe(true);
+  });
+
   it('draws a table as a table, with the row above the rule as its header', () => {
     render(<OrgText content={'| 名字 | 数 |\n|------+---:|\n| 甲 | 1 |'} />);
 

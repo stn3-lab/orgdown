@@ -47,7 +47,9 @@ emphasised word brings that emphasis's markers back — both of them — while t
 stays drawn. Per-line reveal was rejected because half an emphasis on screen is a syntax error
 being shown to the user as if it were meaning.
 
-For a heading the element is the line, because a heading *is* the line.
+For a heading the element is the line, because a heading *is* the line. For an item's bullet and
+a task's checkbox the element is the marker itself (`ADR-0289`): they say what the line *is*, so a
+line being written keeps the shape it reads with, and the marker comes back where the marker is.
 
 ### 3. Only syntax that can be left out without losing text is hidden
 

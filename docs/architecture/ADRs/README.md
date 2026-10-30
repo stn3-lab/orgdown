@@ -296,6 +296,7 @@ supersedes the old one.
 | [0286](0286-an-overlay-opens-the-same-way.md) | Every Overlay Opens the Same Way, and Says What It Is | Accepted |
 | [0287](0287-the-input-method-owns-the-keys-it-is-using.md) | The Input Method Owns the Keys It Is Using | Accepted |
 | [0288](0288-one-page-for-the-week.md) | One Page for the Week, Called 光阴 | Accepted |
+| [0289](0289-one-face-for-a-document.md) | A Document Has One Face, Whether It Is Read or Written | Accepted |
 
 ## Pending
 

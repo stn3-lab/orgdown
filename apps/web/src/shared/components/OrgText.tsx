@@ -39,6 +39,7 @@ import CopyButton from './CopyButton';
 import LinkCard from './LinkCard';
 import OrgTable from './OrgTable';
 import VideoEmbed from './VideoEmbed';
+import { CHECKBOX_BOX_CLASS, CHECKBOX_TARGET_CLASS } from './checkbox-geometry';
 import { DUE_TONE_CLASSES } from './due-tone-classes';
 import { ORG_BLOCK_CLASSES } from './org-block-classes';
 import { headingClassFor } from './org-heading';
@@ -120,6 +121,19 @@ export interface OrgTextProps {
    * of the page it came from.
    */
   readonly scale?: 'content' | 'small' | undefined;
+  /**
+   * Which face the text is drawn in (`ADR-0289`).
+   *
+   * `'ui'` is the interface's sans face: a row in a list, a context line under a
+   * backlink, a preview. `'document'` is the writing face — the serif the editor
+   * draws (`ADR-0055`), with the text in primary ink unless the caller says
+   * otherwise.
+   *
+   * A surface that hands the same text to the editor when the line becomes
+   * active passes `'document'`, so the line does not change face when it is
+   * opened for writing. That change of face is what made the page jump.
+   */
+  readonly face?: 'ui' | 'document' | undefined;
   /**
    * Colour and surface classes applied to the rendered text block itself.
    *
@@ -249,22 +263,28 @@ const CheckboxControl = ({
 
   return (
     /*
-     * The box is 14px because that is the size a line of reading wants; the
-     * label around it is 24px because that is the size a finger needs
-     * (`ADR-0225`). A pseudo-element cannot do this on an `<input>` — a replaced
-     * element draws no `::after` — so the target is a real box, pulled back by
-     * the same 5px it adds.
+     * One geometry with the editor's own widget (`checkbox-geometry.ts`,
+     * `ADR-0289`): 14px of box inside a 24px target, the target pulled back by
+     * the 5px it adds, so the line keeps its rhythm on both surfaces.
      */
-    <label
-      className="relative z-10 -m-[5px] mr-[1px] inline-grid size-6 shrink-0 cursor-pointer place-items-center"
-    >
+    <label className={CHECKBOX_TARGET_CLASS}>
       <input
         type="checkbox"
         aria-label="切换任务状态"
         checked={state === 'done'}
+        /*
+         * Half-done is `[-]`, and the browser draws it as neither checked nor
+         * unchecked. An `<input>` is replaced, so the state is set on the node
+         * rather than drawn by a class (`ADR-0225`).
+         */
+        ref={(node) => {
+          if (node !== null) {
+            node.indeterminate = state === 'partial';
+          }
+        }}
         onClick={(event) => event.stopPropagation()}
         onChange={() => onToggle(lineIndex)}
-        className="h-3.5 w-3.5 cursor-pointer accent-brand-primary"
+        className={CHECKBOX_BOX_CLASS}
       />
     </label>
   );
@@ -936,6 +956,7 @@ const OrgText = ({
   renderAttachment,
   highlightLine,
   scale = 'content',
+  face = 'ui',
   textClassName,
   renderValues = false,
   onActivateLine,
@@ -993,9 +1014,11 @@ const OrgText = ({
 
   return (
     <div
-      className={`font-content whitespace-pre-wrap break-words ${
-        textClassName ?? 'text-text-primary'
-      } ${scale === 'small' ? 'text-small' : 'text-content'}`}
+      className={`${
+        face === 'document' ? 'font-content-serif' : 'font-content'
+      } whitespace-pre-wrap break-words ${textClassName ?? 'text-text-primary'} ${
+        scale === 'small' ? 'text-small' : 'text-content'
+      }`}
     >
       {blocks.map((block) => {
         if (block.kind === 'blank') {

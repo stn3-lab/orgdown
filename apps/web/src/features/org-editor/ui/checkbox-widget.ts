@@ -1,5 +1,9 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
 import { toggleCheckboxOnLine, type OrgCheckbox } from '@orgdown/orgdown-core';
+import {
+  CHECKBOX_BOX_CLASS,
+  CHECKBOX_TARGET_CLASS,
+} from '@/shared/components/checkbox-geometry';
 
 /**
  * A checkbox in live preview: something that can be ticked (`F-TPM-001`).
@@ -46,16 +50,14 @@ export class OrgCheckboxWidget extends WidgetType {
     // for it that is not a second widget.
     box.indeterminate = this.state === 'partial';
     box.setAttribute('aria-label', '切换任务状态');
-    box.className = 'h-3.5 w-3.5 cursor-pointer accent-brand-primary';
+    box.className = CHECKBOX_BOX_CLASS;
 
     /*
-     * 14px of box inside a 24px label: the same rule as the reading surface,
-     * and the reason is the same — an `<input>` is replaced, so an `::after`
-     * ring would never be painted or hit (`ADR-0225`).
+     * The same target the reading surface draws (`checkbox-geometry.ts`): one
+     * geometry, so entering this line does not move the box (`ADR-0289`).
      */
     const target = document.createElement('label');
-    target.className =
-      'relative z-10 mr-1.5 -my-[5px] inline-grid size-6 place-items-center align-middle cursor-pointer';
+    target.className = CHECKBOX_TARGET_CLASS;
     target.append(box);
 
     /*

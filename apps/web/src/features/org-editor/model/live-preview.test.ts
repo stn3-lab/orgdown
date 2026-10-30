@@ -104,17 +104,17 @@ describe('previewSpans', () => {
 
   it('offers a checkbox as something to tick', () => {
     // The reading surface has drawn a real checkbox for a while; the editor
-    // drew `[ ]`. Both now ask for a control, and the line is the element, so
-    // putting the caret there brings the marker back.
+    // drew `[ ]`. Both now ask for a control, and the marker is the element, so
+    // writing elsewhere on the line leaves the box alone (`ADR-0289`).
     expect(previewSpans('- [ ] buy milk')).toEqual([
       // The item's own marker, which the reading surface draws as a bullet
       // (`ADR-0053`) and the editor drew as a `-`.
-      { kind: 'bullet', from: 0, to: 1, element: { from: 0, to: 14 } },
+      { kind: 'bullet', from: 0, to: 1, element: { from: 0, to: 1 } },
       {
         kind: 'checkbox',
         from: 2,
         to: 5,
-        element: { from: 0, to: 14 },
+        element: { from: 2, to: 5 },
         state: 'empty',
       },
     ]);
@@ -129,10 +129,10 @@ describe('previewSpans', () => {
     // The reading surface draws `•`; the editor drew the three characters. The
     // indentation is not part of the bullet, so a nested item keeps its depth.
     expect(previewSpans('- 牛奶')).toEqual([
-      { kind: 'bullet', from: 0, to: 1, element: { from: 0, to: 4 } },
+      { kind: 'bullet', from: 0, to: 1, element: { from: 0, to: 1 } },
     ]);
     expect(previewSpans('  + 鸡蛋')).toEqual([
-      { kind: 'bullet', from: 2, to: 3, element: { from: 0, to: 6 } },
+      { kind: 'bullet', from: 2, to: 3, element: { from: 2, to: 3 } },
     ]);
     // `3.` is a number somebody chose; a bullet would throw it away.
     expect(previewSpans('3. 第三步')).toEqual([]);

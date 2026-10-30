@@ -40,7 +40,7 @@ import { BulletWidget } from '../ui/bullet-widget';
 import { ValueWidget } from '../ui/value-widget';
 import { PropertiesWidget } from '../ui/properties-widget';
 import { ORG_BLOCK_CLASSES } from '@/shared/components/org-block-classes';
-import { ORG_HEADING_EM } from '@/shared/components/org-heading';
+import { ORG_HEADING_EM, ORG_HEADING_LEADING } from '@/shared/components/org-heading';
 import { TableWidget } from '../ui/table-widget';
 import { MediaWidget } from '../ui/media-widget';
 import { OrgCheckboxWidget } from '../ui/checkbox-widget';
@@ -868,7 +868,13 @@ export const ORG_EDITOR_THEME: Parameters<typeof EditorView.theme>[0] = {
    * two answers to what level it is.
    */
   ...Object.fromEntries(
-    ORG_HEADING_EM.map((size, index) => [`.cm-org-heading-${index + 1}`, { fontSize: size }]),
+    ORG_HEADING_EM.map((size, index) => [
+      `.cm-org-heading-${index + 1}`,
+      // The reading surface's own ratio (`org-heading.ts`), not the body's
+      // 30.6px: a heading keeps one height whichever surface draws it
+      // (`ADR-0289`).
+      { fontSize: size, lineHeight: ORG_HEADING_LEADING },
+    ]),
   ),
 };
 

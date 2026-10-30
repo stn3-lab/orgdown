@@ -92,10 +92,14 @@ const measureControls = () =>
          * A control inside a sentence is constrained by the line it sits in
          * (`WCAG` 2.5.8, the *inline* exception): a link, a checkbox or a tag
          * chip cannot be 24px tall without pushing the prose apart. The
-         * exception is scoped to running text — `.font-content` is how a
-         * record's prose is marked — so a toolbar's button is still measured.
+         * exception is scoped to running text — the two content faces are how
+         * prose is marked, `.font-content-serif` since a record is drawn in the
+         * document's face (`ADR-0289`) — so a toolbar's button is still
+         * measured.
          */
-        const inProse = element.closest('p, li, blockquote, .cm-content, .font-content');
+        const inProse = element.closest(
+          'p, li, blockquote, .cm-content, .font-content, .font-content-serif',
+        );
         if (
           inProse !== null &&
           (element.tagName === 'A' ||

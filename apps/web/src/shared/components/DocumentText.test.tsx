@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import DocumentText from './DocumentText';
+import { CHECKBOX_BOX_CLASS, CHECKBOX_TARGET_CLASS } from './checkbox-geometry';
 
 const workspaceRef = vi.hoisted(() => ({ current: null as Workspace | null }));
 /** The workspace's change counter, which is what makes a passage follow its source. */
@@ -102,9 +103,29 @@ describe('the lines a document owns', () => {
     );
 
     const own = await screen.findByRole('checkbox', { name: '切换任务状态' });
+    /*
+     * The reading surface and the editor's widget draw the box from the same
+     * geometry (`checkbox-geometry.ts`), so opening the line for writing does
+     * not move it (`ADR-0289`).
+     */
+    expect(own.className).toBe(CHECKBOX_BOX_CLASS);
+    expect(own.parentElement?.className).toBe(CHECKBOX_TARGET_CLASS);
     fireEvent.click(own);
 
     expect(onToggle).toHaveBeenCalledWith(1);
+  });
+
+  it('draws a half-done task as a box that says so', async () => {
+    render(
+      <MemoryRouter>
+        <DocumentText content={'- [-] 一半'} onToggleCheckbox={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const box = await screen.findByRole('checkbox', { name: '切换任务状态' });
+    // Org writes a half-done task as `[-]`, which is a state, not a third kind
+    // of control (`ADR-0289`).
+    expect((box as HTMLInputElement).indeterminate).toBe(true);
   });
 
   it('leaves a checkbox inside the passage alone', async () => {

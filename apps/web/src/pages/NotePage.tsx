@@ -2334,6 +2334,12 @@ const NotePage = () => {
                   )}
                   <OrgText
                     content={current}
+                    /*
+                     * A document keeps the face it is written in: the reading
+                     * surface is the editor's twin here, so opening it for
+                     * writing does not change the type or the ink (`ADR-0289`).
+                     */
+                    face="document"
                     renderValues={settings.renderValues === true}
                     highlightLine={section?.line}
                     onOpenReference={(reference, name) =>

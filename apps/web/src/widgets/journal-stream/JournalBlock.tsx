@@ -597,7 +597,12 @@ const JournalBlock = ({
             {entryKind.label}
           </div>
         )}
-        <div className="min-w-0 [--text-content:14.5px] [--text-content--line-height:24px] [&_[data-org-tag]]:rounded-[3px] [&_[data-org-tag]]:bg-bg-ui [&_[data-org-tag]]:px-[7px] [&_[data-org-tag]]:py-[3px] [&_[data-org-tag]]:text-caption [&_[data-org-tag]]:text-text-secondary">
+        {/*
+          The entry's own size, and nothing about tags: a tag is drawn by the
+          shared token map (`ORG_TOKEN_CLASSES.tag`), so it cannot be one chip in
+          the stream and another in the editor (`ADR-0289`).
+        */}
+        <div className="min-w-0 [--text-content:14.5px] [--text-content--line-height:24px]">
         {isEditing ? (
           <div>
             <OrgEditor
@@ -690,7 +695,13 @@ const JournalBlock = ({
             <DocumentText
               content={entry.content}
               renderValues={renderValues}
-              textClassName="text-text-soft"
+              /*
+               * The face the editor draws (`ADR-0289`): a record that changes
+               * typeface and ink the moment somebody clicks into it is the page
+               * moving under the hand. The entry's own size stays the stream's
+               * (14.5/24, on the wrapper above).
+               */
+              face="document"
               onTagClick={onTagClick}
               onOpenReference={(reference, name) =>
                 onOpenLink?.(

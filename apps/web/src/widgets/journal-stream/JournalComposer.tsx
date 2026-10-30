@@ -650,10 +650,14 @@ const JournalComposer = ({
           rows={2}
           aria-label="写点什么"
           placeholder={variant === 'floating' ? '随手记一句，也可以写很长…' : '写一句…'}
+          /*
+           * The face a record is read in (`ADR-0289`): what is written here
+           * must not change type the moment it becomes an entry.
+           */
           className={
             variant === 'floating'
-              ? 'w-full resize-none overflow-hidden bg-transparent pr-[78px] text-record text-text-primary outline-none placeholder:text-text-disabled'
-              : 'block min-h-[3rem] w-full resize-none overflow-hidden bg-transparent py-0.5 text-record leading-[1.62] text-text-primary outline-none placeholder:text-text-disabled'
+              ? 'w-full resize-none overflow-hidden bg-transparent pr-[78px] font-content-serif text-record text-text-primary outline-none placeholder:text-text-disabled'
+              : 'block min-h-[3rem] w-full resize-none overflow-hidden bg-transparent py-0.5 font-content-serif text-record leading-[1.62] text-text-primary outline-none placeholder:text-text-disabled'
           }
         />
         {showsSlashMenu && (

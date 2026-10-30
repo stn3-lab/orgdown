@@ -21,6 +21,17 @@ export const ORG_HEADING_EM: readonly string[] = [
 ];
 
 /**
+ * How tall a line is for its own size, on both surfaces.
+ *
+ * A heading scales its leading with its size, so this is a ratio rather than a
+ * number of pixels. The editor sets it from this constant too: a heading that
+ * was 1.32em with the body's 30.6px line box while written, and 1.32em × this
+ * while read, was the same heading at two heights — the page moved when it was
+ * opened for editing (`ADR-0289`).
+ */
+export const ORG_HEADING_LEADING = '1.529';
+
+/**
  * The classes that draw each level, written out in full.
  *
  * Tailwind builds its stylesheet by reading source files, so a computed
