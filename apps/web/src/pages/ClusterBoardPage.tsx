@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useDebounceFn, useRequest } from 'ahooks';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, FileText, Puzzle, Sparkles } from 'lucide-react';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import {
@@ -23,7 +23,6 @@ import ClusterCanvas, {
   type CanvasMaterial,
 } from '@/features/clusters/components/ClusterCanvas';
 import ClusterNeighbourPanel from '@/features/clusters/components/ClusterNeighbourPanel';
-import AnnotationWorkspace from '@/features/clusters/components/AnnotationWorkspace';
 import MaterialInspector, {
   type InspectorSubject,
 } from '@/features/clusters/components/MaterialInspector';
@@ -137,7 +136,7 @@ const sectionHref = (slug: string, anchor: string): string =>
  */
 const ClusterBoardPage = () => {
   const { slug = '' } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { storage } = useWorkspace();
   const repository = useJournalRepository();
   const noteRepository = useNoteRepository();
@@ -163,10 +162,11 @@ const ClusterBoardPage = () => {
   /**
    * Which reading of the same workbench is open (`ADR-0261`).
    *
-   * The view lives in the address so a refresh, a shared link and the browser's
-   * back gesture all return to the same reading.
+   * There are two now, and they are two pages: this one is the canvas, and the
+   * body is `NotePage` with the references beside it (`ADR-0290`). The switch in
+   * the bar says where the other one is.
    */
-  const view: NoteView = searchParams.get('view') === 'canvas' ? 'canvas' : 'annotations';
+  const view: NoteView = 'canvas';
   /**
    * The material selected in both readings.
    *
@@ -531,24 +531,27 @@ const ClusterBoardPage = () => {
     };
   })();
 
-  /** An address for one reading, with the rest of the note query intact. */
-  const viewHref = (next: NoteView): string => {
-    const params = new URLSearchParams(searchParams);
-    if (next === 'document') {
-      params.delete('view');
-    } else {
-      params.set('view', next);
-    }
-    const query = params.toString();
-    return `/notes/${encodeURIComponent(slug)}${query === '' ? '' : `?${query}`}`;
-  };
+  /** An address for one reading of this note. */
+  const viewHref = (next: NoteView): string =>
+    next === 'canvas'
+      ? `/notes/${encodeURIComponent(slug)}?view=canvas`
+      : `/notes/${encodeURIComponent(slug)}`;
 
-  /** Changes reading while keeping the material selected in both. */
-  const showAnnotationsAt = (key: string): void => {
-    setSelectedKey(key);
-    const params = new URLSearchParams(searchParams);
-    params.set('view', 'annotations');
-    setSearchParams(params);
+  /**
+   * Opens the line in the body that quotes a material (`ADR-0290`).
+   *
+   * The section is the anchor the body can land on without knowing a line; a
+   * material the board could not place opens the body at its start rather than
+   * nowhere.
+   */
+  const locateInDocument = (key: string): void => {
+    const material = materials.find((candidate) => candidate.key === key);
+    const anchor = material?.section?.anchor;
+    navigate(
+      anchor === undefined
+        ? `/notes/${encodeURIComponent(slug)}`
+        : `/notes/${encodeURIComponent(slug)}?section=${encodeURIComponent(anchor)}`,
+    );
   };
   /**
    * The card the canvas should highlight: the document the panel is reading,
@@ -1203,20 +1206,11 @@ const ClusterBoardPage = () => {
         </div>
       )}
 
-      {view === 'annotations' ? (
-        <AnnotationWorkspace
-          title={data?.note?.title ?? slug}
-          body={data?.note?.body ?? ''}
-          materials={materials}
-          selected={canvasSelection}
-          onSelect={setSelectedKey}
-        />
-      ) : (
-        <section
-          aria-label="画布工作区"
-          data-workbench-view="canvas"
-          className="grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_var(--app-context-width)]"
-        >
+      <section
+        aria-label="画布工作区"
+        data-workbench-view="canvas"
+        className="grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_var(--app-context-width)]"
+      >
           <div className="min-w-0">
             {/*
               How the canvas is read (`ADR-0285`): where the hand put the cards,
@@ -1325,11 +1319,10 @@ const ClusterBoardPage = () => {
           ) : (
             <MaterialInspector
               subject={inspectedSubject}
-              onLocateInAnnotations={showAnnotationsAt}
+              onLocateInDocument={locateInDocument}
             />
           )}
-        </section>
-      )}
+      </section>
     </DocumentSurface>
   );
 };

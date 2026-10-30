@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ListTree, PanelRightClose } from 'lucide-react';
+import { ListTree, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { PAGE_PANEL_CLASS } from '@/shared/components/layouts/PageFrame';
 import { revealOffset } from '../model/reveal';
 import type { OutlineEntry } from '../model/outline';
@@ -19,6 +19,18 @@ interface OutlinePaneProps {
   readonly folded: boolean;
   /** Records the new state. */
   readonly onFold: (folded: boolean) => void;
+  /**
+   * How the pane sits in the column.
+   *
+   * `column` is the pane's own place at the window's edge, ending where the
+   * window does. `section` is the upper half of a stacked column, above the
+   * references that stand beside the lines they belong to (`ADR-0290`): it
+   * takes the height its host gives it, and folded it is no more than its
+   * header, because the references below still need the room.
+   */
+  readonly variant?: 'column' | 'section';
+  /** Extra classes for the host's own height or place. */
+  readonly className?: string;
 }
 
 /**
@@ -50,7 +62,16 @@ interface OutlinePaneProps {
  * @param props - Component props.
  * @returns The rendered pane.
  */
-const OutlinePane = ({ entries, current, text, onOpen, folded, onFold }: OutlinePaneProps) => {
+const OutlinePane = ({
+  entries,
+  current,
+  text,
+  onOpen,
+  folded,
+  onFold,
+  variant = 'column',
+  className = '',
+}: OutlinePaneProps) => {
   const listRef = useRef<HTMLDivElement>(null);
 
   /*
@@ -79,7 +100,7 @@ const OutlinePane = ({ entries, current, text, onOpen, folded, onFold }: Outline
     }
   }, [current]);
 
-  if (folded) {
+  if (folded && variant === 'column') {
     return (
       <OutlineRail
         entries={entries}
@@ -90,6 +111,38 @@ const OutlinePane = ({ entries, current, text, onOpen, folded, onFold }: Outline
           onFold(false);
         }}
       />
+    );
+  }
+
+  /*
+   * Folded, the stacked pane keeps its header and gives the rest of the column
+   * back: the references below are the reason the two share it, and a folded
+   * outline that still held half the height would be a header with an empty
+   * room under it.
+   */
+  if (folded) {
+    return (
+      <div
+        className={`${PAGE_PANEL_CLASS} flex w-full shrink-0 items-center gap-1.5 py-2 pl-3 pr-2 ${className}`}
+      >
+        <ListTree size={14} className="shrink-0 text-text-disabled" />
+        <p className="text-label font-medium text-text-secondary">大纲</p>
+        <span className="ml-auto text-label tabular-nums text-text-disabled">
+          {entries.length}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            onFold(false);
+          }}
+          aria-expanded={false}
+          aria-label="展开大纲"
+          title="展开"
+          className="rounded-control p-0.5 text-text-disabled transition-colors hover:bg-panel-strong hover:text-text-primary"
+        >
+          <PanelRightOpen size={14} />
+        </button>
+      </div>
     );
   }
 
@@ -106,7 +159,11 @@ const OutlinePane = ({ entries, current, text, onOpen, folded, onFold }: Outline
      * first row — it does not scroll with the tree, which is what keeps the name
      * and the way out on screen in a note with fifty headings.
      */
-    <div className={`${PAGE_PANEL_CLASS} flex h-[calc(100vh-3rem)] w-full flex-col`}>
+    <div
+      className={`${PAGE_PANEL_CLASS} flex w-full flex-col ${
+        variant === 'section' ? 'min-h-0' : 'h-[calc(100vh-3rem)]'
+      } ${className}`}
+    >
       <div className="flex shrink-0 items-center gap-1.5 border-b border-border-toolbar py-2 pl-3 pr-2">
         <ListTree size={14} className="shrink-0 text-text-disabled" />
         <p className="text-label font-medium text-text-secondary">大纲</p>

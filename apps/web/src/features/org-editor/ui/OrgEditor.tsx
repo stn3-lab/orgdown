@@ -104,11 +104,13 @@ export interface OrgEditorHandle {
    *
    * @param line - Zero-based line, as the document reports it.
    * @param options - `highlight` marks the line; `focus` puts the caret at its
-   *   start and gives the editor the keyboard.
+   *   start and gives the editor the keyboard; `scroll: false` leaves the
+   *   scroll position alone, for a host that is animating the page towards the
+   *   line itself (`ADR-0290`).
    */
   readonly revealLine: (
     line: number,
-    options?: { readonly highlight?: boolean; readonly focus?: boolean },
+    options?: { readonly highlight?: boolean; readonly focus?: boolean; readonly scroll?: boolean },
   ) => void;
   /**
    * Where a line's top edge sits, in coordinates relative to this container.
@@ -432,17 +434,26 @@ const OrgEditor = ({
         }
         const target = doc.line(line + 1);
         const highlight = options?.highlight === true;
+        /*
+         * A host that is animating the page towards the line says so: two
+         * scrolls fighting over one view lands nobody where they asked to go
+         * (`ADR-0290`). The mark is still drawn here.
+         */
+        const effects =
+          options?.scroll === false
+            ? [setHighlightedLine.of(highlight ? line : null)]
+            : [
+                // The line lands in the middle of the view: a heading at the very
+                // top of a scrollport sits under the toolbar, and a section is
+                // read from what comes before it as much as from itself.
+                EditorView.scrollIntoView(target.from, { y: 'center' }),
+                setHighlightedLine.of(highlight ? line : null),
+              ];
         view.dispatch({
           // A line is where the writer is now, so the caret goes to its start;
           // a surface that only wants to show the line leaves the caret alone.
           ...(options?.focus === true ? { selection: { anchor: target.from } } : {}),
-          effects: [
-            // The line lands in the middle of the view: a heading at the very
-            // top of a scrollport sits under the toolbar, and a section is
-            // read from what comes before it as much as from itself.
-            EditorView.scrollIntoView(target.from, { y: 'center' }),
-            setHighlightedLine.of(highlight ? line : null),
-          ],
+          effects,
         });
         if (options?.focus === true) {
           view.focus();

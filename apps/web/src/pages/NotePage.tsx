@@ -96,6 +96,7 @@ import { useFileDrop } from '@/features/drag-and-drop/hooks/use-file-drop';
 import type { ChatContextItem } from '@/features/universal-chat/model/context';
 import NoteViewSwitch, { type NoteView } from '@/features/clusters/components/NoteViewSwitch';
 import OutlinePane from '@/features/note-outline/components/OutlinePane';
+import ReferenceRail from '@/features/note-references/components/ReferenceRail';
 import { oldKnowledgeFor } from '@/features/old-knowledge/model/old-knowledge';
 import { useOldKnowledge } from '@/features/old-knowledge/hooks/use-old-knowledge';
 import OldKnowledgeSection from '@/features/old-knowledge/components/OldKnowledgeSection';
@@ -890,6 +891,18 @@ const NotePage = () => {
    */
   // The editor owns the text while it is open; `null` means "not edited yet".
   const current = body ?? data?.body ?? '';
+  /*
+   * How many lines the document has on screen. The rail beside it places a
+   * reference only on a line that exists now (`ADR-0290`), so a reference left
+   * over from a shorter version is counted as unplaced instead of guessed onto
+   * the last line.
+   */
+  const lineCount = useMemo(() => current.split('\n').length, [current]);
+  /*
+   * Whether the text on screen is ahead of the file the reference index read.
+   * Its line numbers describe the saved version until the next save lands.
+   */
+  const isDirty = body !== null && body !== (data?.body ?? '');
   /** Local day, for the rules that ask how long ago something was written. */
   const today = toLocalDay(new Date());
 
@@ -1366,6 +1379,56 @@ const NotePage = () => {
   const editorShellRef = useRef<HTMLDivElement>(null);
 
   /**
+   * Where a line is on screen, for the rail that stands beside it.
+   *
+   * The editor owns the layout, so it answers (`lineTop`); the host only adds
+   * where the editor's own text begins on the page. `null` is a line the
+   * document does not have, or a page with no layout to speak of.
+   * (`ADR-0290`)
+   */
+  const lineScreenTop = useMemoizedFn((line: number): number | null => {
+    const top = editorRef.current?.lineTop(line) ?? null;
+    const host = editorShellRef.current?.querySelector<HTMLElement>('[data-org-editor]') ?? null;
+    if (top === null || host === null) {
+      return null;
+    }
+    return host.getBoundingClientRect().top + top;
+  });
+
+  /**
+   * Brings a line quoted in the rail to the middle of the page.
+   *
+   * The page scrolls, and it scrolls smoothly: the card and the sentence it
+   * points at are two halves of one act, and an instant jump leaves the reader
+   * finding the line again. `prefers-reduced-motion` gets the jump. The editor
+   * is told to mark the line without choosing a scroll of its own, or two
+   * scrolls would race for the same view (`ADR-0290`).
+   *
+   * @param line - Zero-based line the card points at.
+   */
+  const revealReference = useMemoizedFn((line: number) => {
+    const editor = editorRef.current;
+    if (editor === null) {
+      return;
+    }
+    const reduceMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const top = reduceMotion ? null : lineScreenTop(line);
+    const scroller = editorShellRef.current?.closest<HTMLElement>('[data-main-scroll]') ?? null;
+    if (top === null || scroller === null) {
+      editor.revealLine(line, { focus: true, highlight: true });
+      return;
+    }
+    editor.revealLine(line, { focus: true, highlight: true, scroll: false });
+    const box = scroller.getBoundingClientRect();
+    scroller.scrollTo({
+      top: scroller.scrollTop + (top - box.top) - box.height / 2,
+      behavior: 'smooth',
+    });
+  });
+
+  /**
    * Stores files and writes their links where the caret is.
    *
    * The file is written **before** the link exists, so the document never points
@@ -1442,7 +1505,8 @@ const NotePage = () => {
       revealedAnchor.current = null;
       return;
     }
-    if (revealedAnchor.current === `${section.anchor}:${section.line}`) {
+    const key = `${section.anchor}:${section.line}`;
+    if (revealedAnchor.current === key) {
       return;
     }
     /*
@@ -1453,8 +1517,21 @@ const NotePage = () => {
     if (data?.body === undefined) {
       return;
     }
-    revealedAnchor.current = `${section.anchor}:${section.line}`;
-    editorRef.current?.revealLine(section.line, { highlight: true });
+    /*
+     * Revealing is deferred one frame, and the guard is set only when the frame
+     * runs. In development React mounts, cleans up and mounts again (StrictMode):
+     * the first pass would otherwise mark the anchor as revealed against an
+     * editor that is about to be torn down, and the one that survives would
+     * never be told where to go. A cancelled frame leaves the anchor unrevealed,
+     * so the second mount can do it.
+     */
+    const frame = requestAnimationFrame(() => {
+      revealedAnchor.current = key;
+      editorRef.current?.revealLine(section.line, { highlight: true });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
   }, [section, data?.body]);
 
   /**
@@ -1696,6 +1773,10 @@ const NotePage = () => {
           </aside>
   );
 
+  const showsOutline = outline.length >= OUTLINE_MINIMUM;
+  const hasReferences = (references?.length ?? 0) > 0;
+  const outlineFolded = settings.outlineFolded ?? false;
+
   const outlinePane = (
           <aside aria-label="大纲" className="sticky top-6 hidden w-[var(--app-context-width)] shrink-0 xl:block">
             <OutlinePane
@@ -1703,25 +1784,68 @@ const NotePage = () => {
               current={caretSection?.anchor ?? null}
               text={current}
               onOpen={jumpToSection}
-              folded={settings.outlineFolded ?? false}
+              folded={outlineFolded}
               onFold={foldOutline}
             />
           </aside>
   );
 
   /*
+   * The outline above the references (`ADR-0290`): a section needs its map and
+   * the map needs the room it can spare, so the two share one column and the
+   * references keep the rest. Folded, the outline is only its header and the
+   * references take the height back.
+   */
+  const outlineAndReferences = (
+    <div className="sticky top-6 hidden h-[calc(100vh-3rem)] w-[var(--app-context-width)] shrink-0 flex-col gap-2 xl:flex">
+      {showsOutline && (
+        <aside
+          aria-label="大纲"
+          className="flex min-h-0 shrink-0 flex-col"
+          style={outlineFolded ? undefined : { height: '42%' }}
+        >
+          <OutlinePane
+            variant="section"
+            className="min-h-0 flex-1"
+            entries={outline}
+            current={caretSection?.anchor ?? null}
+            text={current}
+            onOpen={jumpToSection}
+            folded={outlineFolded}
+            onFold={foldOutline}
+          />
+        </aside>
+      )}
+      {hasReferences && (
+        <ReferenceRail
+          references={references ?? []}
+          lineCount={lineCount}
+          lineScreenTop={lineScreenTop}
+          contentRef={editorShellRef}
+          revision={`${String(lineCount)}:${String(current.length)}`}
+          onReveal={revealReference}
+          stale={isDirty}
+          className="min-h-0 flex-1"
+        />
+      )}
+    </div>
+  );
+
+  /*
    * The one second column (`ADR-0059`, `ADR-0172`): the note a link opened,
-   * else the document's own outline. A note read and a note written are the
-   * same surface now, so the column no longer changes with a mode (`ADR-0289`).
-   * The text keeps its measure either way — the column is what gives way,
-   * never the document.
+   * else the outline and the references quoted by the writing. A note read and
+   * a note written are the same surface now, so the column no longer changes
+   * with a mode (`ADR-0289`). The text keeps its measure either way — the
+   * column is what gives way, never the document.
    */
   const noteMargin =
     sideSlug !== null
       ? sidePane
-      : outline.length >= OUTLINE_MINIMUM
-        ? outlinePane
-        : undefined;
+      : hasReferences
+        ? outlineAndReferences
+        : showsOutline
+          ? outlinePane
+          : undefined;
 
   return (
     <DocumentSurface
@@ -2523,10 +2647,11 @@ const NotePage = () => {
           />
         )}
 
-        {references !== undefined && references.length > 0 && (
-          <ReferenceList title="本文引用" items={references} />
-        )}
-
+        {/*
+          What points here stays at the foot of the document: an inbound link
+          belongs to the whole note, while what the note *quotes* now stands
+          beside the line that quotes it (`ADR-0290`).
+        */}
         {backlinks !== undefined && backlinks.length > 0 && (
           <ReferenceList title="被引用" items={backlinks} />
         )}

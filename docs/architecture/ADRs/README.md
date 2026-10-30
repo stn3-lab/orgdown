@@ -292,11 +292,12 @@ supersedes the old one.
 | [0282](0282-the-phone-bar-carries-three-places-and-one-capture.md) | The Phone Bar Carries Three Places and One Capture | Accepted |
 | [0283](0283-the-journal-names-itself-and-keeps-its-references-beside-it.md) | The Journal Names Itself, and Keeps What It Refers To Beside It | Accepted |
 | [0284](0284-each-reading-opens-with-one-thing.md) | Each Reading Opens With One Thing | Superseded by ADR-0288 |
-| [0285](0285-a-document-is-one-surface.md) | A Document Is One Surface, and Its Materials Stand Beside It | Accepted |
+| [0285](0285-a-document-is-one-surface.md) | A Document Is One Surface, and Its Materials Stand Beside It | Accepted, superseded in part by ADR-0289 and ADR-0290 |
 | [0286](0286-an-overlay-opens-the-same-way.md) | Every Overlay Opens the Same Way, and Says What It Is | Accepted |
 | [0287](0287-the-input-method-owns-the-keys-it-is-using.md) | The Input Method Owns the Keys It Is Using | Accepted |
 | [0288](0288-one-page-for-the-week.md) | One Page for the Week, Called 光阴 | Accepted |
 | [0289](0289-one-face-for-a-document.md) | A Document Has One Face, Whether It Is Read or Written | Accepted |
+| [0290](0290-a-reference-stands-beside-its-line.md) | A Reference Stands Beside the Line That Quotes It | Accepted |
 
 ## Pending
 

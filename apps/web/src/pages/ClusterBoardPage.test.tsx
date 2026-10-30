@@ -87,9 +87,9 @@ const seedFiles = (files: Record<string, string | Blob>): void => {
   };
 };
 
-const renderBoard = (board = '技术调研', view: 'annotations' | 'canvas' = 'canvas') =>
+const renderBoard = (board = '技术调研') =>
   render(
-    <MemoryRouter initialEntries={[`/notes/${board}?view=${view}`]}>
+    <MemoryRouter initialEntries={[`/notes/${board}?view=canvas`]}>
       <LocationProbe />
       <Routes>
         <Route path="/notes/:slug" element={<ClusterBoardPage />} />
@@ -241,46 +241,6 @@ const tap = (target: Element): void => {
 };
 
 describe('ClusterBoardPage', () => {
-  it('reads the main document with the same materials as the canvas', async () => {
-    seed();
-    renderBoard('技术调研', 'annotations');
-
-    const workspace = await screen.findByRole('region', { name: '引用工作区' });
-    expect(within(workspace).getByLabelText('资料引用')).toBeInTheDocument();
-    const material = within(workspace).getByRole('button', {
-      name: '定位到资料「那条记录」',
-    });
-
-    await userEvent.setup().click(material);
-    expect(material).toHaveAttribute('aria-pressed', 'true');
-    expect(
-      workspace.querySelector('[data-org-line][data-highlighted="true"]'),
-    ).not.toBeNull();
-  });
-
-  it('selects a material by activating its line and switches to the canvas', async () => {
-    seed();
-    renderBoard('技术调研', 'annotations');
-
-    const workspace = await screen.findByRole('region', { name: '引用工作区' });
-    const line = within(workspace).getAllByRole('button', {
-      name: '定位这一行的资料',
-    })[0];
-    expect(line).toBeDefined();
-
-    await userEvent.setup().click(line as HTMLElement);
-    const selected = workspace.querySelector(
-      '[data-annotation-key][data-selected="true"] button',
-    );
-    expect(selected).toHaveAttribute('aria-pressed', 'true');
-
-    await userEvent.setup().click(screen.getByRole('link', { name: '画布' }));
-    expect(
-      await screen.findByRole('application', { name: '画布' }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText('资料检查器')).toBeInTheDocument();
-  });
-
   it('reads a material card like writing, not like a file', async () => {
     seed();
     /*
@@ -1140,10 +1100,14 @@ describe('ClusterBoardPage', () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
 
-    renderBoard('技术调研', 'annotations');
-    const workspace = await screen.findByRole('region', { name: '引用工作区' });
-    await user.click(within(workspace).getByRole('button', { name: '定位到资料「资料」' }));
-    await user.click(screen.getByRole('link', { name: '画布' }));
+    renderBoard();
+    const canvas = await screen.findByRole('application', { name: '画布' });
+    // A tap on a card selects it; a tap finishes in the canvas, not the browser
+    // (`ADR-0131` §6), so the card's own body is what is tapped.
+    const card = within(canvas)
+      .getByRole('button', { name: '把「资料」归到哪一节' })
+      .closest('div[style]');
+    tap(card as Element);
 
     const inspector = await screen.findByLabelText('资料检查器');
     await user.click(within(inspector).getByRole('button', { name: '复制引文' }));

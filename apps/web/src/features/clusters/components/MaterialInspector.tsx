@@ -77,15 +77,15 @@ const kindLabel = (kind: InspectorSubject['kind']): string => {
  * The persistent right rail of the material canvas.
  *
  * It describes the selected canvas object rather than accumulating another
- * dashboard column. Its one bridge to the other reading is "在引用里定位",
- * which selects the same material and changes only the view.
+ * dashboard column. Its one bridge to the other reading is "在正文里定位",
+ * which opens the body at the section that quotes it (`ADR-0290`).
  */
 const MaterialInspector = ({
   subject,
-  onLocateInAnnotations,
+  onLocateInDocument,
 }: {
   readonly subject: InspectorSubject | null;
-  readonly onLocateInAnnotations: (key: string) => void;
+  readonly onLocateInDocument: (key: string) => void;
 }) => {
   /*
    * What was copied, for as long as the inspector says so: a copy with no
@@ -160,12 +160,12 @@ const MaterialInspector = ({
             <button
               type="button"
               onClick={() => {
-                onLocateInAnnotations(subject.key);
+                onLocateInDocument(subject.key);
               }}
               className="flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-brand-primary text-caption font-semibold text-white transition-opacity hover:opacity-90"
             >
               <LocateFixed size={12} strokeWidth={1.8} aria-hidden="true" />
-              在引用里定位
+              在正文里定位
             </button>
           )}
           {subject.href !== null && (

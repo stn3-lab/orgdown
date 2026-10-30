@@ -321,6 +321,35 @@ describe('the outline pane', () => {
     expect(screen.getByRole('tooltip').style.transform).toContain('translateY(calc(-50% + 31px))');
   });
 
+  /*
+   * Stacked above the references (`ADR-0290`), a folded outline cannot keep a
+   * rail: the rail's width belongs to the column, and its height belongs to the
+   * cards below. Folded, it is its header.
+   */
+  it('keeps only its header when a stacked pane is folded', async () => {
+    const onFold = vi.fn();
+    render(
+      <OutlinePane
+        variant="section"
+        entries={ENTRIES}
+        current={null}
+        text={NOTE}
+        onOpen={vi.fn()}
+        folded
+        onFold={onFold}
+      />,
+    );
+
+    expect(screen.getByText('大纲')).toBeInTheDocument();
+    expect(screen.getByText('4')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: '目录' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '折叠大纲' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: '展开大纲' }));
+
+    expect(onFold).toHaveBeenCalledWith(false);
+  });
+
   it('goes to a section from the rail, and comes back from it', async () => {
     const onOpen = vi.fn();
     const onFold = vi.fn();

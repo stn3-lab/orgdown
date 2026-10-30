@@ -5,6 +5,9 @@
 * **Deciders**: OrgDown maintainers (the Da Vinci interface pass)
 * **Amended by**: `ADR-0262`: the two readings belong to a note; the standalone
   workbench destination and the 收集 / 整理 / 产出 sidebar grouping are removed.
+  The 引用 half of that amendment is superseded by
+  [ADR-0290](0290-a-reference-stands-beside-its-line.md): references stand beside
+  the line that quotes them in 正文, and 画布 remains a reading of the same note.
 * **Scope**: `apps/web/src/pages/ClusterBoardPage.tsx`,
   `apps/web/src/features/clusters/components/AnnotationWorkspace.tsx`,
   `apps/web/src/features/clusters/components/AnnotationRail.tsx`,

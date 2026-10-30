@@ -132,7 +132,8 @@ or is still writing.
   `?section=`, an outline row and a block reference all reveal their line in
   the editor instead of switching surfaces. The reference column that stood
   beside the reading returns beside the document, by line rather than by
-  section, in the record that builds it (`ADR-0285` §3 is superseded in part).
+  section, in [ADR-0290](0290-a-reference-stands-beside-its-line.md) (`ADR-0285`
+  §3 is superseded in part).
 * A ticked checkbox writes the document once and asks for a save at once; it no
   longer waits for the editor to lose focus for the file to change.
 * The chip follows the caret, so it is drawn while the editor has the keyboard

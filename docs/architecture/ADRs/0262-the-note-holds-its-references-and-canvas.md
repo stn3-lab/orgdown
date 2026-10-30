@@ -1,6 +1,9 @@
 # ADR-0262: A Note Holds Its References and Canvas
 
-* **Status**: Accepted
+* **Status**: Accepted, **superseded in part**: §1's 引用 reading is superseded
+  by [ADR-0290](0290-a-reference-stands-beside-its-line.md) — references stand
+  beside the line that quotes them in 正文, so a note has two readings, 正文 and
+  画布. One note identity, one reference source and one selection still hold.
 * **Date**: 2026-10-25
 * **Deciders**: OrgDown maintainers (the Da Vinci interface pass)
 * **Scope**: `apps/web/src/app/AppRouter.tsx`,

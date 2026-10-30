@@ -1,8 +1,8 @@
-import { FileText, Network, PenLine } from 'lucide-react';
+import { Network, PenLine } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-/** The three readings of one note. */
-export type NoteView = 'document' | 'annotations' | 'canvas';
+/** The two readings of one note (`ADR-0290`). */
+export type NoteView = 'document' | 'canvas';
 
 const tabClass = (active: boolean): string =>
   `flex h-7 items-center gap-1.5 rounded-[8px] px-2.5 text-caption transition-colors ${
@@ -13,7 +13,6 @@ const tabClass = (active: boolean): string =>
 
 const VIEWS = [
   { id: 'document', label: '正文', icon: PenLine },
-  { id: 'annotations', label: '引用', icon: FileText },
   { id: 'canvas', label: '画布', icon: Network },
 ] as const satisfies readonly {
   readonly id: NoteView;
@@ -22,11 +21,12 @@ const VIEWS = [
 }[];
 
 /**
- * Switches between the body, its references and the material canvas.
+ * Switches between the body and the material canvas.
  *
- * The three readings share one note address. They are links rather than local
- * buttons so a refresh, a back gesture and a shared link return to the same
- * reading.
+ * References are not a third reading: they stand beside the body, on the line
+ * that quotes them (`ADR-0290`). The two readings that remain share one note
+ * address; they are links rather than local buttons so a refresh, a back
+ * gesture and a shared link return to the same reading.
  */
 const NoteViewSwitch = ({
   view,

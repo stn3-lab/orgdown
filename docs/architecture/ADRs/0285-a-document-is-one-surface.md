@@ -3,10 +3,12 @@
 * **Status**: Accepted, **superseded in part**: §2's reading toggle and the
   reading-mode half of §3 (materials grouped by section beside the reading) are
   superseded by [ADR-0289](0289-one-face-for-a-document.md) — a document has one
-  surface, so there is no mode to toggle and no reading to stand beside. The
-  materials return beside the document, anchored to the line that quotes them,
-  in the record that builds that column. §1 (one surface), §4 (the canvas by
-  section), §5 (the citation) and §6 (the short window) stand.
+  surface, so there is no mode to toggle and no reading to stand beside. §3's
+  column itself is superseded by
+  [ADR-0290](0290-a-reference-stands-beside-its-line.md): materials return beside
+  the document, anchored to the line that quotes them, in the note's second
+  column rather than grouped by section. §1 (one surface), §4 (the canvas
+  by section), §5 (the citation) and §6 (the short window) stand.
 * **Date**: 2026-10-29
 * **Deciders**: OrgDown product owner and maintainers
 * **Revises**: `ADR-0061` (a reference is written in the text — unchanged; this

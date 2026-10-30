@@ -621,14 +621,16 @@ describe('a note and the graph around it', () => {
     const user = userEvent.setup();
     renderApp();
 
-    // The note is edited, not read as markup, so its own references need saying
-    // out loud — otherwise a link is only visible in the raw text.
-    const section = await screen.findByRole('region', { name: '本文引用' });
-    expect(section).toHaveTextContent('本文引用 1 处');
+    /*
+     * The note's own references stand beside the writing rather than in a list
+     * at its foot (`ADR-0290`), and each one still opens the document it names.
+     */
+    const rail = await screen.findByRole('complementary', { name: '引用' });
+    expect(rail).toHaveTextContent('1');
 
-    // The row names the target itself, not the description the link happened to
-    // use, so the list reads the same wherever it is shown.
-    await user.click(within(section).getByRole('link', { name: /as noted in orgdown/ }));
+    // The card names the target itself, not the description the link happened
+    // to use, so the rail reads the same wherever it is shown.
+    await user.click(within(rail).getByRole('link', { name: /as noted in orgdown/ }));
 
     await waitFor(() => {
       expect(document.querySelector(`[data-entry-id="${ENTRY_ID}"]`)).toHaveAttribute(
@@ -958,6 +960,20 @@ describe('linking to another note while writing', () => {
       expect(document.querySelector('[data-highlighted="true"]')).not.toHaveTextContent('* Summary');
     });
     expect(screen.getByLabelText('文稿正文')).toBeInTheDocument();
+  });
+
+  /*
+   * A section name is the author's words, so it is often not ASCII. The canvas
+   * hands its materials back through exactly this address (`ADR-0290`), which
+   * makes a Chinese heading the one every real note has.
+   */
+  it('lands on a section named in Chinese', async () => {
+    seed(['* 手上的材料', '  - 间隔重复'].join('\n'));
+    renderApp(`/notes/reading?section=${encodeURIComponent('手上的材料')}`);
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-highlighted="true"]')).toHaveTextContent('手上的材料');
+    });
   });
 
   it('lands on a named block, which shares the section namespace', async () => {
@@ -2441,22 +2457,19 @@ describe('keeping a note at hand', () => {
   });
 });
 
-describe('one note, three readings', () => {
-  it('keeps the body, references and canvas at the same note address', async () => {
+describe('one note, two readings', () => {
+  it('keeps the body and the canvas at the same note address', async () => {
     seed(['* Detail', 'the part being read'].join('\n'));
     renderApp('/notes/reading?section=Detail');
 
     const views = await screen.findByRole('group', { name: '文稿视图' });
     const body = within(views).getByRole('link', { name: '正文' });
-    const references = within(views).getByRole('link', { name: '引用' });
     const canvas = within(views).getByRole('link', { name: '画布' });
 
     expect(body).toHaveAttribute('aria-current', 'page');
     expect(body).toHaveAttribute('href', '/notes/reading?section=Detail');
-    expect(references).toHaveAttribute(
-      'href',
-      '/notes/reading?section=Detail&view=annotations',
-    );
     expect(canvas).toHaveAttribute('href', '/notes/reading?section=Detail&view=canvas');
+    // References are not a reading of their own: they stand beside the text.
+    expect(within(views).queryByRole('link', { name: '引用' })).not.toBeInTheDocument();
   });
 });

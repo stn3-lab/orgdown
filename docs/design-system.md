@@ -50,7 +50,7 @@ There is one indigo accent, one neutral ramp, and no warm surface.
 | Review · readings | 整理 opens with a **numbered ledger** of the agent's proposals (`01`, `02`), each row carrying its title, its reason, the records it was given, where accepting would put the result (会新建一篇文稿) and its two actions — 整理成文稿 and 不是一件事 — with the count and the button that asks the agent in its heading; 该重看的文稿 and 还没用过 follow it as reference rather than as the reason to scroll (`ADR-0284`). A proposal is refused with 不是一件事, not deferred: the product has no deferral for one. 发现 opens with **one lead** — the first revisit drawn at reading size in the content serif, the rest staying rows under it — because the list is already ranked and a reader who stops after one row should have stopped at the strongest. Both views keep every number they already had, under the lead. |
 | Menus | An overflow menu is drawn in a **portal on `document.body`**, positioned from its trigger's rectangle (`shared/components/OverflowMenu`). Two things in this interface force it: lists clip their rows (`overflow-hidden`, for the card's rounded corners) and a pressed card scales itself (`active:scale-[0.99]`, which makes it the containing block for a fixed descendant) — either one alone breaks a menu rendered beside its trigger. It follows its trigger on scroll and resize, and flips above it when the window has no room below. |
 | Hand-offs | A capture is stored before it asks anything else. One session row may offer `成文稿`, `成待办`, `加进今天`, and `这次先留着`; it never repeats the record's text, because the stream below already shows it. A review row carries the same destinations directly. `这次先放着` is reversible view state and writes nothing. Machine suggestions remain proposals until a dialog shows the output and the user accepts it. |
-| Outline | A document's sections are drawn as the document's **tree**, not as a list indented by stars (`ADR-0069`): a subsection is a row inside its parent's row, so a step is 13px and the indent guide is the nested list's own hairline. Beside the writing it is a **pane** — a material card with a **header** (glyph, 「大纲」, the number of sections, and the control that folds it) over a hairline, and a tree that holds its own scroll; inside a note the same tree is drawn on a card's inset fill and has no title, because there the document around it is the answer. Exactly one row is marked as the reader's place. The pane **folds to a rail** (`ADR-0078`): a 48px column that holds a **map of the note** (`ADR-0108`) — the writing as blocks of their own length, one mark per section on top of them, and the section the caret is in inside the pane's own `brand-primary/15` pill; the rail is the same landmark, so folding moves nothing but the width. |
+| Outline | A document's sections are drawn as the document's **tree**, not as a list indented by stars (`ADR-0069`): a subsection is a row inside its parent's row, so a step is 13px and the indent guide is the nested list's own hairline. Beside the writing it is a **pane** — a material card with a **header** (glyph, 「大纲」, the number of sections, and the control that folds it) over a hairline, and a tree that holds its own scroll; inside a note the same tree is drawn on a card's inset fill and has no title, because there the document around it is the answer. Exactly one row is marked as the reader's place. The pane **folds to a rail** (`ADR-0078`): a 48px column that holds a **map of the note** (`ADR-0108`) — the writing as blocks of their own length, one mark per section on top of them, and the section the caret is in inside the pane's own `brand-primary/15` pill; the rail is the same landmark, so folding moves nothing but the width. Beside a note that quotes something it shares the second column with the references (`ADR-0290`): the `section` variant takes 42% of the column above the cards, and folded it is its header alone, so the references get the height back. |
 | Scrollport | The window does not scroll. The rounded work card is the card surface and clipping boundary; inside it, **the `[data-main-scroll]` content viewport is the only page scrollport** (`h-screen` + `overflow-hidden` on the `app-canvas`, `overflow-hidden` on `main`, `overflow-y-auto` on the inner viewport). The journal composer is a row of that document, not an overlay parked above it (`ADR-0269`): it stays on screen by `position: sticky` at the live end. The **open documents are not in this viewport**: they stand on the card's top edge, above it (`ADR-0270`), so they stay where they are when the column scrolls and do not change shape with the page. The transparent rail and the chat dock are columns of the shared plane, not of the document: the rail's feet, such as settings, remain on screen at every scroll position. Anything that can be taller than the window and is drawn outside that column — a dialog — carries its own scrollport (`shared/components/Modal`). A sticky rail inside a scrolling document was not enough: the document could be scrolled past the end of its content, which dragged the rail off the window. |
 | Selection | The current destination is a **white pill with an inset hairline** (`bg-active-pill`, `text-primary`, medium weight) on the bare rail. The rail's 光阴 card marks itself current on `/insight` the same way. Everything else stays neutral until hovered; selection is never a saturated fill. |
 | Background | `app-canvas` fills the host viewport with the single flat `--app-surface` plane — no gradient, no radial fields, no grain (`ADR-0268`). It is not a simulated desktop or a floating window inside a window. The chrome row and the transparent rail belong to this plane. Pages draw no background of their own; they inherit `bg-content` from the work card. |
@@ -928,36 +928,43 @@ this one does not. Once the agent has answered, though, its "none of these are
 needed" is an answer and is shown — the rule for a section is that it earns its
 space, not that it hides what it did.
 
-### A note, read three ways
+### A note, read two ways
 
-One 文稿 has three readings: **正文**, **引用** and **画布** (`ADR-0262`). 正文 is the
-writing surface. 引用 keeps that surface continuous and places its referenced material
-beside it. 画布 arranges the same material spatially. The three readings share one note
-identity and one reference source; none owns a second list or store.
+One 文稿 has two readings: **正文** and **画布** (`ADR-0262`, as amended by
+`ADR-0290`). 正文 is the writing surface, with what it quotes standing beside the
+lines that quote them. 画布 arranges the same material spatially. The two readings
+share one note identity and one reference source; neither owns a second list or
+store.
 
 A document is **one surface** (`ADR-0285`): the title, its meta line, the reading
 switch and the actions all sit in one toolbar of one height, and 正文 and 画布 are
-the same page with a different body. The note's bar keeps the reading toggle, the
+the same page with a different body. The note's bar keeps the reading switch, the
 export menu and 更多文稿操作; every capability that used to be an icon in a row —
 pin, recording, versions, the agent pass, sharing, the list, deleting — is a named
 row in that menu, so the bar says what the page is for and the menu holds the rest.
 
-**引用** keeps the page continuous. 当前文稿 is a writing surface, not a stack of
-content cards; at desk width its column is at most 680px and a 275px rail sits beside it.
-Each reference card identifies the line it came from, selecting it highlights that line,
-and activating the line selects the card. When the author writes an explicit inline-link label,
-the rail uses that label rather than replacing the author's words with the target document's
-title. Anchors are read from the existing reference lines; if the line is gone, the reference is
-shown under 「还没放到正文」 and is never guessed onto a nearby sentence.
+**References stand beside the line that quotes them** (`ADR-0290`). The note's
+second column is 288px (`--app-context-width`): the outline above, the references
+below. A reference is a link written on one line (`ADR-0061`), so its card is
+drawn on that line and moves with the page. Cards are 52px, placed by
+`layoutReferences` from the editor's own line positions: a card sits on its line;
+when two would overlap, the lower one is pushed by 8px, and a card pushed more
+than 28px off its line is counted under 更多 instead of pointing at the wrong
+sentence. References outside the window are counted at 上方 / 下方, with the
+nearest one as a button; a reference whose line is gone is listed under 位置未知
+and never guessed onto a nearby sentence. The card nearest the middle of the
+window is marked as being read. Cards follow a page scroll without a transition
+and animate only when the list of references changes. Clicking a card brings its
+line to the middle of the page with a smooth scroll and marks it; the arrow opens
+the document the reference names. While the note has unsaved text the cards say
+按上次保存 and do not lead anywhere, because the index describes the saved file.
+The column is hidden below `xl`, where a second column would squeeze the measure
+it is meant to serve.
 
-While a note is being **read**, what it quotes stands in a 288px margin beside the
-text (`ADR-0285`), grouped by the section the link is written in: 开头 for links
-above the first heading, each section in the order the note writes it, and
-位置未知 when the line is gone. Every material there is anchored, because a
-reference in this workspace is written in the text (`ADR-0061`) — there is no
-「还没放进正文」 group, and inventing one would promise a model the files do not
-have. The margin is hidden below `xl`, where a second column would squeeze the
-measure it is meant to serve.
+Above the cards, the outline takes 42% of the column when the note has three
+sections or more; folded, it keeps its header only and the references take the
+height back. A note with no references has the outline in the whole column, as
+before.
 
 **画布** is drawn as what it is (`ADR-0132`): a **canvas** with the note itself and its
 references around it, a hairline from each node to the ones its own text names. The
@@ -966,7 +973,7 @@ canvas has **two cards of its own** — the **文稿** (an ordinary card: `bg-ba
 surface, `brand-primary/10` with a `brand-primary/40` border, because it is the thing the
 work is *for*). References are ordinary cards too, with a small muted line saying what they
 are (文稿 / 随记 / 找不到这篇了). A 294px inspector describes the selected object and offers
-「在引用里定位」, which changes the reading without losing the selection, and
+「在正文里定位」, which opens the body at the section that names the material, and
 「复制引文」, which hands over the address the text itself writes
 (`orgdown://note/…` or `orgdown://journal/…`) — quoting a material begins with
 pasting its reference, and retyping an address is how a link ends up wrong.
@@ -978,9 +985,11 @@ arrangement is computed from the text every time it is asked for and never
 written down: moving a card is the hand saying where things go, so a drag returns
 the canvas to the free arrangement.
 
-The view is part of the address (`?view=annotations` or `?view=canvas`), so refresh, history and
-shared links reopen the same reading. Selection is transient; card positions and zoom remain
-view state beside the workspace rather than facts about the Org document.
+The view is part of the address (`?view=canvas`), so refresh, history and shared
+links reopen the same reading; an old `?view=annotations` address now lands on
+正文, with whatever else the address said. Selection is transient; card positions
+and zoom remain view state beside the workspace rather than facts about the Org
+document.
 
 **A reference card ends with one line per fact** (`ADR-0132` §6 as amended by `ADR-0139`):
 `用在「结论」` — a link into the output's own section, when the output cites it — and
