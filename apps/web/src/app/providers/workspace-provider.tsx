@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { withSnapshots } from '@/shared/lib/workspace/snapshot-storage';
 import { withAdoptedNotes } from '@/shared/lib/workspace/adopted-notes';
+import { withOwnWrites } from '@/shared/lib/workspace/own-writes';
 import {
   createDirectoryStorage,
   createIndexedDbStorage,
@@ -45,17 +46,23 @@ import { useExternalChangeWatch } from './use-external-change-watch';
 /**
  * A carrier as the window uses it.
  *
- * Two promises sit around the raw port rather than inside it: documents have a
- * past (`withSnapshots`), and a workspace kept in another program is read where
- * its files already are (`withAdoptedNotes`, `ADR-0293`). Both are decisions
- * about the workspace, not about a carrier, which is why they are applied here
- * once instead of in each of the five places a carrier can be chosen.
+ * Three promises sit around the raw port rather than inside it: documents have
+ * a past (`withSnapshots`), a workspace kept in another program is read where
+ * its files already are (`withAdoptedNotes`, `ADR-0293`), and the outside-change
+ * watch can tell this window's writes from anybody else's (`withOwnWrites`,
+ * `ADR-0294`). All three are decisions about the workspace, not about a
+ * carrier, which is why they are applied here once instead of in each of the
+ * five places a carrier can be chosen.
+ *
+ * The write counter is outermost, over the whole stack, so that every way a
+ * save can reach the carrier — a note, an entry, a settings field, a delete —
+ * is counted at the one seam they share.
  *
  * @param inner - The carrier itself.
  * @returns The carrier the application is allowed to see.
  */
 const carrierOf = (inner: StoragePort): StoragePort =>
-  withSnapshots(withAdoptedNotes(inner));
+  withOwnWrites(withSnapshots(withAdoptedNotes(inner)));
 
 /**
  * Resolves the workspace carrier and exposes it to the tree.

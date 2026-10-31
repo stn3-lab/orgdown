@@ -18,9 +18,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
-
-/** The settings file the application keeps, stamped like the text it watches. */
-const SETTINGS_FILE = '.orgdown/config.json';
+import { isFingerprintSubject } from '@orgdown/orgdown-core';
 
 /**
  * Turns a workspace-relative path into an absolute one, or refuses.
@@ -218,18 +216,20 @@ export const workspaceFileMtime = async (
 /**
  * A cheap signature of the workspace's text.
  *
- * Path, size and modification time of every `.org` file plus the settings file —
- * the same set the browser's directory adapter stamps, and the same reason: the
- * entries and notes are what an evening in Emacs changes, while a screenshot
- * that arrived from outside costs more to stamp than it is worth (`F-DP-005`).
+ * Path, size and modification time of every `.org` file — the same set the
+ * browser's directory adapter stamps, and the same reason: the entries and notes
+ * are what an evening in Emacs changes, while a screenshot that arrived from
+ * outside costs more to stamp than it is worth (`F-DP-005`).
+ *
+ * `.orgdown/` is left out: settings and version snapshots are this
+ * application's own state, and stamping them made every save look like a change
+ * made elsewhere (`ADR-0294`).
  *
  * @param root - Workspace root.
  * @returns A string to compare between polls.
  */
 export const workspaceFingerprint = async (root: string): Promise<string> => {
-  const paths = (await listWorkspaceFiles(root)).filter(
-    (path) => path.endsWith('.org') || path === SETTINGS_FILE,
-  );
+  const paths = (await listWorkspaceFiles(root)).filter(isFingerprintSubject);
   const stamps = await Promise.all(
     paths.map(async (path) => {
       try {

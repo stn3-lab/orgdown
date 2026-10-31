@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { StoragePort } from '@/shared/lib/storage';
 import { announceExternalChange } from '@/shared/lib/workspace/external-change';
+import { ownWritesOf } from '@/shared/lib/workspace/own-writes';
 import { markWorkspaceChanged } from './use-workspace-repositories';
 
 /**
@@ -22,6 +23,11 @@ export const DEFAULT_WATCH_INTERVAL_MS = 15_000;
  * the file as it was. This compares a fingerprint of the folder and, when it
  * differs, says so — the same counter an in-app write would have moved.
  *
+ * **Only a difference nobody here caused is news** (`ADR-0294`). The fingerprint
+ * cannot say who wrote; the carrier's own-write count can say whether this
+ * window wrote at all since the last reading, which is enough to keep a save
+ * from being announced as somebody else's.
+ *
  * A carrier nothing else can touch has no fingerprint and is not watched.
  *
  * @param storage - Workspace carrier.
@@ -39,6 +45,7 @@ export const useExternalChangeWatch = (
 
     let stopped = false;
     let known: string | null = null;
+    let ownWrites = ownWritesOf(storage);
     let isChecking = false;
 
     const check = async () => {
@@ -54,10 +61,19 @@ export const useExternalChangeWatch = (
           return;
         }
         /*
+         * A difference that arrived after a write from here is that write, or
+         * is indistinguishable from it: the fingerprint says a stamp moved, not
+         * who moved it. Taking it as the new baseline in silence is what keeps
+         * the reader's own saves from being reported back to them (`ADR-0294`).
+         * Somebody else's edit lands in the *next* difference, which has no
+         * write of ours beside it.
+         */
+        const wrote = ownWritesOf(storage) !== ownWrites;
+        /*
          * The first reading is the baseline, not a change: without it every
          * launch would announce an update that never happened.
          */
-        if (known !== null && next !== null && next !== known) {
+        if (known !== null && next !== null && next !== known && !wrote) {
           /*
            * Two things, and they are different: the counter makes every view
            * re-read, and the announcement tells the person that the file they
@@ -70,6 +86,7 @@ export const useExternalChangeWatch = (
           announceExternalChange();
         }
         known = next;
+        ownWrites = ownWritesOf(storage);
       } catch {
         // A folder that cannot be read this second is not news: the views keep
         // what they have, and the next check tries again.

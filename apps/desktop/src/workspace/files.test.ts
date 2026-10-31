@@ -130,11 +130,21 @@ describe('workspaceFingerprintDigest', () => {
     }
   });
 
-  it('stamps the settings file too, since the workspace keeps habits there', async () => {
+  it('leaves the application’s own directory out', async () => {
+    /*
+     * Settings and version snapshots live in `.orgdown/` and this application
+     * writes them all the time. A fingerprint that stamped them reported every
+     * save as a change made elsewhere (`ADR-0294`).
+     */
     const root = workspaceNow();
     try {
       const before = await workspaceFingerprintDigest(root);
       await writeWorkspaceText(root, '.orgdown/config.json', '{"version":1}');
+      await writeWorkspaceText(root, '.orgdown/history/notes/reading.org/2026-10-31T000000Z.org', 'old');
+      expect(await workspaceFingerprintDigest(root)).toBe(before);
+
+      // The text somebody actually writes is still stamped.
+      await writeWorkspaceText(root, 'notes/reading.org', '#+TITLE: Reading\n\nnew\n');
       expect(await workspaceFingerprintDigest(root)).not.toBe(before);
     } finally {
       rmSync(root, { recursive: true, force: true });

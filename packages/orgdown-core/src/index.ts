@@ -299,6 +299,8 @@ export {
 
 export { isReportablePath } from './workspace/unreadable.ts';
 
+export { OWN_DIRECTORY, isFingerprintSubject } from './workspace/fingerprint.ts';
+
 export { foldForMatch } from './text/fold.ts';
 
 export {

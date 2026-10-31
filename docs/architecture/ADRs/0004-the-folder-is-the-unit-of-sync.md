@@ -1,6 +1,6 @@
 # ADR-0004: The Folder Is the Unit of Sync
 
-* **Status**: Accepted
+* **Status**: Accepted, amended by `ADR-0294` (whose changes the watch counts)
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: the workspace contract (`ADR-0002`, `ADR-0007`), the carriers
@@ -51,6 +51,10 @@ not a merge algorithm but three properties, and all three are implemented:
   (`shared/lib/workspace/external-change.ts`) and the shell shows one line in the corner
   (`ExternalChangeNotice`) for eight seconds. Silence is the failure mode this bullet is about —
   text somebody was reading changes under them, and the honest answer is a sentence.
+  **"Elsewhere" means elsewhere** (`ADR-0294`): the fingerprint is the user's `.org` text and never
+  `.orgdown/`, and a difference that follows a write this window made is taken as its own, in
+  silence. A watch that reported the reader's saves back to them was making a claim about authorship
+  it could not support.
 
 ### 3. Two writers, one file: the person chooses, and the older one is history
 

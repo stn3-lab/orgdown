@@ -225,6 +225,27 @@ describe('fingerprint', () => {
 
     await expect(storage.fingerprint?.()).resolves.toBe(before);
   });
+
+  it('leaves the application’s own directory out', async () => {
+    /*
+     * Settings and version snapshots are written by this application on every
+     * save; stamping them made each save look like somebody else's edit
+     * (`ADR-0294`).
+     */
+    const root = createFakeDirectory('workspace');
+    const storage = createDirectoryStorage(root);
+    await storage.writeText('notes/reading.org', 'body');
+    const before = await storage.fingerprint?.();
+
+    await storage.writeText('.orgdown/config.json', '{"version":1}');
+    await storage.writeText('.orgdown/history/notes/reading.org/2026-10-31T000000Z.org', 'old');
+
+    await expect(storage.fingerprint?.()).resolves.toBe(before);
+
+    // The text somebody actually writes is still stamped.
+    await storage.writeText('notes/reading.org', 'body, edited');
+    await expect(storage.fingerprint?.()).resolves.not.toBe(before);
+  });
 });
 
 describe('modifiedAt', () => {

@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useRequest } from 'ahooks';
 import { createJournalEntry, appendJournalEntry, resolveJournalBucket } from '@orgdown/orgdown-core';
 import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
+import { withOwnWrites } from '@/shared/lib/workspace/own-writes';
 import type { Workspace } from './workspace-context';
 import { useExternalChangeWatch } from './use-external-change-watch';
 import { useJournalRepository, useWorkspaceRevision } from './use-workspace-repositories';
@@ -86,6 +87,37 @@ describe('useExternalChangeWatch', () => {
       await vi.advanceTimersByTimeAsync(1_000);
     });
 
+    expect(result.current).toBe(1);
+  });
+
+  it('says nothing about a change this window made itself', async () => {
+    vi.useFakeTimers();
+    const { storage: inner, change } = watchable();
+    const storage = withOwnWrites(inner);
+    const { result } = setUp(storage);
+
+    // The baseline, before anything is written.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+
+    /*
+     * Saving a note moves the folder's stamp exactly as an edit in Emacs would
+     * (`ADR-0294`). The carrier knows the write came from here, so the reader is
+     * not told their own sentence changed elsewhere.
+     */
+    await storage.writeText('notes/reading.org', '#+TITLE: Reading\n');
+    change('two');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(result.current).toBe(0);
+
+    // A change nobody here made is still news.
+    change('three');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
     expect(result.current).toBe(1);
   });
 

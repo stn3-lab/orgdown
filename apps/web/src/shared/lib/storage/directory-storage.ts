@@ -1,4 +1,4 @@
-import { SETTINGS_FILE } from '@orgdown/orgdown-core';
+import { isFingerprintSubject } from '@orgdown/orgdown-core';
 import {
   assertWorkspacePath,
   normaliseWorkspaceDirectory,
@@ -331,10 +331,10 @@ export const createDirectoryStorage = (handle: DirectoryHandleLike): StoragePort
        * needs a reload to appear, and reading a stamp for every screenshot in
        * the folder every fifteen seconds would cost more than it is worth —
        * while the entries and notes are what a day of editing in Emacs changes.
+       * `.orgdown/` is this application's own state and is left out, or every
+       * save would look like somebody else's (`ADR-0294`).
        */
-      const paths = (await walk(handle, '')).filter(
-        (path) => path.endsWith('.org') || path === SETTINGS_FILE,
-      );
+      const paths = (await walk(handle, '')).filter(isFingerprintSubject);
       const stamps = await Promise.all(
         paths.map(async (path) => {
           try {

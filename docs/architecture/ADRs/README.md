@@ -301,6 +301,7 @@ supersedes the old one.
 | [0291](0291-an-entry-is-always-the-editor.md) | An Entry Is Always the Editor | Accepted |
 | [0292](0292-a-tab-is-a-document-history-is-the-windows.md) | A Tab Is a Document, History Is the Window's | Accepted |
 | [0293](0293-a-folder-of-org-files-is-a-workspace-already.md) | A Folder of Org Files Is a Workspace Already | Accepted |
+| [0294](0294-a-change-is-news-only-when-somebody-else-made-it.md) | A Change Is News Only When Somebody Else Made It | Accepted |
 
 ## Pending
 
