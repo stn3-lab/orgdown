@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
+import { withAdoptedNotes } from '@/shared/lib/workspace/adopted-notes';
 import { isOwnFile, readWorkspaceFiles } from './workspace-files';
 
 /** A workspace with one of everything an export has an opinion about. */
@@ -67,5 +68,38 @@ describe('which files are the user’s own writing', () => {
 
     expect(unreadable).toEqual(['notes/走后门.org']);
     expect(files.map((file) => file.path)).not.toContain('notes/走后门.org');
+  });
+});
+
+describe('an adopted Org folder', () => {
+  it('exports the notes where they were written, not an empty notes directory', async () => {
+    /*
+     * `ADR-0293`: a folder kept in another program holds its `.org` files where
+     * they already are. An export that only knew the two directories this
+     * application writes would hand the user an archive without their notes in
+     * it — the one thing an export must never do.
+     */
+    const storage = withAdoptedNotes(
+      createMemoryStorage({
+        'linux.org': '#+TITLE: Linux\n',
+        'books/thinking.org': '#+TITLE: Thinking\n',
+        'journal/2026/2026-10-31.org': '#+TITLE: 2026-10-31\n',
+        'journal/attachments/a.png': new Blob([Uint8Array.from([1, 2, 3])]),
+        '.orgdown/config.json': '{}',
+        'photo.png': 'not text',
+      }),
+    );
+
+    const { files, unreadable } = await readWorkspaceFiles(storage);
+
+    expect(files.map((file) => file.path)).toEqual([
+      'books/thinking.org',
+      'journal/2026/2026-10-31.org',
+      'journal/attachments/a.png',
+      'linux.org',
+    ]);
+    expect(unreadable).toEqual([]);
+    const note = files.find((file) => file.path === 'linux.org');
+    expect(new TextDecoder().decode(note?.bytes)).toBe('#+TITLE: Linux\n');
   });
 });

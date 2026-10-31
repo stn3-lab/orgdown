@@ -1,4 +1,4 @@
-import { JOURNAL_DIRECTORY, NOTE_DIRECTORY } from '@orgdown/orgdown-core';
+import { JOURNAL_DIRECTORY, NOTE_DIRECTORY, noteCatalog } from '@orgdown/orgdown-core';
 import type { WorkspaceArchiveFile } from '@orgdown/orgdown-export';
 import type { StoragePort } from '@/shared/lib/storage';
 import { readFileBytes } from '@/shared/lib/storage/file-bytes';
@@ -61,9 +61,19 @@ export interface WorkspaceFiles {
  * @returns The files, and whichever listed paths could not be read.
  */
 export const readWorkspaceFiles = async (storage: StoragePort): Promise<WorkspaceFiles> => {
-  const listed = (await storage.list()).filter(isOwnFile).sort((left, right) =>
-    left.localeCompare(right),
-  );
+  const listing = await storage.list();
+  /*
+   * An adopted workspace keeps the user's notes where they were written
+   * (`ADR-0293`), so "the two directories" is not the whole of what belongs to
+   * them: the notes core found are theirs too, wherever they are. Asking the
+   * same question the application itself asks is what keeps an export of such a
+   * workspace from being an export of nothing.
+   */
+  const owned = new Set(listing.filter(isOwnFile));
+  for (const path of noteCatalog(listing).paths) {
+    owned.add(path);
+  }
+  const listed = [...owned].sort((left, right) => left.localeCompare(right));
 
   const files: WorkspaceArchiveFile[] = [];
   const unreadable: string[] = [];

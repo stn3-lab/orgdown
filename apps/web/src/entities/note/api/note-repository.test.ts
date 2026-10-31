@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyStep, createUndoStack } from '@orgdown/orgdown-core';
 import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
+import { withAdoptedNotes } from '@/shared/lib/workspace/adopted-notes';
 import { createNoteRepository, type NoteRepository } from './note-repository';
 
 describe('createNoteRepository', () => {
@@ -489,5 +490,67 @@ describe('note edits and the workspace history', () => {
 
       await expect(createNoteRepository(without).modifiedTimes()).resolves.toEqual(new Map());
     });
+  });
+});
+
+/*
+ * A workspace somebody kept before this application existed (`ADR-0293`).
+ *
+ * The repository is unchanged by adoption — that is the point of applying it to
+ * the carrier — so what these cases hold down is the promise the *carrier*
+ * makes: every path is a `notes/` path, and every one of them lands on a file
+ * that was already there.
+ */
+describe('a workspace adopted from an Org folder', () => {
+  const folder = () =>
+    withAdoptedNotes(
+      createMemoryStorage({
+        'linux.org': '#+TITLE: Linux\n\nkernel',
+        'books/thinking.org': '#+TITLE: Thinking\n\nslow',
+        'journal/2026/2026-10-31.org': '#+TITLE: day\n',
+      }),
+    );
+
+  it('lists the Org files that were already there', async () => {
+    const repository = createNoteRepository(folder());
+
+    const notes = await repository.list();
+
+    expect(notes.map((note) => [note.slug, note.title])).toEqual([
+      ['linux', 'Linux'],
+      ['thinking', 'Thinking'],
+    ]);
+  });
+
+  it('writes a save back to the file it was read from', async () => {
+    const raw = createMemoryStorage({ 'linux.org': '#+TITLE: Linux\n\nkernel' });
+    const repository = createNoteRepository(withAdoptedNotes(raw));
+
+    await expect(repository.save('linux', 'kernel and shells')).resolves.toBe(true);
+
+    expect(await raw.readText('linux.org')).toContain('kernel and shells');
+    // Nothing was created beside it: adoption reads, it does not migrate.
+    expect(await raw.list('notes')).toEqual([]);
+  });
+
+  it('creates a note at the root, not in a notes directory the folder does not have', async () => {
+    const raw = createMemoryStorage({ 'linux.org': '#+TITLE: Linux\n\nkernel' });
+    const repository = createNoteRepository(withAdoptedNotes(raw));
+
+    const created = await repository.create({ title: 'Fresh', body: 'a first line' });
+
+    expect(created.slug).toBe('fresh');
+    expect(await raw.readText('fresh.org')).toContain('#+TITLE: Fresh');
+    expect(await raw.list('notes')).toEqual([]);
+  });
+
+  it('renames the file that is there', async () => {
+    const raw = createMemoryStorage({ 'linux.org': '#+TITLE: Linux\n\nkernel' });
+    const repository = createNoteRepository(withAdoptedNotes(raw));
+
+    await repository.rename('linux', 'Linux Kernel');
+
+    expect(await raw.readText('linux-kernel.org')).toContain('#+TITLE: Linux Kernel');
+    expect(await raw.readText('linux.org')).toBeNull();
   });
 });

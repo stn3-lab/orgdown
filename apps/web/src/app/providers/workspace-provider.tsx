@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { withSnapshots } from '@/shared/lib/workspace/snapshot-storage';
+import { withAdoptedNotes } from '@/shared/lib/workspace/adopted-notes';
 import {
   createDirectoryStorage,
   createIndexedDbStorage,
@@ -42,6 +43,21 @@ import { WorkspaceContext, type Workspace, type WorkspaceStatus } from './worksp
 import { useExternalChangeWatch } from './use-external-change-watch';
 
 /**
+ * A carrier as the window uses it.
+ *
+ * Two promises sit around the raw port rather than inside it: documents have a
+ * past (`withSnapshots`), and a workspace kept in another program is read where
+ * its files already are (`withAdoptedNotes`, `ADR-0293`). Both are decisions
+ * about the workspace, not about a carrier, which is why they are applied here
+ * once instead of in each of the five places a carrier can be chosen.
+ *
+ * @param inner - The carrier itself.
+ * @returns The carrier the application is allowed to see.
+ */
+const carrierOf = (inner: StoragePort): StoragePort =>
+  withSnapshots(withAdoptedNotes(inner));
+
+/**
  * Resolves the workspace carrier and exposes it to the tree.
  *
  * Resolution order follows ADR-0002: prefer a directory the user granted in a
@@ -56,7 +72,7 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
   const [storage, setStorage] = useState<StoragePort>(() =>
     // The first carrier is wrapped like every other one: a document edited
     // before the real workspace is resolved still gets a version (`F-OE-012`).
-    withSnapshots(createMemoryStorage()),
+    carrierOf(createMemoryStorage()),
   );
   const [status, setStatus] = useState<WorkspaceStatus>('resolving');
   const [settings, setSettings] = useState<WorkspaceSettings>(DEFAULT_WORKSPACE_SETTINGS);
@@ -178,7 +194,7 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
         const bare = isIndexedDbAvailable()
           ? createIndexedDbStorage(`orgdown-workspace-${seedName}`)
           : createMemoryStorage();
-        const carrier = withSnapshots(bare);
+        const carrier = carrierOf(bare);
         await seedWorkspace(carrier, dataset);
 
         if (!cancelled) {
@@ -201,7 +217,7 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
         const opened = await shell.read();
         if (opened !== null) {
           if (!cancelled) {
-            setStorage(withSnapshots(createShellStorage(shell, opened)));
+            setStorage(carrierOf(createShellStorage(shell, opened)));
             setStatus('directory');
           }
           return;
@@ -212,7 +228,7 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
         const handle = await readStoredDirectoryHandle();
         if (handle !== null && (await hasWritePermission(handle))) {
           if (!cancelled) {
-            setStorage(withSnapshots(createDirectoryStorage(handle)));
+            setStorage(carrierOf(createDirectoryStorage(handle)));
             setStatus('directory');
           }
           return;
@@ -221,7 +237,7 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
 
       if (!cancelled) {
         if (isIndexedDbAvailable()) {
-          setStorage(withSnapshots(createIndexedDbStorage()));
+          setStorage(carrierOf(createIndexedDbStorage()));
           setStatus('indexeddb');
         } else {
           setStatus('memory');
@@ -247,7 +263,7 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
       if (chosen === null) {
         return false;
       }
-      setStorage(withSnapshots(createShellStorage(shell, chosen)));
+      setStorage(carrierOf(createShellStorage(shell, chosen)));
       setStatus('directory');
       return true;
     }
@@ -257,7 +273,7 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
       return false;
     }
     await storeDirectoryHandle(handle);
-    setStorage(withSnapshots(createDirectoryStorage(handle)));
+    setStorage(carrierOf(createDirectoryStorage(handle)));
     setStatus('directory');
     return true;
   }, []);

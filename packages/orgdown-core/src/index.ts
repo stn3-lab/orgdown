@@ -237,12 +237,15 @@ export {
 
 export {
   NOTE_DIRECTORY,
+  NOTE_EXTENSION,
   notePath,
   noteSlug,
   parseNotePath,
   unreadableNoteFiles,
   uniqueNotePath,
 } from './notes/paths.ts';
+
+export { noteCatalog, type NoteCatalog, type NoteRoot } from './notes/adoption.ts';
 
 export {
   NOTE_STATUSES,

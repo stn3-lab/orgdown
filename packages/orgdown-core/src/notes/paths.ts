@@ -12,7 +12,8 @@ import { isReportablePath } from '../workspace/unreadable.ts';
 /** Directory holding standalone notes. */
 export const NOTE_DIRECTORY = 'notes';
 
-const NOTE_EXTENSION = '.org';
+/** Extension every note file has. */
+export const NOTE_EXTENSION = '.org';
 
 /** Longest slug we will generate, so a long title cannot exhaust the path limit. */
 const MAX_SLUG_LENGTH = 60;
