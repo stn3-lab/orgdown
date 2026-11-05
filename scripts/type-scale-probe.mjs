@@ -14,7 +14,9 @@
  *    element for `text-h2-m` came back `16/24`, the browser's default, while the
  *    file said `20/25`. Two tokens were in that state (`--text-h2-m`,
  *    `--text-h3-m`) and are now gone: a value that no build contains is a trap
- *    for whoever reaches for it next.
+ *    for whoever reaches for it next. A token may legitimately exist only under
+ *    a responsive variant (`sm:text-doc-title`), so the sample checks the base
+ *    utility and its standard responsive variants before calling it absent.
  * 2. **a size that is not in the scale.** `text-[16px]` or a Tailwind default
  *    (`text-sm` is 14/20) renders text at a pair the design system never named,
  *    and it looks fine.
@@ -42,7 +44,17 @@ if (base === undefined) {
 }
 
 const repo = join(fileURLToPath(import.meta.url), '..', '..');
-const ROUTES = ['/timeline', '/notes', '/tasks', '/insight', '/settings'];
+const noteRoute = `/notes/${encodeURIComponent('技术调研')}`;
+const ROUTES = [
+  '/welcome',
+  '/timeline',
+  '/notes',
+  noteRoute,
+  `${noteRoute}?view=canvas`,
+  '/tasks',
+  '/insight',
+  '/settings',
+];
 
 /** The scale as the tokens file declares it: name → `size/line-height`. */
 const declaredScale = (() => {
@@ -96,21 +108,29 @@ try {
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);
 
-  /* 1. Every declared token is real: the class computes what the file says. */
-  const effective = await page.evaluate((names) => {
+  /* 1. Every declared token is real: some class computes what the file says. */
+  const effective = await page.evaluate((entries) => {
+    const variants = ['', 'sm:', 'md:', 'lg:', 'xl:'];
     const rows = [];
-    for (const name of names) {
-      const sample = document.createElement('span');
-      sample.className = `text-${name}`;
-      sample.textContent = 'x';
-      document.body.appendChild(sample);
-      const style = getComputedStyle(sample);
-      const line = style.lineHeight === 'normal' ? 0 : Number.parseFloat(style.lineHeight);
-      rows.push({ name, pair: `${Number.parseFloat(style.fontSize)}/${line}` });
-      sample.remove();
+    for (const [name, declaredPair] of entries) {
+      const pairs = [];
+      for (const variant of variants) {
+        const sample = document.createElement('span');
+        sample.className = `${variant}text-${name}`;
+        sample.textContent = 'x';
+        document.body.appendChild(sample);
+        const style = getComputedStyle(sample);
+        const line = style.lineHeight === 'normal' ? 0 : Number.parseFloat(style.lineHeight);
+        pairs.push(`${Number.parseFloat(style.fontSize)}/${line}`);
+        sample.remove();
+      }
+      rows.push({
+        name,
+        pair: pairs.includes(declaredPair) ? declaredPair : pairs[0],
+      });
     }
     return rows;
-  }, [...declaredScale.keys()]);
+  }, [...declaredScale.entries()]);
 
   const broken = effective.filter((row) => row.pair !== declaredScale.get(row.name));
   if (broken.length > 0) {
@@ -146,6 +166,11 @@ try {
         }
         // Assistive-only text is read, never drawn, so it is not typography.
         if (element.classList.contains('sr-only')) {
+          continue;
+        }
+        // Display type is deliberately bounded by its composition, not the
+        // interface scale; the welcome hero names that exception explicitly.
+        if (element.closest('[data-display-type]') !== null) {
           continue;
         }
         const text = (element.textContent ?? '').trim();
@@ -186,6 +211,82 @@ try {
       .sort((left, right) => right[1] - left[1])
       .map(([pair, count]) => `${pair}×${count}`)
       .join(' · ')}`,
+  );
+
+  /*
+   * A working destination is named by the rail or compact bar, so its `h1`
+   * remains in the accessibility tree but is not painted inside the paper
+   * (`ADR-0316`). The open document is the exception: its identity is content
+   * and keeps a bounded display size at every width.
+   */
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phonePageRoutes = ['/notes', '/tasks', '/insight', '/settings'];
+  const phoneIdentities = [];
+  for (const route of phonePageRoutes) {
+    await page.goto(`${base}${route}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1500);
+    const identity = await page.evaluate(() => {
+      const heading = document.querySelector('h1');
+      if (heading === null) {
+        return null;
+      }
+      const rect = heading.getBoundingClientRect();
+      const style = getComputedStyle(heading);
+      const line = style.lineHeight === 'normal' ? 0 : Number.parseFloat(style.lineHeight);
+      return {
+        hidden: heading.classList.contains('sr-only') || rect.width <= 1,
+        text: (heading.textContent ?? '').trim(),
+        pair: `${Number.parseFloat(style.fontSize)}/${line}`,
+      };
+    });
+    if (identity === null) {
+      throw new Error(`${route} 在 390px 下没有页面标题。`);
+    }
+    phoneIdentities.push({ route, ...identity });
+  }
+
+  const visibleTitles = phoneIdentities.filter((identity) => !identity.hidden);
+  if (visibleTitles.length > 0) {
+    for (const identity of visibleTitles) {
+      console.log(`    ✗ ${identity.route} 把一级导航名重复画进正文「${identity.text}」`);
+    }
+    throw new Error('一级导航的标题应只供辅助技术读取。');
+  }
+
+  await page.goto(`${base}${noteRoute}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(1500);
+  const documentTitle = await page.locator('[data-document-title] h1').evaluate((heading) => {
+    const style = getComputedStyle(heading);
+    return {
+      fontSize: Number.parseFloat(style.fontSize),
+      text: (heading.textContent ?? '').trim(),
+    };
+  });
+  if (documentTitle.fontSize !== 28) {
+    throw new Error(
+      `手机上的文稿身份「${documentTitle.text}」是 ${String(documentTitle.fontSize)}px，应为 28px`,
+    );
+  }
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto(`${base}${noteRoute}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(1500);
+  const wideDocumentTitle = await page.locator('[data-document-title] h1').evaluate((heading) => {
+    const style = getComputedStyle(heading);
+    const line = style.lineHeight === 'normal' ? 0 : Number.parseFloat(style.lineHeight);
+    return {
+      pair: `${Number.parseFloat(style.fontSize)}/${line}`,
+      text: (heading.textContent ?? '').trim(),
+    };
+  });
+  if (wideDocumentTitle.pair !== '34/37') {
+    throw new Error(
+      `宽屏文稿身份「${wideDocumentTitle.text}」是 ${wideDocumentTitle.pair}，应为 text-doc-title 的 34/37`,
+    );
+  }
+  console.log(
+    `一级导航标题仅供辅助技术读取：${phoneIdentities
+      .map((identity) => `${identity.route}「${identity.text}」`)
+      .join(' · ')}；文稿标题 ${String(documentTitle.fontSize)}px → ${wideDocumentTitle.pair}`,
   );
 } finally {
   await browser.close();

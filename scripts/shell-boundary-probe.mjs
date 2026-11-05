@@ -1,14 +1,19 @@
 #!/usr/bin/env node
 /**
- * Checks where the host window ends and the application begins.
+ * Checks where the host window ends and the prototype shell begins.
  *
- * A prototype can put a simulated macOS window on a dark desktop so a browser
- * can show the intended context. That frame is not product UI: the host owns the
- * window, and the application fills its viewport (`ADR-0266`). This probe opens
- * the **packaged** application and asks the renderer to prove it:
+ * A browser prototype may draw a stage or a simulated macOS window so a
+ * screenshot has context. That frame is not product UI: Electron owns the
+ * window, and the renderer fills its viewport with a translucent stage, a
+ * transparent rail and one raised work card (`ADR-0266`, `ADR-0268`,
+ * `ADR-0317`).
+ *
+ * This probe opens the packaged application and asks the renderer to prove it:
  * Electron identifies itself, reserves the native title-bar strip, paints no
- * traffic lights of its own, and leaves the controls inside the topbar
- * clickable even though the strip around them drags the window.
+ * traffic lights or second window edge, and leaves the controls inside the
+ * draggable chrome clickable. It then measures the prototype geometry: one
+ * 46px chrome that also holds any open-document tabs, a 176px transparent rail
+ * and an 18px work card separated by 10px.
  *
  * Run after packaging:
  *
@@ -34,6 +39,7 @@ const { _electron: electron } = play(
 const app = join(repo, 'apps/desktop/dist/mac-arm64/OrgDown.app/Contents/MacOS/OrgDown');
 const workspace = mkdtempSync(join(tmpdir(), 'orgdown-shell-boundary-'));
 const userData = mkdtempSync(join(tmpdir(), 'orgdown-shell-boundary-data-'));
+const bridgePort = 4479;
 const now = new Date();
 const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
   now.getDate(),
@@ -49,7 +55,12 @@ writeFileSync(
 const application = await electron.launch({
   executablePath: app,
   args: [workspace],
-  env: { ...process.env, ORGDOWN_USER_DATA: userData },
+  env: {
+    ...process.env,
+    ORGDOWN_USER_DATA: userData,
+    ORGDOWN_PROBE_HIDDEN: '1',
+    ORGDOWN_BRIDGE_PORT: String(bridgePort),
+  },
 });
 
 try {
@@ -64,54 +75,155 @@ try {
     throw new Error('the application window never appeared');
   })();
 
-  await page.getByRole('main').waitFor({ timeout: 20_000 });
+  /*
+   * A fresh user-data directory opens the welcome surface. Enter the workspace
+   * before looking for the application chrome.
+   */
+  const enterJournal = page.getByRole('button', { name: '进入随记', exact: true });
+  for (let index = 0; index < (await enterJournal.count()); index += 1) {
+    const action = enterJournal.nth(index);
+    if (await action.isVisible()) {
+      await action.click();
+      break;
+    }
+  }
+  await page.locator('[data-app-chrome]').waitFor({ timeout: 20_000 });
   await page.waitForTimeout(800);
 
+  const nativeWindow = await application.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows().find((candidate) => !candidate.isDestroyed());
+    return {
+      trafficLightPosition: window?.getWindowButtonPosition() ?? null,
+    };
+  });
+
   const boundary = await page.evaluate(() => {
-    const canvas = document.querySelector('.app-canvas');
-    const chrome = document.querySelector('[data-app-chrome]');
-    const chromeButton = chrome?.querySelector('button');
-    const topbar = document.querySelector('[data-app-topbar]');
-    const topbarButton = topbar?.querySelector('button');
+    const read = (selector) => {
+      const element = document.querySelector(selector);
+      if (element === null) {
+        return null;
+      }
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return {
+        rect: {
+          x: rect.x,
+          y: rect.y,
+          width: rect.width,
+          height: rect.height,
+          right: rect.right,
+          bottom: rect.bottom,
+        },
+        background: style.backgroundColor,
+        image: style.backgroundImage,
+        radius: style.borderTopLeftRadius,
+        borderRight: style.borderRightWidth,
+        backdrop: style.backdropFilter,
+        paddingLeft: style.paddingLeft,
+      };
+    };
     const regionOf = (element) =>
       element === null || element === undefined
         ? null
         : getComputedStyle(element).getPropertyValue('-webkit-app-region').trim();
+    const canvas = document.querySelector('.app-canvas');
+    const chrome = document.querySelector('[data-app-chrome]');
+    const topbar = document.querySelector('[data-app-topbar]');
     return {
       host: document.documentElement.dataset.host,
       platform: document.documentElement.dataset.platform ?? null,
-      canvasPadding: canvas === null ? null : getComputedStyle(canvas).padding,
+      viewport: { width: innerWidth, height: innerHeight },
+      canvas: read('.app-canvas'),
       canvasBefore: canvas === null ? null : getComputedStyle(canvas, '::before').content,
-      canvasImage: canvas === null ? null : getComputedStyle(canvas).backgroundImage,
-      fakeTrafficLights: document.querySelectorAll('.traffic, .window-row').length,
-      chromeHeight: chrome === null ? null : chrome.getBoundingClientRect().height,
+      chrome: read('[data-app-chrome]'),
+      leftControls: read('[data-chrome-left-controls]'),
+      chromeFirstButton:
+        chrome?.querySelector('button')?.getBoundingClientRect().toJSON() ?? null,
       chromeRegion: regionOf(chrome),
-      chromePaddingLeft: chrome === null ? null : getComputedStyle(chrome).paddingLeft,
-      chromeButtonRegion: regionOf(chromeButton),
+      chromeButtonRegion: regionOf(chrome?.querySelector('button')),
       topbarRegion: regionOf(topbar),
-      topbarButtonRegion: regionOf(topbarButton),
+      topbarButtonRegion: regionOf(topbar?.querySelector('button')),
+      rail: read('aside[aria-label="工作区"]'),
+      tabs: read('[data-document-tabs]'),
+      main: read('main'),
+      fakeTrafficLights: document.querySelectorAll('.traffic, .window-row').length,
+      workPane: document.querySelector('[data-work-pane]') !== null,
+      sidebarChrome: document.querySelector('[data-sidebar-chrome]') !== null,
+      windowInspector: document.querySelector('[data-app-inspector]') !== null,
     };
   });
 
   assert.equal(boundary.host, 'electron', 'the renderer did not identify the Electron host');
   assert.equal(boundary.platform, 'darwin', 'the renderer lost the native macOS platform');
-  assert.equal(boundary.canvasPadding, '0px', 'the application painted a simulated window inset');
+  assert.equal(boundary.canvas?.paddingLeft, '0px', 'the application painted a simulated window inset');
   assert.equal(boundary.canvasBefore, 'none', 'the application painted a second window edge');
-  assert.equal(boundary.canvasImage, 'none', 'the window plane paints a gradient');
+  assert.match(
+    boundary.canvas?.image ?? '',
+    /linear-gradient/u,
+    'the Electron stage lost its translucent environmental gradient',
+  );
   assert.equal(boundary.fakeTrafficLights, 0, 'the renderer drew its own traffic lights');
-  /*
-   * `ADR-0268`: the window's 46px chrome is the drag strip, and it reserves the
-   * width the native traffic lights draw into.
-   */
+  assert.equal(boundary.workPane, false, 'the renderer restored the retired work-pane material');
+  assert.equal(boundary.sidebarChrome, false, 'the rail draws a second window chrome row');
+  assert.equal(boundary.windowInspector, false, 'the renderer restored the window inspector');
+
   assert.ok(
-    boundary.chromeHeight !== null && Math.abs(boundary.chromeHeight - 46) < 0.5,
-    'the window chrome is not 46px high',
+    boundary.rail !== null &&
+      Math.abs(boundary.rail.rect.x - 12) < 0.5 &&
+      Math.abs(boundary.rail.rect.y - 46) < 0.5 &&
+      Math.abs(boundary.rail.rect.width - 176) < 0.5 &&
+      Math.abs(boundary.rail.rect.bottom - (boundary.viewport.height - 12)) < 0.5,
+    `the rail is not the prototype's 176px transparent column (measured ${JSON.stringify(
+      boundary.rail?.rect,
+    )})`,
+  );
+  assert.equal(boundary.rail?.background, 'rgba(0, 0, 0, 0)', 'the rail paints a material');
+  assert.equal(boundary.rail?.image, 'none', 'the rail paints a gradient');
+  assert.equal(boundary.rail?.radius, '0px', 'the rail is a floating card');
+  assert.equal(boundary.rail?.borderRight, '0px', 'the rail draws a divider');
+  assert.equal(boundary.rail?.backdrop, 'none', 'the rail still filters the plane behind it');
+
+  assert.ok(
+    boundary.main !== null &&
+      boundary.rail !== null &&
+      Math.abs(boundary.main.rect.x - (boundary.rail.rect.right + 10)) < 0.5 &&
+      Math.abs(boundary.main.rect.y - 46) < 0.5 &&
+      Math.abs(boundary.main.rect.right - (boundary.viewport.width - 12)) < 0.5 &&
+      Math.abs(boundary.main.rect.bottom - (boundary.viewport.height - 12)) < 0.5,
+    'the work card is not the one card in the prototype frame',
+  );
+  if (boundary.tabs !== null) {
+    assert.ok(
+      boundary.chrome !== null &&
+        boundary.tabs.rect.x >= boundary.chrome.rect.x &&
+        boundary.tabs.rect.right <= boundary.chrome.rect.right &&
+        boundary.tabs.rect.y >= boundary.chrome.rect.y &&
+        boundary.tabs.rect.bottom <= boundary.chrome.rect.bottom + 0.5,
+      'the open-document tabs left the window chrome',
+    );
+  }
+  assert.equal(boundary.main?.radius, '18px', 'the work card is not on the 18px prototype radius');
+
+  assert.ok(
+    boundary.chrome !== null && Math.abs(boundary.chrome.rect.height - 46) < 0.5,
+    `the window chrome is ${String(boundary.chrome?.rect.height)}px high, not 46px`,
+  );
+  assert.ok(
+    boundary.leftControls !== null &&
+      boundary.rail !== null &&
+      Math.abs(boundary.leftControls.rect.right - boundary.rail.rect.right) < 0.5,
+    'the chrome controls do not end on the rail edge',
   );
   assert.equal(boundary.chromeRegion, 'drag', 'the window chrome cannot drag the window');
   assert.equal(
-    boundary.chromePaddingLeft,
+    boundary.chrome.paddingLeft,
     '84px',
-    'the chrome does not reserve the native traffic lights',
+    'the chrome does not reserve the native traffic-light strip',
+  );
+  assert.ok(
+    boundary.chromeFirstButton !== null &&
+      boundary.chromeFirstButton.x >= 84,
+    'the sidebar control overlaps the native traffic-light reservation',
   );
   assert.equal(
     boundary.chromeButtonRegion,
@@ -124,18 +236,25 @@ try {
     'no-drag',
     'a control inside the drag region would swallow its own click',
   );
+  if (nativeWindow.trafficLightPosition !== null) {
+    assert.ok(
+      nativeWindow.trafficLightPosition.x > 0 && nativeWindow.trafficLightPosition.y > 0,
+      'the native traffic lights are outside the chrome strip',
+    );
+  }
 
   /*
    * The boundary is only useful if an ordinary control still works where the
    * surrounding surface drags the window.
    */
-  await page.getByRole('button', { name: '搜索', exact: true }).click();
-  const search = page.getByRole('textbox', { name: '搜索工作区' });
+  await page.getByRole('button', { name: '命令面板' }).click();
+  const search = page.getByRole('textbox', { name: '搜索命令' });
   await search.waitFor();
   assert.equal(await search.evaluate((element) => element === document.activeElement), true);
   await page.keyboard.press('Escape');
 
-  console.log('✓ Electron host: one native window, one 46px chrome strip, no painted traffic lights');
+  console.log('✓ Electron host: translucent stage, native controls and no painted traffic lights');
+  console.log('✓ frame: one 46px chrome, 176px transparent rail and one 18px work card');
   console.log('✓ topbar: drags the window; its buttons opt out and still take the click');
 } finally {
   await application.close();

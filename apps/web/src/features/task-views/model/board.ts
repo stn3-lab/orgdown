@@ -44,21 +44,12 @@ const COLUMN_TITLES: Readonly<Record<TaskState, string>> = {
   done: '已完成',
 };
 
-/** What each column means in the file, so a drop is never a mystery. */
-const COLUMN_HINTS: Readonly<Record<TaskState, string>> = {
-  open: '勾选框写 `[ ]`；标题任务写文档的第一个未完成关键词',
-  doing: '勾选框写 `[-]`；标题任务写文档声明的第二个未完成关键词（如第 2 个是 `DOING`）',
-  done: '勾选框写 `[x]`；标题任务写文档的已完成关键词',
-};
-
 /** One column of the board. */
 export interface BoardColumn {
   /** The state every card in the column is in. */
   readonly state: TaskState;
   /** What the column is called. */
   readonly title: string;
-  /** What the state looks like in a file. */
-  readonly hint: string;
   /** The cards to show. */
   readonly items: readonly WorkspaceTask[];
   /** How many cards the column holds beyond the ones shown. */
@@ -133,7 +124,6 @@ export const boardColumns = (items: readonly WorkspaceTask[]): readonly BoardCol
     return {
       state,
       title: COLUMN_TITLES[state],
-      hint: COLUMN_HINTS[state],
       items: inColumn.slice(0, BOARD_COLUMN_LIMIT),
       hidden: Math.max(0, inColumn.length - BOARD_COLUMN_LIMIT),
     };

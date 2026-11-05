@@ -4,8 +4,6 @@ export interface Choice {
   readonly value: string;
   /** What the option is called. */
   readonly label: string;
-  /** An optional line under the name, for choices that need one. */
-  readonly note?: string;
 }
 
 /**
@@ -21,21 +19,16 @@ const ChoiceGroup = ({
   options,
   value,
   onChange,
-  vertical = false,
 }: {
   readonly label: string;
   readonly options: readonly Choice[];
   readonly value: string;
   readonly onChange: (value: string) => void;
-  /** Stack full-width options, for choices that carry a sentence each. */
-  readonly vertical?: boolean;
 }) => (
   <div
     role="group"
     aria-label={label}
-    className={
-      vertical ? 'flex w-full flex-col gap-1 sm:w-[260px]' : 'flex flex-wrap gap-1 sm:justify-end'
-    }
+    className="flex flex-wrap gap-1 sm:justify-end"
   >
     {options.map((option) => {
       const chosen = option.value === value;
@@ -45,16 +38,13 @@ const ChoiceGroup = ({
           type="button"
           aria-pressed={chosen}
           onClick={() => onChange(option.value)}
-          className={`rounded-control border px-2.5 py-1.5 text-left text-caption transition-colors ${
+          className={`rounded-control border px-2.5 py-1.5 text-left text-label transition-colors ${
             chosen
               ? 'border-border-default bg-bg-active-pill text-text-primary'
               : 'border-border-subtle text-text-secondary hover:border-border-default hover:text-text-primary'
           }`}
         >
           <span className={chosen ? 'block font-medium' : 'block'}>{option.label}</span>
-          {option.note !== undefined && (
-            <span className="mt-0.5 block text-text-disabled">{option.note}</span>
-          )}
         </button>
       );
     })}

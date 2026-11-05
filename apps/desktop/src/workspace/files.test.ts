@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -69,6 +69,29 @@ describe('the file surface', () => {
       // Creating a note is writing into a directory that may not exist yet.
       await writeWorkspaceText(root, 'notes/深一点的/新.org', '* 新\n');
       expect(await readWorkspaceText(root, 'notes/深一点的/新.org')).toBe('* 新\n');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('does not let concurrent writes share one temporary file', async () => {
+    const root = workspaceNow();
+    try {
+      const contents = Array.from(
+        { length: 24 },
+        (_, index) => `#+TITLE: Reading ${String(index)}\n`,
+      );
+
+      await expect(
+        Promise.all(
+          contents.map((text) => writeWorkspaceText(root, '.orgdown/config.json', text)),
+        ),
+      ).resolves.toHaveLength(contents.length);
+
+      expect(contents).toContain(await readWorkspaceText(root, '.orgdown/config.json'));
+      expect(readdirSync(join(root, '.orgdown')).filter((name) => name.endsWith('.orgdown-tmp'))).toEqual(
+        [],
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

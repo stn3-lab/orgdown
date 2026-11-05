@@ -122,7 +122,7 @@ describe('dating a task from its row', () => {
 
     await openRowMenu(user, 'write the report');
     await user.click(await screen.findByRole('menuitem', { name: '日期…' }));
-    await user.click(await screen.findByRole('button', { name: '截止：明天' }));
+    await user.click(await screen.findByRole('button', { name: '截止日：明天' }));
 
     /*
      * The date is Org's own planning line, directly under the heading, and the
@@ -145,11 +145,13 @@ describe('dating a task from its row', () => {
     await user.click(await screen.findByRole('menuitem', { name: '日期…' }));
 
     // The warning matters more than the widget: this write moves a whole block.
-    expect(
-      await screen.findByText(/日期写在它所在的那一块/),
-    ).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', {
+      name: '日期：collect the numbers',
+    });
+    expect(within(dialog).getByText('作用范围')).toBeInTheDocument();
+    expect(within(dialog).getByText('整块标题')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '计划：今天' }));
+    await user.click(screen.getByRole('button', { name: '计划日：今天' }));
 
     await waitFor(async () => expect(await journalText()).toContain('SCHEDULED: <'));
     expect(await journalText()).toContain(`${dayOffset(0)} `);
@@ -172,7 +174,7 @@ describe('dating a task from its row', () => {
 
     await openRowMenu(user, 'write the report');
     await user.click(await screen.findByRole('menuitem', { name: '日期…' }));
-    await user.click(await screen.findByRole('button', { name: '清除计划' }));
+    await user.click(await screen.findByRole('button', { name: '清除计划日' }));
 
     await waitFor(async () =>
       expect(await workspaceRef.current?.storage.readText('notes/plan.org')).not.toContain(
@@ -216,6 +218,6 @@ describe('dating a task from its row', () => {
     await user.click(await screen.findByRole('menuitem', { name: '日期…' }));
 
     const dialog = await screen.findByRole('dialog', { name: '日期：write the report' });
-    expect(within(dialog).getByLabelText('截止', { selector: 'input' })).toHaveValue(deadline);
+    expect(within(dialog).getByLabelText('截止日', { selector: 'input' })).toHaveValue(deadline);
   });
 });

@@ -26,25 +26,25 @@ export const CALENDAR_COLORS: Readonly<
 > = {
   event: {
     dot: 'bg-brand-primary',
-    block: 'bg-brand-primary text-white',
+    block: 'bg-brand-primary text-on-accent',
     bar: 'bg-brand-primary/15 text-brand-primary',
     wash: 'bg-brand-primary/10',
   },
   planned: {
     dot: 'bg-accents-teal',
-    block: 'bg-accents-teal text-white',
+    block: 'bg-accents-teal text-on-accent',
     bar: 'bg-accents-teal/15 text-accents-teal',
     wash: 'bg-accents-teal/10',
   },
   deadline: {
     dot: 'bg-functional-error',
-    block: 'bg-functional-error text-white',
+    block: 'bg-functional-error text-on-accent',
     bar: 'bg-functional-error/15 text-functional-error',
     wash: 'bg-functional-error/10',
   },
   recorded: {
     dot: 'bg-semantic-done',
-    block: 'bg-semantic-done/80 text-white',
+    block: 'bg-semantic-done text-on-accent',
     bar: 'bg-semantic-done/15 text-text-secondary',
     wash: 'bg-semantic-done/10',
   },
@@ -56,7 +56,7 @@ export const CALENDAR_COLORS: Readonly<
    */
   imported: {
     dot: 'bg-accents-amber',
-    block: 'bg-accents-amber text-white',
+    block: 'bg-accents-amber text-on-accent',
     bar: 'bg-accents-amber/15 text-accents-amber',
     wash: 'bg-accents-amber/10',
   },
@@ -69,7 +69,7 @@ export const CALENDAR_WEEKEND_CLASS = '';
 export const CALENDAR_TODAY_CLASS = 'text-functional-error';
 
 /** Fill of the today roundel in the month grid. */
-export const CALENDAR_TODAY_DOT = 'bg-functional-error text-white';
+export const CALENDAR_TODAY_DOT = 'bg-functional-error text-on-accent';
 
 /** The line across the grid at the current time. */
 export const CALENDAR_NOW_CLASS = 'bg-functional-error';

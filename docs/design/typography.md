@@ -25,7 +25,9 @@ expressed in `rem`, so changing the root size remains effective.
 
 | Token | Size / line height | Use |
 | :--- | :--- | :--- |
-| `text-doc-title` | `34 / 37` | A document's title, in the reading face. |
+| `text-page-title` | `26 / 30` | A display title from `sm` upward; working pages name the destination in the rail or compact bar. |
+| `text-doc-title` | `34 / 37` | An open document's title from `sm` upward. |
+| `text-h3-d` | `16 / 22` | A document's compact identity row. |
 | `text-content` | `17 / 30.6` | Long-form editor and reading prose, in the reading face. |
 | `text-record` | `14.5 / 24` | A record in the stream; interface face. |
 | `text-body` | `16 / 26.4` | Interface prose, task and calendar copy. |
@@ -34,10 +36,13 @@ expressed in `rem`, so changing the root size remains effective.
 | `text-label` | `13 / 19.5` | Sources, timestamps, counts and secondary metadata. |
 | `text-caption` | `12 / 16.8` | The smallest meaningful annotation. |
 
-Documents use `font-content-serif` (New York, Songti SC, Source Han Serif SC,
-Noto Serif SC, Georgia); records and chrome use the interface face. No webfont
-is loaded, so the preference for Alibaba PuHuiTi only applies where it is
-installed.
+Chrome, documents and records all prefer **Alibaba PuHuiTi 3.0**, then the
+installed system sans stack (SF Pro Text / PingFang SC / Noto Sans SC), so a
+record and a document share one voice. Code uses a dedicated monospace face. The
+three families are independent settings behind `--app-font-ui`,
+`--app-font-document` and `--app-font-mono`; the older `font-sans`,
+`font-content-serif` and `font-content-mono` utilities remain compatible aliases.
+No webfont is loaded.
 
 `12px` is the minimum for meaningful interface text. This is OrgDown's project
 rule, not a universal minimum prescribed by WCAG. Text at `8–11px` is not an
@@ -52,9 +57,8 @@ Large titles use bounded `rem` and `clamp()` values:
 | Role | Range | Rule |
 | :--- | :--- | :--- |
 | Screen statement | `40–44px` | One editorial statement per screen. |
-| Document title | `40–48px` | The workbench's single document title. |
-| Compact screen title | `28–34px` | Narrow windows and short viewports; at most two lines. |
-| Compact document title | `28–34px` | Narrow windows and short viewports; do not preserve desktop scale. |
+| Compact screen title | `24–28px` | Narrow windows and short viewports; at most two lines. |
+| Mobile document title | `28px` | `DOCUMENT_IDENTITY_CLASS`; steps to `text-doc-title` at `sm`, then stops growing. |
 | Welcome display | `48–64px` | Onboarding only; never functional-page prose. |
 
 Display type may use a controlled viewport contribution, for example
@@ -109,15 +113,17 @@ font weight or a larger size.
   metadata may collapse; the work itself may not be pushed below a stack of
   titles, view switchers and toolbars. Remove duplicate context before reducing
   type.
-* At `760px` or less, page and document titles stop at `34px`. At `520px` or
-  less, a page title stops at `28px`. When viewport height is `600px` or less,
-  the compact range applies even if the viewport is wide.
-* At `1160px` or less, move the right margin/inspector below the document before
-  shrinking type or hiding navigation. At `1024px`, the workbench should still
-  keep about `672px` of reading width; the chat dock gives back 40px there
-  (`--app-chat-width: 320px`). If those
-  working widths cannot be preserved, let the user collapse the rail from its
-  panel-toggle button before reducing the `17px` reading size.
+* A working page's visible destination is named by the rail, or by the compact
+  bar below `lg`; `PageIdentity` remains an `sr-only` `h1` (`ADR-0319`). An open
+  document keeps a visible `DOCUMENT_IDENTITY_CLASS` title because the document,
+  not the destination, is the thing being named. Both types keep the shared page
+  rail.
+* At `1180px` or less, a note's right sidebar gives way to its outline and
+  material sheets before type shrinks. At `1024px`, the workbench should still
+  keep a readable measure; the chat dock gives back 40px there
+  (`--app-chat-width: 320px`). If those working widths cannot be preserved, let
+  the user collapse the rail from its panel-toggle button before reducing the
+  `17px` reading size.
 * Below `1024px`, the 176px rail becomes a drawer and the compact bar appears. The content stays single-column and the reading size does not change
   merely because the navigation model changed.
 * `text-wrap: balance` may be used on headings; it must not be used to hide an
@@ -146,8 +152,9 @@ font weight or a larger size.
 ### Workbench and document
 
 * Reading and editing prose use `text-content` in the reading face.
-* The document title uses the document-title range, then stops growing.
-* Source lists and inspector metadata use `text-label`; no inspector copy may be
+* A document title uses `DOCUMENT_IDENTITY_CLASS` and stops growing at the
+  desktop step. Working-page headings are accessibility-only.
+* Source lists and the document sidebar use `text-label`; no sidebar copy may be
   smaller than `text-caption`.
 
 ### Dense surfaces

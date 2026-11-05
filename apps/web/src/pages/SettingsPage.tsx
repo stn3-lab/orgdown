@@ -4,7 +4,7 @@ import { useWorkspace } from '@/app/providers/workspace-context';
 import { useJournalExport } from '@/features/journal-export/use-journal-export';
 import SettingsSurface from '@/features/journal-settings/SettingsSurface';
 import { SETTINGS_SECTIONS } from '@/features/journal-settings/model/settings-sections';
-import { PageBody, PageShell, PageToolbar } from '@/shared/components/layouts/PageFrame';
+import { PageBody, PageIdentity, PageShell } from '@/shared/components/layouts/PageFrame';
 import { ACTIVE_PILL_CLASS, QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
 
 /** The section a bare `/settings` opens on. */
@@ -59,29 +59,21 @@ const SettingsPage = () => {
 
   return (
     <PageShell>
-      <PageToolbar>
-        <h1 className="truncate text-h1-m font-semibold tracking-[-0.032em] text-text-primary">
-          设置
-        </h1>
-      </PageToolbar>
+      <PageIdentity title="设置" width="full" />
       {/* The page ends 70px below its last line, as the prototype's does. */}
-      <PageBody width="full" className="pb-[70px] pt-0">
-        {/*
-          The head's second line, under the sticky title (`ADR-0279`): the
-          prototype stacks the workspace's name under the page's, and the air
-          between them is what keeps the title from reading as a toolbar label.
-          The gutter is the page's own, so the line begins where the margin and
-          the panel begin.
-        */}
-        <p className="pt-1.5 text-label text-text-secondary">本地工作区 · 没有账户</p>
-        <div className="mt-3 border-t border-border-toolbar pt-3 xl:grid xl:grid-cols-[180px_minmax(0,1fr)] xl:gap-11">
+      <PageBody width="full" className="pb-[70px]">
+        <div
+          data-settings-layout
+          className="border-t border-border-toolbar pt-3"
+        >
           {/*
             A margin of subjects, not a table of contents (`ADR-0279`): one is
             open at a time, and the chosen name says which.
           */}
           <nav
             aria-label="设置分节"
-            className="mb-5 flex items-center gap-1 overflow-x-auto border-b border-border-toolbar pb-2 xl:sticky xl:top-[calc(var(--app-toolbar-height)+12px)] xl:mb-0 xl:flex-col xl:items-stretch xl:gap-px xl:self-start xl:overflow-visible xl:border-b-0 xl:pb-0"
+            data-page-context-nav
+            className="mb-5 flex flex-wrap items-center gap-1 border-b border-border-toolbar pb-2"
           >
             {SETTINGS_SECTIONS.map((option) => (
               <button
@@ -98,12 +90,8 @@ const SettingsPage = () => {
             ))}
           </nav>
 
-          <div className="min-w-0 xl:max-w-[820px]">
+          <div data-settings-panel className="min-w-0 max-w-[820px]">
             <SettingsSurface section={section} onExport={exporter.exportWorkspace} />
-            {/* The one sentence a page of settings still owes: what the files are. */}
-            <p className="mt-8 border-t border-border-toolbar pt-3.5 text-caption text-text-disabled">
-              这些设置只影响这台机器上的 OrgDown。文件本身仍然是纯文本。
-            </p>
           </div>
         </div>
       </PageBody>

@@ -87,7 +87,7 @@ describe('the task panel', () => {
     expect(within(panel).getByRole('heading', { name: '来源' })).toBeInTheDocument();
 
     // The dates are the dialog's own fields, read from the file.
-    expect(await within(panel).findByRole('button', { name: '计划：明天' })).toBeInTheDocument();
+    expect(await within(panel).findByRole('button', { name: '计划日：明天' })).toBeInTheDocument();
     // And the clock log is the interval the file records, not a fresh read:
     // Org's own spelling of half an hour, plus the total in the header.
     await waitFor(() => {

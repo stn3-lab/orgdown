@@ -14,9 +14,9 @@
  *
  * **Radius**: Mist draws a closed set — **3px** (heatmap swatches and inline
  * tags), **8px** (controls), **12px** (overlays and menus), **13px** (panels and
- * material cards), **18px** (the work card), **26px** (the shell and the
- * drawer) and **full**. A value outside it fails the probe by name, and the
- * distribution is printed on every run.
+ * material cards), **16px** (the paper), **18px** (content cards), **26px**
+ * (the shell and the drawer) and **full**. A value outside it fails the probe
+ * by name, and the distribution is printed on every run.
  *
  * **Elevation**: the two modes are measured by toggling the `dark` class the way
  * the application does — the work card's `box-shadow` carries a real shadow on a
@@ -44,7 +44,8 @@ const RADII = new Map([
   [8, 'rounded-control — inputs, buttons, rows'],
   [12, 'an overlay or a menu'],
   [13, 'rounded-card — a material card or panel'],
-  [18, 'the work card'],
+  [16, 'the paper'],
+  [18, 'rounded-content-card'],
   [26, 'the shell and the drawer'],
 ]);
 

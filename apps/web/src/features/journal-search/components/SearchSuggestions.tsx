@@ -43,7 +43,7 @@ const SearchSuggestions = ({
     <ul
       role="listbox"
       aria-label="查询建议"
-      className="absolute left-0 right-0 top-full z-10 mt-2 overflow-hidden rounded-card border border-subtle bg-bg-base shadow-overlay"
+      className="absolute left-0 right-0 top-full z-10 mt-2 overflow-hidden rounded-card border border-border-subtle bg-bg-base shadow-overlay"
     >
       {rows.map((row, index) => (
         <li key={`${row.kind}:${row.insert}`} role="option" aria-selected={index === activeIndex}>

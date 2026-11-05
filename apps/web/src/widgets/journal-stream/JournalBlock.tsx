@@ -566,7 +566,7 @@ const JournalBlock = ({
          * records sit nearly on top of each other, and the day break — 20px and
          * a heading — is what says the page has moved on.
          */
-        className="relative min-w-0 border-l border-dashed border-border-default pb-1 pl-4 sm:pl-4"
+        className="relative min-w-0 border-l border-dashed border-border-default pb-1 pl-4"
       >
         <span
           aria-hidden="true"
@@ -745,7 +745,7 @@ const JournalBlock = ({
             button: there is nowhere to go from "a plugin proposed this".
           */}
           {proposedBy !== undefined && (
-            <span title="这个插件的提议，由应用写进文件">由「{proposedBy}」提的</span>
+            <span>由「{proposedBy}」提的</span>
           )}
           {backlinkCount !== undefined && backlinkCount > 0 && onShowBacklinks !== undefined && (
             <button

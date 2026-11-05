@@ -49,7 +49,7 @@ supersedes the old one.
 | [0039](0039-the-shell-owns-the-folder.md) | The Shell Owns the Folder, and Both Halves Read It | Accepted |
 | [0040](0040-a-conversation-is-a-file.md) | A Conversation Is a File, and a Question Joins It | Accepted |
 | [0041](0041-finishing-a-task-writes-the-moment.md) | Finishing a Task Writes the Moment | Accepted |
-| [0042](0042-the-agenda-says-what-is-due-now.md) | The Agenda Says What Is Due Now | Accepted |
+| [0042](0042-the-agenda-says-what-is-due-now.md) | The Agenda Says What Is Due Now | Accepted, suspended by ADR-0305 |
 | [0043](0043-emphasis-is-markup.md) | Emphasis Is Markup | Accepted |
 | [0044](0044-live-preview-is-how-editing-looks.md) | Live Preview Is How Editing Looks | Accepted |
 | [0045](0045-a-widget-is-a-view-of-the-file.md) | A Widget Is a View of the File | Accepted |
@@ -58,7 +58,7 @@ supersedes the old one.
 | [0048](0048-a-block-folds-into-its-name.md) | A Block Folds Into Its Name | Accepted |
 | [0049](0049-a-documents-path-is-where-its-file-is.md) | A Document's Path Is Where Its File Is | Accepted |
 | [0050](0050-one-switch-for-what-the-network-may-read.md) | One Switch for What the Network May Read | Accepted |
-| [0051](0051-the-review-asks-for-a-time.md) | The Review Asks for a Time | Accepted |
+| [0051](0051-the-review-asks-for-a-time.md) | The Review Asks for a Time | Accepted, suspended by ADR-0305 |
 | [0052](0052-code-is-drawn-as-the-language-it-names.md) | Code Is Drawn As The Language It Names | Accepted |
 | [0053](0053-a-list-item-is-an-item-while-you-write.md) | A List Item Is an Item While You Write | Accepted |
 | [0054](0054-the-fold-marker-is-a-chevron-not-a-strip.md) | The Fold Marker Is a Chevron, Not a Strip | Accepted |
@@ -67,7 +67,7 @@ supersedes the old one.
 | [0057](0057-the-reading-surface-draws-the-document.md) | The Reading Surface Draws the Document, Not the Syntax | Accepted |
 | [0058](0058-a-value-is-drawn-as-a-value.md) | A Value Is Drawn as a Value, in the Application's Own Words | Accepted |
 | [0059](0059-a-document-has-a-size-and-a-measure.md) | A Document Has a Size and a Measure | Accepted |
-| [0060](0060-the-outline-is-beside-the-writing.md) | The Outline Is Beside the Writing | Accepted |
+| [0060](0060-the-outline-is-beside-the-writing.md) | The Outline Is Beside the Writing | Accepted, revised by ADR-0306 |
 | [0061](0061-a-backlink-says-where-it-comes-from.md) | A Backlink Says Where It Comes From | Accepted |
 | [0062](0062-the-whole-document-folds-from-the-palette.md) | The Whole Document Folds, From the Palette | Accepted |
 | [0063](0063-the-export-reads-the-same-grouping.md) | The Export Reads the Same Grouping | Accepted |
@@ -85,7 +85,7 @@ supersedes the old one.
 | [0075](0075-an-import-says-what-it-could-not-read.md) | An Import Says What It Could Not Read | Accepted |
 | [0076](0076-a-shipped-app-runs-what-it-ships.md) | A Shipped App Runs What It Ships | Accepted |
 | [0077](0077-a-folder-arrives-with-its-pictures.md) | A Folder Arrives With Its Pictures | Accepted |
-| [0078](0078-the-outline-folds-to-a-rail.md) | The Outline Folds to a Rail | Accepted |
+| [0078](0078-the-outline-folds-to-a-rail.md) | The Outline Folds to a Rail | Accepted, revised by ADR-0306 |
 | [0079](0079-a-page-and-an-outline-are-read-conservatively.md) | A Page and an Outline Are Read Conservatively | Accepted |
 | [0080](0080-a-note-takes-attachments-the-way-the-capture-box-does.md) | A Note Takes Attachments the Way the Capture Box Does | Accepted |
 | [0081](0081-a-slash-command-writes-an-element-or-asks-for-one.md) | A Slash Command Writes an Element, or Asks for One | Accepted |
@@ -99,7 +99,7 @@ supersedes the old one.
 | [0089](0089-a-tab-is-a-note.md) | A Tab Is a Note | Accepted |
 | [0090](0090-a-file-dropped-on-a-note-lands-in-the-note.md) | A File Dropped on a Note Lands in the Note | Accepted |
 | [0091](0091-a-word-file-is-read-by-unpacking-it.md) | A Word File Is Read by Unpacking It | Accepted |
-| [0092](0092-a-folded-outline-is-a-ruler.md) | A Folded Outline Is a Ruler of the Document | Accepted |
+| [0092](0092-a-folded-outline-is-a-ruler.md) | A Folded Outline Is a Ruler of the Document | Accepted, revised by ADR-0108 and ADR-0306 |
 | [0093](0093-a-capture-box-records-and-the-shell-grants-what-a-feature-uses.md) | A Capture Box Records, and the Shell Grants Only What a Feature Uses | Accepted |
 | [0094](0094-a-block-is-moved-by-its-handle.md) | A Block Is Moved by Its Handle | Accepted |
 | [0095](0095-a-video-plays-only-when-it-is-asked-to.md) | A Video Plays Only When It Is Asked To | Accepted |
@@ -115,7 +115,7 @@ supersedes the old one.
 | [0105](0105-a-notebook-is-many-notes.md) | A Notebook Is Many Notes | Accepted |
 | [0106](0106-a-reader-may-bring-its-own-files.md) | A Reader May Bring Its Own Files | Accepted |
 | [0107](0107-a-notion-export-is-a-zip-of-pages.md) | A Notion Export Is a Zip of Pages | Accepted |
-| [0108](0108-a-folded-outline-is-a-map-of-the-note.md) | A Folded Outline Is a Map of the Note | Accepted |
+| [0108](0108-a-folded-outline-is-a-map-of-the-note.md) | A Folded Outline Is a Map of the Note | Accepted, revised by ADR-0306 |
 | [0109](0109-a-pin-is-a-promise-the-workspace-keeps.md) | A Pin Is a Promise the Workspace Keeps | Accepted |
 | [0110](0110-a-tab-goes-where-it-was-dropped.md) | A Tab Goes Where It Was Dropped | Accepted |
 | [0111](0111-a-block-can-be-carried-to-another-note.md) | A Block Can Be Carried to Another Note by Hand | Accepted |
@@ -172,7 +172,7 @@ supersedes the old one.
 | [0162](0162-the-demo-strip-scrolls-with-the-page.md) | The Demo Strip Scrolls With the Page | Accepted |
 | [0163](0163-a-format-the-application-does-not-read.md) | A Format the Application Does Not Read Can Be a Plugin's Job | Accepted |
 | [0164](0164-a-transcription-engine-is-a-workspace-setting.md) | A Transcription Engine Is a Workspace Setting | Accepted |
-| [0165](0165-a-reminder-remembers-what-it-said.md) | A Reminder Remembers What It Said | Accepted |
+| [0165](0165-a-reminder-remembers-what-it-said.md) | A Reminder Remembers What It Said | Accepted, suspended by ADR-0305 |
 | [0166](0166-a-judgement-outlives-the-page.md) | A Judgement Outlives the Page | Accepted |
 | [0167](0167-a-connector-is-a-scheduled-plugin.md) | A Connector Is a Scheduled Plugin With One Owned File | Accepted |
 | [0168](0168-a-note-can-embed-another-notes-block.md) | A Note Can Embed Another Note's Block | Accepted |
@@ -273,11 +273,11 @@ supersedes the old one.
 | [0263](0263-today-is-the-home-the-record-stays-timeline.md) | Today Is the Home, the Record Stays Timeline | Superseded by ADR-0264 |
 | [0264](0264-the-record-is-the-home-and-review-is-one-surface.md) | The Record Is the Home, and Review Is One Surface | Accepted |
 | [0265](0265-one-fold-mark-across-browser-dock-and-menu-bar.md) | One Fold Mark Across Browser, Dock, and Menu Bar | Accepted |
-| [0266](0266-mist-replaces-da-vinci.md) | Mist Replaces Da Vinci | Accepted |
+| [0266](0266-mist-replaces-da-vinci.md) | Mist Replaces Da Vinci | Accepted, revised by ADR-0317 |
 | [0267](0267-demo-dates-follow-today.md) | Demo Dates Follow Today, and the Dataset Reports from the Rail | Accepted |
-| [0268](0268-the-window-has-a-chrome-and-a-solid-plane.md) | The Window Has a Chrome, and Its Plane Is One Solid Colour | Accepted |
+| [0268](0268-the-window-has-a-chrome-and-a-solid-plane.md) | The Window Has a Chrome, and Its Plane Is One Solid Colour | Accepted, revised by ADR-0317 |
 | [0269](0269-the-journal-reads-in-both-directions.md) | The Journal Reads in Both Directions | Accepted |
-| [0270](0270-the-window-strip-holds-the-open-documents.md) | The Window's Strip Holds the Open Documents | Accepted |
+| [0270](0270-the-window-strip-holds-the-open-documents.md) | The Window's Strip Holds the Open Documents | Superseded by ADR-0314 |
 | [0271](0271-the-journal-says-less-and-sits-closer.md) | The Journal Says Less, and Sits Closer | Accepted |
 | [0272](0272-the-journal-reads-forward-only.md) | The Journal Reads Forward Only | Accepted |
 | [0273](0273-the-rail-stands-level-and-the-prompt-wears-no-frame.md) | The Rail Stands Level, and the Prompt Wears No Frame | Accepted |
@@ -297,11 +297,40 @@ supersedes the old one.
 | [0287](0287-the-input-method-owns-the-keys-it-is-using.md) | The Input Method Owns the Keys It Is Using | Accepted |
 | [0288](0288-one-page-for-the-week.md) | One Page for the Week, Called 光阴 | Accepted |
 | [0289](0289-one-face-for-a-document.md) | A Document Has One Face, Whether It Is Read or Written | Accepted, amended by ADR-0291 |
-| [0290](0290-a-reference-stands-beside-its-line.md) | A Reference Stands Beside the Line That Quotes It | Accepted |
+| [0290](0290-a-reference-stands-beside-its-line.md) | A Reference Stands Beside the Line That Quotes It | Accepted, revised by ADR-0304 |
 | [0291](0291-an-entry-is-always-the-editor.md) | An Entry Is Always the Editor | Accepted |
 | [0292](0292-a-tab-is-a-document-history-is-the-windows.md) | A Tab Is a Document, History Is the Window's | Accepted |
 | [0293](0293-a-folder-of-org-files-is-a-workspace-already.md) | A Folder of Org Files Is a Workspace Already | Accepted |
 | [0294](0294-a-change-is-news-only-when-somebody-else-made-it.md) | A Change Is News Only When Somebody Else Made It | Accepted |
+| [0295](0295-line-preview-reveals-the-caret-line.md) | Line Preview Reveals the Caret's Line | Accepted |
+| [0296](0296-controls-explain-themselves.md) | Controls Explain Themselves; Copy Reports State | Accepted |
+| [0297](0297-every-page-shares-one-reading-rail.md) | Every Page Shares One Reading Rail | Superseded by ADR-0298 |
+| [0298](0298-a-destination-does-not-repeat-its-name.md) | A Destination Does Not Repeat Its Name | Accepted, revised by ADR-0300, ADR-0301, ADR-0303 and ADR-0316 |
+| [0299](0299-a-tab-strip-appears-only-when-it-has-work.md) | A Tab Strip Appears Only When It Has Work to Do | Superseded by ADR-0314 |
+| [0300](0300-a-document-begins-on-the-page-rail.md) | A Document Begins on the Page Rail | Accepted, revised by ADR-0301, ADR-0303 and ADR-0316 |
+| [0301](0301-a-document-has-no-command-bar.md) | A Document Has No Command Bar | Accepted |
+| [0302](0302-a-portal-widget-owns-its-full-height.md) | A Portal Widget Owns Its Full Height | Accepted |
+| [0303](0303-a-page-title-is-content-on-the-page-rail.md) | A Page Title Is Content on the Page Rail | Accepted, revised by ADR-0316 |
+| [0304](0304-a-directory-stands-left-of-the-document.md) | A Directory Stands Left of the Document | Accepted, revised by ADR-0306 and ADR-0315 |
+| [0305](0305-notifications-are-off.md) | Notifications Are Off While the Surface Settles | Accepted |
+| [0306](0306-an-outline-does-not-set-the-page.md) | An Outline Does Not Set the Page | Accepted, revised by ADR-0315 |
+| [0307](0307-a-material-group-is-an-annotation.md) | A Material Group Is an Annotation, Not a Panel | Accepted |
+| [0308](0308-material-marginalia-are-a-reading-surface.md) | Material Marginalia Are a Reading Surface, Not a Card Stack | Accepted |
+| [0309](0309-the-shell-uses-a-compact-document-identity.md) | The Shell Uses a Compact Document Identity | Superseded by ADR-0313 |
+| [0310](0310-open-documents-live-in-the-window-strip.md) | Open Documents Live in the Window Strip | Superseded by ADR-0313, ADR-0314 and ADR-0319 |
+| [0311](0311-a-second-column-never-takes-the-reading-measure.md) | A Second Column Never Takes the Reading Measure | Superseded by ADR-0312 |
+| [0312](0312-the-window-owns-the-inspector.md) | The Window Owns the Inspector | Superseded by ADR-0313 |
+| [0313](0313-the-rail-changes-its-subject-not-its-frame.md) | The Rail Changes Its Subject, Not Its Frame | Accepted, revised by ADR-0314, ADR-0315 and ADR-0317 |
+| [0314](0314-workspace-tabs-name-destinations-and-hold-open-notes.md) | Workspace Tabs Name Destinations and Hold Open Notes | Superseded by ADR-0319 |
+| [0315](0315-a-document-has-one-switchable-outline-and-reference-margin.md) | A Document Has One Switchable Outline and Reference Margin | Accepted |
+| [0316](0316-the-work-strip-names-the-destination.md) | The Work Strip Names the Destination | Accepted, revised by ADR-0319 |
+| [0317](0317-the-window-uses-a-lifted-stage-and-a-shared-chat-plane.md) | The Window Uses a Lifted Stage and a Shared Chat Plane | Accepted, revised by ADR-0319 |
+| [0318](0318-a-chat-shell-does-not-own-the-runtime.md) | A Chat Shell Does Not Own OrgDown's Runtime | Accepted |
+| [0319](0319-the-window-chrome-holds-controls-home-and-open-documents.md) | The Window Chrome Holds Controls, Home and Open Documents | Accepted, revised by ADR-0321 |
+| [0320](0320-a-note-has-a-stable-bundle-identity.md) | A Note Has a Stable Bundle Identity and a Display Title | Accepted, revised by ADR-0322 |
+| [0321](0321-home-is-the-last-first-level-destination.md) | Home Is the Last First-Level Destination | Accepted |
+| [0322](0322-metadata-does-not-cut-the-document.md) | Metadata Does Not Cut the Document | Accepted |
+| [0323](0323-document-information-is-an-editable-margin.md) | Document Information Is an Editable Margin | Accepted |
 
 ## Pending
 

@@ -7,8 +7,6 @@ import { chordFromKeyEvent, describeChord } from '../model/capture-chord';
 interface CaptureChordRowProps {
   /** What this chord is for, as a row label. */
   readonly label: string;
-  /** One line under it saying what the chord does. */
-  readonly detail: string;
   /** The chord as stored. */
   readonly chord: string;
   /** The other chord, so the two cannot be set to the same keys. */
@@ -31,7 +29,6 @@ interface CaptureChordRowProps {
  */
 const CaptureChordRow = ({
   label,
-  detail,
   chord,
   takenBy,
   onRecord,
@@ -71,17 +68,7 @@ const CaptureChordRow = ({
   };
 
   return (
-    <SettingRow
-      title={label}
-      note={
-        <>
-          {detail}
-          {problem !== null && (
-            <span className="mt-1 block text-functional-error">{problem}</span>
-          )}
-        </>
-      }
-    >
+    <SettingRow title={label} status={problem}>
       <button
         type="button"
         aria-label={`${label}的快捷键：${describeChord(chord)}`}

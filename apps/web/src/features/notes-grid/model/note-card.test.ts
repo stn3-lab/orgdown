@@ -10,8 +10,11 @@ import { noteCardOf } from './note-card';
  */
 const noteOf = (body: string, title = 'Reading notes'): Note => ({
   slug: 'reading-notes',
+  source: '',
   title,
+  subtitle: null,
   body,
+  bodySourceLines: [],
   status: null,
   audience: null,
   aliases: [],
@@ -77,6 +80,24 @@ describe('noteCardOf', () => {
 
     expect(card.cover).toBe('journal/attachments/diagram.png');
     expect(card.excerpt).toBe('结论在这里');
+  });
+
+  it('shows a table as cells and a timestamp as a spoken moment', () => {
+    const card = noteCardOf(
+      noteOf(
+        [
+          '| 键 | 作用 |',
+          '|------+------|',
+          '| C-c a | 日程 |',
+          '',
+          '会议 <2026-10-28 Wed 14:00-15:00> 缓存评审',
+        ].join('\n'),
+      ),
+    );
+
+    expect(card.excerpt).toBe(
+      '键 · 作用 C-c a · 日程 会议 2026年10月28日 周三 14:00–15:00 缓存评审',
+    );
   });
 
   it('cuts a long note at a sentence or a word, never mid-word', () => {

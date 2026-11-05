@@ -59,11 +59,11 @@ const OpenTheDock = () => {
   return null;
 };
 
-const renderWithChat = () =>
+const renderWithChat = ({ search = false }: { readonly search?: boolean } = {}) =>
   render(
     <CommandProvider>
         <ChatPanelProvider>
-          <MemoryRouter initialEntries={['/']}>
+          <MemoryRouter initialEntries={[search ? '/?search=1' : '/']}>
             <OpenTheDock />
             <Routes>
               <Route path="/" element={<JournalPage />} />
@@ -90,10 +90,10 @@ describe('what the timeline offers the chat', () => {
   it('attaches the results a search found', async () => {
     seed();
     const user = userEvent.setup();
-    renderWithChat();
+    renderWithChat({ search: true });
 
-    await user.click(await screen.findByRole('button', { name: '搜索' }));
-    await user.type(screen.getByLabelText('搜索工作区'), '燕麦奶');
+    const field = await screen.findByLabelText('搜索工作区');
+    await user.type(field, '燕麦奶');
 
     /*
      * The chips are the promise (`ADR-0026`): what the search found is what the

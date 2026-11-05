@@ -3,14 +3,16 @@
  *
  * `live` is Obsidian's *Live Preview*: the text is drawn as writing, and the
  * syntax of an element comes back while the caret is inside that element.
- * `source` shows every character all of the time. The choice lives with the
- * workspace because it is a reading habit, like the journal's grouping — not a
- * property of the machine (`docs/design/obsidian-alignment.md`).
+ * `line` is the Typora-shaped alternative: the caret's whole line is the source
+ * and every other line is drawn. `source` shows every character all of the time.
+ * The choice lives with the workspace because it is a reading habit, like the
+ * journal's grouping — not a property of the machine
+ * (`docs/design/obsidian-alignment.md`).
  */
-export type EditorMode = 'live' | 'source';
+export type EditorMode = 'live' | 'line' | 'source';
 
 /** The modes, in the order the settings offer them. */
-export const EDITOR_MODES: readonly EditorMode[] = ['live', 'source'];
+export const EDITOR_MODES: readonly EditorMode[] = ['live', 'line', 'source'];
 
 /**
  * Live preview, because it is what the product is designed around: a note reads

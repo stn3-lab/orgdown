@@ -228,7 +228,7 @@ const CaptureForm = ({
         onKeyDown={handleKeyDown}
         rows={6}
         aria-label="捕捉内容"
-        placeholder="写一句就好。不用决定它属于哪里。"
+        placeholder="现在想到什么？"
         className="mt-4 w-full resize-y rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2.5 font-content-serif text-body text-text-primary outline-none focus:border-brand-primary"
       />
 
@@ -255,7 +255,7 @@ const CaptureForm = ({
           type="button"
           onClick={submit}
           disabled={content.trim() === '' || isSaving}
-          className="inline-flex h-8 items-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="inline-flex h-8 items-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent transition-opacity hover:opacity-90 disabled:opacity-40"
         >
           {isSaving ? '保存中…' : '记下来'}
         </button>

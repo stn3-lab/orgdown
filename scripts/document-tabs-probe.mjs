@@ -1,21 +1,11 @@
 #!/usr/bin/env node
 /**
- * Checks where the open documents live, and what they look like there
- * (`ADR-0270`).
+ * Checks open-document tabs in the window chrome (`ADR-0319`).
  *
- * A document is a property of the window rather than of a page, so its strip
- * stands on the work card's top edge — inside the card, above the column that
- * scrolls. That claim is only true if the strip stays put while the content
- * moves, and it is only usable if it is a ledger — 32px rows, a 12px name, a
- * 2px rule under the open one — whose open tab paints the card's own colour so
- * the paper continues into it. jsdom computes no layout, so all of it is
- * measured here in Chromium: the strip is in the card and outside the
- * scrollport, its box does not move when the column scrolls, closing the open
- * tab lands on its neighbour, no tab is marked away from a note's own page
- * (`ADR-0292`), and at 390×844 the strip scrolls inside itself without the
- * window gaining a horizontal scrollbar.
- *
- * Run with the realistic workspace:
+ * Destinations belong to the rail. Only open notes become tabs, and those tabs
+ * share the single 46px chrome row with the rail fold, history, Home and window
+ * tools. The work card begins directly below that row. This probe verifies the
+ * relation in real Chromium, then checks the compact-width overflow contract.
  *
  * ```bash
  * node scripts/ui-probe.mjs scripts/document-tabs-probe.mjs --seed demo
@@ -24,7 +14,7 @@
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { openPage } from './lib/browser.mjs';
+import { openPage, waitForWorkspace } from './lib/browser.mjs';
 
 const base = process.env.ORG_BASE;
 if (base === undefined) {
@@ -36,167 +26,177 @@ mkdirSync(screens, { recursive: true });
 
 const { browser, page } = await openPage({ viewport: { width: 1440, height: 1024 } });
 
-/**
- * Opens the first `count` notes of the workspace, one address at a time.
- *
- * An address is how a reader arrives from a link, a bookmark or another
- * program, and `NotePage` is the one place that says a shown note is an open
- * note — so walking in through the addresses tests the same path the strip
- * exists for.
- *
- * @param count - How many notes to open.
- * @returns The addresses that were opened.
- */
-const openNotes = async (count) => {
-  await page.goto(`${base}/notes`, { waitUntil: 'networkidle' });
-  await page.locator('[data-note-surface="list"]').first().waitFor();
-  const hrefs = await page
-    .locator('[data-note-surface="list"]')
-    .evaluateAll(
-      (rows, wanted) =>
-        rows
-          .slice(0, wanted)
-          .map((row) => row.getAttribute('href') ?? '')
-          .filter((href) => href !== ''),
-      count,
-    );
-  assert.ok(hrefs.length >= count, `the demo workspace has fewer than ${count} notes to open`);
-
-  for (const href of hrefs) {
-    await page.goto(`${base}${href}`, { waitUntil: 'networkidle' });
-    await page.getByRole('navigation', { name: '打开的文稿' }).waitFor();
-  }
-  return hrefs;
+/** Waits until a note page has painted its document title. */
+const waitForNote = async () => {
+  await page.locator('[data-document-title]').waitFor({ timeout: 15_000 });
 };
 
 /**
- * Opens notes from the list, without leaving the application.
+ * Opens notes through the document list so the window stays alive.
  *
- * Walking in by address is the path a link takes, but it also restarts the
- * window — and a tab is written to the workspace asynchronously, so opening
- * four notes that way in a tight loop can reload before the previous write
- * lands. Measuring the strip's own overflow needs the tabs, not the arrival
- * path, so this walks in through the list instead. A row that is already open
- * adds no tab, which is why the loop stops on the count rather than on the
- * number of clicks.
- *
- * @param wanted - How many tabs the strip should hold when this returns.
+ * @param wanted - How many open note tabs the strip should contain.
  */
-const openNotesInApp = async (wanted) => {
+const openNotes = async (wanted) => {
   await page.goto(`${base}/notes`, { waitUntil: 'networkidle' });
+  await waitForWorkspace(page);
   const rows = page.locator('[data-note-surface="list"]');
-  await rows.first().waitFor();
-  const total = Math.min(await rows.count(), wanted + 2);
-  for (let index = 0; index < total; index += 1) {
-    await rows.nth(index).click();
-    await page.getByRole('navigation', { name: '打开的文稿' }).waitFor();
-    if ((await page.locator('[data-document-tabs] a').count()) >= wanted) {
+  await rows.first().waitFor({ timeout: 15_000 });
+  const available = await rows.count();
+
+  for (let index = 0; index < Math.min(available, wanted + 4); index += 1) {
+    const openCount = await page.locator('[data-document-tab]').count();
+    if (openCount >= wanted) {
       return;
     }
-    await page.goBack();
-    await rows.first().waitFor();
+    if (new URL(page.url()).pathname !== '/notes') {
+      await page.goto(`${base}/notes`, { waitUntil: 'networkidle' });
+      await waitForWorkspace(page);
+      await rows.first().waitFor({ timeout: 15_000 });
+      await page.waitForURL('**/notes');
+    }
+
+    const href = await rows.nth(index).getAttribute('href');
+    assert.ok(href !== null, `the note at row ${String(index)} has no address`);
+    const path = new URL(href, base).pathname;
+    await rows.nth(index).click();
+    await page.waitForURL((url) => url.pathname === path);
+    await waitForNote();
+    await page.waitForFunction(
+      (target) => document.querySelectorAll('[data-document-tab]').length >= target,
+      Math.min(index + 1, wanted),
+      { timeout: 15_000 },
+    );
   }
+  throw new Error(`the demo workspace could not open ${wanted} notes`);
 };
 
-/** Everything the strip promises, read in one pass. */
+/** Reads the tabs' placement in the chrome, rows and overflow state. */
 const readStrip = () =>
   page.evaluate(() => {
     const strip = document.querySelector('[data-document-tabs]');
+    const chrome = document.querySelector('[data-app-chrome]');
     const main = document.querySelector('main');
     const scrollport = document.querySelector('[data-main-scroll]');
-    if (strip === null) {
+    if (strip === null || chrome === null || main === null) {
       return null;
     }
-    const rows = [...strip.querySelectorAll('li')];
-    const active = strip.querySelector('a[aria-current="page"]');
+
+    const documentRows = [...strip.querySelectorAll('[data-document-tab]')];
+    const active = strip.querySelector('[data-document-tab] [aria-current="page"]');
     const activeRow = active?.closest('li') ?? null;
-    const activeStyle = active === null ? null : getComputedStyle(active);
-    const rowStyle = activeRow === null ? null : getComputedStyle(activeRow);
-    const cardStyle = main === null ? null : getComputedStyle(main);
+    const activeFill = (() => {
+      let surface = active;
+      while (surface !== null && surface !== strip) {
+        const fill = getComputedStyle(surface).backgroundColor;
+        if (fill !== 'rgba(0, 0, 0, 0)') {
+          return fill;
+        }
+        surface = surface.parentElement;
+      }
+      return 'rgba(0, 0, 0, 0)';
+    })();
     const stripRect = strip.getBoundingClientRect();
+    const chromeRect = chrome.getBoundingClientRect();
+    const mainRect = main.getBoundingClientRect();
     const activeRect = active?.getBoundingClientRect() ?? null;
     const controls = [...strip.querySelectorAll('button')];
+    const scroller = strip.querySelector('[data-document-tab-scroll]');
+
     return {
-      inMain: main?.contains(strip) ?? false,
+      inChrome: chrome.contains(strip),
+      inMain: main.contains(strip),
       inScrollport: scrollport?.contains(strip) ?? false,
-      /* The strip's bottom is the scrollport's top: one edge, not two rows. */
-      sitsOnScrollport:
-        scrollport === null ? null : Math.abs(stripRect.bottom - scrollport.getBoundingClientRect().top) < 1.5,
-      activeRowFill: rowStyle?.backgroundColor ?? null,
-      cardFill: cardStyle?.backgroundColor ?? null,
-      top: stripRect.top,
-      left: stripRect.left,
-      right: stripRect.right,
-      rowHeight: rows[0]?.getBoundingClientRect().height ?? null,
-      rows: rows.length,
-      labels: [...strip.querySelectorAll('a')].map((link) => (link.textContent ?? '').trim()),
-      activeLabel: (active?.textContent ?? '').trim(),
-      underlineWidth: rowStyle?.borderBottomWidth ?? null,
-      underlineColor: rowStyle?.borderBottomColor ?? null,
-      activeFill: activeStyle?.backgroundColor ?? null,
-      activeFontSize: activeStyle?.fontSize ?? null,
+      insideChrome:
+        stripRect.left >= chromeRect.left - 0.5 &&
+        stripRect.right <= chromeRect.right + 0.5 &&
+        stripRect.top >= chromeRect.top - 0.5 &&
+        stripRect.bottom <= chromeRect.bottom + 0.5,
+      belowChrome: Math.abs(mainRect.top - chromeRect.bottom) <= 0.5,
+      stripTop: stripRect.top,
+      stripBottom: stripRect.bottom,
+      chromeTop: chromeRect.top,
+      chromeBottom: chromeRect.bottom,
+      mainTop: mainRect.top,
+      stripLeft: stripRect.left,
+      stripRight: stripRect.right,
+      scrollerLeft: scroller?.getBoundingClientRect().left ?? null,
+      scrollerRight: scroller?.getBoundingClientRect().right ?? null,
+      activeLeft: activeRect?.left ?? null,
+      activeRight: activeRect?.right ?? null,
+      rowHeight: documentRows[0]?.getBoundingClientRect().height ?? null,
+      documentLabels: documentRows.map((row) =>
+        (row.textContent ?? '').replace(/\s+/gu, ' ').trim(),
+      ),
+      activeLabel: (active?.textContent ?? '').replace(/\s+/gu, ' ').trim(),
+      homeActive:
+        strip.querySelector('[data-home-tab]')?.getAttribute('aria-current') === 'page',
+      activeRowFill: activeRow === null ? null : getComputedStyle(activeRow).backgroundColor,
+      activeFill,
       smallestControl: controls.reduce(
         (smallest, control) => Math.min(smallest, control.getBoundingClientRect().height),
         Number.POSITIVE_INFINITY,
       ),
-      overflowX: getComputedStyle(strip).overflowX,
-      scrollsInside: strip.scrollWidth > strip.clientWidth,
+      overflowX: scroller === null ? null : getComputedStyle(scroller).overflowX,
+      scrollsInside:
+        scroller !== null && scroller.scrollWidth > scroller.clientWidth + 1,
       activeVisible:
         activeRect === null
           ? null
-          : activeRect.left >= stripRect.left - 1 && activeRect.right <= stripRect.right + 1,
+          /*
+           * A phone can leave less room than one tab needs after the history,
+           * Home and window tools take their share. The row can still keep the
+           * tab's leading edge in view; demanding the whole tab would make the
+           * assertion contradict the width available to it.
+           */
+          : activeRect.left >= (scroller?.getBoundingClientRect().left ?? stripRect.left) - 1 &&
+            activeRect.left < (scroller?.getBoundingClientRect().right ?? stripRect.right) - 1,
       documentScrollWidth: document.documentElement.scrollWidth,
       viewportWidth: innerWidth,
     };
   });
 
 try {
-  await openNotes(2);
-  const desktop = await readStrip();
-  assert.ok(desktop !== null, 'opening two notes drew no tab strip');
-
-  /*
-   * `ADR-0270`: the strip belongs to the window, and it stands on the card's
-   * own top edge. Inside the scrollport it would leave the screen the moment
-   * the reader scrolled; on the plane above the card it would read as a second
-   * toolbar rather than as the top of the paper.
-   */
-  assert.equal(desktop.inMain, true, 'the tab strip is not on the work card');
-  assert.equal(desktop.inScrollport, false, 'the tab strip is inside the scrolling content');
-  assert.equal(desktop.sitsOnScrollport, true, 'the tab strip does not end where the page begins');
-  assert.equal(desktop.rows, 2, 'the strip does not hold the documents that were opened');
-  /*
-   * The merge: the open tab is painted in the card's own colour, which is what
-   * lets it cover the hairline under the strip and continue the page upward.
-   */
-  assert.equal(
-    desktop.activeRowFill,
-    desktop.cardFill,
-    'the open tab does not wear the card’s own colour',
+  await page.goto(`${base}/timeline`, { waitUntil: 'networkidle' });
+  await waitForWorkspace(page);
+  const noTabs = await page.evaluate(() => ({
+    documentTabs: document.querySelectorAll('[data-document-tab]').length,
+    chrome: document.querySelector('[data-app-chrome]') !== null,
+    mainTop: document.querySelector('main')?.getBoundingClientRect().top ?? null,
+    chromeBottom:
+      document.querySelector('[data-app-chrome]')?.getBoundingClientRect().bottom ?? null,
+  }));
+  assert.equal(noTabs.documentTabs, 0, 'a system page became an open-document tab');
+  assert.equal(noTabs.chrome, true, 'the window chrome is missing');
+  assert.ok(
+    noTabs.mainTop !== null &&
+      noTabs.chromeBottom !== null &&
+      Math.abs(noTabs.mainTop - noTabs.chromeBottom) <= 0.5,
+    'the work card does not begin directly below the chrome',
   );
 
-  // The ledger, not a pill: 32px rows, a 12px name, a 2px rule under the open one.
+  await openNotes(2);
+  await page.waitForTimeout(300);
+  const desktop = await readStrip();
+  assert.ok(desktop !== null, 'opening two notes did not create document tabs');
+  assert.equal(desktop.documentLabels.length, 2, 'the strip does not hold both open notes');
+  assert.equal(desktop.inChrome, true, 'open-document tabs left the window chrome');
+  assert.equal(desktop.insideChrome, true, 'open-document tabs overflow the 46px chrome row');
+  assert.equal(desktop.belowChrome, true, 'the work card did not start below the chrome');
+  assert.equal(desktop.inMain, false, 'open notes pull the strip back into the card');
   assert.ok(
     desktop.rowHeight !== null && Math.abs(desktop.rowHeight - 32) < 0.5,
-    `a tab row is not 32px high (measured ${String(desktop.rowHeight)}px)`,
+    `a document-tab row is not 32px high (measured ${String(desktop.rowHeight)}px)`,
   );
-  assert.equal(desktop.activeFontSize, '12px', 'a tab name is not the 12px ledger label');
-  assert.equal(desktop.underlineWidth, '2px', 'the open tab is not marked by a 2px rule');
   assert.notEqual(
-    desktop.underlineColor,
+    desktop.activeFill,
     'rgba(0, 0, 0, 0)',
-    'the open tab’s rule is drawn in nothing',
+    'the selected document tab has no shared pill surface',
   );
-  assert.equal(desktop.activeFill, 'rgba(0, 0, 0, 0)', 'a tab still paints a pill behind its name');
   assert.ok(
     desktop.smallestControl >= 24,
-    `a tab control is smaller than 24px (${String(desktop.smallestControl)}px)`,
+    `a document-tab control is smaller than 24px (${String(desktop.smallestControl)}px)`,
   );
 
-  /*
-   * The point of moving the strip: it is the same row whatever the content
-   * does. Scrolling the column must not move it by a pixel.
-   */
   await page.locator('[data-main-scroll]').evaluate((element) => {
     element.scrollTop = 500;
   });
@@ -204,84 +204,71 @@ try {
   const scrolled = await readStrip();
   assert.ok(scrolled !== null);
   assert.ok(
-    Math.abs(scrolled.top - desktop.top) < 0.5,
-    'the tab strip moved when the content scrolled',
+    Math.abs(scrolled.stripTop - desktop.stripTop) < 0.5,
+    'the document tabs moved when the document scrolled',
   );
-  assert.deepEqual(scrolled.labels, desktop.labels, 'scrolling changed which documents are open');
+  assert.deepEqual(scrolled.documentLabels, desktop.documentLabels);
   await page.screenshot({ path: `${screens}/tabs-desktop.png` });
+  console.log('✓ desktop: open notes share the chrome row and the card starts below it');
 
-  /*
-   * Closing the open tab is the one gesture whose answer is not local: the
-   * reader has to land somewhere, and the tab that came forward is where.
-   */
-  const [first, second] = desktop.labels;
-  assert.ok(first !== undefined && second !== undefined, 'the two tabs are not named');
   const leaving = desktop.activeLabel;
-  await page.getByRole('button', { name: `关闭标签：${leaving}` }).click();
-  await page.getByRole('navigation', { name: '打开的文稿' }).waitFor();
-  await page.waitForFunction(
-    (label) =>
-      [...document.querySelectorAll('[data-document-tabs] a')].every(
-        (link) => (link.textContent ?? '').trim() !== label,
-      ),
-    leaving,
-  );
+  const leavingLink = page
+    .locator('[data-document-tab]')
+    .filter({ hasText: leaving })
+    .locator('a[aria-current="page"]');
+  const nextHref = await page
+    .locator('[data-document-tab] a')
+    .filter({ hasNotText: leaving })
+    .first()
+    .getAttribute('href');
+  assert.ok(nextHref !== null, 'the remaining note has no address');
+  await leavingLink.click({ button: 'middle' });
+  const nextPath = new URL(nextHref, base).pathname;
+  await page.waitForURL((url) => url.pathname === nextPath);
+  await waitForNote();
 
   const closed = await readStrip();
-  assert.ok(closed !== null);
-  assert.equal(closed.rows, 1, 'closing a tab did not leave exactly the other one');
-  assert.equal(closed.activeLabel, leaving === first ? second : first, 'the tab in front is not the one that came forward');
-  assert.equal(await page.evaluate(() => location.pathname.startsWith('/notes/')), true, 'closing a tab left the note reading');
-  console.log('✓ desktop: two tabs on the card edge, 32px rows, 12px names, a 2px rule');
-  console.log('✓ closing the open tab lands on its neighbour, and the strip does not scroll away');
+  assert.ok(closed !== null, 'closing one note removed the remaining document tab');
+  assert.equal(closed.documentLabels.length, 1, 'closing a note left the wrong open set');
+  console.log('✓ closing a note lands on its neighbour while the remaining tab stays');
 
-  /*
-   * A tab is marked by the address, not by memory (`ADR-0292`). Standing on the
-   * timeline, every tab is unmarked: the strip says what is open, and the rail
-   * and the page's head say where the reader is.
-   */
-  // Walked in through the rail rather than by address: a reload would ask the
-  // workspace to restore the strip, and this measurement is about the strip
-  // that is already open.
-  await page.getByRole('link', { name: '随记' }).first().click();
+  await page
+    .locator('aside[aria-label="工作区"]')
+    .getByRole('link', { name: '随记' })
+    .click();
   await page.waitForURL('**/timeline');
-  await page.getByRole('navigation', { name: '打开的文稿' }).waitFor();
+  await page.getByRole('main').waitFor();
   const elsewhere = await readStrip();
-  assert.ok(elsewhere !== null, 'leaving the note closed the strip');
+  assert.ok(elsewhere !== null, 'leaving the note route removed the open-document inventory');
+  assert.equal(elsewhere.activeLabel, '', 'a note tab stayed selected on the journal');
+  assert.equal(elsewhere.homeActive, true, 'the Home tab did not name the active destination');
   assert.equal(
-    elsewhere.activeLabel,
-    '',
-    'a tab is still marked while the window shows the timeline',
+    elsewhere.documentLabels.length,
+    1,
+    'leaving the note removed the open-note inventory',
   );
-  assert.equal(elsewhere.rows, 1, 'leaving the note changed which documents are open');
-  console.log('✓ elsewhere: no tab is marked off a document’s own page');
+  console.log('✓ elsewhere: open-note tabs remain and none is marked current');
 
-  /*
-   * At a phone width the card is narrow, so the strip has to scroll inside
-   * itself and bring the open tab into view. What it must not do is give the
-   * window a horizontal scrollbar.
-   */
   await page.setViewportSize({ width: 390, height: 844 });
-  await openNotesInApp(4);
+  await openNotes(4);
+  await page.waitForTimeout(300);
   const mobile = await readStrip();
-  assert.ok(mobile !== null, 'the phone lost the tab strip');
-  assert.equal(mobile.inMain, true, 'the phone moved the tabs off the card');
-  assert.ok(mobile.rows >= 4, `the phone lost tabs (${mobile.rows} are open)`);
-  assert.equal(mobile.scrollsInside, true, 'the phone strip has nothing to scroll');
-  assert.equal(mobile.overflowX, 'auto', 'the phone strip does not scroll sideways');
+  assert.ok(mobile !== null, 'the phone lost its open-document tabs');
+  assert.equal(mobile.inChrome, true, 'the phone moved the tabs out of the chrome');
+  assert.equal(mobile.insideChrome, true, 'the phone tabs overflow the chrome');
+  assert.equal(mobile.inMain, false, 'the phone moved the strip into the card');
+  assert.ok(mobile.documentLabels.length >= 4, 'the phone lost open document tabs');
+  assert.equal(mobile.scrollsInside, true, 'the phone tab row has nothing to scroll');
+  assert.equal(mobile.overflowX, 'auto', 'the phone tab row does not scroll sideways');
   assert.equal(
     mobile.documentScrollWidth,
     mobile.viewportWidth,
-    'the tab strip gives the window a horizontal scrollbar',
+    'the document-tab row gives the window a horizontal scrollbar',
   );
-  assert.equal(mobile.activeVisible, true, 'the open tab is scrolled out of the strip');
-  assert.ok(
-    mobile.right <= mobile.viewportWidth,
-    'the tab strip runs past the right edge of the window',
-  );
+  assert.equal(mobile.activeVisible, true, 'the active tab is scrolled out of view');
   await page.screenshot({ path: `${screens}/tabs-mobile.png` });
   console.log(
-    `✓ mobile: ${mobile.rows} tabs scroll inside ${Math.round(mobile.right - mobile.left)}px, the open one in view`,
+    `✓ mobile: ${mobile.documentLabels.length} open notes scroll inside the chrome`,
   );
   console.log(`screenshots: ${screens}/tabs-*.png`);
 } finally {

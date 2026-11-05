@@ -284,7 +284,7 @@ export const ClockRecords = ({
                     disabled={isBusy}
                     onClick={() => save(interval)}
                     aria-label={`保存第 ${String(place)} 条`}
-                    className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+                    className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
                   >
                     保存
                   </button>
@@ -325,10 +325,7 @@ export const ClockRecords = ({
                 </div>
                 {splitting === interval.lineIndex && (
                   <div className="mt-2 rounded-card border border-border-subtle bg-bg-subtle px-3 py-2">
-                    <p className="text-label text-text-secondary">
-                      这一条从哪一刻分成两段？前一段结束、后一段开始，就是这一刻。
-                    </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <label className="flex items-center gap-1.5 text-label text-text-disabled">
                         中间时刻
                         <input
@@ -345,7 +342,7 @@ export const ClockRecords = ({
                         disabled={isBusy}
                         onClick={() => saveSplit(interval)}
                         aria-label={`保存拆开后的两条：第 ${String(place)} 条`}
-                        className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+                        className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
                       >
                         保存
                       </button>
@@ -366,9 +363,6 @@ export const ClockRecords = ({
                 )}
                 {moving === interval.lineIndex && (
                   <div className="mt-2 rounded-card border border-border-subtle bg-bg-subtle px-3 py-2">
-                    <p className="text-label text-text-secondary">
-                      记到哪件任务上？这一条的时间不变，只是换一个归处。
-                    </p>
                     <input
                       value={moveQuery}
                       onChange={(event) => setMoveQuery(event.target.value)}
@@ -478,9 +472,6 @@ export const ClockRecords = ({
               </li>
             ))}
           </ul>
-          <p className="mt-1.5 text-label text-text-disabled">
-            「用它」把这段填进下面的「补一条」，你保存才写进文件；「不用」只是不再提它。
-          </p>
         </div>
       )}
 
@@ -505,10 +496,7 @@ export const ClockRecords = ({
           </button>
         ) : (
           <div className="rounded-control bg-bg-ui px-3 py-2.5">
-            <p className="text-label text-text-disabled">
-              忘了计时？写下这一段，它就是一普通的 CLOCK 行。
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-1.5 text-label text-text-disabled">
                 开始
                 <input
@@ -534,7 +522,7 @@ export const ClockRecords = ({
                 disabled={isBusy}
                 onClick={saveAdded}
                 aria-label="保存补记的那一条"
-                className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+                className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
               >
                 保存
               </button>
@@ -558,9 +546,6 @@ export const ClockRecords = ({
           </div>
         )}
       </div>
-      <p className="mt-4 text-label text-text-disabled">
-        这里改的就是文件里的 CLOCK 行：补一条、改一行、删一行、挪一件任务，都可以撤销。
-      </p>
     </div>
   );
 };

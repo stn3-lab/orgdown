@@ -1,27 +1,39 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useMemoizedFn } from 'ahooks';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Link2 } from 'lucide-react';
-import type { BacklinkSource } from '@/entities/journal-entry/api/journal-repository';
 import { documentHref } from '@/shared/lib/org/document-href';
-import { formatJournalDay } from '@/shared/lib/date/format-captured-at';
-import { annotationAnchors } from '@/features/clusters/model/annotation-anchors';
 import {
-  layoutReferences,
+  groupMaterialsByParagraph,
+  paragraphAtLine,
+  type MaterialGroup as MaterialGroupModel,
+} from '../model/material-groups';
+import {
+  layoutMaterialGroups,
   RAIL_CARD_GAP,
-  RAIL_CARD_HEIGHT,
   RAIL_MAX_DRIFT,
   type RailLayout,
 } from '../model/reference-rail';
+import {
+  MATERIAL_GROUP_SPINE_ANCHOR_Y,
+  materialGroupHeight,
+} from '../model/material-card';
+import {
+  isFootnoteMaterial,
+  type NoteMaterial,
+} from '../model/note-material';
+import MaterialGroup from './MaterialGroup';
 
 /** A reference with the stable key the rail draws it by. */
-interface RailReference extends BacklinkSource {
-  readonly key: string;
-}
+type RailReference = NoteMaterial & { readonly key: string };
+
+/** One paragraph card in the material margin. */
+type RailGroup = MaterialGroupModel<RailReference>;
 
 interface ReferenceRailProps {
   /** What this note points at, as the reference index reports it. */
-  readonly references: readonly BacklinkSource[];
+  readonly references: readonly NoteMaterial[];
+  /** The note's current text, so materials can be grouped by paragraph. */
+  readonly text: string;
   /** How many lines the document has on screen, so a stale line is not placed. */
   readonly lineCount: number;
   /**
@@ -35,6 +47,8 @@ interface ReferenceRailProps {
   readonly contentRef: RefObject<HTMLElement | null>;
   /** A change to the document, so the rail measures again after it settles. */
   readonly revision: string;
+  /** Zero-based line holding the caret, so its paragraph owns the active mark. */
+  readonly activeLine: number;
   /** Shows a line in the document. */
   readonly onReveal: (line: number) => void;
   /**
@@ -49,45 +63,36 @@ interface ReferenceRailProps {
   readonly className?: string;
 }
 
-/** The kind and day of a reference, one line. */
-const metaOf = (reference: BacklinkSource): string =>
-  reference.kind === 'journal'
-    ? reference.day === ''
-      ? '随记'
-      : formatJournalDay(reference.day)
-    : '文稿';
-
 /**
- * What a document quotes, beside the line that quotes it (`ADR-0290`).
+ * The material beside a document, grouped by the paragraph that cites it.
  *
- * The note used to list its references at the end, or in a reading of its own;
- * either way a reader had to match a citation to a sentence by memory. A link
- * is written on one line, so its card is drawn on that line — the rail moves
- * with the page, and a reference too far from the window is counted rather than
- * drawn far from the sentence it belongs to.
+ * A citation is written in a sentence. The margin therefore draws one group per
+ * paragraph, on that paragraph's line, and stacks the cited materials inside
+ * it. The group's short rule reaches back toward the reading column, so the
+ * material reads as an annotation of the paragraph rather than a generic
+ * sidebar (`ADR-0290`, `ADR-0303`).
  *
- * The rail draws a window of the document, not a second scrollbar: its cards are
- * measured from the editor's own line positions on every page scroll, resize,
- * document change and font load, in one animation frame. Cards animate to their
- * new places when the references change, but not while the page is scrolling —
- * following a scroll with a transition is how a rail ends up a frame behind the
- * text it is supposed to sit beside.
+ * The rail is a window, not a second scrollbar: cards too far from the viewport
+ * are counted, and a group that would have to drift away from its paragraph is
+ * named instead of guessed onto a different sentence.
  *
  * @param props - Component props.
- * @returns The rail, or nothing when the note points at nothing.
+ * @returns The material margin, or nothing when the note points at nothing.
  */
 const ReferenceRail = ({
   references,
+  text,
   lineCount,
   lineScreenTop,
   contentRef,
   revision,
+  activeLine,
   onReveal,
   stale = false,
   className = '',
 }: ReferenceRailProps) => {
   const shellRef = useRef<HTMLDivElement>(null);
-  const [layout, setLayout] = useState<RailLayout<RailReference> | null>(null);
+  const [layout, setLayout] = useState<RailLayout<RailGroup> | null>(null);
   const [scrolling, setScrolling] = useState(false);
   const [unknownOpen, setUnknownOpen] = useState(false);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -100,7 +105,14 @@ const ReferenceRail = ({
       })),
     [references],
   );
-  const anchors = useMemo(() => annotationAnchors(keyed, lineCount), [keyed, lineCount]);
+  const grouped = useMemo(
+    () => groupMaterialsByParagraph(keyed, text, lineCount),
+    [keyed, lineCount, text],
+  );
+  const activeParagraph = useMemo(
+    () => paragraphAtLine(text, activeLine)?.number ?? null,
+    [activeLine, text],
+  );
 
   const measure = useMemoizedFn(() => {
     const shell = shellRef.current;
@@ -108,26 +120,25 @@ const ReferenceRail = ({
       return;
     }
     const rect = shell.getBoundingClientRect();
-    /*
-     * A rail narrower than `xl` is not on the page and has no height to speak
-     * of. Measuring it anyway would draw cards in a box nobody can see, and
-     * report them as placed.
-     */
     if (rect.height === 0 || rect.width === 0) {
       setLayout(null);
       return;
     }
-    const positions = anchors.anchored.flatMap((placement) => {
-      if (placement.line === null) {
-        return [];
-      }
-      const screen = lineScreenTop(placement.line);
-      return screen === null ? [] : [{ item: placement.material, top: screen - rect.top }];
+    const positions = grouped.groups.flatMap((group) => {
+      const screen = lineScreenTop(group.line);
+      return screen === null
+        ? []
+        : [
+            {
+              item: group,
+              top: screen - rect.top,
+              height: materialGroupHeight(group.items, false),
+            },
+          ];
     });
     setLayout(
-      layoutReferences(positions, {
+      layoutMaterialGroups(positions, {
         height: rect.height,
-        cardHeight: RAIL_CARD_HEIGHT,
         gap: RAIL_CARD_GAP,
         overscan: rect.height,
         maxDrift: RAIL_MAX_DRIFT,
@@ -150,7 +161,14 @@ const ReferenceRail = ({
         measure();
       });
     };
-    const scroller = shell.closest('[data-main-scroll]');
+    /*
+     * The rail lives inside the document's paper. The rendered document still
+     * owns the scroll event, so find the scrollport through the content it
+     * measures, with the shell as a fallback.
+     */
+    const scroller =
+      contentRef.current?.closest('[data-main-scroll]') ??
+      shell.closest('[data-main-scroll]');
     const onScroll = (): void => {
       setScrolling(true);
       if (scrollTimer.current !== null) {
@@ -169,7 +187,6 @@ const ReferenceRail = ({
     if (contentRef.current !== null) {
       observer?.observe(contentRef.current);
     }
-    // A font that arrives after the first paint moves every line under it.
     void document.fonts?.ready.then(schedule);
     schedule();
     return () => {
@@ -185,26 +202,37 @@ const ReferenceRail = ({
     };
   }, [contentRef, measure]);
 
-  /*
-   * Measured before paint: a rail that painted as a plain list and then jumped
-   * into place would be the layout moving under the reader's eyes, which is
-   * exactly what this column exists to avoid.
-   */
   useLayoutEffect(() => {
     measure();
-  }, [anchors, lineCount, measure, revision]);
+  }, [grouped, lineCount, measure, revision]);
 
   if (references.length === 0) {
     return null;
   }
 
   const cards = layout?.cards ?? [];
-  const active = layout?.active ?? null;
+  /*
+   * The mark belongs to the line being written, not to the middle of the
+   * window. When the caret is in a paragraph with no material, no card is
+   * marked: a fallback would claim a relation the text does not have.
+   */
+  const active =
+    activeParagraph === null
+      ? null
+      : layout?.cards.find(({ item: group }) => group.paragraph === activeParagraph)?.item ??
+        null;
+  const activeKey = active?.key ?? null;
   const above = layout?.above ?? 0;
   const below = layout?.below ?? 0;
   const crowded = layout?.crowded ?? [];
-  const unplaced = anchors.unanchored;
-  const cardMotion = scrolling ? '' : 'transition-[top] duration-150 ease-out motion-reduce:transition-none';
+  const unplaced = grouped.unanchored;
+  const cardMotion = scrolling
+    ? ''
+    : 'transition-[top] duration-150 ease-out motion-reduce:transition-none';
+  const firstOrdinalOf = (key: string): number =>
+    grouped.groups
+      .slice(0, grouped.groups.findIndex((candidate) => candidate.key === key))
+      .reduce((sum, candidate) => sum + candidate.items.length, 0) + 1;
 
   const reveal = (line: number | null): void => {
     if (line !== null) {
@@ -214,151 +242,167 @@ const ReferenceRail = ({
 
   return (
     <aside
-      aria-label="引用"
-      className={`flex flex-col rounded-[var(--app-panel-radius)] border border-border-panel bg-panel-surface shadow-card ${className}`}
+      aria-label="段落旁"
+      data-material-margin
+      className={`flex h-full min-h-0 flex-col ${className}`}
     >
-      <div className="flex shrink-0 items-center gap-1.5 border-b border-border-toolbar py-2 pl-3 pr-2">
-        <Link2 size={14} className="shrink-0 text-text-disabled" aria-hidden="true" />
-        <p className="text-label font-medium text-text-secondary">引用</p>
-        <span className="ml-auto text-label tabular-nums text-text-disabled">
-          {anchors.anchored.length}
-        </span>
-      </div>
-      <div ref={shellRef} data-reference-window className="relative min-h-0 flex-1 overflow-hidden">
-        {layout === null ? (
-          /*
-           * The window has not been measured yet — the first layout pass, or a
-           * surface with no layout at all. The references are still named here
-           * rather than hidden until the first animation frame: a column that
-           * is empty for a frame reads as a note that points at nothing.
-           */
-          <ul data-reference-unmeasured className="h-full space-y-0.5 overflow-y-auto p-1">
-            {[...anchors.anchored, ...anchors.unanchored].map(({ material }) => (
-              <li key={material.key}>
-                <Link
-                  to={documentHref(material.kind, material.id)}
-                  className="flex h-8 items-center truncate rounded-control px-2 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
-                >
-                  {material.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <>
-        {above > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              reveal(layout?.aboveItem?.line ?? null);
-            }}
-            className="absolute inset-x-0 top-0 z-10 mx-auto w-fit rounded-full border border-border-subtle bg-bg-subtle px-2.5 py-0.5 text-caption text-text-secondary shadow-card transition-colors hover:text-text-primary"
-          >
-            上方 {above} 条
-          </button>
-        )}
-        {cards.map(({ item, top }) => (
-          <article
-            key={item.key}
-            data-reference-line={item.line ?? undefined}
-            data-active={active?.key === item.key ? 'true' : undefined}
-            style={{ top }}
-            className={`absolute inset-x-0 ${cardMotion}`}
-          >
-            <div
-              className={`flex h-[52px] items-center gap-1 rounded-[10px] border bg-panel-surface pl-2.5 pr-1 ${
-                active?.key === item.key
-                  ? 'border-brand-primary/35 shadow-card'
-                  : 'border-border-subtle'
-              }`}
-            >
-              <button
-                type="button"
-                aria-disabled={stale}
-                onClick={() => {
-                  if (!stale) {
-                    reveal(item.line);
-                  }
-                }}
-                className="flex min-w-0 flex-1 flex-col items-start py-1 text-left aria-disabled:cursor-default"
-              >
-                <span className="w-full truncate text-small font-medium text-text-primary">
-                  {item.label}
-                </span>
-                <span className="w-full truncate text-caption text-text-disabled">
-                  {metaOf(item)}
-                  {stale
-                    ? ' · 按上次保存'
-                    : item.line === null
-                      ? ''
-                      : ` · 第 ${String(item.line + 1)} 行`}
-                </span>
-              </button>
-              <Link
-                to={documentHref(item.kind, item.id)}
-                aria-label={`打开来源：${item.label}`}
-                className="grid size-7 shrink-0 place-items-center rounded-control text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
-              >
-                <ArrowUpRight size={13} strokeWidth={1.7} aria-hidden="true" />
-              </Link>
-            </div>
-          </article>
-        ))}
-        {below > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              reveal(layout?.belowItem?.line ?? null);
-            }}
-            className={`absolute inset-x-0 z-10 mx-auto w-fit rounded-full border border-border-subtle bg-bg-subtle px-2.5 py-0.5 text-caption text-text-secondary shadow-card transition-colors hover:text-text-primary ${
-              crowded.length > 0 || unplaced.length > 0 ? 'bottom-7' : 'bottom-1'
-            }`}
-          >
-            下方 {below} 条
-          </button>
-        )}
-        {crowded.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              reveal(crowded[0]?.line ?? null);
-            }}
-            className={`absolute inset-x-0 z-10 mx-auto w-fit rounded-full border border-border-subtle bg-bg-subtle px-2.5 py-0.5 text-caption text-text-secondary shadow-card transition-colors hover:text-text-primary ${
-              unplaced.length > 0 ? 'bottom-7' : 'bottom-1'
-            }`}
-          >
-            更多 {crowded.length} 条
-          </button>
-        )}
-        {unplaced.length > 0 && (
-          <div className="absolute inset-x-0 bottom-1 z-10">
-            <button
-              type="button"
-              aria-expanded={unknownOpen}
-              onClick={() => {
-                setUnknownOpen((current) => !current);
-              }}
-              className="mx-auto block w-fit rounded-full border border-border-subtle bg-bg-subtle px-2.5 py-0.5 text-caption text-text-secondary shadow-card transition-colors hover:text-text-primary"
-            >
-              位置未知 {unplaced.length} 条
-            </button>
-            {unknownOpen && (
-              <ul className="mx-1 mt-1 max-h-40 overflow-y-auto rounded-control border border-border-subtle bg-panel-surface p-1 shadow-card">
-                {unplaced.map((placement) => (
-                  <li key={placement.material.key}>
-                    <Link
-                      to={documentHref(placement.material.kind, placement.material.id)}
-                      className="block truncate rounded-control px-2 py-1 text-small text-text-primary transition-colors hover:bg-bg-ui"
+      <div className="relative min-h-0 flex-1">
+        <div ref={shellRef} data-reference-window className="absolute inset-0 overflow-hidden">
+          {layout === null ? (
+            <ul data-reference-unmeasured className="h-full overflow-y-auto">
+              {[...grouped.groups.flatMap((group) => group.items), ...unplaced].map((item) => (
+                <li key={item.key}>
+                  {isFootnoteMaterial(item) ? (
+                    <button
+                      type="button"
+                      onClick={() => reveal(item.line)}
+                      className="block w-full truncate py-1 text-left text-small text-text-secondary transition-colors hover:text-text-primary"
                     >
-                      {placement.material.label}
+                      {item.label}
+                    </button>
+                  ) : (
+                    <Link
+                      to={documentHref(item.kind, item.id)}
+                      className="block truncate py-1 text-small text-text-secondary transition-colors hover:text-text-primary"
+                    >
+                      {item.label}
                     </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <>
+              {above > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    reveal(layout?.aboveItem?.line ?? null);
+                  }}
+                  className="absolute inset-x-0 top-0 z-10 mx-auto w-fit rounded-full border border-border-subtle bg-bg-subtle px-2.5 py-0.5 text-caption text-text-secondary shadow-card transition-colors hover:text-text-primary"
+                >
+                  上方 {above} 段
+                </button>
+              )}
+
+              {cards.map(({ item: group, top }) => {
+                return (
+                  <MaterialGroup
+                    key={group.key}
+                    paragraph={group.paragraph}
+                    line={group.line}
+                    items={group.items}
+                    firstOrdinal={firstOrdinalOf(group.key)}
+                    stale={stale}
+                    active={active?.key === group.key}
+                    showParagraphLabel={false}
+                    onReveal={reveal}
+                    className={`absolute inset-x-0 ${cardMotion}`}
+                    style={{
+                      top,
+                      height: materialGroupHeight(group.items, false),
+                    }}
+                  />
+                );
+              })}
+
+              {below > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    reveal(layout?.belowItem?.line ?? null);
+                  }}
+                  className={`absolute inset-x-0 z-10 mx-auto w-fit rounded-full border border-border-subtle bg-bg-subtle px-2.5 py-0.5 text-caption text-text-secondary shadow-card transition-colors hover:text-text-primary ${
+                    crowded.length > 0 || unplaced.length > 0 ? 'bottom-7' : 'bottom-1'
+                  }`}
+                >
+                  下方 {below} 段
+                </button>
+              )}
+              {crowded.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    reveal(crowded[0]?.line ?? null);
+                  }}
+                  className={`absolute inset-x-0 z-10 mx-auto w-fit rounded-full border border-border-subtle bg-bg-subtle px-2.5 py-0.5 text-caption text-text-secondary shadow-card transition-colors hover:text-text-primary ${
+                    unplaced.length > 0 ? 'bottom-7' : 'bottom-1'
+                  }`}
+                >
+                  更多 {crowded.length} 段
+                </button>
+              )}
+              {unplaced.length > 0 && (
+                <div className="absolute inset-x-0 bottom-1 z-10">
+                  <button
+                    type="button"
+                    aria-expanded={unknownOpen}
+                    onClick={() => {
+                      setUnknownOpen((current) => !current);
+                    }}
+                    className="mx-auto block w-fit rounded-full border border-border-subtle bg-bg-subtle px-2.5 py-0.5 text-caption text-text-secondary shadow-card transition-colors hover:text-text-primary"
+                  >
+                    位置未知 {unplaced.length} 条
+                  </button>
+                  {unknownOpen && (
+                    <ul className="mx-1 mt-1 max-h-40 overflow-y-auto rounded-control border border-border-subtle bg-panel-surface p-1 shadow-card">
+                      {unplaced.map((item) => (
+                        <li key={item.key}>
+                          {isFootnoteMaterial(item) ? (
+                            <button
+                              type="button"
+                              onClick={() => reveal(item.line)}
+                              className="block w-full truncate rounded-control px-2 py-1 text-left text-small text-text-primary transition-colors hover:bg-bg-ui"
+                            >
+                              {item.label}
+                            </button>
+                          ) : (
+                            <Link
+                              to={documentHref(item.kind, item.id)}
+                              className="block truncate rounded-control px-2 py-1 text-small text-text-primary transition-colors hover:bg-bg-ui"
+                            >
+                              {item.label}
+                            </Link>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+        {layout !== null && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-[calc(-1*var(--app-document-margin-gap))] w-[var(--app-document-margin-gap)]"
+          >
+            {cards
+              .filter(({ top }) => top >= 0)
+              .map(({ item: group, top }) => {
+                const ownsCaret = group.key === activeKey;
+                return (
+                  <span key={group.key}>
+                    <span
+                      data-material-connector
+                      data-active={ownsCaret ? 'true' : undefined}
+                      className={`absolute inset-x-0 h-px ${
+                        ownsCaret ? 'bg-brand-primary/60' : 'bg-border-subtle'
+                      } ${cardMotion}`}
+                      style={{ top: top + MATERIAL_GROUP_SPINE_ANCHOR_Y }}
+                    />
+                    {ownsCaret && (
+                      <span
+                        data-material-anchor
+                        className={`absolute left-0 size-[5px] -translate-y-1/2 rounded-full bg-brand-primary ${cardMotion}`}
+                        style={{ top: top + MATERIAL_GROUP_SPINE_ANCHOR_Y }}
+                      />
+                    )}
+                  </span>
+                );
+              })}
           </div>
-        )}
-          </>
         )}
       </div>
     </aside>

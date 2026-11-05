@@ -109,12 +109,12 @@ uninvited. It is never drawn over search results.
 
 ### 6. The scrollbar is visible while scrolling
 
-`--app-scrollbar-thumb` is 40% ink (light `rgba(17, 24, 39, 0.4)`, dark
-`rgba(255, 255, 255, 0.4)`), and `SCROLLBAR_FADE_MS` is 1200ms. The 8px track, the
-2px transparent inset and the transparent groove stay: the thumb is a 4px capsule
-that appears while the column moves and fades a beat after it stops. A scrollbar
-that is hidden at rest is still the answer; one that cannot be seen in motion is
-not.
+`--app-scrollbar-thumb` is 40% ink in light (`rgba(17, 24, 39, 0.4)`) and 34% in
+dark (`rgba(255, 255, 255, 0.34)`), and `SCROLLBAR_FADE_MS` is 1200ms. The 8px
+track, the 2px transparent inset and the transparent groove stay: the thumb is a
+4px capsule that appears while the column moves and fades a beat after it stops.
+A scrollbar that is hidden at rest is still the answer; one that cannot be seen
+in motion is not.
 
 ## Consequences
 

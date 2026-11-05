@@ -3,8 +3,8 @@ import {
   appendBlock,
   createUndoStack,
   cutRange,
+  noteBundleId,
   notePath,
-  noteSlug,
   parseNoteFile,
   replaceNoteBody,
   rescheduleNoteTask,
@@ -13,13 +13,12 @@ import {
   setNoteAliases,
   setNoteOutput,
   setNoteOutputBy,
+  setNoteMetadata,
   setNoteStatus,
   setNoteTaskState,
-  setNoteTitle,
   toggleNoteCheckboxOnLine,
   toggleNoteTaskKeyword,
   unreadableNoteFiles,
-  uniqueNotePath,
   type Note,
   type NoteStatus,
   type TaskState,
@@ -90,11 +89,20 @@ export interface NoteRepository {
    * tag (`ADR-0016`): bringing twenty notes in is one decision, and taking it
    * back should not be twenty.
    *
+   * `prepare` runs after the stable id has been claimed but before the note is
+   * written. An import uses it to put each note's media beside that note and
+   * rewrite the links with the resulting paths. Returning `undefined` keeps the
+   * body as supplied.
+   *
    * @param inputs - Titles and bodies, in the order they were chosen.
+   * @param options - Optional per-note preparation before the batch is written.
    * @returns The notes that were written, in the same order.
    */
   createMany(
     inputs: readonly { readonly title: string; readonly body: string }[],
+    options?: {
+      readonly prepare?: (note: Note, index: number) => Promise<string | undefined>;
+    },
   ): Promise<readonly Note[]>;
   /**
    * Replaces a note's body, keeping its title.
@@ -103,6 +111,19 @@ export interface NoteRepository {
    * @returns `true` when a note was written.
    */
   save(slug: string, body: string): Promise<boolean>;
+  /**
+   * Writes complete note source.
+   *
+   * Body saves deliberately leave the title header alone. The information
+   * margin edits individual metadata lines by exact source position, including
+   * lines in that header, so it needs one write path that can carry the full
+   * document while still recording history and touching workspace readers.
+   *
+   * @param slug - Note slug.
+   * @param source - Complete validated note source.
+   * @returns `true` when a note was written or already matched.
+   */
+  saveSource(slug: string, source: string): Promise<boolean>;
   /**
    * Moves a block of one note to the end of another (`F-CI-003` US3.4).
    *
@@ -245,18 +266,28 @@ export interface NoteRepository {
    */
   rescheduleTask(slug: string, bodyLineIndex: number, today: string): Promise<boolean>;
   /**
-   * Renames a note by changing its title (`F-OE-005`).
+   * Renames a note by changing its display title (`F-OE-005`).
    *
-   * The file name follows the title, so this moves the file. References to the
-   * old slug are left exactly as they are and become dangling: a reference the
-   * user wrote is theirs, and silently rewriting files they did not open is a
-   * bigger surprise than a link that no longer resolves.
+   * A title is content, not identity. The stable note id and file path do not
+   * change, so inbound references remain valid. Use {@link setMetadata} when
+   * the subtitle may change at the same time.
    *
-   * @param slug - Current slug.
-   * @param title - New title; the slug is derived from it.
+   * @param slug - Stable note id or legacy slug.
+   * @param title - New display title.
    * @returns The renamed note, or `null` when there is nothing to rename.
    */
   rename(slug: string, title: string): Promise<Note | null>;
+  /**
+   * Writes the document's display title and subtitle without changing identity.
+   *
+   * @param slug - Stable note id.
+   * @param metadata - New display metadata.
+   * @returns The updated note, or `null` when it does not exist.
+   */
+  setMetadata(
+    slug: string,
+    metadata: { readonly title: string; readonly subtitle: string | null },
+  ): Promise<Note | null>;
 }
 
 /** Options accepted by {@link createNoteRepository}. */
@@ -276,6 +307,8 @@ export interface NoteRepositoryOptions {
    * answering from the file as it was.
    */
   readonly signals?: ChangeSignal;
+  /** Clock used for new stable note ids; injectable for deterministic tests. */
+  readonly now?: () => Date;
 }
 
 /**
@@ -290,6 +323,24 @@ export const createNoteRepository = (
 ): NoteRepository => {
   const history = options.history ?? createUndoStack();
   const signals = options.signals ?? createChangeSignal();
+  const now = options.now ?? (() => new Date());
+
+  /**
+   * Finds the next stable bundle path for one creation timestamp.
+   *
+   * @param createdAt - Creation time.
+   * @param taken - Paths already in the notes directory.
+   * @returns A logical note path whose id is free.
+   */
+  const nextBundlePath = (createdAt: Date, taken: ReadonlySet<string>): string => {
+    for (let sequence = 1; sequence < 1000; sequence += 1) {
+      const path = notePath(noteBundleId(createdAt, sequence));
+      if (!taken.has(path)) {
+        return path;
+      }
+    }
+    return notePath(noteBundleId(createdAt, Date.now()));
+  };
 
   /**
    * Times already read, reused until something writes.
@@ -363,7 +414,8 @@ export const createNoteRepository = (
     },
 
     create: async ({ title, body }) => {
-      const path = uniqueNotePath(noteSlug(title), await storage.list(NOTE_DIRECTORY));
+      const taken = new Set(await storage.list(NOTE_DIRECTORY));
+      const path = nextBundlePath(now(), taken);
       // A note the application creates opens as a draft: "how far along is
       // this?" is a question every output raises, and the answer costs one line
       // (`ADR-0027`).
@@ -381,20 +433,40 @@ export const createNoteRepository = (
       return stored;
     },
 
-    createMany: async (inputs) => {
+    createMany: async (inputs, createOptions = {}) => {
       const taken = [...(await storage.list(NOTE_DIRECTORY))];
+      const takenSet = new Set(taken);
       const edits: UndoableEdit[] = [];
       const written: string[] = [];
+      const createdAt = now();
 
-      for (const input of inputs) {
+      for (const [index, input] of inputs.entries()) {
         /*
          * Paths are claimed as they are used, so two files whose titles are the
          * same become `note.org` and `note-2.org` rather than one overwriting
          * the other — which for an import would be a silent loss.
          */
-        const path = uniqueNotePath(noteSlug(input.title), taken);
+        const path = nextBundlePath(createdAt, takenSet);
         taken.push(path);
-        const text = serializeNote({ title: input.title, body: input.body, status: 'draft' });
+        takenSet.add(path);
+        const draft = serializeNote({
+          title: input.title,
+          body: input.body,
+          status: 'draft',
+        });
+        const note = parseNoteFile(path, draft);
+        if (note === null) {
+          throw new Error(`Could not prepare note at ${path}.`);
+        }
+        const preparedBody = await createOptions.prepare?.(note, index);
+        const text =
+          preparedBody === undefined
+            ? draft
+            : serializeNote({
+                title: input.title,
+                body: preparedBody,
+                status: 'draft',
+              });
         edits.push({ path, before: null, after: text });
         written.push(path);
       }
@@ -567,6 +639,20 @@ export const createNoteRepository = (
       return true;
     },
 
+    saveSource: async (slug, source) => {
+      const path = notePath(slug);
+      const before = await storage.readText(path);
+      if (before === null || parseNoteFile(path, source) === null) {
+        return false;
+      }
+      if (before !== source) {
+        await storage.writeText(path, source);
+        history.record({ path, before, after: source });
+        signals.touched();
+      }
+      return true;
+    },
+
     append: async (slug, section) => {
       const trimmed = section.trim();
       if (trimmed === '') {
@@ -692,40 +778,57 @@ export const createNoteRepository = (
         return null;
       }
 
-      const from = notePath(slug);
-      const text = await storage.readText(from);
+      const path = notePath(slug);
+      const text = await storage.readText(path);
       if (text === null) {
         return null;
       }
 
-      const next = setNoteTitle(text, from, trimmed);
+      const current = parseNoteFile(path, text);
+      if (current === null) {
+        return null;
+      }
+
+      const next = setNoteMetadata(text, path, {
+        title: trimmed,
+        subtitle: current.subtitle,
+      });
       if (next === null) {
         return null;
       }
 
-      /*
-       * A note keeps its file when the slug does not change — renaming "Reading
-       * notes" to "Reading Notes" should not depend on a collision-free path.
-       */
-      const wanted = notePath(noteSlug(trimmed));
-      const taken = (await storage.list(NOTE_DIRECTORY)).filter((path) => path !== from);
-      const to = wanted === from ? from : uniqueNotePath(noteSlug(trimmed), taken);
-
-      if (to === from) {
-        // Only the title changed: the file stayed, so the history stays a write.
-        await storage.writeText(from, next);
-        history.record({ path: from, before: text, after: next });
-      } else {
-        await storage.writeText(to, next);
-        history.record({ path: to, before: null, after: next });
-        await storage.remove(from);
-        // Recorded after the write, so undo restores the old file first and then
-        // takes the new one away.
-        history.record({ path: from, before: text, after: null });
-      }
+      await storage.writeText(path, next);
+      history.record({ path, before: text, after: next });
       signals.touched();
 
-      return parseNoteFile(to, next);
+      return parseNoteFile(path, next);
+    },
+
+    setMetadata: async (slug, metadata) => {
+      const title = metadata.title.trim();
+      if (title === '') {
+        return null;
+      }
+
+      const path = notePath(slug);
+      const text = await storage.readText(path);
+      if (text === null) {
+        return null;
+      }
+
+      const next = setNoteMetadata(text, path, {
+        title,
+        subtitle: metadata.subtitle?.trim() || null,
+      });
+      if (next === null) {
+        return null;
+      }
+      if (next !== text) {
+        await storage.writeText(path, next);
+        history.record({ path, before: text, after: next });
+        signals.touched();
+      }
+      return parseNoteFile(path, next);
     },
   };
 };

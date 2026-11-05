@@ -11,7 +11,6 @@ const renderThread = (turns: readonly ConversationTurn[] = []) => {
     <ConversationThread
       turns={turns}
       isSending={false}
-      isHistoryLoaded
       send={handlers.send}
       apply={handlers.apply}
       close={handlers.close}

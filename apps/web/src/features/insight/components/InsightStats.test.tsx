@@ -111,15 +111,13 @@ describe('InsightStats', () => {
     }
   });
 
-  it('says what a first record will do instead of drawing empty statistics', async () => {
+  it('reports an empty workspace instead of drawing empty statistics', async () => {
     useWorkspaceWith({
       'notes/one.org': '#+TITLE: One\n\n* TODO first\nthe body\n',
     });
     renderStats();
 
-    expect(
-      await screen.findByText('还没有记录。写下第一条，这里就会有第一格。'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('还没有记录。')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: '累计' })).not.toBeInTheDocument();
   });
 });

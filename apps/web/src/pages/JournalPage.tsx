@@ -8,6 +8,7 @@ import {
   ListTodo,
   Search,
   Settings,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -139,7 +140,7 @@ import {
   PAGE_LEDGER_ROW_CLASS,
   PAGE_NOTICE_CLASS,
   PAGE_PANEL_CLASS,
-  PageHeading,
+  PageIdentity,
   PageShell,
   PageToolbar,
   PageWithMargin,
@@ -424,7 +425,7 @@ const JournalPage = () => {
     }
     setIsMakingTasks(false);
     reload();
-    setNotice(`已把 ${lines.length} 件写进今天的记录——待办里就能看到它们。`);
+    setNotice(`已把 ${lines.length} 件写进今天的记录。`);
   });
   /** The relevance order of the current search, or none (`F-IA-003`). */
   const ranking = useResultRanking({ run: ai.run });
@@ -564,6 +565,7 @@ const JournalPage = () => {
    */
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedQuery = searchParams.get('q') ?? '';
+  const requestedSearch = searchParams.get('search') === '1';
   const requestedEntry = searchParams.get('entry') ?? '';
   /**
    * A review asked for by the address (`F-LR-003`).
@@ -742,7 +744,7 @@ const JournalPage = () => {
     if (found.length === 0) {
       // Nothing to send, so nothing is sent: an agent asked about an empty list
       // would answer about nothing at the cost of a request.
-      setNotice('往年的今天还没有记录——今天写下的，就是明年的这一天。');
+      setNotice('往年的今天还没有记录。');
       return;
     }
     await answer.review('往年的今天', found);
@@ -789,6 +791,16 @@ const JournalPage = () => {
     openSearchWith(requestedQuery);
     setSearchParams({}, { replace: true });
   }, [requestedQuery, openSearchWith, setSearchParams]);
+
+  useEffect(() => {
+    if (!requestedSearch) {
+      return;
+    }
+    openSearchWith('');
+    const next = new URLSearchParams(searchParams);
+    next.delete('search');
+    setSearchParams(next, { replace: true });
+  }, [openSearchWith, requestedSearch, searchParams, setSearchParams]);
 
   /*
    * `?compose=1` is a one-shot request, not part of the page's state. The
@@ -1033,7 +1045,7 @@ const JournalPage = () => {
         }),
       });
       setIsSavingView(false);
-      setNotice(`已保存视图「${name}」。侧栏里点它就能再翻一遍。`);
+      setNotice(`已保存视图「${name}」。`);
     },
   );
 
@@ -2101,14 +2113,6 @@ const JournalPage = () => {
   });
 
   useCommand({
-    id: 'journal.search',
-    title: '搜索工作区',
-    keywords: ['search', 'find', '搜索'],
-    shortcut: 'Mod+K',
-    run: search.open,
-  });
-
-  useCommand({
     id: 'journal.exportMarkdown',
     title: '导出为 Markdown',
     keywords: ['export', 'markdown', '导出'],
@@ -2346,7 +2350,7 @@ const JournalPage = () => {
                   consolidation.discard();
                   setIsConsolidating(true);
                 }}
-                className="flex items-center gap-1.5 inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+                className="flex items-center gap-1.5 inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
               >
                 <Sparkles aria-hidden="true" size={14} strokeWidth={1.6} />
                 整理成文稿
@@ -2374,27 +2378,20 @@ const JournalPage = () => {
       )}
       <div className="flex min-h-full w-full flex-col">
         {/*
-          The bar is the prototype's 56px window strip: breadcrumb on the left,
-          controls on the right, and the same frosted paper as the content card.
-          The page title remains an `h1` for assistive technology even though the
-          visible introduction is the diary's own sentence.
+          The destination is already named by the rail. This strip carries only
+          the controls and live state that belong to the stream (`ADR-0298`).
         */}
-        <PageToolbar className="h-[var(--app-toolbar-height)] flex-nowrap gap-2 px-4 sm:gap-[14px] sm:px-[22px] sm:pl-[24px]">
-          {/*
-            The name is drawn, not hidden (`ADR-0283`). A visitor arriving from
-            another page used to find history controls and a date where a title
-            belonged, and the `h1` was a name only a screen reader heard.
-          */}
-          <PageHeading
-            title="随记"
-            meta={
-              search.isOpen ? undefined : (
-                <span className="hidden shrink-0 text-label text-text-secondary sm:inline">
-                  {weekCount} 条本周 · {todayCount} 条今天
-                </span>
-              )
-            }
-          />
+        <PageIdentity title="随记" width={search.isOpen ? 'measure' : 'with-margin'} />
+        <PageToolbar
+          width={search.isOpen ? 'measure' : 'with-margin'}
+          className="h-[var(--app-toolbar-height)]"
+          contentClassName="h-full flex-nowrap gap-2 sm:gap-[14px]"
+        >
+          {!search.isOpen && (
+            <span className="hidden shrink-0 text-label text-text-secondary sm:inline">
+              {weekCount} 条本周 · {todayCount} 条今天
+            </span>
+          )}
           {search.isOpen ? (
             <div className="relative flex min-w-0 flex-1 items-center gap-3">
               <Search size={18} className="shrink-0 text-text-disabled" />
@@ -2438,12 +2435,7 @@ const JournalPage = () => {
                   }
                 }}
                 aria-label="搜索工作区"
-                /*
-                 * The placeholder is the only place someone learns the syntax
-                 * exists: the filters are the feature (`F-OE-014`), and a
-                 * feature nobody can discover is one nobody has.
-                 */
-                placeholder="搜索随记与文稿…（试试 tag:读书 或 prop:CAPTURED_APP）"
+                placeholder="搜索随记与文稿…"
                 /*
                  * This field has no surface of its own — it is a line in the
                  * toolbar — so the ring goes on the field, and the field is
@@ -2476,7 +2468,7 @@ const JournalPage = () => {
                   onHtml={() => void handleExportHtml()}
                   onBook={() => void handleExportBook()}
                   onPdf={() => void handleExportPdf()}
-                  triggerClassName={TOPBAR_ICON_ACTION_CLASS}
+                  triggerClassName={`${TOPBAR_ICON_ACTION_CLASS} hidden sm:grid`}
                 />
                 {/*
                   Asking is a separate act from searching: it costs a request to
@@ -2566,19 +2558,9 @@ const JournalPage = () => {
             ) : (
               <>
                 {/*
-                  The toolbar's two primary controls are the two things a person
-                  opens a journal to do: write something, or find something.
+                  Search belongs to the window chrome, so the journal card keeps
+                  only the actions that are about this surface.
                 */}
-                <button
-                  type="button"
-                  aria-label="搜索"
-                  onClick={search.open}
-                  className={TOPBAR_ACTION_CLASS}
-                >
-                  <Search size={13} strokeWidth={1.6} />
-                  <span className="hidden sm:inline">搜索</span>
-                  <span className="hidden text-caption text-text-disabled lg:inline">⌘ K</span>
-                </button>
                 <Link
                   to="/tasks"
                   aria-label="打开待办"
@@ -2600,7 +2582,7 @@ const JournalPage = () => {
                 <OverflowMenu
                   label="回顾"
                   icon={<Sparkles size={16} />}
-                  triggerClassName={TOPBAR_ICON_ACTION_CLASS}
+                  triggerClassName={`${TOPBAR_ICON_ACTION_CLASS} hidden sm:grid`}
                   items={[
                     {
                       id: 'today',
@@ -2640,10 +2622,62 @@ const JournalPage = () => {
                    * gives the page a settings entrance even when the rail folds
                    * away below the desktop breakpoint.
                    */
-                  className="ml-[2px] grid size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                  className="ml-[2px] hidden size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary sm:grid"
                 >
                   <Settings size={16} strokeWidth={1.6} aria-hidden="true" />
                 </button>
+                {/*
+                  On a phone, the frequency of an action decides whether it gets
+                  a permanent mark. Export, review and settings are all useful,
+                  but none is needed on every glance; one menu keeps search and
+                  selection legible beside the page name.
+                */}
+                <OverflowMenu
+                  label="更多随记操作"
+                  icon={<SlidersHorizontal size={16} />}
+                  triggerClassName={`${TOPBAR_ICON_ACTION_CLASS} sm:hidden`}
+                  items={[
+                    {
+                      id: 'export-markdown',
+                      label: '导出为 Markdown',
+                      onSelect: () => void handleExportMarkdown(),
+                    },
+                    {
+                      id: 'export-html',
+                      label: '导出为 HTML',
+                      onSelect: () => void handleExportHtml(),
+                    },
+                    {
+                      id: 'export-book',
+                      label: '导出为书',
+                      onSelect: () => void handleExportBook(),
+                    },
+                    {
+                      id: 'export-pdf',
+                      label: '导出为 PDF',
+                      onSelect: () => void handleExportPdf(),
+                    },
+                    {
+                      id: 'review-today',
+                      label: '回顾今天',
+                      onSelect: () => {
+                        void reviewPeriod('今天', todayDay);
+                      },
+                    },
+                    {
+                      id: 'review-week',
+                      label: '回顾本周',
+                      onSelect: () => {
+                        void reviewPeriod('本周', weekStart);
+                      },
+                    },
+                    {
+                      id: 'settings',
+                      label: '设置',
+                      onSelect: () => navigate('/settings'),
+                    },
+                  ]}
+                />
               </>
             )}
             {/*
@@ -2675,6 +2709,7 @@ const JournalPage = () => {
         </PageToolbar>
 
         <PageWithMargin
+          data-page-body
           className={search.isOpen ? 'pb-24 pt-6' : 'pb-0 pt-8'}
           margin={
             search.isOpen ? undefined : (
@@ -2727,19 +2762,19 @@ const JournalPage = () => {
                       aria-selected={isActive}
                       data-hit-target
                       onClick={() => setRecordFilter(option.id)}
-                      className={`flex h-[26px] items-center gap-1.5 rounded-[6px] px-2 text-label transition-colors ${
+                      className={`flex h-[26px] items-center gap-1.5 rounded-control px-2 text-label transition-colors ${
                         isActive ? ACTIVE_PILL_CLASS : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
                       }`}
                     >
                       {option.label}
-                      <span className="font-mono text-caption text-text-disabled">
+                      <span className="font-mono text-label tabular-nums text-text-disabled">
                         {filterCounts[option.id]}
                       </span>
                     </button>
                   );
                 })}
                 <span
-                  className="ml-auto hidden items-baseline gap-1.5 pl-3 font-mono text-caption text-text-disabled sm:inline-flex"
+                  className="ml-auto hidden items-baseline gap-1.5 pl-3 font-mono text-label tabular-nums text-text-disabled sm:inline-flex"
                   title={newestBucketPath ?? '尚未创建文件'}
                 >
                   <strong className="font-medium text-text-secondary">今天</strong>
@@ -2794,18 +2829,11 @@ const JournalPage = () => {
 
         {search.isOpen && (
           <>
-            <p className="mb-4 text-small text-text-disabled">
-              {query === '' ? '输入关键词，或从下面的标签开始。' : `找到 ${search.results.length} 条`}
-            </p>
-            {/*
-              The filters are worth naming where the query is typed
-              (`F-OE-014`): a syntax nobody can discover is a feature nobody
-              has.
-            */}
-            <p className="mb-4 text-label text-text-disabled">
-              过滤：tag: · todo: · due: · in: · has:（image / inlink / dangling…）· link: ·
-              cluster: · prop: · path: · after: / before:（前面加 - 表示排除）
-            </p>
+            {query !== '' && (
+              <p className="mb-4 text-small text-text-disabled">
+                找到 {search.results.length} 条
+              </p>
+            )}
             {query === '' && tags.length > 0 && (
               <TagSuggestions tags={tags} onSelect={search.setQuery} />
             )}
@@ -2854,7 +2882,7 @@ const JournalPage = () => {
 
         {!search.isOpen && hasLoadedOnce && groups.length === 0 && (
           <p className="mt-10 text-small text-text-secondary">
-            还没有记录。写一句，回车即可。
+            还没有记录。
           </p>
         )}
 
@@ -2883,7 +2911,7 @@ const JournalPage = () => {
                     search.setQuery(translate.suggestion ?? '');
                     translate.clear();
                   }}
-                  className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
+                  className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent"
                 >
                   按这个找
                 </button>
@@ -2923,9 +2951,6 @@ const JournalPage = () => {
               >
                 {meaning.isSearching ? '正在按意思找…' : '让 agent 按意思找找看'}
               </button>
-              <p className="mt-1 text-label text-text-disabled">
-                不写字面、只按意思找：把工作区索引交给你的本地 agent，它挑出讲同一件事的那几条。
-              </p>
             </div>
           )}
 

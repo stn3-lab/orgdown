@@ -1,8 +1,9 @@
 # Living With Obsidian — the Editing and Reading Surfaces
 
-> Status: **Program** — L1 and L2 are complete (`ADR-0044`, `ADR-0045`, `ADR-0047`, `ADR-0048`)
-> and L3 landed on 2026-09-15 (`ADR-0052`); §6 is what the rest of the work is, in the order we
-> intend to do it · Date: 2026-09-15
+> Status: **Program** — L1 and L2 are complete (`ADR-0044`, `ADR-0045`, `ADR-0047`, `ADR-0048`),
+> L3 landed on 2026-09-15 (`ADR-0052`), and an optional whole-line reveal landed on
+> 2026-11-01 (`ADR-0295`); §6 is what the rest of the work is, in the order we intend to do it
+> · Date: 2026-09-15
 > Decision: align our technology and behaviour with Obsidian, as closely as our plain-text
 > source of truth allows.
 > Research: `docs/research/references.md` — R26 (CM6 decorations and atomic ranges),
@@ -38,6 +39,7 @@ there.
 | Obsidian idea | What it means here | Where it lives |
 | :--- | :--- | :--- |
 | Live Preview as the default editing mode | The text draws as writing; the syntax of an element comes back while the caret is inside that element | `features/org-editor/model/live-preview.ts`, `editor-extensions.ts` (`orgDecorations`) |
+| Line preview as a second writing mode | The caret's line is source while every other line stays drawn; a multi-line block reveals as a block | `shared/lib/settings/editor-mode.ts`, `features/org-editor/model/editor-extensions.ts` (`ADR-0295`) |
 | Source mode for people who want the file | Every character, always; nothing hidden | same plugin, `mode: 'source'` |
 | Reading view | Already ours: the journal card and the note reading surface | `shared/components/OrgText.tsx` |
 | Switching mode without losing your place | The mode is a CodeMirror compartment, not a remount | `features/org-editor/ui/OrgEditor.tsx` |
@@ -55,6 +57,9 @@ there.
 * **Hidden ranges are atomic**, so the caret cannot sit inside characters nobody can see.
 * The reveal rule is **per element**, not per line: an emphasis keeps both its markers or neither
   of them, because half an emphasis on screen is a syntax error.
+* A whole-line reveal is available as the optional **line preview** mode (`ADR-0295`). It does not
+  replace the per-element default and does not weaken the reason above: when line preview reveals a
+  multi-line block, every line of that block is revealed together.
 
 ### 2.2 L2 — what "formatted text" still owes
 
@@ -124,7 +129,7 @@ the existence of a module.
 | **L1** Inline syntax reads as style | Emphasis, headings, links and code spans on the editing surface; the syntax returns when the caret enters the element | Landed | `ADR-0044` |
 | **L2** Blocks are drawn as elements | Checkbox, media, table, `#+BEGIN_…` blocks | Landed | `ADR-0045`, `ADR-0047`, `ADR-0048` |
 | **L3** Embedded languages | Code inside a block is drawn in the language the block names, with one grammar serving both surfaces | Landed | `ADR-0052` |
-| **L4** Reveal by line | The rest of Obsidian's live-preview rule: what is hidden on the line you are not on | Landed | `ADR-0053` |
+| **L4** Line-owned punctuation | The punctuation a line owns reveals with that line; an optional whole-line reveal is available separately | Landed | `ADR-0053`, `ADR-0295` |
 | **L5** The application surface | The reading surface draws the document; hover preview; outline beside the editor; backlink context; fold all; reading width and type | Landed | `ADR-0056`–`ADR-0062`, `ADR-0069` |
 | **L6** One walk, three hosts | The exporter reads the same grouping, so read, write and export cannot drift | Landed | `ADR-0063` |
 
@@ -143,7 +148,7 @@ Two things about it are deliberately unfinished and named:
 * Emacs Lisp is drawn with the Lisp mode of the legacy set, which was written for Common Lisp.
   `defun` and the reader syntax come out right; buffer forms are drawn as the symbols they are.
 
-### 6.2 L4 — the line, not the element
+### 6.2 L4 — line-owned punctuation, and an optional whole-line reveal
 
 Obsidian's rule, as its own help states it: the syntax of what you are editing becomes visible
 "when your cursor enters formatted content" (R36). Ours is the stricter version of the same
@@ -159,6 +164,13 @@ the range is atomic, and a click on the bullet is a click in the text.
 That closes `S3` of `docs/design/org-markup-rendering.md` for the punctuation we draw. What
 remains is deliberate rather than pending: an ordered marker stays written, and the leading
 whitespace of an indented block stays written.
+
+This layer is **not** the same rule as Typora's whole-line reveal. L4 decides the reveal boundary
+only for punctuation that belongs to a line; the default editor still reveals inline elements one
+at a time. `ADR-0295` adds the whole-line boundary as the third, opt-in `line` mode, where the
+caret's line and any multi-line block it touches are source and the surrounding lines stay drawn.
+Both rules can therefore be true at once: live preview keeps an emphasis whole, while line preview
+keeps a table or a block whole.
 
 ### 6.3 L5 — the application surface
 

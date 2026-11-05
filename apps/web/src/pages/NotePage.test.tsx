@@ -168,8 +168,15 @@ describe('mentions that nobody linked yet', () => {
     const user = userEvent.setup();
     renderApp();
 
+    const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
+    expect(within(margin).getByRole('tab', { name: '大纲' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const readingColumn = document.querySelector('[data-page-reading-column]');
+    expect(readingColumn).toContainElement(await screen.findByLabelText('文稿正文'));
     const outline = await screen.findByRole('navigation', { name: '目录' });
-    await user.click(within(outline).getByRole('button', { name: 'Detail' }));
+    await user.click(within(outline).getByRole('button', { name: /^Detail/ }));
 
     /*
      * Following the outline is following a section reference: the line it
@@ -183,16 +190,233 @@ describe('mentions that nobody linked yet', () => {
     expect(screen.getByLabelText('文稿正文')).toBeInTheDocument();
   });
 
-  it('leaves the outline out of a short note', async () => {
-    seed(['* Summary', 'about it', '* Detail', 'more'].join('\n'));
+  it('opens a short note on the outline and says it has no sections', async () => {
+    seed('what I kept');
     renderApp();
 
     // The document is up, which is where an outline would be.
     await screen.findByLabelText('文稿正文');
 
-    // Two sections fit on one screen; a list of them would take the room it
-    // means to save.
-    expect(screen.queryByRole('navigation', { name: '目录' })).not.toBeInTheDocument();
+    const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
+    expect(within(margin).getByRole('tab', { name: '大纲' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(within(margin).getByText('还没有分节')).toBeInTheDocument();
+    expect(within(margin).queryByRole('navigation', { name: '目录' })).not.toBeInTheDocument();
+  });
+
+  it('edits document information in place without moving the header', async () => {
+    const storage = createMemoryStorage({
+      'notes/reading.org': [
+        '#+TITLE: Reading notes',
+        '#+AUTHOR: San',
+        '',
+        '* Notes',
+        'body',
+      ].join('\n'),
+    });
+    workspaceRef.current = {
+      storage,
+      status: 'memory',
+      isSovereign: false,
+      canConnectDirectory: false,
+      settings: { journalGranularity: 'weekly' },
+      connectDirectory: async () => false,
+      updateSettings: async () => undefined,
+    };
+    const user = userEvent.setup();
+    renderApp();
+
+    const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
+    await user.click(within(margin).getByRole('tab', { name: /^信息/ }));
+    const author = await within(margin).findByRole('textbox', { name: '编辑 AUTHOR' });
+    await user.clear(author);
+    await user.type(author, 'Ada{Enter}');
+
+    await waitFor(async () => {
+      await expect(storage.readText('notes/reading.org')).resolves.toBe(
+        ['#+TITLE: Reading notes', '#+AUTHOR: Ada', '', '* Notes', 'body'].join('\n'),
+      );
+    });
+    expect(within(margin).getByRole('textbox', { name: '编辑 AUTHOR' })).toHaveValue('Ada');
+  });
+
+  it('adds document information at the end of the file header', async () => {
+    const storage = createMemoryStorage({
+      'notes/reading.org': [
+        '#+TITLE: Reading notes',
+        '#+AUTHOR: San',
+        '',
+        '* Notes',
+        'body',
+      ].join('\n'),
+    });
+    workspaceRef.current = {
+      storage,
+      status: 'memory',
+      isSovereign: false,
+      canConnectDirectory: false,
+      settings: { journalGranularity: 'weekly' },
+      connectDirectory: async () => false,
+      updateSettings: async () => undefined,
+    };
+    const user = userEvent.setup();
+    renderApp();
+
+    const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
+    await user.click(within(margin).getByRole('tab', { name: /^信息/ }));
+    await user.click(within(margin).getByRole('button', { name: '添加字段' }));
+    await user.type(within(margin).getByRole('textbox', { name: '字段名' }), 'language');
+    await user.type(within(margin).getByRole('textbox', { name: '字段值' }), 'en');
+    await user.click(within(margin).getByRole('button', { name: '添加' }));
+
+    await waitFor(async () => {
+      await expect(storage.readText('notes/reading.org')).resolves.toBe(
+        [
+          '#+TITLE: Reading notes',
+          '#+AUTHOR: San',
+          '#+LANGUAGE: en',
+          '',
+          '* Notes',
+          'body',
+        ].join('\n'),
+      );
+    });
+    expect(await within(margin).findByRole('textbox', { name: '编辑 LANGUAGE' })).toHaveValue(
+      'en',
+    );
+  });
+
+  it('opens information from a locator in the writing surface', async () => {
+    const storage = createMemoryStorage({
+      'notes/reading.org': [
+        '#+TITLE: Reading notes',
+        '',
+        '* Notes',
+        '#+AUTHOR: San',
+        'body',
+      ].join('\n'),
+    });
+    workspaceRef.current = {
+      storage,
+      status: 'memory',
+      isSovereign: false,
+      canConnectDirectory: false,
+      settings: { journalGranularity: 'weekly' },
+      connectDirectory: async () => false,
+      updateSettings: async () => undefined,
+    };
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByRole('button', { name: /信息 · AUTHOR/ }));
+
+    const margin = screen.getByRole('complementary', { name: '文稿侧栏' });
+    expect(margin).toHaveAttribute('data-document-sidebar-mode', 'info');
+    expect(within(margin).getByRole('textbox', { name: '编辑 AUTHOR' })).toHaveValue('San');
+  });
+
+  it('folds the whole file preamble into one document-information locator', async () => {
+    const storage = createMemoryStorage({
+      'notes/reading.org': [
+        '# export setup',
+        '#+TITLE: Reading notes',
+        '#+AUTHOR: San',
+        '#+LATEX_HEADER: \\usepackage{bookmark}',
+        '#+LATEX_HEADER: \\usepackage{xeCJK}',
+        '',
+        '* Notes',
+        'body',
+      ].join('\n'),
+    });
+    workspaceRef.current = {
+      storage,
+      status: 'memory',
+      isSovereign: false,
+      canConnectDirectory: false,
+      settings: { journalGranularity: 'weekly' },
+      connectDirectory: async () => false,
+      updateSettings: async () => undefined,
+    };
+    const user = userEvent.setup();
+    renderApp();
+
+    const locator = await screen.findByRole('button', {
+      name: '文档信息 · 3 项 · 5 行',
+    });
+    expect(screen.queryByRole('button', { name: /信息 · AUTHOR/ })).not.toBeInTheDocument();
+
+    await user.click(locator);
+
+    const margin = screen.getByRole('complementary', { name: '文稿侧栏' });
+    expect(margin).toHaveAttribute('data-document-sidebar-mode', 'info');
+    expect(within(margin).getByRole('textbox', { name: '编辑 AUTHOR' })).toHaveValue('San');
+  });
+
+  it('keeps the writing above a title that is not the first line', async () => {
+    const storage = createMemoryStorage({
+      'notes/mid-title.org': 'Opening paragraph.\n\n#+TITLE: Later title\n\nLater paragraph.\n',
+    });
+    workspaceRef.current = {
+      storage,
+      status: 'memory',
+      isSovereign: false,
+      canConnectDirectory: false,
+      settings: { journalGranularity: 'weekly' },
+      connectDirectory: async () => false,
+      updateSettings: async () => undefined,
+    };
+    renderApp('/notes/mid-title');
+
+    const editor = await screen.findByLabelText('文稿正文');
+    expect(editor).toHaveTextContent('Opening paragraph.');
+    expect(editor).toHaveTextContent('Later paragraph.');
+    expect(editor).not.toHaveTextContent('#+TITLE:');
+    expect(screen.getByRole('heading', { name: 'Later title' })).toBeInTheDocument();
+  });
+
+  it('resets the document margin to the outline when another note opens', async () => {
+    const storage = createMemoryStorage({
+      'notes/first.org': '#+TITLE: First\n\n* One\n\nFIRST\n',
+      'notes/second.org': '#+TITLE: Second\n\n* Two\n\nSECOND\n',
+    });
+    workspaceRef.current = {
+      storage,
+      status: 'memory',
+      isSovereign: false,
+      canConnectDirectory: false,
+      settings: { journalGranularity: 'weekly' },
+      connectDirectory: async () => false,
+      updateSettings: async () => undefined,
+    };
+    const user = userEvent.setup();
+    render(
+      <CommandProvider>
+        <ChatPanelProvider>
+          <MemoryRouter initialEntries={['/notes/first']}>
+            <Link to="/notes/second">去第二篇</Link>
+            <Routes>
+              <Route path="/notes/:slug" element={<NotePage />} />
+            </Routes>
+          </MemoryRouter>
+        </ChatPanelProvider>
+      </CommandProvider>,
+    );
+
+    const firstMargin = await screen.findByRole('complementary', { name: '文稿侧栏' });
+    await user.click(within(firstMargin).getByRole('tab', { name: /^引用/ }));
+    expect(firstMargin).toHaveAttribute('data-document-sidebar-mode', 'references');
+
+    await user.click(screen.getByRole('link', { name: '去第二篇' }));
+
+    await screen.findByRole('heading', { level: 1, name: 'Second' });
+    const secondMargin = await screen.findByRole('complementary', { name: '文稿侧栏' });
+    expect(secondMargin).toHaveAttribute('data-document-sidebar-mode', 'outline');
+    expect(within(secondMargin).getByRole('tab', { name: '大纲' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 
   /*
@@ -383,7 +607,8 @@ describe('a note and the graph around it', () => {
     await user.click(screen.getByRole('menuitem', { name: '只导出某一节…' }));
 
     // The dialog asks "which one?" with the note's own headings.
-    await user.click(await screen.findByRole('button', { name: 'Summary' }));
+    const dialog = await screen.findByRole('dialog', { name: '导出某一节' });
+    await user.click(within(dialog).getByRole('button', { name: 'Summary' }));
 
     const [fileName, text] = downloadText.mock.calls[0] as [string, string];
     expect(fileName).toBe('summary.md');
@@ -624,13 +849,20 @@ describe('a note and the graph around it', () => {
     /*
      * The note's own references stand beside the writing rather than in a list
      * at its foot (`ADR-0290`), and each one still opens the document it names.
+     * The desktop connector owns the paragraph relation, so the rail does not
+     * repeat it as a heading or material count (`ADR-0307`).
      */
-    const rail = await screen.findByRole('complementary', { name: '引用' });
-    expect(rail).toHaveTextContent('1');
+    const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
+    await user.click(within(margin).getByRole('tab', { name: /^引用/ }));
+    const rail = await within(margin).findByRole('complementary', { name: '段落旁' });
+    expect(within(rail).queryByRole('heading', { name: '第 1 段' })).not.toBeInTheDocument();
+    expect(within(rail).queryByText('1 份材料')).not.toBeInTheDocument();
 
     // The card names the target itself, not the description the link happened
     // to use, so the rail reads the same wherever it is shown.
-    await user.click(within(rail).getByRole('link', { name: /as noted in orgdown/ }));
+    await user.click(
+      within(rail).getByRole('link', { name: /as noted in orgdown/ }),
+    );
 
     await waitFor(() => {
       expect(document.querySelector(`[data-entry-id="${ENTRY_ID}"]`)).toHaveAttribute(
@@ -671,13 +903,13 @@ describe('a note and the graph around it', () => {
     await user.clear(title);
     await user.type(title, 'Better notes{Enter}');
 
-    // The file follows the title.
+    // The display title lives in the file; its stable path does not move.
     await waitFor(async () => {
-      await expect(storage.readText('notes/better-notes.org')).resolves.toContain(
+      await expect(storage.readText('notes/reading.org')).resolves.toContain(
         '#+TITLE: Better notes',
       );
     });
-    await expect(storage.readText('notes/reading.org')).resolves.toBeNull();
+    await expect(storage.readText('notes/better-notes.org')).resolves.toBeNull();
 
     /*
      * The entry that pointed at the old slug was not touched. A dangling
@@ -791,14 +1023,15 @@ describe('linking to another note while writing', () => {
     renderApp('/notes/reading');
 
     const editor = await screen.findByLabelText('文稿正文');
-    const outline = await screen.findByRole('complementary', { name: '大纲' });
+    const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
+    const outline = await within(margin).findByRole('navigation', { name: '目录' });
 
     /*
      * The same tree the reading surface shows, beside the writing instead of
      * above it (`ADR-0060`), and it knows which section the caret is in.
      */
-    expect(within(outline).getByRole('button', { name: 'Summary' })).toBeInTheDocument();
-    expect(within(outline).getByRole('button', { name: 'Detail' })).toBeInTheDocument();
+    expect(within(outline).getByRole('button', { name: /^Summary/ })).toBeInTheDocument();
+    expect(within(outline).getByRole('button', { name: /^Detail/ })).toBeInTheDocument();
 
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     const detailLine = view.state.doc.toString().indexOf('** Detail');
@@ -807,7 +1040,7 @@ describe('linking to another note while writing', () => {
     });
 
     await waitFor(() =>
-      expect(within(outline).getByRole('button', { name: 'Detail' })).toHaveAttribute(
+      expect(within(outline).getByRole('button', { name: /^Detail/ })).toHaveAttribute(
         'aria-current',
         /*
          * The row says the reader is *here* in this document, which is what the
@@ -820,7 +1053,7 @@ describe('linking to another note while writing', () => {
 
     // Choosing a section moves the caret to it and leaves the text alone.
     const before = view.state.doc.toString();
-    await user.click(within(outline).getByRole('button', { name: 'Summary' }));
+    await user.click(within(outline).getByRole('button', { name: /^Summary/ }));
     await waitFor(() => expect(view.state.selection.main.head).toBe(0));
     expect(view.state.doc.toString()).toBe(before);
   });
@@ -1082,13 +1315,15 @@ describe('a document is an output', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '设置受众' }));
+    await user.click(await screen.findByRole('button', { name: '文稿属性' }));
+    await user.click(await screen.findByRole('menuitem', { name: '设置受众' }));
     await user.type(await screen.findByLabelText('受众'), '团队{Enter}');
 
     await waitFor(async () => {
       await expect(storage.readText('notes/reading.org')).resolves.toContain('#+AUDIENCE: 团队');
     });
-    expect(await screen.findByRole('button', { name: '受众：团队' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: '文稿属性' }));
+    expect(await screen.findByRole('menuitem', { name: '受众 · 团队' })).toBeInTheDocument();
   });
 
   it('writes the other names the note answers to, one line', async () => {
@@ -1101,7 +1336,8 @@ describe('a document is an output', () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '设置别名' }));
+    await user.click(await screen.findByRole('button', { name: '文稿属性' }));
+    await user.click(await screen.findByRole('menuitem', { name: '设置别名' }));
     await user.type(await screen.findByLabelText('别名'), 'SR，spaced repetition{Enter}');
 
     await waitFor(async () => {
@@ -1109,7 +1345,10 @@ describe('a document is an output', () => {
         '#+ALIASES: SR, spaced repetition',
       );
     });
-    expect(await screen.findByRole('button', { name: '别名：SR、spaced repetition' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: '文稿属性' }));
+    expect(
+      await screen.findByRole('menuitem', { name: '别名 · SR、spaced repetition' }),
+    ).toBeInTheDocument();
   });
 
   it('offers the selected text to the chat, and takes it back when the selection goes', async () => {
@@ -1587,7 +1826,7 @@ describe('attachments in a note', () => {
 
     await waitFor(() => {
       expect(view.state.doc.toString()).toMatch(
-        /\[\[file:journal\/attachments\/.+\.pdf\]\[handout\.pdf\]\]/,
+        /\[\[file:notes\/reading\/assets\/.+\.pdf\]\[handout\.pdf\]\]/,
       );
     });
     expect(screen.queryByText('松手，就把它们放进这篇文稿')).not.toBeInTheDocument();
@@ -1858,7 +2097,9 @@ describe('attachments in a note', () => {
     );
 
     await waitFor(() => {
-      expect(view.state.doc.toString()).toMatch(/\[\[file:journal\/attachments\/.+\.png\]\[shot\.png\]\]/);
+      expect(view.state.doc.toString()).toMatch(
+        /\[\[file:notes\/reading\/assets\/.+\.png\]\[shot\.png\]\]/,
+      );
     });
   });
 
@@ -1881,7 +2122,9 @@ describe('attachments in a note', () => {
     fireEvent.paste(editor, { clipboardData: { files: [picture] } });
 
     await waitFor(() => {
-      expect(view.state.doc.toString()).toMatch(/\[\[file:journal\/attachments\/.+\.png\]\[shot\.png\]\]/);
+      expect(view.state.doc.toString()).toMatch(
+        /\[\[file:notes\/reading\/assets\/.+\.png\]\[shot\.png\]\]/,
+      );
     });
   });
 
@@ -1944,7 +2187,7 @@ describe('attachments in a note', () => {
 
       await waitFor(() => {
         expect(view.state.doc.toString()).toMatch(
-          /\[\[file:journal\/attachments\/.+\.webm\]\[voice\.webm\]\]/,
+          /\[\[file:notes\/reading\/assets\/.+\.webm\]\[voice\.webm\]\]/,
         );
       });
       // The microphone is released when the recording ends.
@@ -2420,8 +2663,8 @@ describe('keeping a note at hand', () => {
     expect(documents.togglePin).toHaveBeenCalledWith('reading');
   });
 
-  it('moves the tab and the pin with the note when it is renamed', async () => {
-    seed();
+  it('keeps the tab and pin on the stable note when its display title changes', async () => {
+    const storage = seed();
     const user = userEvent.setup();
     const documents = renderWithDocuments({ pinned: ['reading'] });
 
@@ -2430,13 +2673,13 @@ describe('keeping a note at hand', () => {
     await user.clear(title);
     await user.type(title, 'Better notes{Enter}');
 
-    /*
-     * A tab and a pin are the note's name, and the name just changed: leaving
-     * either behind would leave something pointing at a note that is not there.
-     */
+    // A tab and a pin address the stable note, not its display title.
     await waitFor(() => {
-      expect(documents.rename).toHaveBeenCalledWith('reading', 'better-notes');
+      expect(documents.rename).not.toHaveBeenCalled();
     });
+    await expect(storage.readText('notes/reading.org')).resolves.toContain(
+      '#+TITLE: Better notes',
+    );
   });
 
   it('forgets the tab and the pin when the note is deleted', async () => {

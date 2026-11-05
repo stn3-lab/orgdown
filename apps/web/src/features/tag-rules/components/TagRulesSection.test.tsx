@@ -122,17 +122,17 @@ describe('TagRulesSection', () => {
    * over what is already written, and nothing is touched until the plan has been
    * read and agreed to.
    */
-  describe('整理已有的记录', () => {
+  describe('用于已有记录', () => {
     it('shows the plan before anything is written', async () => {
       const user = userEvent.setup();
       seed([{ name: '会议跟进', query: 'tag:会议', add: ['待跟进'] }]);
       render(<TagRulesSection />);
 
-      await user.click(screen.getByRole('button', { name: '整理已有的记录：会议跟进' }));
+      await user.click(screen.getByRole('button', { name: '用于已有记录：会议跟进' }));
 
       // The entry carries #会议 and not #待跟进, so one record in one file.
-      expect(await screen.findByText(/会改动 1 条记录（1 个文件）/)).toBeInTheDocument();
-      expect(screen.getByText(/加上 #待跟进/)).toBeInTheDocument();
+      expect(await screen.findByText(/1 条记录 · 1 个文件/)).toBeInTheDocument();
+      expect(screen.getByText(/添加 #待跟进/)).toBeInTheDocument();
       // Nothing has been written yet: the only way out is the plan's own button.
       await expect(
         workspaceRef.current?.storage.readText(BUCKET.path),
@@ -144,9 +144,9 @@ describe('TagRulesSection', () => {
       seed([{ name: '会议跟进', query: 'tag:会议', add: ['待跟进'] }]);
       render(<TagRulesSection />);
 
-      await user.click(screen.getByRole('button', { name: '整理已有的记录：会议跟进' }));
-      await screen.findByText(/会改动 1 条记录/);
-      await user.click(screen.getByRole('button', { name: '就这样' }));
+      await user.click(screen.getByRole('button', { name: '用于已有记录：会议跟进' }));
+      await screen.findByText(/1 条记录 · 1 个文件/);
+      await user.click(screen.getByRole('button', { name: '应用标签' }));
 
       await waitFor(async () => {
         await expect(workspaceRef.current?.storage.readText(BUCKET.path)).resolves.toContain(
@@ -154,7 +154,7 @@ describe('TagRulesSection', () => {
         );
       });
       // Said where the rule lives, and it says the pass is undoable.
-      expect(await screen.findByRole('status')).toHaveTextContent('一次 Cmd+Z 可以退回');
+      expect(await screen.findByRole('status')).toHaveTextContent('可一次撤销');
     });
 
     it('says so when the condition matches nothing', async () => {
@@ -162,11 +162,11 @@ describe('TagRulesSection', () => {
       seed([{ name: '空的', query: 'tag:不存在', add: ['甲'] }]);
       render(<TagRulesSection />);
 
-      await user.click(screen.getByRole('button', { name: '整理已有的记录：空的' }));
+      await user.click(screen.getByRole('button', { name: '用于已有记录：空的' }));
 
       expect(await screen.findByText(/找不到任何记录/)).toBeInTheDocument();
       // And the button that would write is not offered as if it worked.
-      expect(screen.getByRole('button', { name: '就这样' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: '应用标签' })).toBeDisabled();
     });
   });
 
@@ -175,17 +175,17 @@ describe('TagRulesSection', () => {
     const updates = seed([{ name: '既有', query: 'tag:甲', add: ['甲'] }]);
     render(<TagRulesSection />);
 
-    await user.click(screen.getByRole('button', { name: /添加规则/ }));
+    await user.click(screen.getByRole('button', { name: /新规则/ }));
     await user.type(screen.getByLabelText('名称'), '会议跟进');
-    await user.type(screen.getByLabelText('条件'), 'tag:会议');
-    await user.type(screen.getByLabelText('加上这些标签'), '#待跟进');
+    await user.type(screen.getByLabelText('当记录匹配'), 'tag:会议');
+    await user.type(screen.getByLabelText('添加标签'), '#待跟进');
 
     // The condition is asked of the real repository, over the seeded entry.
     await waitFor(() =>
-      expect(screen.getByText(/这个条件现在能找到 1 条记录/)).toBeInTheDocument(),
+      expect(screen.getByText('匹配 1 条现有记录')).toBeInTheDocument(),
     );
 
-    await user.click(screen.getByRole('button', { name: '添加' }));
+    await user.click(screen.getByRole('button', { name: '保存规则' }));
 
     await waitFor(() => expect(updates).toHaveLength(1));
     expect(updates[0]?.tagRules).toEqual([
@@ -202,8 +202,8 @@ describe('TagRulesSection', () => {
     render(<TagRulesSection />);
 
     await user.click(screen.getByRole('button', { name: '编辑规则「会议跟进」' }));
-    await user.type(screen.getByLabelText('条件'), ' or tag:复盘');
-    await user.click(screen.getByRole('button', { name: '保存' }));
+    await user.type(screen.getByLabelText('当记录匹配'), ' or tag:复盘');
+    await user.click(screen.getByRole('button', { name: '保存规则' }));
 
     await waitFor(() => expect(updates).toHaveLength(1));
     /*

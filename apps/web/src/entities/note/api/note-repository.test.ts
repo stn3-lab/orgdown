@@ -4,21 +4,34 @@ import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
 import { withAdoptedNotes } from '@/shared/lib/workspace/adopted-notes';
 import { createNoteRepository, type NoteRepository } from './note-repository';
 
+const CREATED_AT = new Date(2026, 10, 2, 14, 30, 15);
+const noteId = (sequence: number): string => `20261102-143015-${String(sequence)}`;
+const bundlePath = (sequence: number): string => {
+  const id = noteId(sequence);
+  return `notes/2026-11-02/${id}/${id}.org`;
+};
+
+const repositoryAt = (storage: StoragePort): NoteRepository =>
+  createNoteRepository(storage, { now: () => CREATED_AT });
+
 describe('createNoteRepository', () => {
   it('starts empty', async () => {
     await expect(createNoteRepository(createMemoryStorage()).list()).resolves.toEqual([]);
   });
 
   it('creates a note and reads it back', async () => {
-    const repository = createNoteRepository(createMemoryStorage());
+    const repository = repositoryAt(createMemoryStorage());
 
     const created = await repository.create({ title: 'Reading notes', body: 'first line' });
 
-    expect(created.slug).toBe('reading-notes');
-    await expect(repository.read('reading-notes')).resolves.toEqual({
-      slug: 'reading-notes',
+    expect(created.slug).toBe(noteId(1));
+    await expect(repository.read(noteId(1))).resolves.toEqual({
+      slug: noteId(1),
+      source: '#+TITLE: Reading notes\n#+STATUS: draft\n\nfirst line\n',
       title: 'Reading notes',
+      subtitle: null,
       body: 'first line',
+      bodySourceLines: [3],
       // A note the application creates opens as a draft (`ADR-0027`).
       status: 'draft',
       audience: null,
@@ -30,20 +43,20 @@ describe('createNoteRepository', () => {
   });
 
   it('does not overwrite a note with the same title', async () => {
-    const repository = createNoteRepository(createMemoryStorage());
+    const repository = repositoryAt(createMemoryStorage());
 
     await repository.create({ title: 'Ideas', body: 'first' });
     const second = await repository.create({ title: 'Ideas', body: 'second' });
 
-    expect(second.slug).toBe('ideas-2');
-    expect((await repository.read('ideas'))?.body).toBe('first');
-    expect((await repository.read('ideas-2'))?.body).toBe('second');
+    expect(second.slug).toBe(noteId(2));
+    expect((await repository.read(noteId(1)))?.body).toBe('first');
+    expect((await repository.read(noteId(2)))?.body).toBe('second');
   });
 
   it('creates a batch as one action, and does not let one title overwrite another', async () => {
     const history = createUndoStack();
     const storage = createMemoryStorage();
-    const repository = createNoteRepository(storage, { history });
+    const repository = createNoteRepository(storage, { history, now: () => CREATED_AT });
 
     const created = await repository.createMany([
       { title: '读书笔记', body: '第一篇' },
@@ -53,9 +66,9 @@ describe('createNoteRepository', () => {
 
     // Paths are claimed as they are used: for an import, one file quietly
     // replacing another would be a silent loss.
-    expect(created.map((note) => note.slug)).toEqual(['读书笔记', '读书笔记-2', '另一篇']);
-    await expect(storage.readText('notes/读书笔记.org')).resolves.toContain('第一篇');
-    await expect(storage.readText('notes/读书笔记-2.org')).resolves.toContain('第二篇');
+    expect(created.map((note) => note.slug)).toEqual([noteId(1), noteId(2), noteId(3)]);
+    await expect(storage.readText(bundlePath(1))).resolves.toContain('第一篇');
+    await expect(storage.readText(bundlePath(2))).resolves.toContain('第二篇');
     // One decision, one step: bringing twenty notes in is not twenty `Cmd+Z`s.
     expect(history.depth).toBe(1);
 
@@ -69,10 +82,34 @@ describe('createNoteRepository', () => {
 
   it('writes a file that other Org tools can read', async () => {
     const storage = createMemoryStorage();
-    await createNoteRepository(storage).create({ title: 'Plain', body: 'body text' });
+    await repositoryAt(storage).create({ title: 'Plain', body: 'body text' });
 
-    await expect(storage.readText('notes/plain.org')).resolves.toBe(
+    await expect(storage.readText(bundlePath(1))).resolves.toBe(
       '#+TITLE: Plain\n#+STATUS: draft\n\nbody text\n',
+    );
+  });
+
+  it('prepares each imported note after its stable id is known', async () => {
+    const storage = createMemoryStorage();
+    const repository = repositoryAt(storage);
+
+    const created = await repository.createMany(
+      [
+        { title: 'One', body: '[[file:media/a.png]]' },
+        { title: 'Two', body: '[[file:media/b.png]]' },
+      ],
+      {
+        prepare: async (note, index) =>
+          note.body.replace('media/', `notes/${note.slug}/assets/${String(index)}-`),
+      },
+    );
+
+    expect(created.map((note) => note.slug)).toEqual([noteId(1), noteId(2)]);
+    await expect(storage.readText(bundlePath(1))).resolves.toContain(
+      `notes/${noteId(1)}/assets/0-a.png`,
+    );
+    await expect(storage.readText(bundlePath(2))).resolves.toContain(
+      `notes/${noteId(2)}/assets/1-b.png`,
     );
   });
 
@@ -117,15 +154,18 @@ describe('createNoteRepository', () => {
   });
 
   it('saves a new body while keeping the title', async () => {
-    const repository = createNoteRepository(createMemoryStorage());
+    const repository = repositoryAt(createMemoryStorage());
     await repository.create({ title: 'Keep me', body: 'before' });
 
-    await expect(repository.save('keep-me', 'after')).resolves.toBe(true);
+    await expect(repository.save(noteId(1), 'after')).resolves.toBe(true);
 
-    expect(await repository.read('keep-me')).toEqual({
-      slug: 'keep-me',
+    expect(await repository.read(noteId(1))).toEqual({
+      slug: noteId(1),
+      source: '#+TITLE: Keep me\n#+STATUS: draft\n\nafter\n',
       title: 'Keep me',
+      subtitle: null,
       body: 'after',
+      bodySourceLines: [3],
       status: 'draft',
       audience: null,
       aliases: [],
@@ -234,16 +274,19 @@ describe('createNoteRepository', () => {
     await expect(repository.read('temporary')).resolves.toBeNull();
   });
 
-  it('renames a note by moving the file and rewriting its title', async () => {
+  it('renames the display title without moving the file', async () => {
     const storage = createMemoryStorage({ 'notes/old-title.org': '#+TITLE: Old title\n\nbody\n' });
     const repository = createNoteRepository(storage);
 
     const renamed = await repository.rename('old-title', 'New title');
 
     expect(renamed).toEqual({
-      slug: 'new-title',
+      slug: 'old-title',
+      source: '#+TITLE: New title\n\nbody\n',
       title: 'New title',
+      subtitle: null,
       body: 'body',
+      bodySourceLines: [2],
       // A hand-written note keeps saying nothing (`ADR-0027`).
       status: null,
       audience: null,
@@ -252,10 +295,10 @@ describe('createNoteRepository', () => {
       output: null,
       outputBy: null,
     });
-    await expect(storage.readText('notes/old-title.org')).resolves.toBeNull();
-    await expect(storage.readText('notes/new-title.org')).resolves.toBe(
+    await expect(storage.readText('notes/old-title.org')).resolves.toBe(
       '#+TITLE: New title\n\nbody\n',
     );
+    await expect(storage.readText('notes/new-title.org')).resolves.toBeNull();
   });
 
   it('leaves references behind rather than rewriting other files', async () => {
@@ -284,7 +327,28 @@ describe('createNoteRepository', () => {
     );
   });
 
-  it('does not collide with a note that already has the name', async () => {
+  it('writes complete source for an information-margin edit and records it', async () => {
+    const history = createUndoStack();
+    const storage = createMemoryStorage({
+      'notes/source.org': '#+TITLE: Source\n#+AUTHOR: San\n\nbody\n',
+    });
+    const repository = createNoteRepository(storage, { history });
+
+    await expect(
+      repository.saveSource(
+        'source',
+        '#+TITLE: Source\n#+AUTHOR: Someone else\n\nbody changed in the draft\n',
+      ),
+    ).resolves.toBe(true);
+
+    await expect(storage.readText('notes/source.org')).resolves.toBe(
+      '#+TITLE: Source\n#+AUTHOR: Someone else\n\nbody changed in the draft\n',
+    );
+    expect(history.depth).toBe(1);
+    await expect(repository.saveSource('missing', '#+TITLE: Missing\n')).resolves.toBe(false);
+  });
+
+  it('allows the same display title because identity is the stable id', async () => {
     const storage = createMemoryStorage({
       'notes/one.org': '#+TITLE: one\n\nfirst\n',
       'notes/two.org': '#+TITLE: two\n\nsecond\n',
@@ -293,8 +357,9 @@ describe('createNoteRepository', () => {
 
     const renamed = await repository.rename('two', 'one');
 
-    expect(renamed?.slug).toBe('one-2');
+    expect(renamed?.slug).toBe('two');
     await expect(repository.read('one')).resolves.toMatchObject({ body: 'first' });
+    await expect(repository.read('two')).resolves.toMatchObject({ title: 'one', body: 'second' });
   });
 
   it('reports a rename of a note that does not exist', async () => {
@@ -369,7 +434,10 @@ describe('note edits and the workspace history', () => {
   const harness = (files: Record<string, string> = {}) => {
     const storage = createMemoryStorage(files);
     const history = createUndoStack();
-    const repository: NoteRepository = createNoteRepository(storage, { history });
+    const repository: NoteRepository = createNoteRepository(storage, {
+      history,
+      now: () => CREATED_AT,
+    });
     return { storage, history, repository };
   };
 
@@ -405,7 +473,11 @@ describe('note edits and the workspace history', () => {
 
     // A step, even when it wrote one file: a creation is still an action.
     expect(history.undo()?.edits).toEqual([
-      { path: 'notes/new.org', before: null, after: '#+TITLE: New\n#+STATUS: draft\n\nbody\n' },
+      {
+        path: bundlePath(1),
+        before: null,
+        after: '#+TITLE: New\n#+STATUS: draft\n\nbody\n',
+      },
     ]);
   });
 
@@ -442,14 +514,14 @@ describe('note edits and the workspace history', () => {
 
     it('answers with the time each note was written', async () => {
       const { storage } = counting();
-      const repository = createNoteRepository(storage);
+      const repository = repositoryAt(storage);
       await repository.create({ title: 'Alpha', body: 'a' });
       await repository.create({ title: 'Beta', body: 'b' });
 
       const times = await repository.modifiedTimes();
 
-      expect([...times.keys()].sort()).toEqual(['alpha', 'beta']);
-      expect(times.get('alpha')).toBeGreaterThan(0);
+      expect([...times.keys()].sort()).toEqual([noteId(1), noteId(2)]);
+      expect(times.get(noteId(1))).toBeGreaterThan(0);
     });
 
     it('asks once while nothing has written', async () => {
@@ -533,24 +605,26 @@ describe('a workspace adopted from an Org folder', () => {
     expect(await raw.list('notes')).toEqual([]);
   });
 
-  it('creates a note at the root, not in a notes directory the folder does not have', async () => {
+  it('creates a new note in its own dated bundle', async () => {
     const raw = createMemoryStorage({ 'linux.org': '#+TITLE: Linux\n\nkernel' });
-    const repository = createNoteRepository(withAdoptedNotes(raw));
+    const repository = createNoteRepository(withAdoptedNotes(raw), {
+      now: () => CREATED_AT,
+    });
 
     const created = await repository.create({ title: 'Fresh', body: 'a first line' });
 
-    expect(created.slug).toBe('fresh');
-    expect(await raw.readText('fresh.org')).toContain('#+TITLE: Fresh');
-    expect(await raw.list('notes')).toEqual([]);
+    expect(created.slug).toBe(noteId(1));
+    expect(await raw.readText(bundlePath(1))).toContain('#+TITLE: Fresh');
+    expect(await raw.list('notes')).toEqual([bundlePath(1)]);
   });
 
-  it('renames the file that is there', async () => {
+  it('renames the display title of the file that is there', async () => {
     const raw = createMemoryStorage({ 'linux.org': '#+TITLE: Linux\n\nkernel' });
     const repository = createNoteRepository(withAdoptedNotes(raw));
 
     await repository.rename('linux', 'Linux Kernel');
 
-    expect(await raw.readText('linux-kernel.org')).toContain('#+TITLE: Linux Kernel');
-    expect(await raw.readText('linux.org')).toBeNull();
+    expect(await raw.readText('linux.org')).toContain('#+TITLE: Linux Kernel');
+    expect(await raw.readText('linux-kernel.org')).toBeNull();
   });
 });

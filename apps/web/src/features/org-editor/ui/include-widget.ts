@@ -53,7 +53,7 @@ export class IncludeWidget extends WidgetType {
    */
   override toDOM(): HTMLElement {
     const node = document.createElement('div');
-    node.className = 'block max-w-full';
+    node.className = 'cm-org-portal-block max-w-full';
     this.host.attach(node, {
       kind: 'include',
       directive: this.directive,

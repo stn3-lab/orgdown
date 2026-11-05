@@ -25,11 +25,10 @@ const MODES: readonly {
   readonly id: ChatMode;
   readonly label: string;
   readonly placeholder: string;
-  readonly hint: string;
 }[] = [
-  { id: 'ask', label: '问', placeholder: '问一个问题…', hint: '只读回答' },
-  { id: 'edit', label: '改', placeholder: '描述要改哪里…', hint: '先提案，后写入' },
-  { id: 'write', label: '写', placeholder: '描述要写什么…', hint: '新的一稿从草稿开始' },
+  { id: 'ask', label: '问', placeholder: '问一个问题…' },
+  { id: 'edit', label: '改', placeholder: '描述要改哪里…' },
+  { id: 'write', label: '写', placeholder: '描述要写什么…' },
 ];
 
 /**
@@ -111,24 +110,19 @@ const ChatPanel = () => {
   return (
     <aside
       aria-label="对话"
+      data-chat-dock
       /*
-       * A dock, not a second card (`docs/design-system.md` §2). The work card
-       * is the only raised surface in the window; beside it the chat is a
-       * column of the same plane, separated by a hairline, so opening it adds a
-       * place to talk rather than a competing object.
-       *
-       * The shell gives it the window's height and the transcript is what
-       * scrolls inside it, so the composer stays where the user last wrote.
-       *
-       * A column while there is room for one, a sheet when there is not
-       * (`ADR-0123`): on a narrow window the chat covers the page it is talking
-       * about rather than shrinking it to nothing, and its own close button is
-       * the way back. It used not to be drawn below `md` at all, which left the
-       * command's state on with nothing on screen to show for it.
+       * A dock, not a second card. On the desktop it stands on the same window
+       * plane as the rail: no divider, no own material, no competing edge. On a
+       * narrow window it still becomes a full sheet so the page behind it stays
+       * usable.
        */
-      className="fixed inset-0 z-40 flex w-full flex-col bg-bg-content lg:static lg:z-auto lg:h-auto lg:w-[var(--app-chat-width)] lg:shrink-0 lg:border-l lg:border-border-toolbar lg:bg-transparent"
+      className="fixed inset-0 z-40 flex w-full flex-col bg-bg-content lg:static lg:z-auto lg:h-auto lg:w-[var(--app-chat-width)] lg:shrink-0 lg:bg-transparent lg:pl-3"
     >
-      <header className="flex items-center gap-2 border-b border-border-subtle px-4 py-3">
+      <header
+        data-chat-header
+        className="flex items-center gap-2 px-4 pb-2 pt-3 lg:pl-1"
+      >
         <MessageCircle size={16} strokeWidth={1.6} className="shrink-0 text-text-secondary" />
         <h2 className="flex-1 text-h3-d font-semibold tracking-tight text-text-primary">对话</h2>
         {/*
@@ -159,7 +153,6 @@ const ChatPanel = () => {
             type="button"
             aria-label={`移除上下文：${item.label}`}
             onClick={() => setRemoved((current) => [...current, item.id])}
-            title="点一下就不让它读这个"
             className="flex max-w-full items-center gap-1 rounded-full bg-bg-ui px-2.5 py-0.5 text-label text-text-secondary transition-colors hover:text-text-primary"
           >
             <span className="truncate">{item.label}</span>
@@ -276,7 +269,11 @@ const ChatPanel = () => {
         </section>
       )}
 
-      <div ref={transcript} className="min-h-0 flex-1 overflow-y-auto px-4">
+      <div
+        ref={transcript}
+        data-chat-thread
+        className="min-h-0 flex-1 overflow-y-auto px-4 lg:pl-1"
+      >
         {/*
           A draft (`F-IA-009` US-IA-009.4): the one verb that writes something
           new out of the user's own material. A file appears only when the agent
@@ -369,14 +366,10 @@ const ChatPanel = () => {
               </p>
             )}
           </>
-        ) : (
-          <p className="py-3 text-small text-text-disabled">
-            问点什么，它只看上面列出的材料；没有问题可答时会先在你的工作区里检索，并把用到的都列出来。
-          </p>
-        )}
+        ) : null}
       </div>
 
-      <div className="border-t border-border-subtle px-4 py-3">
+      <div data-chat-composer className="px-4 pb-3 pt-2 lg:pl-1">
         {/*
           One box, three verbs (`ADR-0286`). The tabs write the same prefixes the
           box has always read, so there is no second way to ask for a change —
@@ -442,9 +435,6 @@ const ChatPanel = () => {
             <Send size={16} />
           </button>
         </div>
-        <p className="mt-1.5 text-label text-text-disabled">
-          {modeOption.hint} · Enter 发送，Shift+Enter 换行
-        </p>
       </div>
 
       {/*

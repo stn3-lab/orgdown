@@ -1,6 +1,6 @@
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useMemoizedFn, useRequest } from 'ahooks';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowDownWideNarrow,
@@ -69,6 +69,7 @@ import type { NotesLayout } from '@/shared/lib/settings/workspace-settings';
 import {
   PAGE_ICON_ACTION_CLASS,
   PageBody,
+  PageIdentity,
   PageShell,
   PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
@@ -115,7 +116,7 @@ const NoteLedgerRow = ({ card, modifiedAt, pinned = false, onTogglePin }: NoteLe
           (`ADR-0144`). Two lines at most, because a list is scanned.
         */}
         {card.excerpt !== '' && (
-          <p className="mt-1 line-clamp-2 text-label text-text-secondary">
+          <p className="mt-1 line-clamp-2 text-small text-text-secondary">
             {card.excerpt}
           </p>
         )}
@@ -163,7 +164,10 @@ const NotesPage = () => {
   const { status, settings, updateSettings } = useWorkspace();
   const documents = useOpenDocuments();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedNew = searchParams.get('new') ?? '';
   const [title, setTitle] = useState('');
+  const titleInput = useRef<HTMLInputElement | null>(null);
   /** Which template a new note starts from, by path; `''` means a blank note. */
   const [selectedTemplate, setSelectedTemplate] = useState('');
   /**
@@ -179,6 +183,10 @@ const NotesPage = () => {
   } | null>(null);
   /** What the list is narrowed to (`F-OE-005`). */
   const [filter, setFilter] = useState<NoteFilter>(EMPTY_NOTE_FILTER);
+  /** Whether the lower-frequency tag vocabulary is open. */
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
+  /** Whether the phone shows search and facet controls; a desk keeps them in view. */
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   /* A file written by another program has to reach the list (`F-DP-005`). */
   const revision = useWorkspaceRevision();
@@ -235,6 +243,21 @@ const NotesPage = () => {
   /** The shapes a new note can start from (`F-OE-011`). */
   const { templates } = useTemplates();
 
+  /*
+   * `?new=1` is a one-shot request from the window rail. The title field is
+   * already on the page, so opening a new document means putting the caret in
+   * it and consuming the marker rather than adding a second creation surface.
+   */
+  useEffect(() => {
+    if (requestedNew !== '1') {
+      return;
+    }
+    titleInput.current?.focus();
+    const next = new URLSearchParams(searchParams);
+    next.delete('new');
+    setSearchParams(next, { replace: true });
+  }, [requestedNew, searchParams, setSearchParams]);
+
   /** Whether the import dialog is open (`F-DP-006` US1). */
   const [isImporting, setIsImporting] = useState(false);
 
@@ -268,35 +291,55 @@ const NotesPage = () => {
       onProgress: (progress: ImportProgress) => void,
     ): Promise<ImportOutcome> => {
       const failures: string[] = [];
-      const copied = new Map<string, string>();
-
-      for (const [index, file] of plan.media.entries()) {
-        onProgress({ phase: 'media', done: index, total: plan.media.length });
-        const blob = blobs.get(file.path);
-        if (blob === undefined) {
-          failures.push(file.path);
-          continue;
-        }
-        const extension = file.name.slice(file.name.lastIndexOf('.') + 1);
-        try {
-          copied.set(file.path, await attachments.save(blob, extension));
-        } catch {
-          failures.push(file.path);
-        }
-      }
-
-      const wanted = plan.candidates.filter((candidate) => !failures.includes(candidate.source));
+      const wanted = plan.candidates;
+      const totalMedia = wanted.reduce((total, candidate) => total + candidate.media.length, 0);
+      let mediaDone = 0;
+      let copiedMedia = 0;
+      onProgress({ phase: 'media', done: 0, total: totalMedia });
       onProgress({ phase: 'notes', done: 0, total: wanted.length });
       const created = await repository.createMany(
         wanted.map((candidate) => ({
           title: candidate.title,
-          // Every link that points at a copied file now points at the copy.
-          body: rewriteMediaLinks(candidate.body, candidate.source, copied),
+          body: candidate.body,
         })),
+        {
+          prepare: async (note, index) => {
+            const candidate = wanted[index];
+            if (candidate === undefined) {
+              return undefined;
+            }
+            const copied = new Map<string, string>();
+            for (const source of new Set(candidate.media)) {
+              const blob = blobs.get(source);
+              if (blob === undefined) {
+                failures.push(source);
+                mediaDone += 1;
+                onProgress({ phase: 'media', done: mediaDone, total: totalMedia });
+                continue;
+              }
+              const name = source.slice(source.lastIndexOf('/') + 1);
+              const extension = name.includes('.')
+                ? name.slice(name.lastIndexOf('.') + 1)
+                : 'bin';
+              try {
+                copied.set(
+                  source,
+                  await attachments.save(blob, extension, { noteId: note.slug }),
+                );
+                copiedMedia += 1;
+              } catch {
+                failures.push(source);
+              }
+              mediaDone += 1;
+              onProgress({ phase: 'media', done: mediaDone, total: totalMedia });
+            }
+            return rewriteMediaLinks(candidate.body, candidate.source, copied);
+          },
+        },
       );
       onProgress({ phase: 'notes', done: created.length, total: wanted.length });
       refresh();
-      return { notes: created.length, media: copied.size, failures };
+      return { notes: created.length, media: copiedMedia, failures };
     },
   );
 
@@ -305,7 +348,25 @@ const NotesPage = () => {
    * travels with the notes: the same folder on another machine should open the
    * way it was left (`F-OE-005`).
    */
-  const layout: NotesLayout = settings.notesLayout ?? 'list';
+  const persistedLayout: NotesLayout = settings.notesLayout ?? 'list';
+  /**
+   * The layout the reader just chose.
+   *
+   * The visible shape changes immediately; persistence follows in the
+   * background. The snapshot records the value the choice grew out of, so a
+   * successful or external settings update can retire the local override
+   * without making a failed write flip the page back.
+   */
+  const [layoutOverride, setLayoutOverride] = useState<{
+    readonly value: NotesLayout;
+    readonly basedOn: NotesLayout;
+  } | null>(null);
+  const layout: NotesLayout = layoutOverride?.value ?? persistedLayout;
+  useEffect(() => {
+    setLayoutOverride((current) =>
+      current === null || current.basedOn === persistedLayout ? current : null,
+    );
+  }, [persistedLayout]);
   /*
    * The filter runs over the notes already in memory, so typing narrows the
    * list without reading the workspace again.
@@ -314,6 +375,42 @@ const NotesPage = () => {
   const tagCounts = useMemo(() => noteTagCounts(notes), [notes]);
   /** How many notes are in each state, for the chips that narrow to one. */
   const statusCounts = useMemo(() => noteStatusCounts(notes), [notes]);
+  /*
+   * The list shows a useful slice of the tag vocabulary first. A chosen tag is
+   * never hidden by collapsing the rest: a filter the page is applying must
+   * stay visible, or the result looks unrelated to the controls.
+   */
+  const commonTags = tagCounts.slice(0, 5);
+  const selectedOutsideCommon = tagCounts.filter(
+    ({ tag }) =>
+      filter.tags.some((selected) => selected.toLowerCase() === tag.toLowerCase()) &&
+      !commonTags.some((common) => common.tag === tag),
+  );
+  const additionalTags = tagCounts.filter(
+    ({ tag }) =>
+      !commonTags.some((common) => common.tag === tag) &&
+      !selectedOutsideCommon.some((selected) => selected.tag === tag),
+  );
+  const renderTagFilter = ({ tag, count }: (typeof tagCounts)[number]) => {
+    const chosen = filter.tags.some(
+      (selected) => selected.toLowerCase() === tag.toLowerCase(),
+    );
+    return (
+      <button
+        key={tag}
+        type="button"
+        aria-pressed={chosen}
+        onClick={() => setFilter(toggleTag(filter, tag))}
+        data-hit-target
+        className={`h-[26px] rounded-control px-1.5 text-caption transition-colors ${
+          chosen ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
+        }`}
+      >
+        #{tag}
+        <span className="ml-1 tabular-nums opacity-70">{count}</span>
+      </button>
+    );
+  };
   /*
    * Times are asked for whenever the list is on screen: a row now says when it
    * was last touched (`ADR-0277`), not only when the list is sorted by that.
@@ -358,6 +455,10 @@ const NotesPage = () => {
   );
   const favouriteCards = useMemo(() => favourites.map(noteCardOf), [favourites]);
   const switchLayout = useMemoizedFn((next: NotesLayout) => {
+    setLayoutOverride((current) => ({
+      value: next,
+      basedOn: current?.basedOn ?? persistedLayout,
+    }));
     void updateSettings({ notesLayout: next });
   });
   const switchOrder = useMemoizedFn((next: NotesSort) => {
@@ -566,28 +667,9 @@ const NotesPage = () => {
       */}
       <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_288px]">
         <div className="min-w-0">
-          <PageToolbar>
-            {/*
-              `flex-wrap` on the header, and a title that keeps its own width: at
-              320px even one secondary menu should not squeeze the heading into one
-              character per line (`ADR-0142`, the rule `ADR-0123` §4 set for the
-              timeline). Creation and filtering stay in the page; the menu owns only
-              lower-frequency view and file commands.
-            */}
-            {/*
-              The rail is gone below `md`, so the page keeps its own way back —
-              and only there: beside a rail it would be a second navigation.
-            */}
-            <Link
-              to="/timeline"
-              aria-label="回到随记"
-              data-hit-target
-              className={`${PAGE_ICON_ACTION_CLASS} md:hidden`}
-            >
-              <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
-            </Link>
+          <PageIdentity title="文稿" width={layout === 'grid' ? 'wide' : 'measure'} />
+          <PageToolbar width={layout === 'grid' ? 'wide' : 'measure'}>
             <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-              <h1 className="truncate text-h1-m font-semibold tracking-[-0.032em]">文稿</h1>
               {/*
                 A count, not prose (`§9`): `tabular-nums`, so the number does not
                 jitter as the list is filtered. The rail's own count reads the same
@@ -597,6 +679,33 @@ const NotesPage = () => {
                 {isFiltering(filter) ? `${visible.length} / ${notes.length}` : notes.length} 篇
               </p>
             </div>
+            {/*
+              The rail names the destination. On a phone this is the way back;
+              on a desk the rail already supplies it.
+            */}
+            <Link
+              to="/timeline"
+              aria-label="回到随记"
+              data-hit-target
+              className={`${PAGE_ICON_ACTION_CLASS} md:hidden`}
+            >
+              <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
+            </Link>
+            {notes.length > 0 && (
+              <button
+                type="button"
+                aria-label="筛选"
+                aria-expanded={mobileFiltersOpen}
+                aria-controls="notes-filter-controls"
+                onClick={() => setMobileFiltersOpen((open) => !open)}
+                data-hit-target
+                className={`${PAGE_ICON_ACTION_CLASS} sm:hidden ${
+                  isFiltering(filter) || mobileFiltersOpen ? ACTIVE_PILL_CLASS : ''
+                }`}
+              >
+                <SlidersHorizontal size={14} strokeWidth={1.6} aria-hidden="true" />
+              </button>
+            )}
             {/*
             The order the ledger is in, said rather than hidden in the menu that
             changes it: a list sorted by title and a list sorted by recency look
@@ -614,7 +723,7 @@ const NotesPage = () => {
             />
           </PageToolbar>
 
-          <PageBody width={layout === 'grid' ? 'wide' : 'measure'} className="pb-24 pt-2">
+          <PageBody width={layout === 'grid' ? 'wide' : 'measure'} className="pb-24">
             {/*
             A title and nothing else: creating a document is typing the thing you
             already have in mind (`F-OE-005`). The row is drawn as the first line
@@ -626,7 +735,7 @@ const NotesPage = () => {
               element as the hairline would curve the hairline's ends, which is
               the separator changing shape because a caret arrived.
             */}
-            <div className="border-b border-border-toolbar pb-3 pt-2">
+            <div className="border-b border-border-toolbar pb-2 pt-2 sm:pb-3">
               <div data-field className="flex items-center gap-2.5 rounded-control">
                 <Plus
                   size={16}
@@ -635,6 +744,7 @@ const NotesPage = () => {
                   className="shrink-0 text-text-disabled"
                 />
                 <input
+                  ref={titleInput}
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
                   onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
@@ -647,7 +757,7 @@ const NotesPage = () => {
                     }
                   }}
                   aria-label="新文稿标题"
-                  placeholder="新文稿标题，回车创建…"
+                  placeholder="新文稿标题…"
                   className="min-w-0 flex-1 bg-transparent py-1 font-content-serif text-content text-text-primary outline-none placeholder:text-text-disabled"
                 />
                 <kbd className="shrink-0 select-none text-caption text-text-disabled">↵</kbd>
@@ -685,97 +795,99 @@ const NotesPage = () => {
             )}
 
             {notes.length > 0 && (
-              <div className="mt-5">
-                <div
-                  data-field
-                  className="flex items-center gap-2 border-b border-border-subtle py-2"
-                >
-                  <input
-                    value={filter.query}
-                    onChange={(event) => setFilter({ ...filter, query: event.target.value })}
-                    aria-label="筛选文稿"
-                    placeholder="筛选：标题、正文或标签…"
-                    className="w-full bg-transparent text-small text-text-primary outline-none placeholder:text-text-disabled"
-                  />
-                  {isFiltering(filter) && (
+              <div
+                id="notes-filter-controls"
+                className={`${mobileFiltersOpen ? 'block' : 'hidden sm:block'} mt-3 sm:mt-5`}
+              >
+                {isFiltering(filter) && (
+                  <div className="flex justify-end">
                     <button
                       type="button"
                       onClick={() => setFilter(EMPTY_NOTE_FILTER)}
-                      className="shrink-0 text-label text-text-secondary transition-colors hover:text-text-primary"
+                      className="text-label text-text-secondary transition-colors hover:text-text-primary"
                     >
-                      清空
+                      清空筛选
                     </button>
+                  </div>
+                )}
+                <div className={mobileFiltersOpen ? 'block' : 'hidden sm:block'}>
+                  {/*
+                How far along the documents are (`ADR-0027`). One chip is chosen
+                at a time because the question is singular — "show me the drafts"
+                — and picking the chosen one again puts everything back.
+                  */}
+                  {statusCounts.length > 0 && (
+                    <div
+                      role="group"
+                      aria-label="按状态筛选"
+                      className="mt-2 flex flex-wrap items-center gap-x-0.5 gap-y-1.5"
+                    >
+                      {statusCounts.map(({ bucket, count }) => {
+                        const chosen = filter.status === bucket;
+                        return (
+                          <button
+                            key={bucket}
+                            type="button"
+                            aria-pressed={chosen}
+                            onClick={() => setFilter(toggleStatus(filter, bucket))}
+                            data-hit-target
+                            className={`h-[26px] rounded-control px-1.5 text-caption transition-colors ${
+                              chosen ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
+                            }`}
+                          >
+                            {statusLabelOf(bucket === 'unstated' ? null : bucket)}
+                            <span className="ml-1 tabular-nums opacity-70">{count}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
-                </div>
 
-                {/*
+                  {/*
                 The vocabulary of what is actually here, and a way to ask for less:
-                picking a second tag narrows further (`F-OE-005`).
+                picking a second tag narrows further (`F-OE-005`). The common slice
+                is enough for most visits; the rest is one disclosure away.
 
                 Rows are 6px apart rather than 2px because each chip carries a 3px
                 invisible hit ring (`ADR-0225`); at 2px the rings of the row below
                 lay over the chip above it, and the measured target fell to 22px.
-              */}
-                {tagCounts.length > 0 && (
-                  <div
-                    role="group"
-                    aria-label="按标签筛选"
-                    className="mt-2 flex flex-wrap items-center gap-x-0.5 gap-y-1.5"
-                  >
-                    {tagCounts.map(({ tag, count }) => {
-                      const chosen = filter.tags.some(
-                        (selected) => selected.toLowerCase() === tag.toLowerCase(),
-                      );
-                      return (
+                  */}
+                  {tagCounts.length > 0 && (
+                    <div
+                      role="group"
+                      aria-label="按标签筛选"
+                      className="mt-2 flex flex-wrap items-center gap-x-0.5 gap-y-1.5"
+                    >
+                      {commonTags.map(renderTagFilter)}
+                      {selectedOutsideCommon.map(renderTagFilter)}
+                      {(additionalTags.length > 0 || filtersExpanded) && (
                         <button
-                          key={tag}
                           type="button"
-                          aria-pressed={chosen}
-                          onClick={() => setFilter(toggleTag(filter, tag))}
+                          aria-expanded={filtersExpanded}
+                          aria-controls="notes-more-tags"
+                          onClick={() => setFiltersExpanded((open) => !open)}
                           data-hit-target
-                          className={`h-[26px] rounded-control px-1.5 text-caption transition-colors ${
-                            chosen ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
-                          }`}
+                          className="h-[26px] rounded-control px-1.5 text-caption text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
                         >
-                          #{tag}
-                          <span className="ml-1 tabular-nums opacity-70">{count}</span>
+                          {filtersExpanded ? '收起筛选' : '更多筛选'}
+                          {!filtersExpanded && additionalTags.length > 0 && (
+                            <span className="ml-1 tabular-nums text-text-disabled">
+                              {additionalTags.length}
+                            </span>
+                          )}
                         </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/*
-                How far along the documents are (`ADR-0027`). One chip is chosen
-                at a time because the question is singular — "show me the drafts"
-                — and picking the chosen one again puts everything back.
-              */}
-                {statusCounts.length > 0 && (
-                  <div
-                    role="group"
-                    aria-label="按状态筛选"
-                    className="mt-2 flex flex-wrap items-center gap-x-0.5 gap-y-1.5"
-                  >
-                    {statusCounts.map(({ bucket, count }) => {
-                      const chosen = filter.status === bucket;
-                      return (
-                        <button
-                          key={bucket}
-                          type="button"
-                          aria-pressed={chosen}
-                          onClick={() => setFilter(toggleStatus(filter, bucket))}
-                          data-hit-target
-                          className={`h-[26px] rounded-control px-1.5 text-caption transition-colors ${
-                            chosen ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
-                          }`}
+                      )}
+                      {filtersExpanded && (
+                        <div
+                          id="notes-more-tags"
+                          className="flex flex-wrap items-center gap-x-0.5 gap-y-1.5"
                         >
-                          {statusLabelOf(bucket === 'unstated' ? null : bucket)}
-                          <span className="ml-1 tabular-nums opacity-70">{count}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                          {additionalTags.map(renderTagFilter)}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -786,7 +898,7 @@ const NotesPage = () => {
           */}
             {notes.length === 0 && error === undefined && (
               <p className="mt-8 text-small text-text-secondary">
-                还没有文稿。写个标题回车就能开始，或者把随记里的条目「转为文稿」。
+                还没有文稿。
               </p>
             )}
 
@@ -807,7 +919,7 @@ const NotesPage = () => {
                 note that is not pinned wears no such control anywhere.
               */}
                 {favourites.length > 0 && (
-                  <section aria-label="固定的文稿" className="mt-8">
+                  <section aria-label="固定的文稿" className="mt-3 sm:mt-8">
                     <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
                       <Pin size={12} aria-hidden="true" />
                       固定
@@ -828,7 +940,7 @@ const NotesPage = () => {
                     </ul>
                   </section>
                 )}
-                <ul className="mt-8 border-t border-border-toolbar">
+                <ul className="mt-3 border-t border-border-toolbar sm:mt-8">
                   {cards.map((note) => (
                     <NoteLedgerRow key={note.slug} card={note} modifiedAt={times?.get(note.slug)} />
                   ))}
@@ -874,7 +986,7 @@ const NotesPage = () => {
                 masonry feed is what "like a feed" means. Columns keep the order
                 down each column instead of across, which is also how a feed reads.
               */}
-                <div className="mt-6 columns-2 gap-3 sm:columns-3">
+                <div className="mt-4 columns-2 gap-3 sm:mt-6 sm:columns-3">
                   {cards.map((card) => (
                     <NoteCard key={card.slug} card={card} />
                   ))}
@@ -895,19 +1007,13 @@ const NotesPage = () => {
             the ledger.
           */}
           <section className="mb-7 border-b border-border-subtle pb-6">
-            <p className="text-caption font-medium tracking-[0.08em] text-text-disabled">
-              文件就是真相
-            </p>
-            <div className="mt-3 flex items-start gap-2.5">
+            <div className="flex items-start gap-2.5">
               <span className="grid size-7 shrink-0 place-items-center rounded-[8px] border border-border-subtle text-text-secondary">
                 <FolderOpen size={14} strokeWidth={1.6} aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <p className="text-label font-medium text-text-primary">
                   {notes.length} 篇文稿文件
-                </p>
-                <p className="mt-0.5 text-caption text-text-disabled">
-                  都在 notes/，OrgDown 之外也能打开
                 </p>
               </div>
             </div>
@@ -937,9 +1043,6 @@ const NotesPage = () => {
                   </div>
                 ))}
               </div>
-              <p className="mt-2 text-caption text-text-disabled">
-                这些主题来自文件里的标签，不用另建一棵分类树。
-              </p>
             </section>
           )}
 

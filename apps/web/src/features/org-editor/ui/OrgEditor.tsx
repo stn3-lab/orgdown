@@ -2,12 +2,14 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useSyncExternalStore,
   type ReactNode,
   type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { Info } from 'lucide-react';
 import { Compartment, EditorState, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { tokenizeOrgLine, type LineRange } from '@orgdown/orgdown-core';
@@ -257,13 +259,14 @@ interface OrgEditorProps {
   /** Handle for writing into the document from outside. */
   readonly ref?: Ref<OrgEditorHandle>;
   /**
-   * How Org's syntax is shown while editing (`ADR-0044`).
+   * How Org's syntax is shown while editing (`ADR-0044`, `ADR-0295`).
    *
    * `live` draws the text as writing and brings an element's syntax back while
-   * the caret is inside it; `source` shows every character all the time. It is a
-   * prop rather than a constant because the setting can change while the editor
-   * is open, and losing the caret to reload the component would be a worse
-   * answer than reconfiguring the view.
+   * the caret is inside it; `line` brings the caret's whole line back; `source`
+   * shows every character all the time. It is a prop rather than a constant
+   * because the setting can change while the editor is open, and losing the
+   * caret to reload the component would be a worse answer than reconfiguring
+   * the view.
    */
   readonly mode?: EditorMode | undefined;
   /**
@@ -277,6 +280,14 @@ interface OrgEditorProps {
    * reload the component would be a worse answer than reconfiguring the view.
    */
   readonly renderValues?: boolean | undefined;
+  /**
+   * Opens the document information margin for a metadata block.
+   *
+   * Its presence also asks live preview to fold metadata and drawers into
+   * locators. A journal entry or another embedded editor leaves it out and
+   * keeps the previous rendering.
+   */
+  readonly onOpenMetadata?: ((line: number) => void) | undefined;
   /**
    * Draws an attachment (`F-CI-002`).
    *
@@ -331,6 +342,7 @@ const OrgEditor = ({
   ref,
   mode = 'live',
   renderValues = false,
+  onOpenMetadata,
   renderAttachment,
   gutters,
 }: OrgEditorProps) => {
@@ -366,6 +378,7 @@ const OrgEditor = ({
    * than it recorded would reconfigure itself for nothing.
    */
   const initialDrawValues = useRef(renderValues);
+  const initialDrawMetadata = useRef(onOpenMetadata !== undefined);
   /**
    * What the live view was built with, so a redundant rebuild is skipped.
    *
@@ -377,6 +390,7 @@ const OrgEditor = ({
     mode,
     canDrawMedia: renderAttachment !== undefined,
     renderValues,
+    drawMetadata: onOpenMetadata !== undefined,
   });
   /*
    * Where live preview's widgets ask for the application's own media component
@@ -610,10 +624,14 @@ const OrgEditor = ({
                */
               resolveName: (name) => (callbacks.current.resolveName ?? slugOfName)(name),
               drawValues: initialDrawValues.current,
+              drawMetadata: initialDrawMetadata.current,
             }),
           ),
           { gutters },
         ),
+        EditorView.editorAttributes.of({
+          'data-org-gutters': gutters === false ? 'false' : 'true',
+        }),
         highlightedLine,
         editCompartment.of(editabilityOf(builtEditable.current)),
         EditorView.updateListener.of((update) => {
@@ -673,6 +691,7 @@ const OrgEditor = ({
       mode: initialMode.current,
       canDrawMedia: renderAttachment !== undefined,
       renderValues: initialDrawValues.current,
+      drawMetadata: initialDrawMetadata.current,
     };
     /*
      * Focus on the next frame rather than synchronously.
@@ -836,28 +855,73 @@ const OrgEditor = ({
     if (
       builtWith.current.mode === mode &&
       builtWith.current.canDrawMedia === canDrawMedia &&
-      builtWith.current.renderValues === renderValues
+      builtWith.current.renderValues === renderValues &&
+      builtWith.current.drawMetadata === (onOpenMetadata !== undefined)
     ) {
       return;
     }
-    builtWith.current = { mode, canDrawMedia, renderValues };
+    builtWith.current = {
+      mode,
+      canDrawMedia,
+      renderValues,
+      drawMetadata: onOpenMetadata !== undefined,
+    };
     viewRef.current?.dispatch({
       effects: modeCompartment.reconfigure(
         orgDecorations(mode, {
           host: mediaHost,
           canDrawAttachments: canDrawMedia,
           drawValues: renderValues,
+          drawMetadata: onOpenMetadata !== undefined,
           resolveName: (name) => (callbacks.current.resolveName ?? slugOfName)(name),
         }),
       ),
     });
-  }, [mode, canDrawMedia, renderValues, mediaHost, modeCompartment]);
+  }, [mode, canDrawMedia, renderValues, onOpenMetadata, mediaHost, modeCompartment]);
 
   const subscribeMedia = useCallback(
     (listener: () => void) => mediaHost.subscribe(listener),
     [mediaHost],
   );
   const media = useSyncExternalStore(subscribeMedia, () => mediaHost.snapshot());
+
+  /*
+   * A block widget leaves an empty node for React to fill after CodeMirror has
+   * measured it. Tables, property lists and media then change that node's
+   * height through a portal, and CodeMirror's coordinate map stays at the
+   * empty node's size unless it is asked to measure again. The stale map sends
+   * a click below a table to the following line, so the visual line and the
+   * caret line disagree. Measure after the portals have committed, not when
+   * the widget first appears.
+   */
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (view === null) {
+      return;
+    }
+    /*
+     * Portals can also grow after their first commit: an include reads another
+     * file, and a picture arrives from disk. Those heights are not part of the
+     * next React render this effect sees, so measure whenever the widget node
+     * itself changes size.
+     */
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            view.requestMeasure();
+          });
+    for (const request of media) {
+      observer?.observe(request.node, { box: 'border-box' });
+    }
+    const frame = requestAnimationFrame(() => {
+      view.requestMeasure();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [media]);
 
   return (
     <>
@@ -898,6 +962,22 @@ const OrgEditor = ({
             )
           : request.kind === 'properties'
           ? createPortal(<PropertyList rows={request.rows} />, request.node, request.id)
+          : request.kind === 'metadata'
+          ? createPortal(
+              <button
+                type="button"
+                onClick={() => onOpenMetadata?.(request.startLine)}
+                className={`cm-org-metadata-anchor inline-flex h-6 max-w-full items-center gap-1 rounded-[6px] px-2 text-label transition-colors hover:bg-bg-ui ${
+                  request.closed ? 'text-text-disabled' : 'text-functional-error'
+                }`}
+              >
+                <Info size={11} strokeWidth={1.6} aria-hidden="true" />
+                <span className="truncate">{request.label}</span>
+                {!request.closed && <span>未闭合</span>}
+              </button>,
+              request.node,
+              request.id,
+            )
           : createPortal(
               <OrgTable
                 rows={request.rows}

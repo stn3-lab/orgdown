@@ -46,9 +46,12 @@ export const NoteNameResolver = ({
      * missing.
      */
     const slugs = new Set(notes.map((note) => note.slug.toLowerCase()));
+    const bySlug = new Map(notes.map((note) => [note.slug, note]));
     return {
       slugOf: (name) => resolveNoteSlug(notes, name),
       has: (slug) => slugs.has(slug.toLowerCase()),
+      titleOf: (slug) => bySlug.get(slug)?.title ?? slug,
+      subtitleOf: (slug) => bySlug.get(slug)?.subtitle ?? null,
     };
   }, [notes]);
 

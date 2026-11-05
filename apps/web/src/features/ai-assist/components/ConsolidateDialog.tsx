@@ -79,21 +79,27 @@ const ConsolidateDialog = ({
 
   return (
     <Modal open={open} title="整理成文稿" onClose={onClose}>
-      <h2 className="text-h3-d font-semibold text-text-primary">把这几条整理成一篇</h2>
-      <p className="mt-1 text-small text-text-secondary">
-        用你自己的本地 agent（内容不会离开这台机器）。选中的 {count} 条会一起交给它，整理出的文稿
-        末尾带上指向它们的来源，随记原文不会被改动。
-      </p>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-h3-d font-semibold text-text-primary">把这几条整理成一篇</h2>
+        <span className="shrink-0 text-label tabular-nums text-text-disabled">{count} 条</span>
+      </div>
 
+      <label
+        className="mt-4 block text-label font-medium text-text-secondary"
+        htmlFor="consolidate-instruction"
+      >
+        整理要求（可选）
+      </label>
       <textarea
+        id="consolidate-instruction"
         ref={inputRef}
         value={instruction}
         onChange={(event) => setInstruction(event.target.value)}
         onKeyDown={handleKeyDown}
         rows={2}
         aria-label="整理要求"
-        placeholder="可以不写。想指定就写，例如：按主题分节，不要按时间"
-        className="font-content mt-4 w-full resize-y rounded-[8px] border border-border-default bg-bg-subtle p-3 text-body text-text-primary outline-none focus:border-brand-primary"
+        placeholder="想按什么方式整理？"
+        className="font-content mt-1.5 w-full resize-y rounded-[8px] border border-border-default bg-bg-subtle p-3 text-body text-text-primary outline-none focus:border-brand-primary"
       />
 
       {proposal !== null && (
@@ -138,7 +144,7 @@ const ConsolidateDialog = ({
             }
             onSave();
           }}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
         >
           {isAsking ? '正在整理…' : proposal === null ? '让 agent 整理' : '存成文稿'}
         </button>

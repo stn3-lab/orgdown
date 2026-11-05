@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   lineOfCaret,
   offsetOfLine,
+  OUTLINE_CHARACTER_MINIMUM,
   OUTLINE_MINIMUM,
   outlineOf,
   outlineRows,
   outlineTree,
   sectionAt,
+  shouldShowOutline,
   type OutlineNode,
 } from './outline';
 
@@ -48,6 +50,17 @@ describe('outlineOf', () => {
 
     expect(outlineOf(two)).toHaveLength(OUTLINE_MINIMUM - 1);
     expect(outlineOf(NOTE).length).toBeGreaterThanOrEqual(OUTLINE_MINIMUM);
+  });
+
+  it('shows the directory for many headings or a long text', () => {
+    const short = '* One\nshort';
+    expect(shouldShowOutline(outlineOf(short), short)).toBe(false);
+
+    const many = ['* One', '* Two', '* Three'].join('\n');
+    expect(shouldShowOutline(outlineOf(many), many)).toBe(true);
+
+    const long = `* One\n${'字'.repeat(OUTLINE_CHARACTER_MINIMUM)}`;
+    expect(shouldShowOutline(outlineOf(long), long)).toBe(true);
   });
 });
 

@@ -62,12 +62,13 @@ body {
 }
 
 /*
- * The application is one flat plane with one card on it (`ADR-0268`).
+ * The application is one translucent stage with one work card on it
+ * (`ADR-0268`, revised by `ADR-0317`).
  *
  * Electron and the browser each own the outer viewport. The application must
  * not draw a second desktop, window edge or traffic-light row inside either
- * one. The plane fills the host viewport; the transparent rail and the window
- * chrome sit on it, and the white work card is lifted above it.
+ * one. The stage fills the host viewport; the transparent rail and the window
+ * chrome sit on it, and the work card is lifted above it over native material.
  *
  * This belongs in global CSS rather than in a component because it is the one
  * material every route shares. Colours still come from the semantic tokens.
@@ -76,7 +77,10 @@ body {
   position: relative;
   isolation: isolate;
   padding: 0;
-  background: var(--app-surface);
+  background:
+    radial-gradient(72rem 48rem at 16% -12%, var(--app-stage-glow), transparent 64%),
+    radial-gradient(58rem 42rem at 96% 108%, var(--app-stage-shade), transparent 68%),
+    linear-gradient(155deg, var(--app-surface), var(--app-surface-deep));
 }
 
 /* The drawer and overlay material. The work card and plane do not use it. */
@@ -84,6 +88,43 @@ body {
   background: var(--app-material);
   -webkit-backdrop-filter: blur(var(--app-shell-blur)) saturate(var(--app-shell-saturation));
   backdrop-filter: blur(var(--app-shell-blur)) saturate(var(--app-shell-saturation));
+}
+
+/*
+ * The active function's map arrives as a small vertical change, not as a new
+ * panel. It is the same rail continuing with a different subject.
+ */
+@keyframes sidebar-context-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+[data-sidebar-context-enter] {
+  animation: sidebar-context-enter 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/*
+ * When the rail is visible it already names the active function's places. The
+ * page keeps its own map only as the fallback once the rail becomes the compact
+ * bar, so the same choices never compete in two columns.
+ */
+@media (min-width: 1024px) {
+  [data-sidebar-state='expanded'] [data-page-context-nav] {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sidebar-context-enter] {
+    animation: none;
+  }
 }
 
 /*
@@ -99,7 +140,8 @@ body {
  * first version of this rule painted 20% ink inside a 4px visible width and
  * took it away after 700ms, which measured as "there is no scrollbar" — the
  * reader had no way to know how much of the stream was above them. The ink is
- * 40% now (`--app-scrollbar-thumb`) and the fade is long enough to catch.
+ * 40% in light and 34% in dark (`--app-scrollbar-thumb`) and the fade is long
+ * enough to catch.
  *
  * The visual thumb is 8px inside a 12px hit area. `*` is deliberate: the work
  * card, rail, dialogs and every inner list share one scroll language, and the
@@ -141,16 +183,15 @@ body {
 }
 
 /*
- * The open documents are a sideways-scrolling row on the card's top edge
- * (`ADR-0270`). A bar under it would be a second line on a 40px strip that
- * already ends in a hairline, so the strip scrolls without one and keeps the
- * open tab in view instead.
+ * Open-document tabs scroll sideways inside the window chrome (`ADR-0319`).
+ * A visible bar would be a second line in the 46px chrome row, so the row
+ * scrolls without one and keeps the active tab in view instead.
  */
-[data-document-tabs] {
+[data-document-tab-scroll] {
   scrollbar-width: none;
 }
 
-[data-document-tabs]::-webkit-scrollbar {
+[data-document-tab-scroll]::-webkit-scrollbar {
   display: none;
 }
 
@@ -161,6 +202,14 @@ body {
  */
 html[data-host='electron'][data-platform='darwin'] [data-app-chrome] {
   padding-left: 84px;
+}
+
+/*
+ * The chrome's left controls finish on the rail's right edge. Subtracting the
+ * traffic-light reserve keeps that edge at x=188 on macOS as well.
+ */
+html[data-host='electron'][data-platform='darwin'] {
+  --app-chrome-controls-width: calc(var(--app-rail-width) - 72px);
 }
 
 /*
@@ -191,8 +240,9 @@ svg.lucide {
 }
 
 /*
- * A keyboard user has to be able to see where they are. The ring is the tint,
- * offset so it reads on both grouped backgrounds and cards.
+ * A keyboard user has to be able to see where they are. Buttons and links keep
+ * the familiar outer ring; text fields use their own rule below so a caret
+ * arriving does not turn the field into a second, highlighted box.
  */
 :focus-visible {
   outline: 2px solid var(--color-brand-primary);
@@ -200,32 +250,33 @@ svg.lucide {
 }
 
 /*
- * A ring takes the shape of the field, not of the box it is drawn in.
+ * Text fields state focus through their surface, not through an outer ring.
  *
- * Most fields are one rounded element, and the rule above is the whole answer.
- * The rest are a bare input on a rounded surface — the composer, a filter row,
- * the row that makes a note — where an outline on the input is a **rectangle
- * drawn inside a rounded card**: it says something here is focused without
- * saying which thing, and it is the same control drawn two ways.
+ * The editor, search rows and chat composers are often bare inputs inside a
+ * rounded surface. An outline on either element draws a box around content that
+ * already has a shape, and after the first click that box becomes visual noise.
+ * A quiet accent wash follows the surface instead: the wrapper when the field
+ * has one (`data-field`), the input itself otherwise. The caret is tinted too.
  *
- * So the element that shows the field carries `data-field`: the ring is drawn
- * on it, and the input inside gives up the ring it cannot shape. Only text
- * fields are asked about, so a button on the same surface (the composer's rule
- * row, a filter's clear button) keeps the ring on itself.
- *
- * These rules sit outside `@layer` on purpose, like the one above: a layer
- * loses to unlayered CSS, so a `outline-none` utility can never take the ring
- * away — the only way to say "not here" is to say where it goes instead.
+ * These rules sit outside `@layer` so component `outline-none` utilities do not
+ * accidentally leave a field with no focus state at all. Forced-colors mode
+ * restores a system outline because background tints are discarded there.
  */
-[data-field]:has(input:focus-visible, textarea:focus-visible),
-[data-field]:focus-visible {
-  outline: 2px solid var(--color-brand-primary);
-  outline-offset: 2px;
+:where(input, textarea, select):focus-visible {
+  outline: none;
+  caret-color: var(--color-brand-primary);
+  background-color: color-mix(in srgb, var(--color-brand-primary) 7%, transparent);
 }
 
-[data-field] input:focus-visible,
-[data-field] textarea:focus-visible {
+[data-field] :is(input, textarea, select):focus-visible {
   outline: none;
+  background-color: transparent;
+}
+
+[data-field]:has(input:focus-visible, textarea:focus-visible, select:focus-visible),
+[data-field]:focus-visible {
+  outline: none;
+  background-color: color-mix(in srgb, var(--color-brand-primary) 7%, transparent);
 }
 
 /*
@@ -239,6 +290,14 @@ svg.lucide {
 [data-field][data-field-focus='caret']:has(input:focus-visible, textarea:focus-visible),
 [data-field][data-field-focus='caret']:focus-visible {
   outline: none;
+  background-color: transparent;
+}
+
+@media (forced-colors: active) {
+  :where(input, textarea, select):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
 }
 
 /*
@@ -296,6 +355,16 @@ svg.lucide {
 /* What a reader can actually press keeps its own pointer — and nothing else. */
 [data-floating-notice] :is(a, button, input, label, summary, [role='button']) {
   pointer-events: auto;
+}
+
+/*
+ * A phone has no room for the editor's control gutters. The writing already
+ * starts on the page rail there, which is the prototype's phone composition.
+ */
+@media (max-width: 760px) {
+  [data-org-editor] .cm-gutters {
+    display: none;
+  }
 }
 
 /* Someone who asked the system for less motion means it. */

@@ -16,6 +16,12 @@ export interface RailPosition<T> {
   readonly top: number;
 }
 
+/** A material group and the height it needs, before overlap is resolved. */
+export interface GroupRailPosition<T> extends RailPosition<T> {
+  /** Height of the whole paragraph card. */
+  readonly height: number;
+}
+
 /** The numbers a rail is drawn with. */
 export interface RailLayoutOptions {
   /** Height of the visible window. */
@@ -55,8 +61,6 @@ export interface RailLayout<T> {
    * from the lines they belong to.
    */
   readonly crowded: readonly T[];
-  /** The reference nearest the middle of the window, to mark as being read. */
-  readonly active: T | null;
 }
 
 /** One card's worth of height, in px. The rail draws every card the same size. */
@@ -85,7 +89,7 @@ export const RAIL_MAX_DRIFT = 28;
  *
  * @param positions - References with their line positions, in line order.
  * @param options - The window and the card's measurements.
- * @returns What to draw, what to count, and which card is being read.
+ * @returns What to draw and what can only be counted.
  */
 export const layoutReferences = <T>(
   positions: readonly RailPosition<T>[],
@@ -123,21 +127,53 @@ export const layoutReferences = <T>(
     previousBottom = top + cardHeight;
   }
 
-  const middle = height / 2;
-  /*
-   * The mark is on a card that is actually drawn: a reference counted above or
-   * below the window is not the one being read, and marking it would light
-   * nothing at all.
-   */
-  const active =
-    cards.reduce<RailCard<T> | null>((nearest, candidate) => {
-      if (nearest === null) {
-        return candidate;
-      }
-      return Math.abs(candidate.top - middle) < Math.abs(nearest.top - middle)
-        ? candidate
-        : nearest;
-    }, null)?.item ?? null;
+  return { cards, above, aboveItem, below, belowItem, crowded };
+};
 
-  return { cards, above, aboveItem, below, belowItem, crowded, active };
+/**
+ * Places paragraph-sized material groups without letting them overlap.
+ *
+ * The arithmetic is the same as {@link layoutReferences}, except each item has
+ * its own height. A group is allowed to drift only far enough to clear the one
+ * above it; beyond that it is counted rather than drawn away from its paragraph.
+ *
+ * @param positions - Groups with their paragraph line positions and heights.
+ * @param options - The window and the allowed drift.
+ * @returns What to draw and what can only be counted.
+ */
+export const layoutMaterialGroups = <T>(
+  positions: readonly GroupRailPosition<T>[],
+  options: Omit<RailLayoutOptions, 'cardHeight'>,
+): RailLayout<T> => {
+  const { height, gap, overscan, maxDrift } = options;
+  const cards: RailCard<T>[] = [];
+  let above = 0;
+  let aboveItem: T | null = null;
+  let below = 0;
+  let belowItem: T | null = null;
+  const crowded: T[] = [];
+  let previousBottom: number | null = null;
+
+  for (const position of positions) {
+    if (position.top < -overscan) {
+      above += 1;
+      aboveItem = position.item;
+      continue;
+    }
+    if (position.top > height + overscan) {
+      below += 1;
+      belowItem ??= position.item;
+      continue;
+    }
+    const top: number =
+      previousBottom === null ? position.top : Math.max(position.top, previousBottom + gap);
+    if (top - position.top > maxDrift) {
+      crowded.push(position.item);
+      continue;
+    }
+    cards.push({ item: position.item, top });
+    previousBottom = top + position.height;
+  }
+
+  return { cards, above, aboveItem, below, belowItem, crowded };
 };

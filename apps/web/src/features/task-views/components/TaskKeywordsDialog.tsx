@@ -70,6 +70,7 @@ const TaskKeywordsDialog = ({ open, body, onSave, onClose }: TaskKeywordsDialogP
 
   const draft: TodoKeywordSet = { open: wordsOf(openDraft), done: wordsOf(doneDraft) };
   const usable = isTodoKeywordSet(draft);
+  const openWords = wordsOf(openDraft);
 
   /*
    * The headings that would stop being tasks: they carry a keyword the document
@@ -92,13 +93,7 @@ const TaskKeywordsDialog = ({ open, body, onSave, onClose }: TaskKeywordsDialogP
 
   return (
     <Modal open={open} title="任务关键词" onClose={onClose}>
-      <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">任务关键词</h2>
-      <p className="mt-2 text-small text-text-secondary">
-        这份文档用哪些词表示任务状态。它们写在文件里（<span className="font-mono text-label">#+TODO:</span>），
-        所以任务列表、看板与编辑器的高亮读的都是这一行——不是应用的偏好。
-      </p>
-
-      <label className="mt-4 block">
+      <label className="block">
         <span className="text-label font-medium text-text-secondary">未完成（按顺序）</span>
         <input
           aria-label="未完成关键词"
@@ -106,10 +101,22 @@ const TaskKeywordsDialog = ({ open, body, onSave, onClose }: TaskKeywordsDialogP
           onChange={(event) => setOpenDraft(event.target.value)}
           className="mt-1 w-full rounded-control border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
         />
-        <span className="mt-1 block text-label text-text-disabled">
-          第一个是"没开始"，第二个是"进行中"；再往后的会被读成搁置（等待 / 以后再说），不进日期分组。
-        </span>
       </label>
+      {openWords.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap gap-1" aria-label="未完成状态顺序">
+          {openWords.map((word, index) => (
+            <span
+              key={`${word}-${String(index)}`}
+              className="inline-flex items-center gap-1 rounded-full bg-bg-ui px-2 py-0.5 text-label text-text-secondary"
+            >
+              <span className="font-mono text-text-primary">{word}</span>
+              <span className="text-text-disabled">
+                {index === 0 ? '未开始' : index === 1 ? '进行中' : '搁置'}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
 
       <label className="mt-4 block">
         <span className="text-label font-medium text-text-secondary">已完成</span>
@@ -148,7 +155,7 @@ const TaskKeywordsDialog = ({ open, body, onSave, onClose }: TaskKeywordsDialogP
             onSave(draft);
             onClose();
           }}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
         >
           保存
         </button>

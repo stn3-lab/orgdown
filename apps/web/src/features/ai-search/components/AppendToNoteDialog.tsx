@@ -41,10 +41,6 @@ const AppendToNoteDialog = ({ open, onClose, onSelect }: AppendToNoteDialogProps
   return (
     <Modal open={open} title="追加到文稿" onClose={onClose}>
       <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">追加到文稿</h2>
-      <p className="mt-1 text-small text-text-secondary">
-        这段回答会作为<strong className="font-medium">一节</strong>加在文稿末尾，
-        文稿原有的内容一个字都不动。
-      </p>
 
       <input
         value={query}
@@ -79,7 +75,7 @@ const AppendToNoteDialog = ({ open, onClose, onSelect }: AppendToNoteDialogProps
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent"
         >
           取消
         </button>

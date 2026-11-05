@@ -89,6 +89,21 @@ describe('taking the workspace with you', () => {
     expect(screen.queryByRole('button', { name: '最新在上' })).not.toBeInTheDocument();
   });
 
+  it('states what this workspace holds before asking how to change it', async () => {
+    /*
+     * The studied settings screens put three real usage numbers on the page.
+     * This workspace is empty in the provider harness, so honest zeros are the
+     * expected answer rather than a hidden or invented figure.
+     */
+    renderSettings('settings-workspace');
+
+    const inventory = await screen.findByRole('group', { name: '工作区概况' });
+    await waitFor(() => expect(within(inventory).getAllByText('0')).toHaveLength(3));
+    expect(within(inventory).getByText('随记文件')).toBeInTheDocument();
+    expect(within(inventory).getByText('文稿')).toBeInTheDocument();
+    expect(within(inventory).getByText('附件')).toBeInTheDocument();
+  });
+
   it('says how many files went into the archive', async () => {
     /*
      * The button promises "everything", so it says what everything was
@@ -139,6 +154,25 @@ describe('where the window opens', () => {
       };
       expect(written.startup).toBe('journal');
     });
+  });
+});
+
+describe('notifications', () => {
+  it('offers no reminder controls while the notification system is off', async () => {
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    const capture = renderSettings('settings-capture');
+
+    await screen.findByRole('button', { name: '捕捉（空白）的快捷键：⌘⇧I' });
+    expect(screen.queryByText('截止日提前提醒')).not.toBeInTheDocument();
+    expect(screen.queryByText('到期时说一声')).not.toBeInTheDocument();
+
+    capture.unmount();
+    renderSettings('settings-appearance');
+
+    await screen.findByRole('group', { name: '明暗' });
+    expect(screen.queryByText('回顾提醒')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('回顾提醒的星期')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('回顾提醒的时间')).not.toBeInTheDocument();
   });
 });
 
@@ -274,6 +308,54 @@ describe('agent settings', () => {
     await waitFor(() => expect(document.documentElement.dataset.textSize).toBe('large'));
   });
 
+  it('offers the Typora-style line preview beside element and source modes', async () => {
+    const user = userEvent.setup();
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderSettings('settings-appearance');
+
+    const mode = await screen.findByRole('group', { name: '编辑模式' });
+    expect(within(mode).getByRole('button', { name: '实时预览' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await user.click(within(mode).getByRole('button', { name: '按行预览' }));
+
+    await waitFor(() =>
+      expect(within(mode).getByRole('button', { name: '按行预览' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    );
+    await waitFor(async () => {
+      const written = JSON.parse((await carrier.storage?.readText(SETTINGS_FILE)) ?? '{}') as {
+        readonly editorMode?: string;
+      };
+      expect(written.editorMode).toBe('line');
+    });
+  });
+
+  it('chooses whether document information opens as fields or source', async () => {
+    const user = userEvent.setup();
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderSettings('settings-appearance');
+
+    const display = await screen.findByRole('group', { name: '文档信息' });
+    expect(within(display).getByRole('button', { name: '结构化' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await user.click(within(display).getByRole('button', { name: '源码' }));
+
+    await waitFor(async () => {
+      const written = JSON.parse((await carrier.storage?.readText(SETTINGS_FILE)) ?? '{}') as {
+        readonly metadataDisplay?: string;
+      };
+      expect(written.metadataDisplay).toBe('source');
+    });
+  });
+
   it('lets the workspace choose how an export looks and prints', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
@@ -396,7 +478,7 @@ describe('agent settings', () => {
     await waitFor(() => expect(select).toHaveValue('codex'));
   });
 
-  it('says what to install when this machine has no agent', async () => {
+  it('reports when this machine has no agent without a setup paragraph', async () => {
     stubCatalogue({
       agents: [{ id: 'codex', label: 'Codex CLI', available: false }],
       defaultAgent: 'codex',
@@ -405,9 +487,10 @@ describe('agent settings', () => {
 
     expect(await screen.findByText(/未检测到可用的本地 agent/)).toBeInTheDocument();
     expect(screen.queryByLabelText('使用的本地 agent')).not.toBeInTheDocument();
+    expect(screen.queryByText(/安装并登录/)).not.toBeInTheDocument();
   });
 
-  it('explains how to start the bridge when it is not running', async () => {
+  it('reports a stopped bridge as an error rather than a tutorial', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
@@ -417,7 +500,7 @@ describe('agent settings', () => {
     renderSettings('settings-intelligence');
 
     expect(await screen.findByText(/连接不上本地 agent 桥接/)).toBeInTheDocument();
-    expect(screen.getByText(/pnpm --filter @orgdown\/api dev/)).toBeInTheDocument();
+    expect(screen.queryByText(/pnpm --filter @orgdown\/api dev/)).not.toBeInTheDocument();
   });
 });
 

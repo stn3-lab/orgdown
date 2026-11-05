@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ShellWorkspaceBridge } from '@/shared/lib/storage';
 
 /*
@@ -73,5 +74,47 @@ describe('running inside the desktop shell', () => {
     await renderApp();
 
     expect(await screen.findByText(/桌面外壳里的这一条/)).toBeInTheDocument();
+  });
+
+  it('shows the file header title in the list, the document and its tab', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('orgdownShell', {
+      workspace: bridgeOver({
+        'project/setup.org': [
+          '# export setup',
+          ':PROPERTIES:',
+          ':ID: setup-note',
+          ':END:',
+          '#+STARTUP: overview',
+          '',
+          '#+TITLE: The real title',
+          '#+SUBTITLE: Read from the file header',
+          '#+AUTHOR: San',
+          '',
+          '* Body',
+          '  The title is metadata, not the file name.',
+          '',
+        ].join('\n'),
+      }),
+    });
+    window.history.replaceState({}, '', '/notes');
+
+    await renderApp();
+
+    const row = await screen.findByRole('link', { name: 'The real title' });
+    expect(row).not.toHaveTextContent('setup');
+
+    await user.click(row);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'The real title' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Read from the file header')).toBeInTheDocument();
+
+    const strip = screen.getByRole('navigation', { name: '窗口标签' });
+    expect(within(strip).getByRole('link', { name: 'The real title' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(strip).queryByText('setup')).not.toBeInTheDocument();
   });
 });

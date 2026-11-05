@@ -30,11 +30,18 @@ describe('plainLine', () => {
   it('flattens the whitespace a file may carry', () => {
     expect(plainLine('  一行    里  的空格\t')).toBe('一行 里 的空格');
   });
+
+  it('says a timestamp as a reader would', () => {
+    expect(plainLine('会议 <2026-10-28 Wed 14:00-15:00> 缓存方案评审')).toBe(
+      '会议 2026年10月28日 周三 14:00–15:00 缓存方案评审',
+    );
+  });
 });
 
 describe('readableText', () => {
   it('leaves out what says where the document is rather than what it says', () => {
     const text = [
+      '# export setup',
       '#+TITLE: 读完之后',
       '#+STATUS: shaping',
       ':PROPERTIES:',
@@ -45,6 +52,11 @@ describe('readableText', () => {
     ].join('\n');
 
     expect(readableText(text)).toBe('读完之后的想法');
+  });
+
+  it('keeps a hash that starts prose', () => {
+    // Org comments require whitespace after `#`; `#灵感` is a tag in a sentence.
+    expect(readableText('#灵感\n正文')).toBe('#灵感 正文');
   });
 
   it('leaves out code, keeps prose, and skips a picture on its own line', () => {
@@ -83,9 +95,9 @@ describe('readableText', () => {
       '\n',
     );
 
-    // A rule is punctuation; a cell is words. A preview made of dashes and pipes
-    // is the file, not the writing.
-    expect(readableText(text)).toBe('| 间隔 | 用在什么上 | | 一天 | 当天的事 |');
+    // A rule is punctuation; a row is cells. The excerpt keeps the relationship
+    // without putting Org's column grammar on screen.
+    expect(readableText(text)).toBe('间隔 · 用在什么上 一天 · 当天的事');
   });
 });
 

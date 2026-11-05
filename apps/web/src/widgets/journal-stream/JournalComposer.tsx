@@ -649,7 +649,7 @@ const JournalComposer = ({
            */
           rows={2}
           aria-label="写点什么"
-          placeholder={variant === 'floating' ? '随手记一句，也可以写很长…' : '写一句…'}
+          placeholder="写一句…"
           /*
            * The face a record is read in (`ADR-0289`): what is written here
            * must not change type the moment it becomes an entry.
@@ -767,7 +767,7 @@ const JournalComposer = ({
               onClick={() => {
                 void submit();
               }}
-              className="flex h-6 items-center rounded-[6px] px-1 text-label font-medium text-text-secondary transition-colors hover:text-text-primary"
+              className="flex h-6 items-center rounded-control px-1 text-label font-medium text-text-secondary transition-colors hover:text-text-primary"
             >
               ↵ 记下
             </button>

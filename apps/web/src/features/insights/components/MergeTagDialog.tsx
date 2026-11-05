@@ -43,9 +43,7 @@ const MergeTagDialog = ({ from, candidates, onClose, onMerge }: MergeTagDialogPr
     <Modal open={from !== null} title="合并标签" onClose={onClose}>
       <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">合并标签</h2>
       <p className="mt-1 text-small text-text-secondary">
-        选一个标签：<code>#{from}</code> 会被改写成它，从此两者是同一个标签。
-        改名会改写所有提到它的文件，而这些改动算
-        <strong className="font-medium">一步</strong>，一次撤销就能全部退回。
+        会改写所有提到 <code>#{from}</code> 的文件 · 可一次撤销
       </p>
 
       <input
@@ -85,7 +83,7 @@ const MergeTagDialog = ({ from, candidates, onClose, onMerge }: MergeTagDialogPr
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent"
         >
           取消
         </button>

@@ -16,8 +16,17 @@
  * untouched.
  */
 
-import { NOTE_DIRECTORY, NOTE_EXTENSION, noteCatalog, type NoteCatalog } from '@orgdown/orgdown-core';
-import type { StoragePort } from '@/shared/lib/storage';
+import {
+  NOTE_DIRECTORY,
+  NOTE_EXTENSION,
+  noteBundlePath,
+  noteCatalog,
+  type NoteCatalog,
+} from '@orgdown/orgdown-core';
+import {
+  resolveWorkspacePath,
+  type StoragePort,
+} from '@/shared/lib/storage';
 
 /**
  * Wraps a carrier so an adopted workspace reads as if it had a notes folder.
@@ -66,19 +75,53 @@ export const withAdoptedNotes = (storage: StoragePort): StoragePort => {
     if (!path.startsWith(`${NOTE_DIRECTORY}/`)) {
       return path;
     }
+
+    const notes = await current();
     const inner = path.slice(NOTE_DIRECTORY.length + 1);
+
+    /*
+     * Assets and references are addressed through a stable note id. A bundle
+     * document lives at `<bundle>/<id>.org`, so both side directories resolve
+     * beside that file without each caller knowing the dated folder.
+     */
+    const scoped = /^([^/]+)\/(assets|references)\/(.+)$/u.exec(inner);
+    if (scoped !== null) {
+      const [, id, directory, rest] = scoped;
+      const documentPath = notes.bySlug.get(id ?? '') ?? noteBundlePath(id ?? '');
+      if (documentPath !== null) {
+        const file = documentPath.slice(documentPath.lastIndexOf('/') + 1);
+        const parent = documentPath.slice(0, documentPath.lastIndexOf('/'));
+        const parentName = parent.slice(parent.lastIndexOf('/') + 1);
+        /*
+         * A stable note already lives in a directory named for its id, so its
+         * side folders belong beside the document. A legacy flat note has no
+         * such directory: give it a sibling directory named after the note
+         * (`notes/reading/assets`) instead of dropping every note's files into
+         * one shared `notes/assets` folder.
+         */
+        const root =
+          file === `${id ?? ''}${NOTE_EXTENSION}` && parentName === id
+            ? parent
+            : documentPath.slice(0, -NOTE_EXTENSION.length);
+        return `${root}/${directory}/${rest}`;
+      }
+    }
+
     if (inner.includes('/') || !inner.endsWith(NOTE_EXTENSION)) {
       return path;
     }
-    const notes = await current();
-    if (notes.root !== 'workspace') {
-      return path;
-    }
     const slug = inner.slice(0, -NOTE_EXTENSION.length);
-    // A note this workspace does not have yet is a file at the root: that is
-    // where a note created here is written, so creating one does not leave an
-    // empty `notes/` behind and does not flip the layout under the user.
-    return notes.bySlug.get(slug) ?? inner;
+    const existing = notes.bySlug.get(slug);
+    if (existing !== undefined) {
+      return existing;
+    }
+
+    /*
+     * A new stable id creates a bundle. A legacy slug in an adopted workspace
+     * still writes where it did before, at the root, so opening such a folder
+     * does not silently introduce an application-owned layout.
+     */
+    return noteBundlePath(slug) ?? (notes.root === 'workspace' ? inner : path);
   };
 
   const wrapped: StoragePort = {
@@ -95,6 +138,11 @@ export const withAdoptedNotes = (storage: StoragePort): StoragePort => {
     readBytes: async (path) => storage.readBytes(await realOf(path)),
     writeBytes: async (path, blob) => storage.writeBytes(await realOf(path), blob),
     remove: async (path) => storage.remove(await realOf(path)),
+    resolvePath: async (path, relativeTo) =>
+      resolveWorkspacePath(
+        path,
+        relativeTo === undefined ? undefined : await realOf(relativeTo),
+      ),
   };
 
   /*

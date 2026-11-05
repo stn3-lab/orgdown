@@ -45,6 +45,19 @@ export {
 } from './org/structure.ts';
 
 export { readDocumentProperties } from './org/properties.ts';
+export {
+  insertDocumentMetadata,
+  readDocumentMetadata,
+  setDocumentMetadataValue,
+  type DocumentCommentMetadata,
+  type DocumentDrawerMetadata,
+  type DocumentKeywordMetadata,
+  type DocumentMetadata,
+  type DocumentMetadataEntry,
+  type DocumentMetadataInsertion,
+  type DocumentMetadataPreamble,
+  type DocumentMetadataScope,
+} from './org/document-metadata.ts';
 
 export { findNamedBlock, namedBlocks, type NamedBlock } from './org/blocks.ts';
 
@@ -238,7 +251,12 @@ export {
 export {
   NOTE_DIRECTORY,
   NOTE_EXTENSION,
+  noteAssetsPath,
+  noteBundleDayOfId,
+  noteBundleId,
+  noteBundlePath,
   notePath,
+  noteReferencesPath,
   noteSlug,
   parseNotePath,
   unreadableNoteFiles,
@@ -256,6 +274,7 @@ export {
   readNoteReview,
   readNoteOutputBy,
   readNoteStatus,
+  readNoteSubtitle,
   replaceNoteBody,
   rescheduleNoteTask,
   serializeNote,
@@ -265,6 +284,7 @@ export {
   setNoteOutputBy,
   setNoteStatus,
   setNoteTaskState,
+  setNoteMetadata,
   setNoteTitle,
   toggleNoteCheckboxOnLine,
   toggleNoteTaskKeyword,
@@ -366,9 +386,11 @@ export {
 } from './workspace/templates.ts';
 
 export {
+  footnoteReferencesIn,
   footnotePattern,
   parseFootnoteDefinition,
   type FootnoteDefinition,
+  type FootnoteReference,
 } from './org/footnotes.ts';
 
 export {

@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react';
 
 /**
- * A preference drawn as a box and a sentence, with a hit target a finger can find.
+ * A preference drawn as a box and its label, with a hit target a finger can find.
  *
  * The box is drawn at 14px because a 24px checkbox reads as a form control from
  * a different product. What the pointer hits is the label around it
@@ -11,7 +11,7 @@ import { useId, type ReactNode } from 'react';
  * element such as `<input>` never hit-tests a ring of its own
  * (`scripts/hit-target-probe.mjs`).
  *
- * The sentence is a second label bound with `htmlFor`, so pressing the words
+ * The words are a second label bound with `htmlFor`, so pressing them
  * still toggles the preference even though they are no longer inside the
  * input's own label.
  *
@@ -22,14 +22,12 @@ const CheckboxField = ({
   checked,
   onChange,
   title,
-  description,
   ariaLabel,
   className = '',
 }: {
   readonly checked: boolean;
   readonly onChange: (checked: boolean) => void;
   readonly title: ReactNode;
-  readonly description?: ReactNode;
   readonly ariaLabel?: string;
   readonly className?: string;
 }) => {
@@ -49,9 +47,6 @@ const CheckboxField = ({
       </label>
       <label htmlFor={id} className="min-w-0 cursor-pointer">
         <span>{title}</span>
-        {description !== undefined && (
-          <span className="mt-0.5 block text-label text-text-disabled">{description}</span>
-        )}
       </label>
     </div>
   );

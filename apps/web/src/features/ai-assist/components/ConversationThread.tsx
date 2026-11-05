@@ -9,8 +9,6 @@ interface ConversationThreadProps {
   readonly turns: readonly ConversationTurn[];
   /** Whether a request is in flight. */
   readonly isSending: boolean;
-  /** Whether stored history has been read yet. */
-  readonly isHistoryLoaded: boolean;
   /** Sends the next instruction. */
   readonly send: (instruction: string) => void;
   /** Replaces the entry with a version from the conversation. */
@@ -32,7 +30,6 @@ interface ConversationThreadProps {
 const ConversationThread = ({
   turns,
   isSending,
-  isHistoryLoaded,
   send,
   apply,
   close,
@@ -93,12 +90,6 @@ const ConversationThread = ({
         aria-label="对话记录"
         className="mt-2 space-y-2 text-small"
       >
-        {isHistoryLoaded && turns.length === 0 && (
-          <p className="text-text-disabled">
-            说说你想怎么改，或者问它一个问题。回答里的代码块可以直接替换条目。
-          </p>
-        )}
-
         {turns.map((turn, index) => {
           const rewrite = turn.role === 'agent' ? extractProposedRewrite(turn.text) : null;
           return (
@@ -143,15 +134,12 @@ const ConversationThread = ({
           type="button"
           onClick={submit}
           disabled={isSending || draft.trim() === ''}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
         >
           发送
         </button>
       </div>
 
-      <p className="mt-1 text-label text-text-disabled">
-        Enter 发送 · Shift + Enter 换行 · Esc 关闭 · 对话保存在 .orgdown/ai/
-      </p>
     </section>
   );
 };

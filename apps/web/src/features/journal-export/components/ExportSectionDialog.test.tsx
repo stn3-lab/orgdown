@@ -43,7 +43,7 @@ describe('ExportSectionDialog', () => {
   it('says so when there is nothing to choose', () => {
     renderDialog('just a thought');
 
-    expect(screen.getByText(/还没有标题行/)).toBeInTheDocument();
+    expect(screen.getByText('这篇文稿没有可单独导出的标题。')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Summary' })).not.toBeInTheDocument();
   });
 });

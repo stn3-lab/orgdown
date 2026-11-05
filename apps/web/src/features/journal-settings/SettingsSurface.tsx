@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRequest } from 'ahooks';
+import { FolderTree } from 'lucide-react';
 import {
   DEFAULT_CAPTURE_SHORTCUTS,
   JOURNAL_DIRECTORY,
@@ -16,6 +17,7 @@ import {
   type ExportLayout,
 } from '@orgdown/orgdown-export';
 import { useWorkspace } from '@/app/providers/workspace-context';
+import { useWorkspaceRevision } from '@/app/providers/use-workspace-repositories';
 import { createAgentBridge } from '@/shared/api/agent-bridge';
 import { describeRecordedDay, readRecordedActivity } from '@/shared/lib/activity/recorded-activity';
 import { toLocalDay } from '@/shared/lib/date/format-captured-at';
@@ -28,9 +30,12 @@ import {
   appPluginStore,
   usePluginStore,
 } from '@/features/plugins/store/plugin-store';
-import { DEFAULT_DEADLINE_WARNING_DAYS } from '@/shared/lib/settings/deadline-warning';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '@/shared/lib/settings/editor-mode';
 import { DEFAULT_PREVIEW_MODE, type PreviewMode } from '@/shared/lib/settings/preview-mode';
+import {
+  DEFAULT_METADATA_DISPLAY,
+  type MetadataDisplay,
+} from '@/shared/lib/settings/metadata-display';
 import {
   ChoiceGroup,
   SectionHead,
@@ -57,6 +62,7 @@ import {
   type ChatPlacement,
   type StartupPlacement,
 } from '@/shared/lib/settings/workspace-settings';
+import { readWorkspaceInventory } from './model/workspace-inventory';
 
 const GRANULARITY_OPTIONS: readonly {
   readonly value: JournalGranularity;
@@ -134,16 +140,18 @@ const CHAT_PLACEMENT_OPTIONS: readonly {
 ];
 
 /**
- * How the text is drawn while editing (`ADR-0044`), in the user's words.
+ * How the text is drawn while editing (`ADR-0044`, `ADR-0295`), in the user's
+ * words.
  *
- * "实时预览" and "源码" are the names Obsidian uses for the same two modes, and
- * the second label says what it is for: somebody who wants to see the file.
+ * The first two names say how much of a document returns to source at the
+ * caret; the last says what it is for: somebody who wants to see the whole file.
  */
 const EDITOR_MODE_OPTIONS: readonly {
   readonly value: EditorMode;
   readonly label: string;
 }[] = [
   { value: 'live', label: '实时预览' },
+  { value: 'line', label: '按行预览' },
   { value: 'source', label: '源码' },
 ];
 
@@ -159,35 +167,14 @@ const PREVIEW_MODE_OPTIONS: readonly {
   { value: 'inline', label: '常驻' },
 ];
 
-/**
- * When to be nudged into a weekly review (`F-LR-003` US3.6).
- *
- * A short list rather than a picker of every hour: the question is "which
- * evening", and a control that offers four answers is one people actually
- * answer. `关闭` is the first choice because it is the default, and because a
- * product that cannot be told to stop reminding is one people stop listening to.
- */
-const REVIEW_WEEKDAYS: readonly {
-  readonly value: number;
+/** How the document information margin presents metadata. */
+const METADATA_DISPLAY_OPTIONS: readonly {
+  readonly value: MetadataDisplay;
   readonly label: string;
 }[] = [
-  { value: 1, label: '周一' },
-  { value: 2, label: '周二' },
-  { value: 3, label: '周三' },
-  { value: 4, label: '周四' },
-  { value: 5, label: '周五' },
-  { value: 6, label: '周六' },
-  { value: 0, label: '周日' },
+  { value: 'structured', label: '结构化' },
+  { value: 'source', label: '源码' },
 ];
-
-/**
- * The hours worth offering.
- *
- * Morning to night rather than an hour picker: someone who reviews over coffee
- * and someone who reviews before bed are both answering the same question, and
- * the point of the control is to be answerable.
- */
-const REVIEW_HOURS: readonly number[] = [6, 9, 12, 18, 21];
 
 /*
  * The export choices, in the words the user reads. The values come from the
@@ -233,20 +220,6 @@ const labelled = <T extends string>(
   values.map((value) => ({ value, label: labels[value] }));
 
 /**
- * How far ahead a deadline is counted down, in days.
- *
- * `0` is a choice and not an absence: somebody who wants dates and no countdown
- * says so here rather than by turning reminders off.
- */
-const WARNING_DAY_OPTIONS = [
-  { value: '0', label: '不提醒' },
-  { value: '3', label: '3 天' },
-  { value: '7', label: '7 天' },
-  { value: '14', label: '14 天' },
-  { value: '30', label: '30 天' },
-] as const;
-
-/**
  * Where the workspace lives (`ADR-0007`, `ADR-0180`).
  *
  * The section says the folder, the directory inside it, and the one act that
@@ -263,68 +236,110 @@ const WorkspaceSection = ({
   readonly onExport: SettingsSurfaceProps['onExport'];
 }) => {
   const { storage, isSovereign, canConnectDirectory, connectDirectory } = useWorkspace();
+  const revision = useWorkspaceRevision();
   const [isConnecting, setIsConnecting] = useState(false);
   const [exported, setExported] = useState<{
     readonly files: number;
     readonly unreadable: readonly string[];
   } | null>(null);
+  const inventory = useRequest(async () => readWorkspaceInventory(storage), {
+    refreshDeps: [storage, revision],
+  });
+  const directories = [
+    { path: 'notes/', value: inventory.data?.notes, label: '文稿' },
+    { path: `${JOURNAL_DIRECTORY}/`, value: inventory.data?.journalFiles, label: '随记文件' },
+    {
+      path: `${JOURNAL_DIRECTORY}/attachments/`,
+      value: inventory.data?.attachments,
+      label: '附件',
+    },
+  ] as const;
 
   return (
     <section id="settings-workspace" data-settings-surface="storage">
-      <SectionHead title="工作区" note="文件在哪里，OrgDown 能看什么。不会上传。" />
-      <div>
-        <SettingRow
-          title="文件夹"
-          note={
-            isSovereign
-              ? '所有随记、文稿和附件都在这里；OrgDown 之外也能打开。'
-              : '数据目前只保存在浏览器里，清理站点数据时可能一并删除。'
-          }
+      <SectionHead title="工作区" />
+      <div className="grid gap-7 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12">
+        {/*
+          The directory ledger is the subject of the section: where the files
+          are, and how many of each kind this workspace holds. It uses the left
+          half rather than repeating three tall figures across an empty row.
+        */}
+        <div
+          role="group"
+          aria-label="工作区概况"
+          className="self-start border-y border-border-subtle"
         >
-          <ValueCode>{isSovereign ? storage.label : '浏览器存储'}</ValueCode>
-          {!isSovereign && canConnectDirectory && (
+          {directories.map((directory) => (
+            <div
+              key={directory.path}
+              className="flex min-h-14 items-center justify-between gap-4 border-b border-border-subtle py-3 last:border-b-0"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <FolderTree
+                  size={15}
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                  className="shrink-0 text-text-disabled"
+                />
+                <code className="truncate text-ui text-text-soft">{directory.path}</code>
+              </div>
+              <p className="flex shrink-0 items-baseline gap-1.5">
+                <span className="text-h2-d font-medium tabular-nums text-text-primary">
+                  {directory.value === undefined ? '—' : directory.value.toLocaleString('zh-CN')}
+                </span>
+                <span className="text-label text-text-secondary">{directory.label}</span>
+              </p>
+            </div>
+          ))}
+          {inventory.error !== undefined && (
+            <p role="status" className="py-2 text-label text-functional-error">
+              无法读取目录。
+            </p>
+          )}
+        </div>
+
+        <div className="min-w-0">
+          <SettingRow
+            title="位置"
+            status={isSovereign ? undefined : '清理站点数据会删除。'}
+          >
+            <ValueCode>{isSovereign ? storage.label : '浏览器存储'}</ValueCode>
+            {!isSovereign && canConnectDirectory && (
+              <button
+                type="button"
+                disabled={isConnecting}
+                onClick={() => {
+                  setIsConnecting(true);
+                  void connectDirectory().finally(() => setIsConnecting(false));
+                }}
+                className={VALUE_BUTTON_CLASS}
+              >
+                {isConnecting ? '选择中…' : '选择文件夹'}
+              </button>
+            )}
+          </SettingRow>
+          <SettingRow title="随记目录">
+            <ValueCode>{JOURNAL_DIRECTORY}/</ValueCode>
+          </SettingRow>
+          <SettingRow title="导出">
             <button
               type="button"
-              disabled={isConnecting}
               onClick={() => {
-                setIsConnecting(true);
-                void connectDirectory().finally(() => setIsConnecting(false));
+                void onExport().then(setExported);
               }}
               className={VALUE_BUTTON_CLASS}
             >
-              {isConnecting ? '选择中…' : '选择本地文件夹'}
+              导出全部
             </button>
-          )}
-        </SettingRow>
-        <SettingRow
-          title="随记目录"
-          note={
-            isSovereign
-              ? 'Org 文件按记录周期写在这里，UTF-8 编码。'
-              : '连接本地文件夹后，内容会按原来的路径写进来。'
-          }
-        >
-          <ValueCode>{JOURNAL_DIRECTORY}/</ValueCode>
-        </SettingRow>
-        <SettingRow title="导出" note="按原来的路径打成一个压缩包；不改动原文件。">
-          <button
-            type="button"
-            onClick={() => {
-              void onExport().then(setExported);
-            }}
-            className={VALUE_BUTTON_CLASS}
-          >
-            导出全部
-          </button>
-        </SettingRow>
-      </div>
+          </SettingRow>
 
-      {/*
-        The other folders this installation has worked in (`ADR-0252`). Only the
-        shell has more than one — a browser's folder never becomes a path — and
-        the component decides that for itself.
-      */}
-      <WorkspaceSwitcher />
+          {/*
+            The other folders this installation has worked in (`ADR-0252`). Only
+            the shell can have more than one, and a single folder is not a list.
+          */}
+          <WorkspaceSwitcher />
+        </div>
+      </div>
 
       {/*
         The button promises everything, so it has to say what "everything" was —
@@ -349,10 +364,9 @@ const WorkspaceSection = ({
 /**
  * How the application looks and reads (`ADR-0059`, `ADR-0044`, `ADR-0257`).
  *
- * Every decision is a row: the name and one line of consequence on the left,
- * the choice on the right. The long paragraphs that used to sit under each
- * control are gone; what a reader needs to know before choosing is the note,
- * and the rest is the manual's job.
+ * Every decision is a row: the name on the left, the choice on the right.
+ * Explanatory paragraphs do not live under controls; a control whose label and
+ * state cannot carry the decision has the wrong shape.
  *
  * @returns The rendered section.
  */
@@ -371,12 +385,9 @@ const StartupSection = () => {
 
   return (
     <section id="settings-startup" data-settings-surface="startup">
-      <SectionHead title="启动" note="打开窗口时先到哪里。" />
+      <SectionHead title="启动" />
       <div>
-        <SettingRow
-          title="打开时"
-          note="恢复上次的页面：接着写上一篇文稿；进入随记：每天都从记录开始。"
-        >
+        <SettingRow title="打开时">
           <ChoiceGroup
             label="打开时"
             options={STARTUP_OPTIONS}
@@ -396,9 +407,9 @@ const AppearanceSection = () => {
 
   return (
     <section id="settings-appearance" data-settings-surface="appearance">
-      <SectionHead title="外观" note="明暗、正文宽度和字号。不会改变文件。" />
+      <SectionHead title="外观" />
       <div>
-        <SettingRow title="明暗" note="跟随系统会随设备切换；选择保存在这个工作区里。">
+        <SettingRow title="明暗">
           <ChoiceGroup
             label="明暗"
             options={APPEARANCE_OPTIONS}
@@ -410,11 +421,11 @@ const AppearanceSection = () => {
         </SettingRow>
 
         {/* One language ships, so the row states it rather than offering a chooser with nothing to choose (`ADR-0266`). */}
-        <SettingRow title="界面主题" note="主题决定材质、圆角与排版密度；明暗选择独立生效。">
+        <SettingRow title="界面主题">
           <span className="text-ui text-text-primary">{INTERFACE_THEME_NAME}</span>
         </SettingRow>
 
-        <SettingRow title="正文行宽" note="只影响随记与文稿的阅读面；网格和看板按各自布局取宽。">
+        <SettingRow title="正文行宽">
           <ChoiceGroup
             label="正文行宽"
             options={READING_WIDTH_OPTIONS}
@@ -425,7 +436,7 @@ const AppearanceSection = () => {
           />
         </SettingRow>
 
-        <SettingRow title="正文字号" note="阅读面与编辑器一起变；界面与元数据不变。">
+        <SettingRow title="正文字号">
           <ChoiceGroup
             label="正文字号"
             options={TEXT_SIZE_OPTIONS}
@@ -436,7 +447,7 @@ const AppearanceSection = () => {
           />
         </SettingRow>
 
-        <SettingRow title="随记分组" note="只改变阅读时的分区与折叠单位，文件布局不变。">
+        <SettingRow title="随记分组">
           <ChoiceGroup
             label="随记分组"
             options={GROUPING_OPTIONS}
@@ -447,10 +458,7 @@ const AppearanceSection = () => {
           />
         </SettingRow>
 
-        <SettingRow
-          title="编辑模式"
-          note="实时预览把字画成写好的样子，语法在光标处回来；源码始终显示全部字符。"
-        >
+        <SettingRow title="编辑模式">
           <ChoiceGroup
             label="编辑模式"
             options={EDITOR_MODE_OPTIONS}
@@ -461,16 +469,24 @@ const AppearanceSection = () => {
           />
         </SettingRow>
 
+        <SettingRow title="文档信息">
+          <ChoiceGroup
+            label="文档信息"
+            options={METADATA_DISPLAY_OPTIONS}
+            value={settings.metadataDisplay ?? DEFAULT_METADATA_DISPLAY}
+            onChange={(metadataDisplay) => {
+              void updateSettings({ metadataDisplay: metadataDisplay as MetadataDisplay });
+            }}
+          />
+        </SettingRow>
+
         {/*
           The second half of the same question (`ADR-0257`): the mode decides how
           much of the *file* is on screen, and this decides whether the things a
           line carries are drawn as what they mean. Off by default, because a
           value is information rather than punctuation.
         */}
-        <SettingRow
-          title="把值画成形状"
-          note="TODO、[#A]、标签、时间戳、计划行与属性抽屉按意思画出来；只在实时预览下生效。"
-        >
+        <SettingRow title="把值画成形状">
           <SettingSwitch
             label="把值画成形状"
             checked={settings.renderValues === true}
@@ -484,7 +500,7 @@ const AppearanceSection = () => {
           How a video is drawn before anybody asks for it (`F-OE-006` AC9). The
           card is the default because this application is local-first.
         */}
-        <SettingRow title="视频预览" note="卡片先给播放按钮，按下才请求视频站点；常驻一打开就请求。">
+        <SettingRow title="视频预览">
           <ChoiceGroup
             label="视频预览"
             options={PREVIEW_MODE_OPTIONS}
@@ -495,62 +511,7 @@ const AppearanceSection = () => {
           />
         </SettingRow>
 
-        {/*
-          The review is the one thing in the journal nobody remembers to do
-          (`F-LR-003`): a day and an hour, off by default.
-        */}
-        <SettingRow
-          title="回顾提醒"
-          note="到点后窗口里出现一句提醒，点一下打开那一周的回顾；任务完成一周后也会提醒。"
-        >
-          <select
-            aria-label="回顾提醒的星期"
-            value={
-              settings.reviewReminder === null || settings.reviewReminder === undefined
-                ? 'off'
-                : `${settings.reviewReminder.weekday}`
-            }
-            onChange={(event) => {
-              void updateSettings({
-                reviewReminder:
-                  event.target.value === 'off'
-                    ? null
-                    : {
-                        weekday: Number(event.target.value),
-                        hour: settings.reviewReminder?.hour ?? 18,
-                      },
-              });
-            }}
-            className="h-8 rounded-[8px] border border-border-subtle bg-transparent px-2 text-caption text-text-primary"
-          >
-            <option value="off">关闭</option>
-            {REVIEW_WEEKDAYS.map((day) => (
-              <option key={day.value} value={day.value}>
-                {day.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="回顾提醒的时间"
-            disabled={settings.reviewReminder === null || settings.reviewReminder === undefined}
-            value={settings.reviewReminder?.hour ?? 18}
-            onChange={(event) => {
-              void updateSettings({
-                reviewReminder: {
-                  weekday: settings.reviewReminder?.weekday ?? 1,
-                  hour: Number(event.target.value),
-                },
-              });
-            }}
-            className="h-8 rounded-[8px] border border-border-subtle bg-transparent px-2 text-caption text-text-primary disabled:opacity-50"
-          >
-            {REVIEW_HOURS.map((hour) => (
-              <option key={hour} value={hour}>{`${hour}:00`}</option>
-            ))}
-          </select>
-        </SettingRow>
-
-        <SettingRow title="对话" note="停靠时任何页面都能用 ⌘I 唤出；关掉就不再占用窗口。">
+        <SettingRow title="对话">
           <ChoiceGroup
             label="对话"
             options={CHAT_PLACEMENT_OPTIONS}
@@ -592,9 +553,9 @@ const ExportSection = () => {
 
   return (
     <section id="settings-export" data-settings-surface="export">
-      <SectionHead title="数据与导出" note="纸张、版式和预览。不改动原文件。" />
+      <SectionHead title="数据与导出" />
       <div>
-        <SettingRow title="导出主题" note="HTML、Word 与 PDF 共用这一套版式。">
+        <SettingRow title="导出主题">
           <ChoiceGroup
             label="导出主题"
             options={[
@@ -615,7 +576,7 @@ const ExportSection = () => {
             }}
           />
         </SettingRow>
-        <SettingRow title="纸张" note="纸张与页边距会写进文件；别人打印时是同样的页面。">
+        <SettingRow title="纸张">
           <ChoiceGroup
             label="纸张"
             options={labelled(PAGE_SIZES, PAGE_LABELS)}
@@ -627,7 +588,7 @@ const ExportSection = () => {
             }}
           />
         </SettingRow>
-        <SettingRow title="方向" note="打印一律黑白，不跟随深色主题。">
+        <SettingRow title="方向">
           <ChoiceGroup
             label="方向"
             options={labelled(PAGE_ORIENTATIONS, ORIENTATION_LABELS)}
@@ -685,9 +646,6 @@ const ExportSection = () => {
           style={{ aspectRatio: exportPreviewAspect(layout) }}
           className="mt-2 max-h-[26rem] w-full max-w-[19rem] rounded-[8px] border border-border-default bg-bg-content"
         />
-        <p className="mt-2 text-caption text-text-disabled">
-          示例内容，用来看纸张、页边距、字号与主题；导出你自己的文稿时是同一套排版。
-        </p>
       </div>
     </section>
   );
@@ -703,9 +661,9 @@ const JournalSection = () => {
 
   return (
     <section id="settings-journal" data-settings-surface="journal-period">
-      <SectionHead title="时间线" note="新的一天写进哪个文件；已有的文件不会被移动。" />
+      <SectionHead title="时间线" />
       <div>
-        <SettingRow title="文件周期" note="只影响之后写入的位置；已有文件不会被移动或改写。">
+        <SettingRow title="文件周期">
           <select
             id="journal-period"
             aria-label="文件周期"
@@ -715,7 +673,7 @@ const JournalSection = () => {
                 journalGranularity: event.target.value as JournalGranularity,
               });
             }}
-            className="h-8 rounded-[8px] border border-border-subtle bg-transparent px-2 text-caption text-text-primary"
+            className="h-8 rounded-[8px] border border-border-subtle bg-transparent px-2 text-label text-text-primary"
           >
             {GRANULARITY_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -756,18 +714,18 @@ const IntelligenceSection = () => {
 
   return (
     <section id="settings-intelligence" data-settings-surface="intelligence">
-      <SectionHead title="智能" note="本地 agent 能看什么，什么时候写入。" />
+      <SectionHead title="智能" />
       <div>
         <SettingRow
           title="本地 agent"
-          note={
+          status={
             isDetecting
               ? '正在检测本地 agent…'
               : catalogue.error !== undefined
-                ? '连接不上本地 agent 桥接。AI 功能由它调用你已安装的 agent；在终端运行 pnpm --filter @orgdown/api dev 启动它，OrgDown 不保存任何密钥。'
+                ? '连接不上本地 agent 桥接。'
                 : availableAgents.length === 0
-                  ? '未检测到可用的本地 agent。安装并登录任一受支持的 CLI（Codex CLI、Claude Code、Gemini CLI 等）后即可使用；OrgDown 不直接调用模型，也不保存密钥。'
-                  : 'Prompt 交给这个 agent 执行，用你已登录的账号；OrgDown 不接触模型凭证。'
+                  ? '未检测到可用的本地 agent。'
+                  : undefined
           }
         >
           {!isDetecting && catalogue.error === undefined && availableAgents.length > 0 && (
@@ -781,7 +739,7 @@ const IntelligenceSection = () => {
                   preferredAgent: chosen === '' ? null : chosen,
                 });
               }}
-              className="h-8 max-w-[200px] rounded-[8px] border border-border-subtle bg-transparent px-2 text-caption text-text-primary"
+              className="h-8 max-w-[200px] rounded-[8px] border border-border-subtle bg-transparent px-2 text-label text-text-primary"
             >
               <option value="">自动（由桥接选择）</option>
               {agents.map((agent) => (
@@ -798,10 +756,7 @@ const IntelligenceSection = () => {
           installed right now, because the answer to "do I want this?" does not
           depend on today's machine (`ADR-0158`).
         */}
-        <SettingRow
-          title="捕捉后自动建议标签"
-          note="条目先落盘，建议随后以芯片出现，点选才写入；失败会安静跳过。"
-        >
+        <SettingRow title="捕捉后自动建议标签">
           <SettingSwitch
             label="捕捉后自动建议标签"
             checked={settings.suggestTagsOnCapture === true}
@@ -816,10 +771,7 @@ const IntelligenceSection = () => {
           the user just did, while this spends their agent on its own initiative,
           three entries at a time, for as long as the window is open.
         */}
-        <SettingRow
-          title="空闲时慢慢补标签"
-          note="窗口开着时每半小时补三条；问过的记在 .orgdown/suggestions.json（保留 30 天）。建议只是芯片，点选才落笔。"
-        >
+        <SettingRow title="空闲时慢慢补标签">
           <SettingSwitch
             label="空闲时慢慢补标签"
             checked={settings.quietSuggestions === true}
@@ -855,7 +807,6 @@ const IntelligenceSection = () => {
 const CaptureSection = () => {
   const { storage, settings, updateSettings } = useWorkspace();
   const shortcuts: CaptureShortcuts = settings.captureShortcuts ?? DEFAULT_CAPTURE_SHORTCUTS;
-  const warningDays = settings.deadlineWarningDays ?? DEFAULT_DEADLINE_WARNING_DAYS;
   /*
    * What the machine has recorded today, read from the record itself rather than
    * promised: this is the one switch whose effect happens while nobody is
@@ -875,7 +826,7 @@ const CaptureSection = () => {
 
   return (
     <section id="settings-capture" data-settings-surface="capture">
-      <SectionHead title="采集" note="随手把外面的东西记进来；不抢占其他应用的快捷键。" />
+      <SectionHead title="采集" />
       <div>
         {/*
           The shell's chords are editable here (`F-CI-004`): recording rather than
@@ -884,7 +835,6 @@ const CaptureSection = () => {
         */}
         <CaptureChordRow
           label="捕捉（空白）"
-          detail="从零开始记一条，不推断任何东西。"
           chord={shortcuts.blank}
           takenBy={shortcuts.context}
           onRecord={(blank) => {
@@ -893,7 +843,6 @@ const CaptureSection = () => {
         />
         <CaptureChordRow
           label="捕捉（带上正在用的应用）"
-          detail="记一条，并写下当时在用的应用与窗口——前提是这台机器允许读它们。"
           chord={shortcuts.context}
           takenBy={shortcuts.blank}
           onRecord={(context) => {
@@ -903,38 +852,7 @@ const CaptureSection = () => {
           }}
         />
 
-        {/*
-          Org's `org-deadline-warning-days` (`F-TPM-001`): how many days ahead a
-          promise on the list starts saying how close it is.
-        */}
-        <SettingRow
-          title="截止日提前提醒"
-          note="距离截止日还有这么久的任务会写成「还有 N 天」；选「不提醒」就只有日期。"
-        >
-          <ChoiceGroup
-            label="截止日提前提醒"
-            options={WARNING_DAY_OPTIONS.map((option) => ({ ...option }))}
-            value={String(warningDays)}
-            onChange={(value) => {
-              void updateSettings({ deadlineWarningDays: Number(value) });
-            }}
-          />
-        </SettingRow>
-
-        <SettingRow title="到期时说一声" note="今天到期的截止日、十分钟内开始的日程，在窗口右下角出现一行。">
-          <SettingSwitch
-            label="到期时说一声"
-            checked={settings.remindDueItems !== false}
-            onChange={(checked) => {
-              void updateSettings({ remindDueItems: checked });
-            }}
-          />
-        </SettingRow>
-
-        <SettingRow
-          title="捕捉时带上剪贴板"
-          note="没有选中文字时，把剪贴板内容预填进捕捉框；只在那一刻读取，不监听、不留历史。"
-        >
+        <SettingRow title="捕捉时带上剪贴板">
           <SettingSwitch
             label="允许上下文捕捉读取剪贴板"
             checked={settings.clipboardCapture === true}
@@ -948,10 +866,7 @@ const CaptureSection = () => {
           The machine's own record (`ADR-0152`): whether anything is being
           recorded right now has to be readable from the switch itself.
         */}
-        <SettingRow
-          title="记录我在用的应用"
-          note="桌面应用开着时每分钟看一眼最前面的应用；只记应用身份，不记窗口、按键或截图。只有你在计时记录里确认过的时段才会写进文件。"
-        >
+        <SettingRow title="记录我在用的应用">
           <SettingSwitch
             label="记录我在用的应用"
             checked={settings.activityCapture === true}
@@ -960,9 +875,11 @@ const CaptureSection = () => {
             }}
           />
         </SettingRow>
-        <p className="text-caption text-text-disabled" role="status" data-activity-status>
-          {activityStatus}
-        </p>
+        {settings.activityCapture === true && (
+          <p className="text-caption text-text-disabled" role="status" data-activity-status>
+            {activityStatus}
+          </p>
+        )}
       </div>
 
       {/*
@@ -1013,13 +930,13 @@ const SettingsSurface = ({ section, onExport }: SettingsSurfaceProps) => (
     {section === 'settings-export' && <ExportSection />}
     {section === 'settings-transcriber' && (
       <div id="settings-transcriber">
-        <SectionHead title="转写" note="录音的「转文字」跑在你本机的程序上；音频不出这台机器。" />
+        <SectionHead title="转写" />
         <TranscriberSection />
       </div>
     )}
     {section === 'settings-plugins' && (
       <div id="settings-plugins">
-        <SectionHead title="插件" note="插件是这台机器上的程序；启用是允许应用去问它，写入永远由应用落笔。" />
+        <SectionHead title="插件" />
         <PluginsSection />
       </div>
     )}

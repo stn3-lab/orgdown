@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useMemoizedFn, useRequest } from 'ahooks';
-import { ArrowUpRight, CornerDownRight, Download, Link2, Unlink } from 'lucide-react';
-import { PanelRightClose, Sparkles } from 'lucide-react';
+import {
+  ArrowUpRight,
+  CornerDownRight,
+  Download,
+  Info,
+  Link2,
+  ListTree,
+  SlidersHorizontal,
+  Sparkles,
+  Unlink,
+} from 'lucide-react';
+import { PanelRightClose } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
 import {
@@ -26,13 +36,20 @@ import type {
 import type { Mention } from '@/entities/journal-entry/model/mentions';
 import {
   documentId,
+  footnoteReferencesIn,
+  insertDocumentMetadata,
   journalReference,
   NOTE_STATUSES,
   notePath,
   noteReference,
+  parseNoteFile,
+  readDocumentMetadata,
   readTodoKeywords,
+  replaceNoteBody,
   resolveAnchor,
+  setDocumentMetadataValue,
   setTodoKeywords,
+  type DocumentMetadataScope,
   type LineRange,
   type NoteStatus,
 } from '@orgdown/orgdown-core';
@@ -95,8 +112,14 @@ import { useOpenDocuments } from '@/features/open-documents';
 import { useFileDrop } from '@/features/drag-and-drop/hooks/use-file-drop';
 import type { ChatContextItem } from '@/features/universal-chat/model/context';
 import NoteViewSwitch, { type NoteView } from '@/features/clusters/components/NoteViewSwitch';
-import OutlinePane from '@/features/note-outline/components/OutlinePane';
+import NoteOutline from '@/features/note-outline/components/NoteOutline';
+import OutlineSheet from '@/features/note-outline/components/OutlineSheet';
 import ReferenceRail from '@/features/note-references/components/ReferenceRail';
+import MaterialSheet from '@/features/note-references/components/MaterialSheet';
+import {
+  footnoteMaterialsOf,
+  noteMaterials,
+} from '@/features/note-references/model/note-material';
 import { oldKnowledgeFor } from '@/features/old-knowledge/model/old-knowledge';
 import { useOldKnowledge } from '@/features/old-knowledge/hooks/use-old-knowledge';
 import OldKnowledgeSection from '@/features/old-knowledge/components/OldKnowledgeSection';
@@ -109,7 +132,6 @@ import { useContentGaps } from '@/features/content-gaps/hooks/use-content-gaps';
 import ContentGapsSection from '@/features/content-gaps/components/ContentGapsSection';
 import {
   lineOfCaret,
-  OUTLINE_MINIMUM,
   outlineOf,
   sectionAt,
 } from '@/features/note-outline/model/outline';
@@ -120,14 +142,19 @@ import OverflowMenu from '@/shared/components/OverflowMenu';
 import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
 import ShareNoteDialog from '@/features/note-sharing/components/ShareNoteDialog';
 import {
+  DOCUMENT_IDENTITY_CLASS,
+  PAGE_ACTION_CLASS,
   PAGE_ICON_ACTION_CLASS,
   PAGE_LEDGER_CLASS,
   PAGE_LEDGER_ROW_CLASS,
-  PAGE_PANEL_CLASS,
   PAGE_SECTION_CLASS,
 } from '@/shared/components/layouts/PageFrame';
 import DocumentSurface from '@/shared/components/layouts/DocumentSurface';
 import { isImeComposing } from '@/shared/lib/dom/ime';
+import DocumentMarginPanel from '@/widgets/document-margin-panel/DocumentMarginPanel';
+import type { DocumentMarginMode } from '@/widgets/document-margin-panel/DocumentMarginPanel';
+import DocumentMetadataPanel from '@/features/document-metadata/components/DocumentMetadataPanel';
+import { DEFAULT_METADATA_DISPLAY } from '@/shared/lib/settings/metadata-display';
 
 type SaveState = 'idle' | 'saving' | 'saved';
 
@@ -161,9 +188,6 @@ const MentionList = ({
         <Unlink size={14} />
         未链接的提及 {items.length} 处
       </h2>
-      <p className="mt-1 px-2 text-label text-text-disabled">
-        这些地方写到了这个标题，但没有链接过来。
-      </p>
       <ul className="mt-3 space-y-1">
         {items.map((mention) => (
           <li
@@ -307,7 +331,7 @@ const meaningQueryOf = (title: string, body: string): string => {
 const NotePage = () => {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
-  const { status, settings, storage, updateSettings } = useWorkspace();
+  const { status, settings, storage } = useWorkspace();
   /** Same rule as everywhere else: nothing is accepted while the carrier is provisional. */
   const isReady = status !== 'resolving';
   const [searchParams, setSearchParams] = useSearchParams();
@@ -385,6 +409,7 @@ const NotePage = () => {
   const [slashIndex, setSlashIndex] = useState(0);
   const editorRef = useRef<OrgEditorHandle>(null);
   const [titleDraft, setTitleDraft] = useState('');
+  const [subtitleDraft, setSubtitleDraft] = useState('');
   /** What the last attachment gesture could not take, said where it happened. */
   const [notice, setNotice] = useState<string | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
@@ -585,14 +610,25 @@ const NotePage = () => {
     setSaveState(written ? 'saved' : 'idle');
   });
 
+  /*
+   * A save confirmation is feedback about an event, not a permanent property
+   * of the document. Keep it long enough to be read, then let the writing stand
+   * on its own.
+   */
+  useEffect(() => {
+    if (saveState !== 'saved') {
+      return;
+    }
+    const timeout = window.setTimeout(() => setSaveState('idle'), 1800);
+    return () => window.clearTimeout(timeout);
+  }, [saveState]);
+
   /** Whether Agent mode is showing (`F-IA-007` US-IA-007-006). */
   const [isEditingWithAgent, setIsEditingWithAgent] = useState(false);
   /** Whether the share dialog is on screen (`F-OI-004`). */
   const [isSharing, setIsSharing] = useState(false);
   /** Whether the keyword editor is showing (`F-TPM-001`). */
   const [isEditingKeywords, setIsEditingKeywords] = useState(false);
-  /** What the document says its task states are. */
-  const declaredKeywords = readTodoKeywords(data?.body ?? '');
   /** Whether the version list is showing (`F-OE-012`). */
   const [isShowingHistory, setIsShowingHistory] = useState(false);
   const versions = useNoteSnapshots(slug, isShowingHistory);
@@ -634,29 +670,24 @@ const NotePage = () => {
   });
 
   /**
-   * Renames the note.
+   * Updates the document's display metadata.
    *
-   * The file moves with the title, and references to the old slug are left
-   * alone: a link the user wrote is theirs to keep or fix, and rewriting files
-   * they did not open would be a larger surprise than a link that stops
-   * resolving.
+   * Identity is the stable file id, so title and subtitle changes never move a
+   * file or break a reference. The page rereads the same path after the write.
    */
   const commitRename = useMemoizedFn(async () => {
-    const renamed = await repository.rename(slug, titleDraft);
-    if (renamed === null) {
+    const updated = await repository.setMetadata(slug, {
+      title: titleDraft,
+      subtitle: subtitleDraft,
+    });
+    if (updated === null) {
       setIsRenaming(false);
       return;
     }
 
     setIsRenaming(false);
     setBody(null);
-    if (renamed.slug === slug) {
-      refresh();
-      return;
-    }
-    /* The tab and the pin are the note's name, so they move with it. */
-    documents?.rename(slug, renamed.slug);
-    navigate(`/notes/${renamed.slug}`);
+    refresh();
   });
 
   /**
@@ -695,6 +726,17 @@ const NotePage = () => {
    * me". Two lists would be two sets of ranking rules over the same notes.
    */
   const [picker, setPicker] = useState<'move' | 'side' | null>(null);
+  /** The directory and material margin in their small-screen sheet forms. */
+  const [isOutlineOpen, setIsOutlineOpen] = useState(false);
+  const [isMaterialOpen, setIsMaterialOpen] = useState(false);
+  const [marginMode, setMarginMode] = useState<DocumentMarginMode>('outline');
+  const [metadataFocusLine, setMetadataFocusLine] = useState<number | null>(null);
+  useEffect(() => {
+    setIsOutlineOpen(false);
+    setIsMaterialOpen(false);
+    setMarginMode('outline');
+    setMetadataFocusLine(null);
+  }, [slug]);
   /**
    * The note shown beside the writing, by slug (`F-OE-005` US2).
    *
@@ -891,6 +933,69 @@ const NotePage = () => {
    */
   // The editor owns the text while it is open; `null` means "not edited yet".
   const current = body ?? data?.body ?? '';
+  /**
+   * The complete source behind the body on screen.
+   *
+   * The editor edits the body projection, while document information lives in
+   * the title header too. Reinserting the header into the draft gives the
+   * inspector one source that follows the editor without making the header
+   * editable prose.
+   */
+  const currentSource = useMemo(() => {
+    const saved = data?.source;
+    if (saved === undefined) {
+      return '';
+    }
+    return body === null || body === data?.body
+      ? saved
+      : (replaceNoteBody(saved, notePath(slug), current) ?? saved);
+  }, [body, current, data?.body, data?.source, slug]);
+  const sourceNote = useMemo(
+    () => parseNoteFile(notePath(slug), currentSource),
+    [currentSource, slug],
+  );
+  const metadata = useMemo(() => readDocumentMetadata(currentSource), [currentSource]);
+  const metadataCount = useMemo(
+    () =>
+      metadata.entries.reduce((total, entry) => {
+        if (entry.kind === 'comment') {
+          return total;
+        }
+        if (entry.kind === 'drawer' && entry.name.toUpperCase() === 'PROPERTIES') {
+          return total + Math.max(1, entry.properties.length);
+        }
+        return total + 1;
+      }, 0),
+    [metadata.entries],
+  );
+  /** What the document says its task states are, including file-header keywords. */
+  const declaredKeywords = useMemo(() => readTodoKeywords(currentSource), [currentSource]);
+  const preamble = metadata.preamble;
+  const preambleLabel =
+    preamble === null || (preamble.itemCount === 0 && preamble.commentCount === 0)
+      ? null
+      : preamble.itemCount === 0
+        ? `文档信息 · ${String(preamble.lineCount)} 行`
+        : `文档信息 · ${String(preamble.itemCount)} 项 · ${String(preamble.lineCount)} 行`;
+  const bodyLineOfSource = useMemo(
+    () =>
+      new Map(
+        (sourceNote?.bodySourceLines ?? []).map((sourceLine, bodyLine) => [sourceLine, bodyLine]),
+      ),
+    [sourceNote],
+  );
+  const sourceLineOfBody = useMemo(
+    () =>
+      new Map(
+        (sourceNote?.bodySourceLines ?? []).map((sourceLine, bodyLine) => [bodyLine, sourceLine]),
+      ),
+    [sourceNote],
+  );
+  const footnotes = useMemo(() => footnoteMaterialsOf(footnoteReferencesIn(current)), [current]);
+  const materials = useMemo(
+    () => noteMaterials(references ?? [], footnotes),
+    [footnotes, references],
+  );
   /*
    * How many lines the document has on screen. The rail beside it places a
    * reference only on a line that exists now (`ADR-0290`), so a reference left
@@ -1301,14 +1406,6 @@ const NotePage = () => {
     editorRef.current?.revealLine(entry.line, { focus: true, highlight: true });
   };
   /*
-   * Folding the outline is a workspace setting rather than this page's own
-   * state (`ADR-0078`): it is a reading habit, and a writer who folded the
-   * outline to get the width back did not mean "for this note, this once".
-   */
-  const foldOutline = useMemoizedFn((folded: boolean) => {
-    void updateSettings({ outlineFolded: folded });
-  });
-  /*
    * Where the caret was, from the editor's own report (`F-OE-009`).
    *
    * An attachment is written where the user is writing, and by the time the file
@@ -1352,7 +1449,7 @@ const NotePage = () => {
     }
     withParams({ section: name });
   });
-  const { store } = useAttachmentStore();
+  const { store } = useAttachmentStore({ noteId: slug });
   /** For the export that embeds a picture rather than linking it (`F-DP-006`). */
   const attachments = useAttachmentRepository();
 
@@ -1372,6 +1469,7 @@ const NotePage = () => {
       const snippet = spacedSnippet(text.slice(0, from), text.slice(to), link);
       editorRef.current?.replaceRange(from, to, snippet);
     }),
+    { noteId: slug },
   );
   /** The picker `/图片` opens; the command cannot carry a file it has not got. */
   const attachmentInputRef = useRef<HTMLInputElement>(null);
@@ -1427,6 +1525,110 @@ const NotePage = () => {
       behavior: 'smooth',
     });
   });
+
+  /**
+   * Opens the information margin from a metadata locator in the writing
+   * surface. The caret stays in the prose; opening metadata is not the same act
+   * as revealing its source.
+   *
+   * @param bodyLine - Zero-based line in the body the editor draws.
+   */
+  const openMetadataAtBodyLine = useMemoizedFn((bodyLine: number) => {
+    setMarginMode('info');
+    setMetadataFocusLine(sourceLineOfBody.get(bodyLine) ?? null);
+  });
+
+  /**
+   * Opens the information margin from the summary of the file preamble.
+   *
+   * The preamble is not part of the editor body, so this locator is rendered by
+   * the page. Its count still comes from the complete source, including the
+   * title line and comments the markdown reading leaves out.
+   */
+  const openDocumentInformation = useMemoizedFn(() => {
+    setMarginMode('info');
+    setMetadataFocusLine(preamble?.startLine ?? null);
+  });
+
+  /**
+   * Brings one metadata source line back into the editor.
+   *
+   * Lines in the title header are not part of the body projection; they remain
+   * visible in the information margin and keep their existing field editors.
+   *
+   * @param sourceLine - Zero-based line in the complete note file.
+   */
+  const revealMetadataSource = useMemoizedFn((sourceLine: number) => {
+    const bodyLine = bodyLineOfSource.get(sourceLine);
+    if (bodyLine === undefined) {
+      setMetadataFocusLine(sourceLine);
+      return;
+    }
+    revealReference(bodyLine);
+  });
+
+  /**
+   * Writes one known metadata field by source line.
+   *
+   * The inspector edits the same source the editor is looking at, including a
+   * body draft that has not landed yet. One full-source write keeps the draft
+   * and the field change together, and the editor starts from the saved result
+   * afterwards.
+   *
+   * @param sourceLine - Zero-based line in the complete note file.
+   * @param value - Replacement value for that field.
+   * @returns Whether the workspace accepted the write.
+   */
+  const commitMetadataValue = useMemoizedFn(async (sourceLine: number, value: string) => {
+    const next = setDocumentMetadataValue(currentSource, sourceLine, value);
+    if (next === null || next === currentSource) {
+      return false;
+    }
+    setSaveState('saving');
+    const written = await repository.saveSource(slug, next);
+    setSaveState(written ? 'saved' : 'idle');
+    if (written) {
+      setBody(null);
+      refresh();
+    }
+    return written;
+  });
+
+  /**
+   * Adds one metadata field at the source location its scope owns.
+   *
+   * The destination is decided by core: a document field is a keyword at the
+   * end of the file header, while a heading field is a property in that
+   * heading's drawer. The returned line lets the margin bring the new row into
+   * view once the saved source has been read back.
+   *
+   * @param scope - Document or heading that will own the field.
+   * @param key - Org key without `#+` or colons.
+   * @param value - Single-line value.
+   * @returns The inserted source line, or `null` when the write was refused.
+   */
+  const addMetadataField = useMemoizedFn(
+    async (
+      scope: DocumentMetadataScope,
+      key: string,
+      value: string,
+    ): Promise<number | null> => {
+      const insertion = insertDocumentMetadata(currentSource, scope, key, value);
+      if (insertion === null) {
+        return null;
+      }
+      setSaveState('saving');
+      const written = await repository.saveSource(slug, insertion.text);
+      setSaveState(written ? 'saved' : 'idle');
+      if (!written) {
+        return null;
+      }
+      setBody(null);
+      setMetadataFocusLine(insertion.line);
+      refresh();
+      return insertion.line;
+    },
+  );
 
   /**
    * Stores files and writes their links where the caret is.
@@ -1737,10 +1939,9 @@ const NotePage = () => {
              * its own measure either way (`ADR-0059`, `ADR-0060`) — the text is
              * never the thing that gives way.
              */
-            className={`${PAGE_PANEL_CLASS} sticky top-6 hidden w-[var(--app-context-width)] shrink-0 flex-col xl:flex`}
-            style={{ height: 'calc(100vh - 3rem)' }}
+            className="flex h-full min-h-0 w-full flex-col"
           >
-            <div className="flex shrink-0 items-center gap-2 border-b border-border-toolbar bg-toolbar-surface py-2 pl-3 pr-2">
+            <div className="flex shrink-0 items-center gap-2 border-b border-border-subtle pb-2">
               <p className="min-w-0 flex-1 truncate text-label font-medium text-text-secondary">
                 {sideNote == null ? sideSlug : sideNote.title}
               </p>
@@ -1754,7 +1955,7 @@ const NotePage = () => {
                 <PanelRightClose size={14} />
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+            <div className="min-h-0 flex-1 overflow-y-auto py-3">
               {sideNote == null ? (
                 <p className="text-small text-text-secondary">
                   右栏里打开的是 <code>{sideSlug}</code>，工作区里没有这一篇。
@@ -1766,86 +1967,89 @@ const NotePage = () => {
                   onOpenReference={(reference, name) =>
                       openLink(name === undefined ? classifyLink(reference) : { kind: 'name', name })
                     }
-                  renderAttachment={(path, label) => <AttachmentMedia path={path} label={label} />}
+                  renderAttachment={(path, label) => (
+                    <AttachmentMedia
+                      path={path}
+                      relativeTo={sideSlug === null ? undefined : notePath(sideSlug)}
+                      label={label}
+                    />
+                  )}
                 />
               )}
             </div>
           </aside>
   );
 
-  const showsOutline = outline.length >= OUTLINE_MINIMUM;
-  const hasReferences = (references?.length ?? 0) > 0;
-  const outlineFolded = settings.outlineFolded ?? false;
-
-  const outlinePane = (
-          <aside aria-label="大纲" className="sticky top-6 hidden w-[var(--app-context-width)] shrink-0 xl:block">
-            <OutlinePane
-              entries={outline}
-              current={caretSection?.anchor ?? null}
-              text={current}
-              onOpen={jumpToSection}
-              folded={outlineFolded}
-              onFold={foldOutline}
-            />
-          </aside>
-  );
+  const hasReferences = materials.length > 0;
 
   /*
-   * The outline above the references (`ADR-0290`): a section needs its map and
-   * the map needs the room it can spare, so the two share one column and the
-   * references keep the rest. Folded, the outline is only its header and the
-   * references take the height back.
+   * The document margin has two readings of the same paper: where its sections
+   * are, and what it cites. It opens on the outline because finding one's place
+   * is the first act when a note opens; both readings keep the same width and
+   * never move the writing.
    */
-  const outlineAndReferences = (
-    <div className="sticky top-6 hidden h-[calc(100vh-3rem)] w-[var(--app-context-width)] shrink-0 flex-col gap-2 xl:flex">
-      {showsOutline && (
-        <aside
-          aria-label="大纲"
-          className="flex min-h-0 shrink-0 flex-col"
-          style={outlineFolded ? undefined : { height: '42%' }}
-        >
-          <OutlinePane
-            variant="section"
-            className="min-h-0 flex-1"
-            entries={outline}
-            current={caretSection?.anchor ?? null}
-            text={current}
-            onOpen={jumpToSection}
-            folded={outlineFolded}
-            onFold={foldOutline}
-          />
-        </aside>
-      )}
-      {hasReferences && (
-        <ReferenceRail
-          references={references ?? []}
-          lineCount={lineCount}
-          lineScreenTop={lineScreenTop}
-          contentRef={editorShellRef}
-          revision={`${String(lineCount)}:${String(current.length)}`}
-          onReveal={revealReference}
-          stale={isDirty}
-          className="min-h-0 flex-1"
+  const outlineMargin = (
+    <div data-document-outline className="py-1">
+      {outline.length === 0 ? (
+        <p className="px-2 py-1.5 text-small text-text-disabled">还没有分节</p>
+      ) : (
+        <NoteOutline
+          entries={outline}
+          current={caretSection?.anchor ?? null}
+          onOpen={jumpToSection}
         />
       )}
     </div>
   );
 
+  const referencesMargin = hasReferences ? (
+    <ReferenceRail
+      references={materials}
+      text={current}
+      lineCount={lineCount}
+      lineScreenTop={lineScreenTop}
+      contentRef={editorShellRef}
+      revision={`${String(lineCount)}:${String(current.length)}`}
+      activeLine={caretLine}
+      onReveal={revealReference}
+      stale={isDirty}
+      className="min-h-0"
+    />
+  ) : (
+    <p className="px-2 py-1.5 text-small text-text-disabled">还没有引用</p>
+  );
+
+  const informationMargin = (
+    <DocumentMetadataPanel
+      metadata={metadata}
+      display={settings.metadataDisplay ?? DEFAULT_METADATA_DISPLAY}
+      focusLine={metadataFocusLine}
+      onReveal={revealMetadataSource}
+      onChange={commitMetadataValue}
+      onAdd={addMetadataField}
+    />
+  );
+
   /*
-   * The one second column (`ADR-0059`, `ADR-0172`): the note a link opened,
-   * else the outline and the references quoted by the writing. A note read and
-   * a note written are the same surface now, so the column no longer changes
-   * with a mode (`ADR-0289`). The text keeps its measure either way — the
-   * column is what gives way, never the document.
+   * A note opened from a link takes the right margin instead of the document
+   * sidebar. Closing it returns to the outline/reference reading, which is the
+   * same surface the note had before the link was followed.
    */
   const noteMargin =
-    sideSlug !== null
-      ? sidePane
-      : hasReferences
-        ? outlineAndReferences
-        : showsOutline
-          ? outlinePane
-          : undefined;
+    sideSlug !== null ? (
+      sidePane
+    ) : (
+      <DocumentMarginPanel
+        key={slug}
+        outline={outlineMargin}
+        references={referencesMargin}
+        referenceCount={materials.length}
+        info={informationMargin}
+        infoCount={metadataCount}
+        mode={marginMode}
+        onModeChange={setMarginMode}
+      />
+    );
 
   return (
     <DocumentSurface
@@ -1862,225 +2066,213 @@ const NotePage = () => {
            */
           <p
             role="status"
-            className="pointer-events-none sticky top-2 z-40 mx-auto w-fit inline-flex h-8 items-center justify-center rounded-control bg-brand-primary px-4 text-ui font-medium text-white"
+            className="pointer-events-none sticky top-2 z-40 mx-auto w-fit inline-flex h-8 items-center justify-center rounded-control bg-brand-primary px-4 text-ui font-medium text-on-accent"
           >
             松手，就把它们放进这篇文稿
           </p>
         )
       }
       title={
-        <>
-            {/*
-              The title is the note's identity: the file name follows it. So it
-              is edited in place, and the rename says what it will break.
-            */}
-            {isRenaming ? (
-              <input
-                ref={titleInputRef}
-                value={titleDraft}
-                onChange={(event) => setTitleDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (isImeComposing(event)) {
-                    return;
-                  }
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    void commitRename();
-                  }
-                  if (event.key === 'Escape') {
-                    setIsRenaming(false);
-                  }
-                }}
-                aria-label="文稿标题"
-                // Renaming happens in place, on a field with no surface of its
-                // own: the ring follows the field's own radius (`index.css`).
-                data-field
-                className="w-full rounded-control bg-transparent font-content-serif text-doc-title font-semibold tracking-[-0.01em] text-text-primary outline-none"
-              />
-            ) : (
-              /*
-               * A name longer than the window is clipped **here**, not grown
-               * into: the header is sticky, so a title that takes the whole
-               * height of a phone with the keyboard up is a lid over the
-               * writing — measured at 320×420, the editor could not be scrolled
-               * into view at all (`ADR-0178`). The whole name is still one click
-               * away: this is the button that opens the rename field, and the
-               * notes list shows the same title.
-               */
-              /*
-               * A name longer than the window is clipped **here**, not grown
-               * into: the header is sticky, so a title that takes the whole
-               * height of a phone with the keyboard up is a lid over the
-               * writing — measured at 320×420, the editor could not be scrolled
-               * into view at all (`ADR-0178`). The whole name is still one click
-               * away: this is the button that opens the rename field, and the
-               * notes list shows the same title.
-               */
-              <h1 className="max-h-[2.4rem] overflow-hidden font-content-serif text-doc-title font-semibold tracking-[-0.01em]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTitleDraft(data?.title ?? '');
-                    setIsRenaming(true);
-                  }}
-                  title={`重命名：${data?.title ?? ''}`}
-                  className="text-left"
-                >
-                  {data?.title ?? (error === undefined ? '…' : '未找到')}
-                </button>
-              </h1>
-            )}
-        </>
-      }
-      meta={
-        <>
-            <p className="mt-1 text-label text-text-disabled">
-              {isRenaming && backlinks !== undefined && backlinks.length > 0
-                ? `重命名后 ${backlinks.length} 处引用会失效`
-                : saveState === 'saving'
-                  ? '保存中…'
-                  : saveState === 'saved'
-                    ? '已保存'
-                    : '纯文本'}
-            </p>
-
-            {/*
-              A document is a thing shaped for a reader (`ADR-0027`), so two
-              facts sit beside its title: how far along it is, and who it is for.
-              Both live in the file's preamble, so they travel with it and can be
-              searched with `prop:STATUS=…`.
-            */}
-            <div className="mt-1 flex flex-wrap items-center gap-1 text-label text-text-disabled">
-              <OverflowMenu
-                label="文档状态"
-                icon={
-                  <span className="flex items-center gap-1 px-0.5 text-label">
-                    {data?.status === null || data?.status === undefined
-                      ? '＋ 状态'
-                      : statusLabelOf(data.status)}
-                  </span>
+        isRenaming ? (
+          <div className="flex flex-col gap-2">
+            <input
+              ref={titleInputRef}
+              value={titleDraft}
+              onChange={(event) => setTitleDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (isImeComposing(event)) {
+                  return;
                 }
-                items={[
-                  ...NOTE_STATUSES.map((value) => ({
-                    id: `status-${value}`,
-                    label: statusLabelOf(value),
-                    disabled: data?.status === value,
-                    onSelect: () => {
-                      void chooseStatus(value);
-                    },
-                  })),
-                  {
-                    id: 'status-unstated',
-                    label: '不声明',
-                    disabled: data?.status === null || data?.status === undefined,
-                    onSelect: () => {
-                      void chooseStatus(null);
-                    },
-                  },
-                ]}
-              />
-
-              {/*
-                The states this document declares (`ADR-0024`), beside its status
-                and audience: all three are lines in the file's preamble, and the
-                task list reads the keywords from there.
-              */}
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void commitRename();
+                }
+                if (event.key === 'Escape') {
+                  setIsRenaming(false);
+                }
+              }}
+              aria-label="文稿标题"
+              data-field
+              className={`w-full rounded-control bg-transparent outline-none ${DOCUMENT_IDENTITY_CLASS}`}
+            />
+            <input
+              value={subtitleDraft}
+              onChange={(event) => setSubtitleDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (isImeComposing(event)) {
+                  return;
+                }
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void commitRename();
+                }
+                if (event.key === 'Escape') {
+                  setIsRenaming(false);
+                }
+              }}
+              aria-label="文稿副标题"
+              placeholder="副标题"
+              data-field
+              className="w-full rounded-control bg-transparent font-content-serif text-h3-d text-text-secondary outline-none placeholder:text-text-disabled"
+            />
+          </div>
+        ) : (
+          /*
+           * The name is the document's content, not window chrome: it scrolls
+           * with the writing, so a long name wraps instead of becoming a lid
+           * over the text below it (`ADR-0298`).
+           */
+          <div className="flex flex-col gap-1.5">
+            <h1 className={DOCUMENT_IDENTITY_CLASS}>
               <button
                 type="button"
-                aria-label="任务关键词"
-                onClick={() => setIsEditingKeywords(true)}
-                className="rounded-full px-2 py-0.5 transition-colors hover:bg-bg-ui hover:text-text-secondary"
-                title="这份文档用哪些词表示任务状态"
+                onClick={() => {
+                  setTitleDraft(data?.title ?? '');
+                  setSubtitleDraft(data?.subtitle ?? '');
+                  setIsRenaming(true);
+                }}
+                title={`编辑文稿信息：${data?.title ?? ''}`}
+                className="text-left"
               >
-                {declaredKeywords.open.join('/') || '关键词'}
-                {declaredKeywords.done.length > 0 && ` · ${declaredKeywords.done.join('/')}`}
+                {data?.title ?? (error === undefined ? '…' : '未找到')}
               </button>
+            </h1>
+            {data?.subtitle !== null && data?.subtitle !== undefined && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTitleDraft(data.title);
+                  setSubtitleDraft(data.subtitle ?? '');
+                  setIsRenaming(true);
+                }}
+                className="text-left font-content-serif text-h3-d leading-snug text-text-secondary"
+              >
+                {data.subtitle}
+              </button>
+            )}
+          </div>
+        )
+      }
+      meta={
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-label text-text-disabled">
+          <OverflowMenu
+            label="文档状态"
+            icon={
+              <span className="flex items-center gap-1 px-0.5 text-label">
+                {data?.status === null || data?.status === undefined
+                  ? '＋ 状态'
+                  : statusLabelOf(data.status)}
+              </span>
+            }
+            items={[
+              ...NOTE_STATUSES.map((value) => ({
+                id: `status-${value}`,
+                label: statusLabelOf(value),
+                disabled: data?.status === value,
+                onSelect: () => {
+                  void chooseStatus(value);
+                },
+              })),
+              {
+                id: 'status-unstated',
+                label: '不声明',
+                disabled: data?.status === null || data?.status === undefined,
+                onSelect: () => {
+                  void chooseStatus(null);
+                },
+              },
+            ]}
+          />
 
-              {audienceDraft === null ? (
-                <button
-                  type="button"
-                  aria-label={data?.audience === null || data?.audience === undefined ? '设置受众' : `受众：${data.audience}`}
-                  onClick={() => setAudienceDraft(data?.audience ?? '')}
-                  className="max-w-[16rem] truncate rounded-full px-2 py-0.5 transition-colors hover:bg-bg-ui hover:text-text-secondary"
-                >
-                  {data?.audience === null || data?.audience === undefined
-                    ? '＋ 受众'
-                    : `受众：${data.audience}`}
-                </button>
-              ) : (
-                <input
-                  ref={audienceInputRef}
-                  value={audienceDraft}
-                  onChange={(event) => setAudienceDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (isImeComposing(event)) {
-                      return;
-                    }
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      void commitAudience();
-                    }
-                    if (event.key === 'Escape') {
-                      setAudienceDraft(null);
-                    }
-                  }}
-                  onBlur={() => {
-                    void commitAudience();
-                  }}
-                  aria-label="受众"
-                  placeholder="给谁看？自己、团队、公开…"
-                  className="w-48 rounded-control bg-bg-ui px-2 py-0.5 text-label text-text-primary outline-none placeholder:text-text-disabled"
-                />
-              )}
-
-              {/*
-                The other names this note answers to (`ADR-0196`): one line,
-                comma-separated, written straight into the file's preamble so it
-                travels with the note and Emacs ignores it. Editing it is the same
-                gesture as the audience beside it.
-              */}
-              {aliasesDraft === null ? (
-                <button
-                  type="button"
-                  aria-label={
+          {audienceDraft !== null ? (
+            <input
+              ref={audienceInputRef}
+              value={audienceDraft}
+              onChange={(event) => setAudienceDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (isImeComposing(event)) {
+                  return;
+                }
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void commitAudience();
+                }
+                if (event.key === 'Escape') {
+                  setAudienceDraft(null);
+                }
+              }}
+              onBlur={() => {
+                void commitAudience();
+              }}
+              aria-label="受众"
+              placeholder="例如：团队"
+              className="w-48 rounded-control bg-bg-ui px-2 py-0.5 text-label text-text-primary outline-none placeholder:text-text-disabled"
+            />
+          ) : aliasesDraft !== null ? (
+            <input
+              ref={aliasesInputRef}
+              value={aliasesDraft}
+              onChange={(event) => setAliasesDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (isImeComposing(event)) {
+                  return;
+                }
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void commitAliases();
+                }
+                if (event.key === 'Escape') {
+                  setAliasesDraft(null);
+                }
+              }}
+              onBlur={() => {
+                void commitAliases();
+              }}
+              aria-label="别名"
+              placeholder="别的叫法，用逗号分开"
+              className="w-48 rounded-control bg-bg-ui px-2 py-0.5 text-label text-text-primary outline-none placeholder:text-text-disabled"
+            />
+          ) : (
+            <OverflowMenu
+              label="文稿属性"
+              icon={
+                <span className="flex items-center gap-1 px-0.5 text-label">
+                  <SlidersHorizontal aria-hidden="true" size={13} />
+                  属性
+                </span>
+              }
+              items={[
+                {
+                  id: 'keywords',
+                  label: `关键词 · ${
+                    declaredKeywords.open.join('/') || '未设置'
+                  }${declaredKeywords.done.length > 0 ? ` / ${declaredKeywords.done.join('/')}` : ''}`,
+                  onSelect: () => setIsEditingKeywords(true),
+                },
+                {
+                  id: 'audience',
+                  label:
+                    data?.audience === null || data?.audience === undefined
+                      ? '设置受众'
+                      : `受众 · ${data.audience}`,
+                  onSelect: () => setAudienceDraft(data?.audience ?? ''),
+                },
+                {
+                  id: 'aliases',
+                  label:
                     (data?.aliases ?? []).length === 0
                       ? '设置别名'
-                      : `别名：${(data?.aliases ?? []).join('、')}`
-                  }
-                  onClick={() => setAliasesDraft((data?.aliases ?? []).join(', '))}
-                  className="max-w-[16rem] truncate rounded-full px-2 py-0.5 transition-colors hover:bg-bg-ui hover:text-text-secondary"
-                >
-                  {(data?.aliases ?? []).length === 0
-                    ? '＋ 别名'
-                    : `别名：${(data?.aliases ?? []).join('、')}`}
-                </button>
-              ) : (
-                <input
-                  ref={aliasesInputRef}
-                  value={aliasesDraft}
-                  onChange={(event) => setAliasesDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (isImeComposing(event)) {
-                      return;
-                    }
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      void commitAliases();
-                    }
-                    if (event.key === 'Escape') {
-                      setAliasesDraft(null);
-                    }
-                  }}
-                  onBlur={() => {
-                    void commitAliases();
-                  }}
-                  aria-label="别名"
-                  placeholder="别的叫法，用逗号分开"
-                  className="w-48 rounded-control bg-bg-ui px-2 py-0.5 text-label text-text-primary outline-none placeholder:text-text-disabled"
-                />
-              )}
-            </div>
-        </>
+                      : `别名 · ${(data?.aliases ?? []).join('、')}`,
+                  onSelect: () => setAliasesDraft((data?.aliases ?? []).join(', ')),
+                },
+              ]}
+            />
+          )}
+
+          {!isRenaming && saveState !== 'idle' && (
+            <span role="status">{saveState === 'saving' ? '保存中…' : '已保存'}</span>
+          )}
+        </div>
       }
       views={<NoteViewSwitch view="document" hrefFor={noteViewHref} />}
       actions={
@@ -2118,6 +2310,26 @@ const NotePage = () => {
                   What is left in the bar is what leaves the page — the export
                   menu — and the deliberate step away from it.
                 */}
+                <button
+                  type="button"
+                  aria-expanded={isOutlineOpen}
+                  onClick={() => setIsOutlineOpen(true)}
+                  className={`${PAGE_ACTION_CLASS} min-[1180px]:hidden`}
+                >
+                  <ListTree size={14} strokeWidth={1.6} aria-hidden="true" />
+                  大纲
+                </button>
+                {hasReferences && (
+                  <button
+                    type="button"
+                    aria-expanded={isMaterialOpen}
+                    onClick={() => setIsMaterialOpen(true)}
+                    className={`${PAGE_ACTION_CLASS} min-[1180px]:hidden`}
+                  >
+                    <Link2 size={14} strokeWidth={1.6} aria-hidden="true" />
+                    材料
+                  </button>
+                )}
                 <OverflowMenu
                   label="导出文稿"
                   triggerClassName={PAGE_ICON_ACTION_CLASS}
@@ -2314,14 +2526,11 @@ const NotePage = () => {
             <p className="text-small text-text-secondary">
               还没有这篇文稿{missingName === null ? '。' : `：${missingName}`}
             </p>
-            <p className="mt-1 text-label text-text-disabled">
-              它会写成 <code>notes/{slug}.org</code>，标题就是你在这里看到的这一句。
-            </p>
             <button
               type="button"
               disabled={isCreatingNote}
               onClick={() => void createThisNote()}
-              className="mt-2 inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+              className="mt-2 inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
             >
               新建这篇文稿
             </button>
@@ -2363,9 +2572,6 @@ const NotePage = () => {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-1.5 text-label text-text-disabled">
-                  写入时由应用记录；原文都还在随记里。
-                </p>
               </section>
             )}
 
@@ -2418,6 +2624,17 @@ const NotePage = () => {
             )}
 
             <div data-note-sheet className="border-y border-border-toolbar py-4">
+                {preambleLabel !== null && (
+                  <button
+                    type="button"
+                    onClick={openDocumentInformation}
+                    data-document-information
+                    className="mb-2 inline-flex h-6 max-w-full items-center gap-1 rounded-[6px] px-2 text-label text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-secondary"
+                  >
+                    <Info size={11} strokeWidth={1.6} aria-hidden="true" />
+                    <span className="truncate">{preambleLabel}</span>
+                  </button>
+                )}
                 {/*
                  * The picker sits inside a `relative` wrapper so the editor can
                  * report caret coordinates without knowing where it is on the
@@ -2425,7 +2642,8 @@ const NotePage = () => {
                  */}
                 <div
                   ref={editorShellRef}
-                  className="relative"
+                  data-note-editor-shell
+                  className="relative -ml-[var(--app-editor-gutter-width)] max-[760px]:ml-0"
                   /*
                    * A picture pasted into a note is the same act as one pasted
                    * into an entry (`F-CI-002` AC4, `ADR-0080`). The handler is on
@@ -2454,12 +2672,17 @@ const NotePage = () => {
                     ref={editorRef}
                     mode={settings.editorMode ?? DEFAULT_EDITOR_MODE}
                     renderValues={settings.renderValues === true}
+                    onOpenMetadata={openMetadataAtBodyLine}
                     renderAttachment={(path, label) => (
-                      <AttachmentMedia path={path} label={label} />
+                      <AttachmentMedia path={path} relativeTo={notePath(slug)} label={label} />
                     )}
                     value={current}
                     onChange={setBody}
                     onSave={(text) => {
+                      if (text === data?.body) {
+                        setBody(null);
+                        return;
+                      }
                       setBody(text);
                       void save(text);
                     }}
@@ -2620,9 +2843,6 @@ const NotePage = () => {
                   )}
                 </div>
             </div>
-            <p className="mt-3 text-label text-text-disabled">
-              Cmd/Ctrl + Enter 或失焦即保存
-            </p>
             {/*
               Said where the gesture happened, rather than as a banner: a file
               the note will not take is about the line the reader just dropped it
@@ -2679,9 +2899,6 @@ const NotePage = () => {
           </h2>
           {discoveries.length === 0 ? (
             <>
-              <p className="mt-1 px-2 text-label text-text-disabled">
-                按意思找一找：没有指向这里、也没有提到这个标题，但讲的是同一件事的记录。
-              </p>
               <button
                 type="button"
                 disabled={meaning.isSearching || current.trim() === ''}
@@ -2794,6 +3011,27 @@ const NotePage = () => {
           target={slug}
         />
 
+      <OutlineSheet
+        open={isOutlineOpen}
+        onClose={() => setIsOutlineOpen(false)}
+        entries={outline}
+        current={caretSection?.anchor ?? null}
+        onOpen={jumpToSection}
+      />
+
+      {hasReferences && (
+        <MaterialSheet
+          open={isMaterialOpen}
+          onClose={() => setIsMaterialOpen(false)}
+          references={materials}
+          text={current}
+          lineCount={lineCount}
+          activeLine={caretLine}
+          stale={isDirty}
+          onReveal={revealReference}
+        />
+      )}
+
       {/*
         The same picker the quick switcher uses, asked a different question: two
         pickers would be two sets of ranking rules (`F-CI-003` US3.4).
@@ -2816,9 +3054,20 @@ const NotePage = () => {
 
       <TaskKeywordsDialog
         open={isEditingKeywords}
-        body={data?.body ?? ''}
+        body={currentSource}
         onSave={(keywords) => {
-          void save(setTodoKeywords(data?.body ?? '', keywords));
+          const next = setTodoKeywords(currentSource, keywords);
+          if (next === currentSource) {
+            return;
+          }
+          setSaveState('saving');
+          void repository.saveSource(slug, next).then((written) => {
+            setSaveState(written ? 'saved' : 'idle');
+            if (written) {
+              setBody(null);
+              refresh();
+            }
+          });
         }}
         onClose={() => setIsEditingKeywords(false)}
       />

@@ -41,6 +41,7 @@ import { BlockLabelWidget } from '../ui/block-label-widget';
 import { BulletWidget } from '../ui/bullet-widget';
 import { ValueWidget } from '../ui/value-widget';
 import { PropertiesWidget } from '../ui/properties-widget';
+import { MetadataWidget } from '../ui/metadata-widget';
 import { ORG_BLOCK_CLASSES } from '@/shared/components/org-block-classes';
 import { ORG_HEADING_EM, ORG_HEADING_LEADING } from '@/shared/components/org-heading';
 import { TableWidget } from '../ui/table-widget';
@@ -122,6 +123,9 @@ const todoKeywords = StateField.define<TodoKeywordSet>({
   update: (value, transaction) =>
     transaction.docChanged ? readTodoKeywords(transaction.state.doc.toString()) : value,
 });
+
+/** A file-level directive, which is metadata rather than document prose. */
+const DOCUMENT_DIRECTIVE = /^\s*#\+[A-Za-z0-9_-]+:/u;
 
 /** A decoration and where it goes, before the sets are built. */
 interface PendingDecoration {
@@ -256,6 +260,11 @@ export interface EditorDrawing {
    * the moment the caret enters the element.
    */
   readonly drawValues?: boolean;
+  /**
+   * Whether metadata and drawers are folded to locators for the information
+   * margin. Off for editors that are not a full document.
+   */
+  readonly drawMetadata?: boolean;
 }
 
 const buildDecorations = (
@@ -263,6 +272,7 @@ const buildDecorations = (
   mode: EditorMode,
   drawing: EditorDrawing,
   covered: readonly { readonly from: number; readonly to: number }[],
+  activeBlocks: readonly { readonly from: number; readonly to: number }[],
 ): DecorationSets => {
   const keywords = view.state.field(todoKeywords);
   const selection = view.state.selection.ranges.map((range) => ({
@@ -296,7 +306,7 @@ const buildDecorations = (
      * would claim the same range.
      */
     const hidden: PendingDecoration[] = [];
-    if (mode === 'live') {
+    if (mode !== 'source') {
       let lineFrom = start;
       for (const line of text.split('\n')) {
         const lineEnd = lineFrom + line.length;
@@ -316,12 +326,20 @@ const buildDecorations = (
             rank: 0,
           });
         }
+        if (DOCUMENT_DIRECTIVE.test(line)) {
+          lines.push({
+            from: lineFrom,
+            to: lineFrom,
+            decoration: Decoration.line({ class: 'cm-org-directive' }),
+            rank: 0,
+          });
+        }
 
         /*
-         * Each element decides for itself whether its syntax is shown: the
-         * emphasis the caret is inside keeps its markers, the one beside it
-         * does not. That is Obsidian's rule, kept per element rather than per
-         * line, because half an emphasis on screen is a syntax error.
+         * Live preview gives each element its own reveal boundary. Line preview
+         * makes the caret's line one element instead, which is the Typora-like
+         * trade recorded in `ADR-0295`: the whole line is source while the caret
+         * is on it, and every line beside it stays drawn.
          *
          * The comparison has to happen in one coordinate space. Spans are
          * measured from the start of their line and the selection is measured
@@ -329,10 +347,16 @@ const buildDecorations = (
          * line before the two are compared — a range that ends before the line
          * goes negative, which is exactly what "not in this line" means.
          */
-        const selectionOnLine = selection.map((range) => ({
-          from: range.from - lineFrom,
-          to: range.to - lineFrom,
-        }));
+        const lineIsActive =
+          activeBlocks.some((range) => lineEnd >= range.from && lineFrom <= range.to) ||
+          selection.some((range) => range.from <= lineEnd && range.to >= lineFrom);
+        const selectionOnLine =
+          mode === 'line' && lineIsActive
+            ? [{ from: 0, to: line.length }]
+            : selection.map((range) => ({
+                from: range.from - lineFrom,
+                to: range.to - lineFrom,
+              }));
         const spans = previewSpans(
           line,
           keywords,
@@ -403,7 +427,7 @@ const buildDecorations = (
  */
 const enterBlock = (
   view: EditorView,
-  field: StateField<DecorationSet>,
+  field: StateField<BlockDrawing>,
   direction: 1 | -1,
 ): boolean => {
   const selection = view.state.selection.main;
@@ -412,17 +436,32 @@ const enterBlock = (
   }
 
   const line = view.state.doc.lineAt(selection.head);
-  /*
-   * The newline between two lines is one character: the block below starts where
-   * this line ends plus it, and the block above ends where this line starts
-   * minus it.
-   */
-  const boundary = direction === 1 ? line.to + 1 : line.from - 1;
   let target: number | null = null;
-  view.state.field(field).between(0, view.state.doc.length, (from, to) => {
-    const edge = direction === 1 ? from : to;
-    if (edge === boundary) {
-      target = edge;
+  view.state.field(field).decorations.between(0, view.state.doc.length, (from, to) => {
+    if (direction === 1 && from < line.to) {
+      return undefined;
+    }
+    if (direction === -1 && to > line.from) {
+      return undefined;
+    }
+
+    /*
+     * A drawn block can have blank lines around it. CodeMirror's vertical
+     * motion treats those as part of the widget's height and can land on the
+     * blank line on the *other* side, skipping the block entirely. Whitespace
+     * is the only gap we may cross: a blank line carries no content to lose,
+     * while a prose line must remain a stop.
+     */
+    const gap =
+      direction === 1
+        ? view.state.doc.sliceString(line.to, from)
+        : view.state.doc.sliceString(to, line.from);
+    if (!/^\s*$/u.test(gap)) {
+      return undefined;
+    }
+
+    target = direction === 1 ? from : to;
+    if (direction === 1) {
       return false;
     }
     return undefined;
@@ -454,13 +493,32 @@ const enterBlock = (
  * @param drawing - Where a widget's element gets drawn.
  * @returns The replacements, in document order.
  */
+interface BlockDrawing {
+  /** The block widget or fold drawn in place of source. */
+  readonly decorations: DecorationSet;
+  /**
+   * Blocks whose source is on screen because the caret is inside them.
+   *
+   * Line preview reveals a whole block, not only the line holding the caret:
+   * showing one row of a table as source beside rendered rows would be neither
+   * reading nor editing. The inline pass reads these ranges so syntax inside
+   * the other rows comes back too.
+   */
+  readonly active: readonly { readonly from: number; readonly to: number }[];
+}
+
 const blockDecorations = (
   state: EditorState,
   mode: EditorMode,
   drawing: EditorDrawing,
-): DecorationSet => {
+): BlockDrawing => {
   const builder = new RangeSetBuilder<Decoration>();
-  for (const block of previewBlocks(state.doc.toString(), drawing.drawValues === true)) {
+  const active: { from: number; to: number }[] = [];
+  for (const block of previewBlocks(
+    state.doc.toString(),
+    drawing.drawValues === true,
+    drawing.drawMetadata === true,
+  )) {
     /*
      * The caret's own block is source, exactly as the caret's own emphasis keeps
      * its markers: one rule, at whatever scale the thing has (`ADR-0047`).
@@ -468,6 +526,9 @@ const blockDecorations = (
     const revealed = state.selection.ranges.some(
       (range) => range.from <= block.to && range.to >= block.from,
     );
+    if (mode === 'line' && revealed && block.kind !== 'include') {
+      active.push({ from: block.from, to: block.to });
+    }
 
     /*
      * Where the source is on screen, what lines up is drawn in the face where it
@@ -477,14 +538,14 @@ const blockDecorations = (
      * brings the mono face with it; this is the half that covers the source
      * being *shown*, and all of source mode.
      */
-    if (mode !== 'live' || revealed) {
+    if (mode === 'source' || revealed) {
       for (const line of monoLinesOf(block)) {
         const from = state.doc.line(line + 1).from;
         builder.add(from, from, Decoration.line({ class: 'font-mono' }));
       }
     }
 
-    if (mode !== 'live') {
+    if (mode === 'source') {
       continue;
     }
 
@@ -518,6 +579,24 @@ const blockDecorations = (
     }
 
     if (revealed) {
+      continue;
+    }
+
+    if (block.kind === 'information') {
+      builder.add(
+        block.from,
+        block.to,
+        Decoration.replace({
+          block: true,
+          widget: new MetadataWidget(
+            block.label,
+            block.closed,
+            block.startLine,
+            block.endLine,
+            drawing.host,
+          ),
+        }),
+      );
       continue;
     }
 
@@ -580,7 +659,7 @@ const blockDecorations = (
       builder.add(block.endMarker.from, block.endMarker.to, Decoration.replace({ block: true }));
     }
   }
-  return builder.finish();
+  return { decorations: builder.finish(), active };
 };
 
 /**
@@ -591,7 +670,7 @@ const blockDecorations = (
  * @returns The extension to install.
  */
 export const orgDecorations = (mode: EditorMode, drawing: EditorDrawing): Extension => {
-  const blocks = StateField.define<DecorationSet>({
+  const blocks = StateField.define<BlockDrawing>({
     create: (state) => blockDecorations(state, mode, drawing),
     update: (value, transaction) =>
       transaction.docChanged ||
@@ -611,6 +690,7 @@ export const orgDecorations = (mode: EditorMode, drawing: EditorDrawing): Extens
           mode,
           drawing,
           coveredBy(view, blocks),
+          view.state.field(blocks).active,
         ));
       }
 
@@ -626,6 +706,7 @@ export const orgDecorations = (mode: EditorMode, drawing: EditorDrawing): Extens
             mode,
             drawing,
             coveredBy(update.view, blocks),
+            update.view.state.field(blocks).active,
           ));
         }
       }
@@ -641,7 +722,7 @@ export const orgDecorations = (mode: EditorMode, drawing: EditorDrawing): Extens
 
   return [
     blocks,
-    EditorView.decorations.from(blocks),
+    EditorView.decorations.from(blocks, (value) => value.decorations),
     plugin,
     /*
      * Declared here rather than with the editor's other keys because it needs
@@ -678,6 +759,9 @@ const monoLinesOf = (block: PreviewBlock): readonly number[] => {
     const last = block.endMarker === null ? block.endLine : block.endLine - 1;
     return lines(block.startLine + 1, last);
   }
+  if (block.kind === 'information') {
+    return lines(block.startLine, block.endLine);
+  }
   return [];
 };
 
@@ -693,10 +777,10 @@ const monoLinesOf = (block: PreviewBlock): readonly number[] => {
  */
 const coveredBy = (
   view: EditorView,
-  field: StateField<DecorationSet>,
+  field: StateField<BlockDrawing>,
 ): readonly { readonly from: number; readonly to: number }[] => {
   const ranges: { from: number; to: number }[] = [];
-  view.state.field(field).between(0, view.state.doc.length, (from, to) => {
+  view.state.field(field).decorations.between(0, view.state.doc.length, (from, to) => {
     ranges.push({ from, to });
   });
   return ranges;
@@ -735,6 +819,24 @@ export const ORG_EDITOR_THEME: Parameters<typeof EditorView.theme>[0] = {
     lineHeight: 'var(--text-content--line-height)',
   },
   '.cm-line': { padding: '0' },
+  /*
+   * A portal draws the same component as the reading surface, including the
+   * component's own vertical margins. Without a block formatting context those
+   * margins collapse through the widget node, so CodeMirror measures a height
+   * that excludes them and every following line's coordinate is wrong.
+   */
+  '.cm-org-portal-block': { display: 'flow-root' },
+  /*
+   * `#+TODO:` and its siblings are settings, not paragraphs. Drawn at the
+   * document size they outrank the headings they configure; the metadata role
+   * keeps them editable while putting them back in the margin of attention.
+   */
+  '.cm-org-directive': {
+    color: 'var(--app-text-secondary)',
+    fontFamily: 'var(--font-sans)',
+    fontSize: 'var(--text-label)',
+    lineHeight: 'var(--text-label--line-height)',
+  },
   '.cm-cursor': { borderLeftColor: 'currentColor' },
   /*
    * The fold gutter is not a strip (`ADR-0054`).

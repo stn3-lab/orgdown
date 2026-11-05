@@ -20,10 +20,18 @@ const reference = (
 
 interface RenderOptions {
   readonly references?: readonly BacklinkSource[];
+  readonly text?: string;
   readonly lineCount?: number;
   readonly lineScreenTop?: (line: number) => number | null;
   readonly stale?: boolean;
+  readonly activeLine?: number;
 }
+
+/** Forty lines with a paragraph on every even line. */
+const DEFAULT_TEXT = Array.from(
+  { length: 40 },
+  (_, index) => (index % 2 === 0 ? `line ${String(index)}` : ''),
+).join('\n');
 
 /**
  * Draws the rail in a window of 400px.
@@ -33,19 +41,23 @@ interface RenderOptions {
  */
 const renderRail = ({
   references = [reference({ id: 'a', label: 'A note', line: 2 })],
-  lineCount = 20,
+  text = DEFAULT_TEXT,
+  lineCount = 40,
   lineScreenTop = (line) => 10 + line * 40,
   stale = false,
+  activeLine = 2,
 }: RenderOptions = {}) => {
   const onReveal = vi.fn();
   const view = render(
     <MemoryRouter>
       <ReferenceRail
         references={references}
+        text={text}
         lineCount={lineCount}
         lineScreenTop={lineScreenTop}
         contentRef={createRef<HTMLElement>()}
         revision="1"
+        activeLine={activeLine}
         onReveal={onReveal}
         stale={stale}
       />
@@ -87,7 +99,15 @@ describe('ReferenceRail', () => {
     // `lineScreenTop` is 10 + line × 40, in a window whose top is 0.
     expect(first?.style.top).toBe('90px');
     expect(second?.style.top).toBe('250px');
-    expect(screen.getByRole('complementary', { name: '引用' })).toHaveTextContent('2');
+    expect(screen.getByRole('complementary', { name: '段落旁' })).toBeInTheDocument();
+    expect(screen.queryByText('2 份已锚定')).not.toBeInTheDocument();
+  });
+
+  it('does not repeat the paragraph label the connector already establishes', () => {
+    renderRail();
+
+    expect(screen.queryByRole('heading', { name: '第 1 段' })).not.toBeInTheDocument();
+    expect(screen.queryByText('1 份材料')).not.toBeInTheDocument();
   });
 
   it('reveals the line a card names', async () => {
@@ -97,6 +117,38 @@ describe('ReferenceRail', () => {
     await user.click(screen.getByRole('button', { name: /A note/ }));
 
     expect(onReveal).toHaveBeenCalledWith(2);
+  });
+
+  it('marks the material group that belongs to the caret paragraph', () => {
+    renderRail({
+      references: [
+        reference({ id: 'a', label: 'A note', line: 2 }),
+        reference({ id: 'b', label: 'B note', line: 6 }),
+      ],
+      activeLine: 2,
+    });
+
+    expect(document.querySelector('[data-reference-line="2"]')).toHaveAttribute(
+      'data-active',
+      'true',
+    );
+    expect(document.querySelector('[data-reference-line="6"]')).not.toHaveAttribute(
+      'data-active',
+    );
+    expect(document.querySelector('[data-material-connector=""]')).toBeNull();
+    expect(document.querySelector('[data-material-connector][data-active="true"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-material-anchor]')).toHaveLength(1);
+  });
+
+  it('marks nothing when the caret is outside a paragraph with material', () => {
+    renderRail({
+      references: [reference({ id: 'a', label: 'A note', line: 2 })],
+      activeLine: 1,
+    });
+
+    expect(document.querySelector('[data-reference-line="2"]')).not.toHaveAttribute(
+      'data-active',
+    );
   });
 
   /*
@@ -122,30 +174,30 @@ describe('ReferenceRail', () => {
     const { onReveal } = renderRail({
       references: [
         reference({ id: 'above', label: 'Above', line: 0 }),
-        reference({ id: 'here', label: 'Here', line: 3 }),
+        reference({ id: 'here', label: 'Here', line: 4 }),
       ],
       lineScreenTop: (line) => (line === 0 ? -1000 : 130),
     });
 
-    const rail = screen.getByRole('complementary', { name: '引用' });
-    await user.click(within(rail).getByRole('button', { name: '上方 1 条' }));
+    const rail = screen.getByRole('complementary', { name: '段落旁' });
+    await user.click(within(rail).getByRole('button', { name: '上方 1 段' }));
 
     expect(onReveal).toHaveBeenCalledWith(0);
-    expect(document.querySelector('[data-reference-line="3"]')).not.toBeNull();
+    expect(document.querySelector('[data-reference-line="4"]')).not.toBeNull();
   });
 
   it('names the references whose line is gone', async () => {
     const user = userEvent.setup();
     renderRail({
       references: [
-        reference({ id: 'here', label: 'Here', line: 1 }),
+        reference({ id: 'here', label: 'Here', line: 2 }),
         reference({ id: 'gone', label: 'Gone', line: null }),
         reference({ id: 'past', label: 'Past', line: 99 }),
       ],
       lineCount: 10,
     });
 
-    const rail = screen.getByRole('complementary', { name: '引用' });
+    const rail = screen.getByRole('complementary', { name: '段落旁' });
     const group = within(rail).getByRole('button', { name: '位置未知 2 条' });
 
     await user.click(group);
@@ -157,6 +209,6 @@ describe('ReferenceRail', () => {
   it('says nothing when the note points at nothing', () => {
     renderRail({ references: [] });
 
-    expect(screen.queryByRole('complementary', { name: '引用' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: '段落旁' })).not.toBeInTheDocument();
   });
 });

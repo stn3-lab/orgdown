@@ -62,7 +62,7 @@ try {
           continue;
         }
         if (
-          element.closest('[aria-hidden="true"], code, pre, .cm-editor, .font-content, [class*="line-clamp"]') !==
+          element.closest('[aria-hidden="true"], code, pre, .cm-editor, .font-content, .font-content-serif, [class*="line-clamp"]') !==
           null
         ) {
           continue;

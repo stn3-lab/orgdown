@@ -35,7 +35,7 @@ const TimeReportSection = ({ report, limit = DEFAULT_LIMIT }: TimeReportSectionP
   if (report.entries.length === 0) {
     return (
       <p className="text-small text-text-disabled">
-        最近 {report.days} 天还没有计时记录。任务上的 ⏱ 键开始、再按一次结束就会记在这里。
+        最近 {report.days} 天还没有计时记录。
       </p>
     );
   }

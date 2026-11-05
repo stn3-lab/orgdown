@@ -82,6 +82,14 @@ const promptOf = (fetchMock: ReturnType<typeof stubBridge>): string => {
   return (JSON.parse(init.body) as { prompt: string }).prompt;
 };
 
+/** Reads the documents written as stable note bundles. */
+const createdNoteTexts = async (storage: StoragePort): Promise<readonly string[]> => {
+  const paths = (await storage.list('notes')).filter((path) =>
+    /^notes\/\d{4}-\d{2}-\d{2}\/[^/]+\/[^/]+\.org$/u.test(path),
+  );
+  return Promise.all(paths.map(async (path) => (await storage.readText(path)) ?? ''));
+};
+
 const renderPanel = (path = '/') =>
   render(
     <ChatPanelProvider>
@@ -96,6 +104,26 @@ afterEach(() => {
 });
 
 describe('ChatPanel', () => {
+  it('shares the window plane instead of becoming a divided second card', async () => {
+    useWorkspaceWith();
+    renderPanel();
+
+    const dock = await screen.findByRole('complementary', { name: '对话' });
+    expect(dock).toHaveAttribute('data-chat-dock');
+    expect(dock).toHaveClass('lg:static', 'lg:bg-transparent');
+    expect(dock).not.toHaveClass('border-l');
+
+    const header = dock.querySelector('[data-chat-header]');
+    const thread = dock.querySelector('[data-chat-thread]');
+    const composer = dock.querySelector('[data-chat-composer]');
+    expect(header).toBeInTheDocument();
+    expect(thread).toBeInTheDocument();
+    expect(composer).toBeInTheDocument();
+    expect(header).not.toHaveClass('border-b');
+    expect(thread).not.toHaveClass('border-l');
+    expect(composer).not.toHaveClass('border-t');
+  });
+
   describe('what a page offers to be read', () => {
     /** A page that declares material, the way the timeline and the task list do. */
     const Declaring = ({ items }: { readonly items: readonly ChatContextItem[] }) => {
@@ -268,12 +296,12 @@ describe('ChatPanel', () => {
      */
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent('已存成文稿：');
-    const saved = (await storage.list('notes')).find((path) => path.includes('复盘'));
-    expect(saved).toBeDefined();
-    await expect(storage.readText(saved as string)).resolves.toContain('复盘要跟日程表一起做 [1]');
-    await expect(storage.readText(saved as string)).resolves.toContain('来源：');
-    await expect(storage.readText(saved as string)).resolves.toContain('orgdown://note/plan');
-    await expect(storage.readText(saved as string)).resolves.toContain('#+STATUS: draft');
+    const saved = await createdNoteTexts(storage);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toContain('复盘要跟日程表一起做 [1]');
+    expect(saved[0]).toContain('来源：');
+    expect(saved[0]).toContain('orgdown://note/plan');
+    expect(saved[0]).toContain('#+STATUS: draft');
   });
 
   it('adds an answer to a note the subject already lives in', async () => {
@@ -357,10 +385,10 @@ describe('ChatPanel', () => {
 
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent('已起草：');
-    const written = (await storage.list('notes')).find((path) => path.includes('复盘'));
-    expect(written).toBeDefined();
-    await expect(storage.readText(written as string)).resolves.toContain('* 这周做了什么');
-    await expect(storage.readText(written as string)).resolves.toContain('#+STATUS: draft');
+    const written = await createdNoteTexts(storage);
+    expect(written).toHaveLength(1);
+    expect(written[0]).toContain('* 这周做了什么');
+    expect(written[0]).toContain('#+STATUS: draft');
   });
 
   it('writes down where a draft came from', async () => {
@@ -386,11 +414,11 @@ describe('ChatPanel', () => {
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent('引用 1 份材料');
 
-    const written = (await storage.list('notes')).find((path) => path.includes('总结'));
-    const text = await storage.readText(written as string);
-    expect(text).toContain('* 间隔重复');
-    expect(text).toContain('来源：');
-    expect(text).toContain('- [[orgdown://note/reading][Reading notes]]');
+    const written = await createdNoteTexts(storage);
+    expect(written).toHaveLength(1);
+    expect(written[0]).toContain('* 间隔重复');
+    expect(written[0]).toContain('来源：');
+    expect(written[0]).toContain('- [[orgdown://note/reading][Reading notes]]');
   });
 
   it('brings up material that belongs with the page, and sends it only once kept', async () => {

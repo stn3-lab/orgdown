@@ -84,7 +84,7 @@ const CalendarSourceList = ({
             }`}
           >
             {isOn && (
-              <svg viewBox="0 0 12 12" className="h-2.5 w-2.5 text-white" fill="none">
+              <svg viewBox="0 0 12 12" className="h-2.5 w-2.5 text-on-accent" fill="none">
                 <path
                   d="M2.5 6.2 4.8 8.5 9.5 3.8"
                   stroke="currentColor"
@@ -104,18 +104,17 @@ const CalendarSourceList = ({
       question the grid answers — "what is in this month" — asked about effort
       rather than about appointments.
 
-      The sentence at the bottom is not decoration: an interval counts under
-      *every* tag of its document, so the rows deliberately do not add up to the
-      total, and a list that did not say so would look like a rounding error.
+      The rows count an interval under every tag its document carries. No total
+      is drawn here, so the list does not invite an arithmetic the data cannot
+      answer.
     */}
     {timeByTag.length > 0 && (
       <div className="mt-4 border-t border-border-toolbar pt-3">
         <div className="flex items-center justify-between gap-1">
           <p className="px-1 text-label font-medium text-text-secondary">时间去向</p>
           {/*
-            The rows leave as a spreadsheet (`ADR-0210`), the same numbers in the
-            same order. The file has no total on purpose — see the sentence below,
-            which the column's own name in the file repeats.
+          The rows leave as a spreadsheet (`ADR-0210`), the same numbers in the
+          same order.
           */}
           <button
             type="button"
@@ -148,9 +147,6 @@ const CalendarSourceList = ({
             </li>
           ))}
         </ul>
-        <p className="mt-1 px-2 text-label text-text-disabled">
-          同一条记录带多个标签时，时间会算在每个标签下，所以各项相加会大于总时长。
-        </p>
       </div>
     )}
   </nav>

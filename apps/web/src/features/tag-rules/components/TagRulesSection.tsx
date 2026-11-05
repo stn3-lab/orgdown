@@ -71,9 +71,9 @@ const TagRulesSection = () => {
         setNotice(
           changed.length === 0
             ? '没有需要改的：这些记录已经带着这些标签了。'
-            : `整理好了：${String(targets.length)} 条记录加上了 ${rule.add
+            : `已应用：${String(targets.length)} 条记录加上了 ${rule.add
                 .map((tag) => `#${tag}`)
-                .join('、')}（一次 Cmd+Z 可以退回）。`,
+                .join('、')}，可一次撤销。`,
         );
         setApplying(null);
       } finally {
@@ -84,12 +84,17 @@ const TagRulesSection = () => {
 
   return (
     <div data-settings-surface="tag-rules" className="mt-5 border-t border-border-subtle pt-4">
-      <p className="text-small text-text-secondary">自动归类规则</p>
-      <p className="mt-1 text-label text-text-disabled">
-        写一条规则：条件符合的记录，之后每记下一条，就自己带上这些标签。条件就是搜索框的语法，
-        所以先把想找的东西搜出来、再把能用的那句抄过来，是最短的路。规则不会自己回头改已经写下的
-        记录——要整理过去的，用这一行的「整理已有的…」，它会先把计划摆出来，你点头才动手。
-      </p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-small text-text-secondary">自动归类</p>
+        <button
+          type="button"
+          onClick={() => setIsAdding(true)}
+          className="flex items-center gap-1.5 rounded-full border border-border-default px-3 py-1.5 text-small font-semibold text-text-primary transition-colors hover:bg-bg-ui-hover"
+        >
+          <Plus size={14} strokeWidth={1.6} aria-hidden="true" />
+          新规则
+        </button>
+      </div>
 
       {rules.length > 0 && (
         <ul className={`mt-3 ${PAGE_LEDGER_CLASS}`}>
@@ -114,7 +119,7 @@ const TagRulesSection = () => {
                     onChange={(event) => toggle(rule, event.target.checked)}
                     className="h-3.5 w-3.5 cursor-pointer accent-brand-primary"
                   />
-                  {rule.enabled === false ? '已停' : '运行中'}
+                  {rule.enabled === false ? '已停' : '自动'}
                 </label>
               </div>
 
@@ -142,10 +147,10 @@ const TagRulesSection = () => {
                       setNotice('');
                       setApplying(rule);
                     }}
-                    aria-label={`整理已有的记录：${rule.name}`}
+                    aria-label={`用于已有记录：${rule.name}`}
                     className="rounded-full px-2 py-0.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                   >
-                    整理已有的…
+                    用于已有记录…
                   </button>
                   <button
                     type="button"
@@ -161,15 +166,6 @@ const TagRulesSection = () => {
           ))}
         </ul>
       )}
-
-      <button
-        type="button"
-        onClick={() => setIsAdding(true)}
-        className="mt-3 flex items-center gap-1.5 rounded-full border border-border-default px-3 py-1.5 text-small font-semibold text-text-primary transition-colors hover:bg-bg-ui-hover"
-      >
-        <Plus size={14} strokeWidth={1.6} aria-hidden="true" />
-        添加规则
-      </button>
 
       {notice !== '' && (
         <p role="status" className="mt-2 text-label text-text-secondary">

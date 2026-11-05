@@ -11,10 +11,12 @@ import {
   noteReference,
   parseInlineLink,
   readInclude,
+  readDocumentMetadata,
   readValueSpans,
   tableContent,
   tokenizeOrgLine,
   type IncludeDirective,
+  type DocumentMetadataEntry,
   type OrgCheckbox,
   type TableContent,
   type TodoKeywordSet,
@@ -551,6 +553,22 @@ export type PreviewBlock =
       readonly endLine: number;
       /** The pairs, as `drawerProperties` read them. */
       readonly rows: readonly PropertyRow[];
+    }
+  /**
+   * Document metadata or a drawer, folded to a quiet locator.
+   *
+   * The writing surface keeps the document's prose central. The locator is the
+   * way back to the source and to the information margin, not a second copy of
+   * the metadata itself.
+   */
+  | {
+      readonly kind: 'information';
+      readonly from: number;
+      readonly to: number;
+      readonly startLine: number;
+      readonly endLine: number;
+      readonly label: string;
+      readonly closed: boolean;
     };
 
 /**
@@ -564,11 +582,14 @@ export type PreviewBlock =
  * @param content - The whole document.
  * @param drawValues - Whether the workspace draws Org's values as shapes
  *   (`ADR-0257`); a property drawer is one of them.
+ * @param drawMetadata - Whether metadata and drawers become quiet locators
+ *   instead of entering the writing column.
  * @returns The blocks, in document order.
  */
 export const previewBlocks = (
   content: string,
   drawValues = false,
+  drawMetadata = false,
 ): readonly PreviewBlock[] => {
   const lines = content.split('\n');
 
@@ -608,6 +629,135 @@ export const previewBlocks = (
     });
   }
 
+  const metadata = drawMetadata ? readDocumentMetadata(content) : null;
+  if (metadata !== null) {
+    const preamble = metadata.preamble;
+    if (preamble !== null) {
+      const lastLine = preamble.endLine - 1;
+      const hasUnclosedDrawer = metadata.entries.some(
+        (entry) =>
+          entry.kind === 'drawer' &&
+          !entry.closed &&
+          entry.startLine >= preamble.startLine &&
+          entry.startLine < preamble.endLine,
+      );
+      blocks.push({
+        kind: 'information',
+        from: offsets[preamble.startLine] ?? 0,
+        to: lineEnd(lastLine),
+        startLine: preamble.startLine,
+        endLine: lastLine,
+        label:
+          preamble.itemCount === 0
+            ? `文档信息 · ${String(preamble.lineCount)} 行`
+            : `文档信息 · ${String(preamble.itemCount)} 项 · ${String(preamble.lineCount)} 行`,
+        closed: !hasUnclosedDrawer,
+      });
+    }
+
+    type VisibleMetadataEntry = Exclude<DocumentMetadataEntry, { readonly kind: 'comment' }>;
+    const bodyEntries = metadata.entries.filter(
+      (entry): entry is VisibleMetadataEntry => {
+        /*
+         * A body comment belongs where it was written. A preamble comment is
+         * already inside the single document-information locator above.
+         */
+        if (entry.kind === 'comment') {
+          return false;
+        }
+        const startLine = entry.kind === 'keyword' ? entry.line : entry.startLine;
+        return !(
+          preamble !== null &&
+          startLine >= preamble.startLine &&
+          startLine < preamble.endLine
+        );
+      },
+    );
+    const entryGroups: VisibleMetadataEntry[][] = [];
+    for (const entry of bodyEntries) {
+      const startLine = entry.kind === 'keyword' ? entry.line : entry.startLine;
+      const previousGroup = entryGroups[entryGroups.length - 1];
+      const previous = previousGroup?.[previousGroup.length - 1];
+      const previousEnd =
+        previous === undefined
+          ? -1
+          : previous.kind === 'keyword'
+            ? previous.line
+            : previous.lastLine;
+      const sameScope =
+        previous !== undefined &&
+        previous.scope.kind === entry.scope.kind &&
+        (previous.scope.kind === 'document' ||
+          (entry.scope.kind === 'heading' &&
+            previous.scope.headingLine === entry.scope.headingLine));
+      const onlyBlanksBetween =
+        previous === undefined ||
+        lines.slice(previousEnd + 1, startLine).every((line) => /^[ \t]*$/u.test(line));
+      if (previousGroup !== undefined && sameScope && onlyBlanksBetween) {
+        previousGroup.push(entry);
+      } else {
+        entryGroups.push([entry]);
+      }
+    }
+
+    for (const group of entryGroups) {
+      const first = group[0];
+      const last = group[group.length - 1];
+      if (first === undefined || last === undefined) {
+        continue;
+      }
+      const startLine = first.kind === 'keyword' ? first.line : first.startLine;
+      const endLine = last.kind === 'keyword' ? last.line : last.lastLine;
+      if (group.length > 1) {
+        const itemCount = group.reduce(
+          (total, entry) =>
+            total +
+            (entry.kind === 'keyword'
+              ? 1
+              : entry.name.toUpperCase() === 'PROPERTIES'
+                ? Math.max(1, entry.properties.length)
+                : 1),
+          0,
+        );
+        blocks.push({
+          kind: 'information',
+          from: offsets[startLine] ?? 0,
+          to: lineEnd(endLine),
+          startLine,
+          endLine,
+          label: `信息 · ${String(itemCount)} 项 · ${String(endLine - startLine + 1)} 行`,
+          closed: group.every((entry) => entry.kind === 'keyword' || entry.closed),
+        });
+        continue;
+      }
+
+      const name = first.kind === 'drawer' ? first.name.toUpperCase() : '';
+      const count =
+        first.kind === 'keyword'
+          ? 1
+          : name === 'PROPERTIES'
+            ? first.properties.length
+            : Math.max(0, first.lastLine - first.startLine - 1);
+      const label =
+        first.kind === 'keyword'
+          ? `信息 · ${first.key}`
+          : name === 'PROPERTIES'
+            ? `属性 · ${String(count)}`
+            : name === 'LOGBOOK'
+              ? `记录 · ${String(count)}`
+              : `${first.name} · ${String(count)}`;
+      blocks.push({
+        kind: 'information',
+        from: offsets[startLine] ?? 0,
+        to: lineEnd(endLine),
+        startLine,
+        endLine,
+        label,
+        closed: first.kind === 'keyword' || first.closed,
+      });
+    }
+  }
+
   for (const block of documentBlocks(content)) {
     const range = {
       from: offsets[block.start] ?? 0,
@@ -633,7 +783,12 @@ export const previewBlocks = (
       continue;
     }
 
-    if (drawValues && block.kind === 'drawer' && block.name.toUpperCase() === 'PROPERTIES') {
+    if (
+      metadata === null &&
+      drawValues &&
+      block.kind === 'drawer' &&
+      block.name.toUpperCase() === 'PROPERTIES'
+    ) {
       const rows = drawerProperties(lines, { startLine: block.start, endLine: block.end }).map(
         (property) => ({ key: property.key, value: property.value }),
       );
@@ -643,7 +798,7 @@ export const previewBlocks = (
     }
   }
 
-  return blocks;
+  return blocks.sort((left, right) => left.from - right.from || left.to - right.to);
 };
 
 /**

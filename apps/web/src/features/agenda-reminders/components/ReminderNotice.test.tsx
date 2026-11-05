@@ -84,9 +84,23 @@ describe('the reminder notice', () => {
     renderNotice();
 
     const notice = await screen.findByRole('complementary', { name: '提醒' });
-    expect(notice).toHaveTextContent('有一件事到期了');
     expect(notice).toHaveTextContent('交报告');
     expect(notice).toHaveTextContent('今天到期');
+    expect(notice).toHaveTextContent('去看看');
+    /*
+     * A reminder may reserve a strip between the chrome and the work card, but
+     * it may not become a desktop corner card over the page: at 1180px the
+     * fixed version covered task metadata, note rows and settings controls.
+     */
+    expect(notice.className).not.toMatch(/(^|\s)(?:lg:)?fixed(?:\s|$)/);
+    expect(notice).not.toHaveClass('lg:bottom-4', 'lg:right-4');
+    // The persistence promise is a tooltip, not a third sentence competing
+    // with the remedy and the dismissal.
+    expect(notice).not.toHaveTextContent('关掉窗口就不再提醒');
+    expect(screen.getByRole('button', { name: '知道了' })).toHaveAttribute(
+      'title',
+      '关掉窗口就不再提醒',
+    );
     // The link is the application's address for the entry, not a guess.
     expect(notice.querySelector('a')?.getAttribute('href')).toContain('/timeline?entry=');
   });

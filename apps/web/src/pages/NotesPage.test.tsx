@@ -92,7 +92,10 @@ const useWorkspaceStorage = (
  * @param host - What the window already holds.
  * @returns The host the page was given.
  */
-const renderNotes = (host: Partial<OpenDocumentsHost> = {}): OpenDocumentsHost => {
+const renderNotes = (
+  host: Partial<OpenDocumentsHost> = {},
+  initialEntry = '/notes',
+): OpenDocumentsHost => {
   const value: OpenDocumentsHost = {
     tabs: [],
     active: null,
@@ -112,7 +115,7 @@ const renderNotes = (host: Partial<OpenDocumentsHost> = {}): OpenDocumentsHost =
   render(
     <CommandProvider>
       <OpenDocumentsContext.Provider value={value}>
-        <MemoryRouter initialEntries={['/notes']}>
+        <MemoryRouter initialEntries={[initialEntry]}>
           <Routes>
             <Route path="/notes" element={<NotesPage />} />
             <Route path="/notes/:slug" element={<NotePage />} />
@@ -132,6 +135,23 @@ const renderNotes = (host: Partial<OpenDocumentsHost> = {}): OpenDocumentsHost =
  */
 const noteFile = (title: string, body: string): string => `#+TITLE: ${title}\n\n${body}\n`;
 
+/** The stable bundle paths this workspace has created. */
+const createdNotePaths = async (storage: Workspace['storage']): Promise<readonly string[]> =>
+  (await storage.list('notes')).filter((path) =>
+    /^notes\/\d{4}-\d{2}-\d{2}\/[^/]+\/[^/]+\.org$/u.test(path),
+  );
+
+/** Reads every note created as a stable bundle. */
+const readCreatedNotes = async (
+  storage: Workspace['storage'],
+): Promise<ReadonlyMap<string, string>> => {
+  const paths = await createdNotePaths(storage);
+  const entries = await Promise.all(
+    paths.map(async (path) => [path, (await storage.readText(path)) ?? ''] as const),
+  );
+  return new Map(entries);
+};
+
 /** Opens the one menu that now owns view and file commands. */
 const openViewMenu = async (): Promise<void> => {
   fireEvent.click(await screen.findByRole('button', { name: '视图与文件' }));
@@ -139,6 +159,14 @@ const openViewMenu = async (): Promise<void> => {
 };
 
 describe('NotesPage', () => {
+  it('puts the caret in the title when the window rail asks for a new document', async () => {
+    useWorkspaceWith();
+    renderNotes({}, '/notes?new=1');
+
+    const input = await screen.findByLabelText('新文稿标题');
+    await waitFor(() => expect(input).toHaveFocus());
+  });
+
   /**
    * A workspace whose notes were written at known times.
    *
@@ -232,7 +260,7 @@ describe('NotesPage', () => {
 
   it('exports every note as one document, with what the list is showing', async () => {
     useWorkspaceWith({
-      'notes/reading.org': noteFile('Reading notes', '间隔重复比死记硬背省时间'),
+      'notes/reading.org': noteFile('Reading notes', '间隔重复比死记硬背省时间 #reading'),
       'notes/plan.org': noteFile('Plan', 'this week: ship the thing'),
     });
     downloadText.mockClear();
@@ -241,7 +269,8 @@ describe('NotesPage', () => {
     await screen.findByRole('link', { name: 'Reading notes' });
 
     // Narrowing the list narrows the export: what is on screen is what leaves.
-    await user.type(screen.getByLabelText('筛选文稿'), 'reading');
+    const tags = await screen.findByRole('group', { name: '按标签筛选' });
+    await user.click(within(tags).getByRole('button', { name: /#reading/u }));
     await openViewMenu();
     await user.click(screen.getByRole('menuitem', { name: '所有文稿（Markdown）' }));
 
@@ -355,22 +384,38 @@ describe('NotesPage', () => {
     expect(archive).toContain('OEBPS/media/journal/attachments/a.png');
   });
 
-  it('narrows the list to what was typed', async () => {
+  it('does not add a second search inside the work card', async () => {
     useWorkspaceWith({
       'notes/reading.org': noteFile('Reading notes', '间隔重复比死记硬背省时间'),
-      'notes/plan.org': noteFile('Plan', 'this week: ship the thing'),
-      'notes/retro.org': noteFile('Retro', 'what went well'),
+    });
+    renderNotes();
+    await screen.findByRole('link', { name: 'Reading notes' });
+
+    expect(screen.queryByLabelText('筛选文稿')).not.toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  });
+
+  it('keeps the remaining filters on demand on a narrow surface', async () => {
+    useWorkspaceWith({
+      'notes/reading.org': noteFile('Reading notes', 'about it #reading'),
     });
     const user = userEvent.setup();
     renderNotes();
     await screen.findByRole('link', { name: 'Reading notes' });
 
-    await user.type(screen.getByLabelText('筛选文稿'), 'ship');
+    const toggle = screen.getByRole('button', { name: '筛选' });
+    const controls = document.getElementById('notes-filter-controls');
 
-    // Narrowing is an act on the list on screen, not a search of the workspace.
-    expect(screen.queryByRole('link', { name: 'Reading notes' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Plan' })).toBeInTheDocument();
-    expect(screen.getByText('1 / 3 篇')).toBeInTheDocument();
+    expect(controls).not.toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', 'notes-filter-controls');
+    expect(controls).toHaveClass('hidden', 'sm:block');
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(controls).toHaveClass('block');
+    expect(within(controls as HTMLElement).getByRole('group', { name: '按标签筛选' })).toBeInTheDocument();
   });
 
   it('filters by tag, and asks for less with every chip', async () => {
@@ -395,6 +440,40 @@ describe('NotesPage', () => {
 
     expect(screen.getByRole('link', { name: 'Retro' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Plan' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the common tag filters compact and preserves a chosen hidden tag', async () => {
+    useWorkspaceWith({
+      'notes/one.org': noteFile('One', '#alpha #beta'),
+      'notes/two.org': noteFile('Two', '#gamma #delta'),
+      'notes/three.org': noteFile('Three', '#epsilon #zeta'),
+    });
+    const user = userEvent.setup();
+    renderNotes();
+    await screen.findByRole('link', { name: 'One' });
+
+    const chips = await screen.findByRole('group', { name: '按标签筛选' });
+    expect(within(chips).queryByRole('button', { name: /#zeta/ })).not.toBeInTheDocument();
+
+    const more = within(chips).getByRole('button', { name: /更多筛选/ });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await user.click(more);
+
+    const zeta = within(chips).getByRole('button', { name: /#zeta/ });
+    await user.click(zeta);
+    await user.click(within(chips).getByRole('button', { name: '收起筛选' }));
+
+    /*
+     * Collapsing removes the long tail, never the active constraint: the list
+     * is still narrowed, so the tag doing the narrowing stays on screen.
+     */
+    expect(within(chips).getByRole('button', { name: /#zeta/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    // With the only hidden tag now chosen, there is no lower-frequency
+    // vocabulary left to disclose.
+    expect(within(chips).queryByRole('button', { name: /更多筛选/ })).not.toBeInTheDocument();
   });
 
   it('narrows to one state, and lets the same chip clear it again', async () => {
@@ -425,20 +504,25 @@ describe('NotesPage', () => {
     expect(screen.getByRole('link', { name: /Done/ })).toBeInTheDocument();
   });
 
-  it('says when nothing matches, and clears the filter', async () => {
-    useWorkspaceWith({ 'notes/plan.org': noteFile('Plan', 'ship it') });
+  it('says when nothing matches, and clears the filters', async () => {
+    useWorkspaceWith({
+      'notes/plan.org': noteFile('Plan', 'ship it #work'),
+      'notes/reading.org': noteFile('Reading', 'read it #reading'),
+    });
     const user = userEvent.setup();
     renderNotes();
     await screen.findByRole('link', { name: 'Plan' });
 
-    await user.type(screen.getByLabelText('筛选文稿'), 'zzz');
+    const tags = await screen.findByRole('group', { name: '按标签筛选' });
+    await user.click(within(tags).getByRole('button', { name: /#work/u }));
+    await user.click(within(tags).getByRole('button', { name: /#reading/u }));
 
     expect(screen.getByText(/没有匹配的文稿/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '清空' }));
+    await user.click(screen.getByRole('button', { name: '清空筛选' }));
 
     expect(screen.getByRole('link', { name: 'Plan' })).toBeInTheDocument();
-    expect(screen.getByLabelText('筛选文稿')).toHaveValue('');
+    expect(screen.getByRole('link', { name: 'Reading' })).toBeInTheDocument();
   });
 
   it('reads a note as a document, attachments and all', async () => {
@@ -499,6 +583,40 @@ describe('NotesPage', () => {
     });
   });
 
+  it('reads a picture beside a bundled note, not only at the workspace root', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: vi.fn(() => 'blob:bundle-image'),
+      configurable: true,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
+
+    const id = '20260101-120000-1';
+    useWorkspaceWith({
+      [`notes/2026-01-01/${id}/${id}.org`]: noteFile(
+        'Bundled note',
+        '[[file:screenshot.png][screenshot.png]]\n\nText below the picture.',
+      ),
+      [`notes/2026-01-01/${id}/screenshot.png`]: new Blob([new Uint8Array([1, 2, 3])], {
+        type: 'image/png',
+      }),
+    });
+    renderNotes();
+    await user.click(await screen.findByRole('link', { name: 'Bundled note' }));
+
+    const editor = await screen.findByLabelText('文稿正文');
+    await user.click(editor);
+    const view = EditorView.findFromDOM(editor as HTMLElement)!;
+    act(() => {
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+    });
+
+    expect(await screen.findByRole('img', { name: 'screenshot.png' })).toHaveAttribute(
+      'src',
+      'blob:bundle-image',
+    );
+  });
+
   it('opens as a list, and remembers the layout the user picks', async () => {
     const user = userEvent.setup();
     useWorkspaceWith({
@@ -529,6 +647,48 @@ describe('NotesPage', () => {
     await waitFor(() => {
       expect(workspaceRef.current?.updateSettings).toHaveBeenCalledWith({ notesLayout: 'grid' });
     });
+  });
+
+  it('switches layout immediately while the setting is still being written', async () => {
+    const storage = createMemoryStorage({
+      'notes/alpha.org': noteFile('Alpha', 'first'),
+      'notes/zeta.org': noteFile('Zeta', 'later'),
+    });
+    const list = vi.spyOn(storage, 'list');
+    useWorkspaceStorage(storage);
+
+    const pendingWrite = vi.fn(() => new Promise<void>(() => undefined));
+    if (workspaceRef.current !== null) {
+      workspaceRef.current = { ...workspaceRef.current, updateSettings: pendingWrite };
+    }
+
+    const user = userEvent.setup();
+    renderNotes();
+
+    expect(await screen.findByRole('link', { name: /^Alpha/ })).toHaveAttribute(
+      'data-note-surface',
+      'list',
+    );
+    const readsBeforeSwitch = list.mock.calls.length;
+
+    await openViewMenu();
+    await user.click(screen.getByRole('menuitemradio', { name: '网格布局' }));
+    expect(await screen.findByRole('link', { name: /^Alpha/ })).toHaveAttribute(
+      'data-note-surface',
+      'card',
+    );
+
+    await openViewMenu();
+    await user.click(screen.getByRole('menuitemradio', { name: '列表布局' }));
+    expect(await screen.findByRole('link', { name: /^Alpha/ })).toHaveAttribute(
+      'data-note-surface',
+      'list',
+    );
+
+    expect(pendingWrite).toHaveBeenNthCalledWith(1, { notesLayout: 'grid' });
+    expect(pendingWrite).toHaveBeenNthCalledWith(2, { notesLayout: 'list' });
+    // Changing how the same data is drawn is not a reason to read it again.
+    expect(list).toHaveBeenCalledTimes(readsBeforeSwitch);
   });
 
   it('shows the feed the workspace was left in, with covers and opening words', async () => {
@@ -601,21 +761,22 @@ describe('NotesPage', () => {
     expect(await screen.findByText(/还没有文稿/)).toBeInTheDocument();
   });
 
-  it('keeps the heading readable when the toolbar cannot fit beside it', async () => {
+  it('keeps one accessible destination heading without a second title row', async () => {
     useWorkspaceWith({ 'notes/alpha.org': noteFile('Alpha', 'written') });
     renderNotes();
 
     /*
-     * The toolbar is one secondary menu now, but the heading still keeps its
-     * own width at 320px (`ADR-0142`). jsdom lays nothing out, so the test
-     * holds the rule that produced the earlier measurement: the header wraps,
-     * and the title cannot be squeezed into one character per line.
+     * The permanent work tab names the destination in the window. The page
+     * keeps one heading in the accessibility tree, but does not paint the same
+     * name again inside the paper.
      */
-    const header = (await screen.findByRole('heading', { name: '文稿' })).closest('header');
-    expect(header).toHaveClass('flex-wrap');
-    expect(screen.getByRole('heading', { name: '文稿' }).parentElement).toHaveClass(
-      'min-w-0',
-      'flex-1',
+    const identity = await screen.findByRole('heading', { level: 1, name: '文稿' });
+    expect(identity).toHaveClass('sr-only');
+    expect(identity).toHaveAttribute('data-page-identity');
+    expect(identity.closest('header')).toBeNull();
+    expect(document.querySelectorAll('h1')).toHaveLength(1);
+    expect(document.querySelector('[data-page-toolbar-content]')).toHaveClass(
+      'flex-wrap',
     );
     expect(screen.getByRole('button', { name: '视图与文件' })).toBeInTheDocument();
   });
@@ -639,13 +800,17 @@ describe('NotesPage', () => {
 
     // The second question has a default, and the field starts at it.
     expect(await screen.findByLabelText('记录人')).toHaveValue('我');
-    await expect(storage.readText('notes/周会.org')).resolves.toBeNull();
+    expect(await createdNotePaths(storage)).toHaveLength(0);
 
     await user.type(screen.getByLabelText('主题'), '排期');
     await user.click(screen.getByRole('button', { name: '创建' }));
 
-    await expect(storage.readText('notes/周会.org')).resolves.toContain('* 排期');
-    await expect(storage.readText('notes/周会.org')).resolves.toContain('记录人：我');
+    await waitFor(async () => {
+      const notes = [...(await readCreatedNotes(storage)).values()];
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toContain('* 排期');
+      expect(notes[0]).toContain('记录人：我');
+    });
   });
 
   it('creates nothing when the blanks are cancelled', async () => {
@@ -663,7 +828,7 @@ describe('NotesPage', () => {
     await user.click(await screen.findByRole('button', { name: '取消' }));
 
     // Nothing was created, and the title is still there to press Enter on again.
-    await expect(storage.readText('notes/周会.org')).resolves.toBeNull();
+    expect(await createdNotePaths(storage)).toHaveLength(0);
     expect(screen.getByLabelText('新文稿标题')).toHaveValue('周会');
   });
 
@@ -691,16 +856,26 @@ describe('NotesPage', () => {
     await user.type(input, 'Reading notes{Enter}');
 
     // Navigating to the note is the confirmation that it exists.
-    expect(await screen.findByRole('heading', { name: 'Reading notes' })).toBeInTheDocument();
-    await expect(storage.readText('notes/reading-notes.org')).resolves.toContain(
-      '#+TITLE: Reading notes',
+    /*
+     * The destination can remount once while its file is first read. Assert the
+     * heading in a polling callback so a node captured just before that remount
+     * cannot become detached between `findByRole` and `toBeInTheDocument`.
+     */
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Reading notes' })).toBeInTheDocument(),
     );
+    await waitFor(async () => {
+      const paths = await createdNotePaths(storage);
+      expect(paths).toHaveLength(1);
+      await expect(storage.readText(paths[0] as string)).resolves.toContain(
+        '#+TITLE: Reading notes',
+      );
+    });
     // A note the application makes opens as a draft (`ADR-0027`): "how far
     // along is this?" is a question every output raises, and the answer is one
     // line in the file the user owns.
-    await expect(storage.readText('notes/reading-notes.org')).resolves.toContain(
-      '#+STATUS: draft',
-    );
+    const created = await createdNotePaths(storage);
+    await expect(storage.readText(created[0] as string)).resolves.toContain('#+STATUS: draft');
   });
 
   it('lists notes by title and opens one', async () => {
@@ -718,6 +893,25 @@ describe('NotesPage', () => {
 
     await user.click(screen.getByRole('link', { name: 'Apple' }));
     expect(await screen.findByRole('heading', { name: 'Apple' })).toBeInTheDocument();
+  });
+
+  it('uses #+TITLE instead of a stable bundle filename in the list and document', async () => {
+    const user = userEvent.setup();
+    const id = '20261102-143015-1';
+    const path = `notes/2026-11-02/${id}/${id}.org`;
+    useWorkspaceWith({
+      [path]: '#+TITLE: 真实标题\n#+SUBTITLE: 从文件头读取\n\n正文\n',
+    });
+    renderNotes();
+
+    const row = await screen.findByRole('link', { name: '真实标题' });
+    expect(row).not.toHaveTextContent(id);
+
+    await user.click(row);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '真实标题' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('从文件头读取')).toBeInTheDocument();
   });
 
   it('shows what is in a note, not just its name, in the list', async () => {
@@ -779,7 +973,6 @@ describe('NotesPage', () => {
      * holds no control the page needs to be workable.
      */
     const margin = screen.getByRole('complementary', { name: '工作区信息' });
-    expect(within(margin).getByText('文件就是真相')).toBeInTheDocument();
     expect(within(margin).getByText('1 篇文稿文件')).toBeInTheDocument();
     expect(within(margin).getByRole('link', { name: /查看工作区位置/ })).toHaveAttribute(
       'href',
@@ -792,7 +985,7 @@ describe('NotesPage', () => {
 });
 
 describe('NotePage', () => {
-  it('wraps its header, so the title and its three controls share a narrow window', async () => {
+  it('keeps the document title and controls in one content block', async () => {
     useWorkspaceWith({ 'notes/draft.org': '#+TITLE: Draft\n\nbefore\n' });
 
     render(
@@ -806,22 +999,23 @@ describe('NotePage', () => {
     );
 
     /*
-     * A note's bar carries three controls (`ADR-0285`): the reading toggle, the
-     * export menu and 更多文稿操作. At 320px they run past the window and the title
-     * is squeezed to 0px wide and 164px tall (`ADR-0142`). The rule: the header
-     * wraps, the title keeps room for a few characters, and the actions wrap into
-     * rows of their own instead of holding their full width.
+     * The note's name is content, not chrome. Its controls belong to the same
+     * block rather than a separate command strip (`ADR-0301`).
      */
     const title = await screen.findByRole('heading', { level: 1, name: 'Draft' });
-    expect(title.closest('header')).toHaveClass('flex-wrap');
-    // The title's own line may clip; the block it sits in keeps the room.
-    expect(title.parentElement).toHaveClass('min-w-0');
-    expect(title.parentElement?.parentElement).toHaveClass('min-w-[8rem]');
-    const actions = screen
-      .getByRole('button', { name: '更多文稿操作' })
-      .closest('.flex-wrap');
-    expect(actions).not.toBeNull();
-    expect(actions).not.toHaveClass('shrink-0');
+    expect(title.closest('[data-document-title]')).not.toBeNull();
+    expect(title.closest('[data-document-head]')).not.toBeNull();
+    expect(title.closest('header')).toBeNull();
+    expect(document.querySelector('[data-page-toolbar]')).toBeNull();
+    expect(title.closest('[data-document-title]')?.parentElement).toHaveClass(
+      'min-w-[8rem]',
+      'flex-1',
+    );
+    const commands = document.querySelector('[data-document-commands]');
+    expect(commands).not.toBeNull();
+    expect(commands).toContainElement(
+      screen.getByRole('button', { name: '更多文稿操作' }),
+    );
   });
 
   it('saves an edited body', async () => {
@@ -873,9 +1067,9 @@ describe('NotePage', () => {
     await user.click(screen.getByRole('button', { name: '新建这篇文稿' }));
 
     await waitFor(async () => {
-      await expect(storage.readText('notes/reading-notes.org')).resolves.toContain(
-        '#+TITLE: Reading notes',
-      );
+      const notes = [...(await readCreatedNotes(storage)).values()];
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toContain('#+TITLE: Reading notes');
     });
   });
 
@@ -899,9 +1093,9 @@ describe('NotePage', () => {
     await user.click(screen.getByRole('button', { name: '新建这篇文稿' }));
 
     await waitFor(async () => {
-      await expect(storage.readText('notes/weekly-review.org')).resolves.toContain(
-        '#+TITLE: weekly review',
-      );
+      const notes = [...(await readCreatedNotes(storage)).values()];
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toContain('#+TITLE: weekly review');
     });
   });
 
@@ -982,13 +1176,15 @@ describe('importing notes from somewhere else', () => {
     const plan = await screen.findByText(/会新建 1 篇文稿/);
     expect(plan).toBeInTheDocument();
     expect(screen.getByText('间隔重复')).toBeInTheDocument();
-    await expect(storage.readText('notes/间隔重复.org')).resolves.toBeNull();
+    expect(await createdNotePaths(storage)).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: '导入' }));
 
-    await expect(storage.readText('notes/间隔重复.org')).resolves.toBe(
-      '#+TITLE: 间隔重复\n#+STATUS: draft\n\n*忘记*不是失败。\n',
-    );
+    await waitFor(async () => {
+      const notes = [...(await readCreatedNotes(storage)).values()];
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toBe('#+TITLE: 间隔重复\n#+STATUS: draft\n\n*忘记*不是失败。\n');
+    });
     expect(await screen.findByText(/已导入 1 篇/)).toBeInTheDocument();
   });
 
@@ -1046,16 +1242,16 @@ describe('importing notes from somewhere else', () => {
     expect(await screen.findByText(/会新建 2 篇文稿/)).toBeInTheDocument();
     expect(screen.getByText('间隔重复')).toBeInTheDocument();
     expect(screen.getByText('订阅')).toBeInTheDocument();
-    await expect(storage.readText('notes/间隔重复.org')).resolves.toBeNull();
+    expect(await createdNotePaths(storage)).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: '导入' }));
 
-    await expect(storage.readText('notes/间隔重复.org')).resolves.toBe(
-      '#+TITLE: 间隔重复\n#+STATUS: draft\n\n忘记不是失败。\n',
-    );
-    await expect(storage.readText('notes/订阅.org')).resolves.toBe(
-      '#+TITLE: 订阅\n#+STATUS: draft\n\n* 读书\n** 方法\n',
-    );
+    await waitFor(async () => {
+      const notes = [...(await readCreatedNotes(storage)).values()];
+      expect(notes).toHaveLength(2);
+      expect(notes).toContain('#+TITLE: 间隔重复\n#+STATUS: draft\n\n忘记不是失败。\n');
+      expect(notes).toContain('#+TITLE: 订阅\n#+STATUS: draft\n\n* 读书\n** 方法\n');
+    });
     expect(await screen.findByText(/已导入 2 篇/)).toBeInTheDocument();
   });
 
@@ -1124,12 +1320,16 @@ describe('importing a folder, pictures and all', () => {
 
     // The attachment is in the workspace, and the note points at the copy
     // rather than at a folder that was never imported.
-    const attachments = (await storage.list('journal/attachments')) ?? [];
+    const attachments = (await storage.list('notes')).filter((path) =>
+      /^notes\/.+\/assets\/.+\.png$/u.test(path),
+    );
     expect(attachments).toHaveLength(1);
     const attachment = attachments[0] as string;
     expect(attachment.endsWith('.png')).toBe(true);
 
-    const written = (await storage.readText('notes/一篇带图的文稿.org')) ?? '';
+    const created = await createdNotePaths(storage);
+    expect(created).toHaveLength(1);
+    const written = (await storage.readText(created[0] as string)) ?? '';
     expect(written).toContain(`[[file:${attachment}][图]]`);
     expect(written).not.toContain('img/a.png');
     expect(await screen.findByText(/已导入 1 篇、1 个媒体文件/)).toBeInTheDocument();

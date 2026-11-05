@@ -104,7 +104,7 @@ const DocumentEditReview = ({ edit }: DocumentEditReviewProps) => {
           type="button"
           disabled={!edit.isPending}
           onClick={edit.apply}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
         >
           应用选中的改动
         </button>

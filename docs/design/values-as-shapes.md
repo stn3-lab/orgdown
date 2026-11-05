@@ -4,25 +4,27 @@
 > Question: a `TODO`, a `[#A]`, a `:tag:` list and a `<2026-09-21 Mon>` are
 > values, not punctuation. What does each look like when it is drawn as what it
 > means, on both surfaces, and what exactly is left out?
-> Related: `ADR-0043`/`ADR-0044` (live preview, and the line about punctuation),
+> Related: `ADR-0043`/`ADR-0044`/`ADR-0295` (live and line preview, and the
+> line about punctuation),
 > `ADR-0057` (the reading surface draws the document), `ADR-0058` (a value reads
 > as a chip), `ADR-0257` (the switch itself), `docs/design-system.md` §10,
 > `docs/design/org-markup-rendering.md` (S2/S4)
 
-## 1. The two modes, and the switch beside them
+## 1. The three modes, and the switch beside them
 
 `editorMode` answers **how much of the file** is on screen while writing
-(`ADR-0044`):
+(`ADR-0044`, `ADR-0295`):
 
 | `editorMode` | The writing surface | The file |
 | :--- | :--- | :--- |
 | `source` | every character, always | untouched |
 | `live` | the writing, with the syntax of the element the caret is in | untouched |
+| `line` | the caret's line in source, every other line as writing | untouched |
 
 `renderValues` is a second question, and it is why it is a second setting:
 **are the things a line carries drawn as what they mean?**
 
-| `renderValues` | The writing surface (`live`) | The reading surface |
+| `renderValues` | The writing surface (`live` and `line`) | The reading surface |
 | :--- | :--- | :--- |
 | `false` (default) | as in `ADR-0044`: punctuation may go, values stay as written | as since `ADR-0057`/`ADR-0058`: five of the six are already shapes; a stamp is its own characters |
 | `true` | the six values below, drawn the way the reading surface draws them | the same, plus a stamp said in words |
@@ -30,12 +32,14 @@
 The reading surface never shows source — it has no caret and nothing to edit —
 so its answer is the *reference*: what the writing surface draws when the switch
 is on is what the reading surface already drew. The switch is the writer asking
-for the reader's view, and the source comes back the moment the caret enters an
-element.
+for the reader's view; the source comes back according to the selected mode's
+reveal boundary, and otherwise the shape stays drawn.
 
 Nothing about the switch touches the file. The words on disk are the same in
 every combination of the two settings; the editor holds the only copy and draws
-over it (`ADR-0002` decision 5).
+over it (`ADR-0002` decision 5). Line preview participates in the same rule:
+the caret's line brings its values back as written, while the lines around it
+keep their shapes.
 
 ## 2. The six values, in both states
 

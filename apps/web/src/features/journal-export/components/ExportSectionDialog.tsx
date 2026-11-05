@@ -57,9 +57,6 @@ const ExportSectionDialog = ({ open, onClose, body, onExport }: ExportSectionDia
   return (
     <Modal open={open} title="导出某一节" onClose={onClose}>
       <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">导出某一节</h2>
-      <p className="mt-1 text-small text-text-secondary">
-        选一节，它连同下面的内容一起成为一个独立文件；这一节的标题会成为文件的标题。
-      </p>
 
       <div role="group" aria-label="导出格式" className="mt-4 flex gap-1 rounded-card bg-bg-ui p-1">
         {FORMATS.map((option) => {
@@ -83,9 +80,7 @@ const ExportSectionDialog = ({ open, onClose, body, onExport }: ExportSectionDia
       </div>
 
       {headings.length === 0 ? (
-        <p className="mt-4 text-small text-text-secondary">
-          这篇文稿还没有标题行，没有可以单独导出的一节。写一行 <code>* 标题</code> 之后再来。
-        </p>
+        <p className="mt-4 text-small text-text-secondary">这篇文稿没有可单独导出的标题。</p>
       ) : (
         <ul className="mt-4 max-h-[50vh] space-y-0.5 overflow-y-auto">
           {headings.map((heading) => (
@@ -115,7 +110,7 @@ const ExportSectionDialog = ({ open, onClose, body, onExport }: ExportSectionDia
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent"
         >
           取消
         </button>

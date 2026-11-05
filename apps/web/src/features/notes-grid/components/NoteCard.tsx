@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { notePath } from '@orgdown/orgdown-core';
 import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
 import { statusLabelOf } from '@/entities/note/model/note-status';
 import type { NoteCard as NoteCardModel } from '../model/note-card';
@@ -28,7 +29,12 @@ const NoteCard = ({ card }: NoteCardProps) => (
   >
     {card.cover !== null && (
       <div className="relative mb-3 aspect-[4/3] w-full overflow-hidden rounded-[8px] bg-bg-ui">
-        <AttachmentMedia path={card.cover} label={card.title} variant="cover" />
+        <AttachmentMedia
+          path={card.cover}
+          relativeTo={notePath(card.slug)}
+          label={card.title}
+          variant="cover"
+        />
       </div>
     )}
 

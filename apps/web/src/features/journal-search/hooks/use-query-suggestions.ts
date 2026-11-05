@@ -30,10 +30,9 @@ export interface QuerySuggestions {
 /**
  * Suggests what could come next in a query.
  *
- * The query language is the feature (`F-OE-014`) and the placeholder is a thin
- * place to learn it from: this turns the field tables and the workspace's own
- * tag vocabulary into something the user can read while typing, without a
- * second definition of either.
+ * The query language is the feature (`F-OE-014`): this turns the field tables
+ * and the workspace's own tag vocabulary into something the user can take while
+ * typing, without a second definition of either.
  *
  * @param props - The query, where the caret is, and the workspace's vocabulary.
  * @returns The rows, the highlight, and the keys the menu owns.

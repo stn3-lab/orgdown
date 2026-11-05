@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { createMemoryStorage } from '@/shared/lib/storage';
@@ -84,8 +84,14 @@ describe('WelcomePage', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       '先记下来。以后再想清楚。',
     );
-    expect(screen.getByRole('button', { name: '选择文件夹' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '先不连接，直接开始' })).toBeInTheDocument();
+    /* One entrance, one set of controls: the folder report does not repeat it. */
+    const firstAction = document.querySelector<HTMLElement>('[data-welcome-first-action]');
+    expect(firstAction).not.toBeNull();
+    expect(within(firstAction as HTMLElement).getByRole('button', { name: '选择文件夹' })).toBeInTheDocument();
+    expect(
+      within(firstAction as HTMLElement).getByRole('button', { name: '先不连接，直接开始' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: '选择文件夹' })).toHaveLength(1);
   });
 
   it('asks the picker without leaving the screen, so the card can report the folder', async () => {
@@ -102,7 +108,9 @@ describe('WelcomePage', () => {
     useWorkspaceIn('browser-with-picker');
     renderWelcome();
 
-    await userEvent.click(screen.getByRole('button', { name: '先不连接，直接开始' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: '先不连接，直接开始' }),
+    );
 
     await waitFor(() => expect(locationRef.path).toBe('/timeline'));
     expect(seen.get(WELCOME_SEEN_KEY)).toBe('1');
@@ -113,7 +121,7 @@ describe('WelcomePage', () => {
     renderWelcome();
 
     expect(screen.getByText('工作区已就绪')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '进入随记' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: '进入随记' })).toHaveLength(1);
     // A connected folder has no picker to offer.
     expect(screen.queryByRole('button', { name: '选择文件夹' })).not.toBeInTheDocument();
   });
@@ -122,7 +130,7 @@ describe('WelcomePage', () => {
     useWorkspaceIn('browser-only');
     renderWelcome();
 
-    expect(screen.getByRole('button', { name: '开始使用' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: '开始使用' })).toHaveLength(1);
     expect(screen.getByText(/清理站点数据时会一并删除/)).toBeInTheDocument();
   });
 });

@@ -6,8 +6,7 @@ import type { HTMLAttributes, ReactNode } from 'react';
  * The prototype draws these as small cards; this interface does not put cards
  * inside the work card (`docs/design-system.md` §2), so the row is a rule-bounded
  * band with hairline separators — the same shape the ledger uses. The number is
- * the only thing at display size, because it is the answer; the label names it
- * and the hint says what it counted.
+ * the only thing at display size, because it is the answer; the label names it.
  */
 export interface StatGridProps
   extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'className' | 'role'> {
@@ -25,9 +24,9 @@ export interface StatGridProps
 }
 
 const COLUMN_CLASSES: Readonly<Record<2 | 3 | 4, string>> = {
-  2: 'grid-cols-2',
-  3: 'grid-cols-2 md:grid-cols-3',
-  4: 'grid-cols-2 md:grid-cols-4',
+  2: 'grid-cols-2 [&>*:nth-child(n+3)]:border-t [&>*:nth-child(even)]:border-l',
+  3: 'grid-cols-3 [&>*:not(:first-child)]:border-l',
+  4: 'grid-cols-2 md:grid-cols-4 [&>*:nth-child(n+3)]:border-t [&>*:nth-child(even)]:border-l md:[&>*:nth-child(n+3)]:border-t-0 md:[&>*:nth-child(n+2)]:border-l',
 };
 
 /**
@@ -63,8 +62,6 @@ export interface StatCellProps {
   readonly value: string;
   /** What it counts. */
   readonly label: string;
-  /** What it counted, when the number alone would be ambiguous. */
-  readonly hint?: string;
   /**
    * `lead` is a page's headline number; `compact` is a row that stands beside a
    * surface rather than above it.
@@ -73,16 +70,15 @@ export interface StatCellProps {
 }
 
 /** One number with a name under it. */
-export const StatCell = ({ value, label, hint, size = 'lead' }: StatCellProps) => (
-  <div className="min-w-0 border-t border-border-subtle px-3 py-4 first:border-t-0 [&:nth-child(2)]:border-t-0 [&:nth-child(even)]:border-l md:border-l md:border-t-0 md:first:border-l-0">
+export const StatCell = ({ value, label, size = 'lead' }: StatCellProps) => (
+  <div className="min-w-0 border-border-subtle px-3 py-4">
     <p
       className={`font-semibold tabular-nums text-text-primary ${
-        size === 'lead' ? 'text-h1-m' : 'text-h3-d'
+        size === 'lead' ? 'text-h1-m' : 'text-small md:text-h3-d'
       }`}
     >
       {value}
     </p>
     <p className="mt-0.5 text-label text-text-secondary">{label}</p>
-    {hint !== undefined && <p className="mt-1 text-label text-text-disabled">{hint}</p>}
   </div>
 );

@@ -695,7 +695,12 @@ describe('the workspace index', () => {
     );
 
     await expect(repository.noteIdentities()).resolves.toEqual([
-      { slug: '间隔重复', title: '间隔重复', aliases: ['SR', 'spaced repetition'] },
+      {
+        slug: '间隔重复',
+        title: '间隔重复',
+        subtitle: null,
+        aliases: ['SR', 'spaced repetition'],
+      },
     ]);
   });
 

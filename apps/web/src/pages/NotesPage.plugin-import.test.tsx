@@ -108,6 +108,14 @@ const csvFile = (text: string, name: string): File => {
   return file;
 };
 
+/** Reads the documents written as stable note bundles. */
+const createdNoteTexts = async (storage: Workspace['storage']): Promise<readonly string[]> => {
+  const paths = (await storage.list('notes')).filter((path) =>
+    /^notes\/\d{4}-\d{2}-\d{2}\/[^/]+\/[^/]+\.org$/u.test(path),
+  );
+  return Promise.all(paths.map(async (path) => (await storage.readText(path)) ?? ''));
+};
+
 afterEach(() => {
   installed.current = [];
   bridge.bodies = [];
@@ -140,7 +148,7 @@ describe('importing a format a plugin reads', () => {
     // The picker accepts what the plugin offered, which is the only reason a
     // `.csv` can be chosen here at all.
     expect(screen.getByLabelText('选择要导入的文件').getAttribute('accept')).toContain('.csv');
-    expect(screen.getByText(/还有插件认领的格式/)).toBeInTheDocument();
+    expect(screen.getByText(/插件格式/)).toBeInTheDocument();
 
     await user.upload(
       screen.getByLabelText('选择要导入的文件'),
@@ -154,7 +162,7 @@ describe('importing a format a plugin reads', () => {
     expect(await screen.findByText(/会新建 1 篇文稿/)).toBeInTheDocument();
     expect(screen.getByText('我的文库')).toBeInTheDocument();
     expect(screen.getByText(/HTML 原样保留/)).toBeInTheDocument();
-    await expect(storage.readText('notes/我的文库.org')).resolves.toBeNull();
+    await expect(createdNoteTexts(storage)).resolves.toEqual([]);
 
     // The bytes travel base64, because JSON has no bytes (`ADR-0163` §4).
     const request = posted[0] as {
@@ -173,9 +181,9 @@ describe('importing a format a plugin reads', () => {
      * with had it, and the note the application writes has its own (`ADR-0075`'s
      * shape, `ADR-0163` §5).
      */
-    await expect(storage.readText('notes/我的文库.org')).resolves.toBe(
+    await expect(createdNoteTexts(storage)).resolves.toEqual([
       '#+TITLE: 我的文库\n#+STATUS: draft\n\n* 一篇论文\n  - 作者：Ada Lovelace\n',
-    );
+    ]);
     expect(await screen.findByText(/已导入 1 篇/)).toBeInTheDocument();
   });
 

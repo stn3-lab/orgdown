@@ -122,7 +122,10 @@ describe('the review nudge', () => {
      * occurrence is remembered **beside the workspace** (`ADR-0165`), so
      * closing the window is no longer what decides whether it comes back.
      */
-    expect(screen.getByText('这一次说过就不再提')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '知道了' })).toHaveAttribute(
+      'title',
+      '这一次说过就不再提',
+    );
   });
 
   it('is quiet when the workspace asked for nothing', async () => {
@@ -144,7 +147,6 @@ describe('the review nudge', () => {
     renderNotice();
 
     expect(await screen.findByText('交报告')).toBeInTheDocument();
-    expect(screen.getByText('这件事做完了')).toBeInTheDocument();
     expect(screen.getByText(/完成于/u)).toBeInTheDocument();
     // The review is of the document it lives in, which is where what came of it
     // would be written.

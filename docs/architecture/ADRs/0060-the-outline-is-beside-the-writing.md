@@ -1,6 +1,6 @@
 # ADR-0060: The Outline Is Beside the Writing
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by `ADR-0306`
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`features/note-outline/model/outline.ts`,

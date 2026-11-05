@@ -37,7 +37,7 @@ const CaptureNextStep = ({ entry, onPromote, onDismiss }: CaptureNextStepProps) 
         <button
           type="button"
           onClick={() => onPromote('note')}
-          className="flex items-center gap-1.5 rounded-control bg-brand-primary px-2.5 py-1.5 text-label font-medium text-white transition-opacity hover:opacity-90"
+          className="flex items-center gap-1.5 rounded-control bg-brand-primary px-2.5 py-1.5 text-label font-medium text-on-accent transition-opacity hover:opacity-90"
         >
           <NotebookPen size={14} strokeWidth={1.6} aria-hidden="true" />
           成文稿

@@ -68,10 +68,11 @@ import { formatJournalDay } from '@/shared/lib/date/format-captured-at';
 import { previewOf } from '@/shared/lib/text/preview';
 import DocumentSurface from '@/shared/components/layouts/DocumentSurface';
 import {
+  DOCUMENT_IDENTITY_CLASS,
   PAGE_ACTION_CLASS,
   PAGE_ICON_ACTION_CLASS,
   PageBody,
-  PageHeading,
+  PageIdentity,
   PageShell,
   PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
@@ -928,13 +929,13 @@ const ClusterBoardPage = () => {
   if (data === null || (data !== undefined && data.note === null)) {
     return (
       <PageShell className="pb-32">
+        <PageIdentity title="文稿" />
         <PageToolbar>
           <Link to="/notes" aria-label="回到文稿列表" className={PAGE_ICON_ACTION_CLASS}>
             <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
           </Link>
-          <PageHeading title="文稿" description="同一篇文稿的正文、引用与画布。" />
         </PageToolbar>
-        <PageBody className="pt-5">
+        <PageBody>
           <p className="border-y border-border-toolbar py-4 text-small text-text-secondary">
             找不到这篇文稿「{slug}」。先写下它，再回来整理资料。
           </p>
@@ -951,7 +952,7 @@ const ClusterBoardPage = () => {
       className="min-h-full"
       width="wide"
       title={
-        <h1 className="truncate font-content-serif text-doc-title font-semibold tracking-[-0.01em]">
+        <h1 className={`truncate ${DOCUMENT_IDENTITY_CLASS}`}>
           {data?.note?.title ?? slug}
         </h1>
       }
@@ -1028,7 +1029,7 @@ const ClusterBoardPage = () => {
                     void nameOutput(naming);
                   }
                 }}
-                placeholder={output?.title ?? '这篇文稿要写出什么？'}
+                placeholder={output?.title ?? '产出物标题'}
                 className="w-56 border-b border-border-toolbar bg-transparent px-1 py-0.5 text-caption text-text-primary outline-none placeholder:text-text-disabled focus:border-brand-primary"
               />
               <button
@@ -1040,11 +1041,6 @@ const ClusterBoardPage = () => {
               >
                 就产出它
               </button>
-              {output === null && (
-                <span className="text-caption text-text-disabled">
-                  写一个名字，它就成为这份工作要去的地方。
-                </span>
-              )}
             </>
           ) : (
             <>
@@ -1171,8 +1167,7 @@ const ClusterBoardPage = () => {
 
         {materials.length === 0 && (
           <p className="mt-1.5 text-caption text-text-disabled">
-            还没有资料。在这篇文稿里写 <code className="text-text-secondary">[[…]]</code>{' '}
-            引用一条随记或另一篇文稿，它会同时出现在引用和画布上。
+            还没有资料。
           </p>
         )}
       </div>
@@ -1196,8 +1191,7 @@ const ClusterBoardPage = () => {
           <DocumentEditPanel
             edit={compose}
             disabled={ai.isRunning}
-            title="让 agent 编排一遍"
-            hint={`说清这次要什么（例如“写成一篇 800 字的调研报告”），它会用这篇文稿的 ${String(materials.length)} 件资料写「${output.title}」；写完你逐处决定要不要。`}
+            title={`让 agent 编排「${output.title}」`}
             onClose={() => {
               setIsComposing(false);
               compose.reset();
@@ -1238,7 +1232,7 @@ const ClusterBoardPage = () => {
               board={{
                 slug,
                 title: data?.note?.title ?? slug,
-                note: '它的引用就是画布上的资料；被引用的文稿一个字都不用改。',
+                note: null,
               }}
               output={
                 output === null
@@ -1246,12 +1240,7 @@ const ClusterBoardPage = () => {
                   : {
                       slug: output.slug,
                       title: output.title,
-                      note:
-                        output.producer === null
-                          ? data?.outputNote === null
-                            ? '还没有写；让 agent 编排一遍就会建它。'
-                            : '由这篇文稿的资料写出来，用到的每条都引用回资料。'
-                          : `由「${producer.label}」产出一个文件；这里的文稿还是你自己写。`,
+                      note: data?.outputNote === null ? '还没有写' : null,
                       missing: data?.outputNote === null,
                     }
               }

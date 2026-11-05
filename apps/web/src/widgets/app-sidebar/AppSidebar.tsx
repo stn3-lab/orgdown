@@ -1,12 +1,10 @@
-import { useRef, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import { useRequest } from 'ahooks';
 import {
-  CalendarDays,
   ChevronRight,
   FileText,
   List,
   ListChecks,
-  PenLine,
   Settings,
 } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
@@ -18,20 +16,21 @@ import {
   useJournalRepository,
   useWorkspaceRevision,
 } from '@/app/providers/use-workspace-repositories';
+import { useOpenDocuments } from '@/features/open-documents';
 import {
-  ACTIVE_PILL_CLASS,
-  ACTIVE_SURFACE_CLASS,
-  QUIET_CHOICE_CLASS,
-} from '@/shared/components/ui/surface';
+  countsFor,
+  parseTaskListView,
+  taskViewHref,
+  TASK_VIEWS,
+} from '@/features/task-views/model/task-lists';
+import { useMyDayKeys } from '@/features/task-views/store/my-day-context';
+import { TASK_VIEW_ICONS } from '@/features/task-views/components/task-view-icons';
+import { SETTINGS_SECTIONS } from '@/features/journal-settings/model/settings-sections';
+import { useNoteNames } from '@/shared/lib/org/note-names';
+import { QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
 
-/*
- * The rail's report carries Apple Journal's Insights *content* (`ADR-0275`): a
- * figure large, a cadence and a total beside it, three answers in one card. The
- * arrangement is borrowed because it is the shortest one; the drawing is ours —
- * Mist's own surface, ink and icon, no accent fill and no gradient, because the
- * rail is a neutral plane and the work card is the only object that gets to be
- * a colour.
- */
+const RAIL_ACTIVE_CLASS =
+  'bg-bg-active-pill text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]';
 
 /** One compact row of the rail. */
 interface NavRowProps {
@@ -39,28 +38,41 @@ interface NavRowProps {
   readonly label: string;
   readonly icon: typeof List;
   readonly end?: boolean;
+  /** Keeps the parent destination quiet while its own map names a child. */
+  readonly softActive?: boolean;
   readonly onClick?: (() => void) | undefined;
 }
 
 /**
  * A destination row: 32px tall, one icon, one word.
  *
- * The selected row is a white pill with an inner hairline rather than a raised
- * card — the rail reports where you are without pretending to be a surface
- * (`docs/design-system.md` §2).
- *
- * The icon is 14px beside a 13px word, and drawn at three quarters ink until the
- * row is the one you are on. A glyph at the size of its label competes with it:
- * the rail is read by its words, and the mark only says which kind of place each
- * word is (`ADR-0273`).
+ * The selected row is a white pill with an inner hairline. A top-level
+ * destination that has opened a second-level map is only strengthened in ink,
+ * so the child row remains the one selected object on the rail.
  */
-const rowClass = ({ isActive }: { readonly isActive: boolean }): string =>
-  `flex h-8 items-center gap-[9px] rounded-control px-[9px] text-label transition-colors ${
-    isActive ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
+const rowClass = (isActive: boolean, softActive = false): string =>
+  `flex h-8 items-center gap-[9px] rounded-control px-[9px] text-caption transition-colors ${
+    softActive && isActive
+      ? 'bg-bg-ui text-text-primary'
+      : isActive
+        ? RAIL_ACTIVE_CLASS
+        : QUIET_CHOICE_CLASS
   }`;
 
-const NavRow = ({ to, label, icon: Icon, end = false, onClick }: NavRowProps) => (
-  <NavLink to={to} end={end} onClick={onClick} className={rowClass}>
+const NavRow = ({
+  to,
+  label,
+  icon: Icon,
+  end = false,
+  softActive = false,
+  onClick,
+}: NavRowProps) => (
+  <NavLink
+    to={to}
+    end={end}
+    onClick={onClick}
+    className={({ isActive }) => rowClass(isActive, softActive)}
+  >
     {({ isActive }) => (
       <>
         <Icon
@@ -75,6 +87,52 @@ const NavRow = ({ to, label, icon: Icon, end = false, onClick }: NavRowProps) =>
   </NavLink>
 );
 
+interface ContextRowProps {
+  readonly to: string;
+  readonly label: string;
+  readonly icon?: typeof List;
+  readonly current: boolean;
+  readonly count?: number;
+  readonly onClick?: (() => void) | undefined;
+}
+
+/** One row in the active function's own map. */
+const ContextRow = ({
+  to,
+  label,
+  icon: Icon,
+  current,
+  count,
+  onClick,
+}: ContextRowProps) => (
+  <Link
+    to={to}
+    onClick={onClick}
+    aria-current={current ? 'page' : undefined}
+    className={`flex h-8 items-center gap-[9px] rounded-control px-[9px] text-caption transition-colors ${
+      current ? RAIL_ACTIVE_CLASS : QUIET_CHOICE_CLASS
+    }`}
+  >
+    {Icon === undefined ? (
+      <span aria-hidden="true" className="size-[14px] shrink-0" />
+    ) : (
+      <Icon
+        size={14}
+        strokeWidth={1.6}
+        aria-hidden="true"
+        className={`shrink-0 ${current ? 'opacity-100' : 'opacity-70'}`}
+      />
+    )}
+    <span className="min-w-0 flex-1 truncate">{label}</span>
+    {count !== undefined && count > 0 && (
+      <span className="shrink-0 text-caption tabular-nums text-text-disabled">{count}</span>
+    )}
+  </Link>
+);
+
+const SECTION_LABEL_CLASS =
+  'px-[9px] pb-1.5 text-caption font-medium tracking-[0.08em] text-text-disabled';
+
 interface AppSidebarProps {
   readonly variant?: 'rail' | 'sheet';
   readonly onNavigate?: (() => void) | undefined;
@@ -83,29 +141,13 @@ interface AppSidebarProps {
 }
 
 /**
- * The window's rail: the activity card, then the three destinations.
+ * The window's rail.
  *
- * A rail is a map, not a dashboard. It reports the writing in one card — this
- * year's records, the days they were written on and the characters written
- * altogether (`ADR-0275`) — and names the three places work happens: the
- * journal, the documents and the tasks. It paints nothing itself; the work card
- * beside it is the window's surface, and the report is a quiet panel on the
- * rail rather than a second card (`docs/design-system.md` §2).
- *
- * Counts, task sub-lists and saved views used to live here. They turned the
- * map into a second index of the workspace: a number beside every destination,
- * five rows for one page's filters, and a list of searches nobody could
- * distinguish from the destinations they looked like. Those facts still exist;
- * they belong to the page they describe, and saved views now open from the
- * command palette (`ADR-0266`).
- *
- * The name and the mark used to stand at the top of the rail. They left with
- * the window's chrome (`ADR-0270`): the host already says which application
- * this is, and the rail's first row is now the first place, not a logo with a
- * subtitle explaining what a local plain-text journal is.
- *
- * @param props - Which shape to draw, and what to do after a row is taken.
- * @returns The rail or the drawer's contents.
+ * The visual frame is Mist's prototype: a transparent 176px column, a compact
+ * identity, three 32px destinations, the 回看 card, and the workspace controls
+ * at the foot. Craft contributes only the navigation logic: the active function
+ * extends the same column with its own map instead of asking the page to draw a
+ * second navigation beside it.
  */
 const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarProps) => {
   const { status } = useWorkspace();
@@ -113,146 +155,266 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
   const repository = useJournalRepository();
   const revision = useWorkspaceRevision();
   const location = useLocation();
+  const documents = useOpenDocuments();
+  const notes = useNoteNames();
+  const myDayKeys = useMyDayKeys();
 
   /*
-   * The rail's body scrolls, not just its destinations: the 光阴 card stands
-   * above them (`ADR-0273`), so it travels with the same scrollport.
+   * The rail's body scrolls, not just its destinations: the 回看 card sits
+   * below the map and travels with the same scrollport.
    */
   const body = useRef<HTMLDivElement | null>(null);
   useAutoHideScrollbar(body);
 
   const today = toLocalDay(new Date());
+  const isTasks = location.pathname.startsWith('/tasks');
+  const isNotes = location.pathname.startsWith('/notes');
+  const isSettings = location.pathname.startsWith('/settings');
+  const isOnInsight = location.pathname.startsWith('/insight');
 
-  /*
-   * One read, three figures (`ADR-0275`). The activity days are the same
-   * snapshot 光阴 counts, so the rail's "this year" and the page's
-   * totals are two readings of one record rather than two records.
-   */
   const { data: activity } = useRequest(
     async () => (isReady ? repository.activity() : undefined),
     { refreshDeps: [repository, isReady, revision] },
   );
+  const { data: taskWorkspace } = useRequest(
+    async () => (isReady && isTasks ? repository.tasks() : undefined),
+    { refreshDeps: [repository, isReady, isTasks, revision] },
+  );
 
-  const days = activity?.days ?? [];
-  const year = today.slice(0, 4);
-  let yearEntries = 0;
-  let yearDays = 0;
+  const days = useMemo(() => activity?.days ?? [], [activity]);
   let characters = 0;
   for (const day of days) {
     characters += day.characters;
-    if (day.day.startsWith(year)) {
-      yearEntries += day.entries;
-      yearDays += 1;
-    }
   }
 
-  /** Whether the card has anything to report. An untouched workspace has not. */
-  const hasActivity = characters > 0 || days.length > 0;
-  const isOnInsight = location.pathname.startsWith('/insight');
+  /*
+   * The prototype reports the shape of the last seven days, not a dashboard.
+   * The bars are derived from the same activity snapshot as 光阴.
+   */
+  const week = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, index) => {
+        const date = new Date();
+        date.setDate(date.getDate() - (6 - index));
+        const day = toLocalDay(date);
+        const recorded = days.find((candidate) => candidate.day === day);
+        return {
+          day,
+          entries: recorded?.entries ?? 0,
+          isToday: index === 6,
+        };
+      }),
+    [days],
+  );
+  const weekEntries = week.reduce((sum, day) => sum + day.entries, 0);
+  const peak = Math.max(1, ...week.map((day) => day.entries));
+  const hasActivity = characters > 0;
+
+  const currentTaskView = parseTaskListView(
+    new URLSearchParams(location.search).get('list'),
+  );
+  const openTasks = useMemo(() => taskWorkspace?.open ?? [], [taskWorkspace]);
+  const taskCounts = useMemo(
+    () =>
+      countsFor(openTasks, {
+        today,
+        myDayKeys,
+      }),
+    [myDayKeys, openTasks, today],
+  );
+  const pinnedNotes = documents?.pinned ?? [];
+  const requestedSettingsSection = new URLSearchParams(location.search).get('section');
+  const currentSettingsSection =
+    SETTINGS_SECTIONS.find((section) => section.id === requestedSettingsSection)?.id ??
+    SETTINGS_SECTIONS[0]?.id;
+  const contextMode = isTasks
+    ? 'tasks'
+    : isNotes
+      ? 'notes'
+      : isSettings
+        ? 'settings'
+        : 'none';
 
   return (
     <aside
       aria-label="工作区"
+      data-sidebar-rail
       className={
         variant === 'rail'
-          ? 'relative z-10 hidden w-[var(--app-rail-width)] shrink-0 flex-col px-2 pb-2 pt-0.5 lg:flex lg:h-full'
+          ? 'relative z-10 hidden h-full w-[var(--app-rail-width)] shrink-0 flex-col px-2 pb-2 pt-0.5 lg:flex'
           : 'app-material relative z-10 flex h-full w-72 max-w-[85vw] shrink-0 flex-col rounded-r-[var(--app-shell-radius)] px-2 pb-2 pt-0.5'
       }
     >
-      {/*
-        The rail's first row stands level with the work card's top edge
-        (`ADR-0273`): two columns that begin at the same height read as one
-        window, and the 12px it used to start lower read as a rail hanging from
-        the title bar.
-      */}
-      <div ref={body} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {/*
-          The report stands **above** the three destinations (`ADR-0273`): it is
-          where the rail reports, and a report is read before a map is walked.
-          The gap under it keeps it from joining the list — it is a card about
-          the writing, not a fourth place.
-        */}
+      <div className="mb-5 flex shrink-0 items-center gap-2.5 px-2 pt-1">
+        <img
+          src="/logo.svg"
+          alt=""
+          aria-hidden="true"
+          className="size-[26px] shrink-0 rounded-[6px]"
+        />
+        <span className="flex min-w-0 flex-col">
+          <strong className="truncate text-ui font-semibold leading-[1.2] text-text-primary">
+            OrgDown
+          </strong>
+          <small className="truncate font-mono text-caption leading-[1.3] text-text-disabled">
+            本地 · 纯文本
+          </small>
+        </span>
+      </div>
+
+      <div ref={body} data-sidebar-body className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <nav aria-label="三个目的地" className="flex shrink-0 flex-col gap-px">
+          <NavRow to="/timeline" end label="随记" icon={List} onClick={onNavigate} />
+          <NavRow
+            to="/notes"
+            label="文稿"
+            icon={FileText}
+            softActive={isNotes}
+            onClick={onNavigate}
+          />
+          <NavRow
+            to="/tasks"
+            label="待办"
+            icon={ListChecks}
+            softActive={isTasks}
+            onClick={onNavigate}
+          />
+        </nav>
+
+        {contextMode !== 'none' && (
+          <section
+            key={contextMode}
+            data-sidebar-context={contextMode}
+            data-sidebar-context-enter
+            aria-label={
+              contextMode === 'tasks'
+                ? '待办清单'
+                : contextMode === 'notes'
+                  ? '文稿快捷入口'
+                  : '设置分节'
+            }
+            className="mt-3"
+          >
+            <p className={SECTION_LABEL_CLASS}>
+              {contextMode === 'tasks'
+                ? '清单'
+                : contextMode === 'notes'
+                  ? '文稿'
+                  : '设置'}
+            </p>
+
+            {contextMode === 'tasks' && (
+              <nav aria-label="待办清单" className="flex flex-col gap-px">
+                {TASK_VIEWS.map((option) => (
+                  <ContextRow
+                    key={option.value}
+                    to={taskViewHref(option.value)}
+                    label={option.label}
+                    icon={TASK_VIEW_ICONS[option.value]}
+                    current={option.value === currentTaskView}
+                    count={taskCounts[option.value]}
+                    onClick={onNavigate}
+                  />
+                ))}
+              </nav>
+            )}
+
+            {contextMode === 'notes' && (
+              <nav aria-label="文稿快捷入口" className="flex flex-col gap-px">
+                <ContextRow
+                  to="/notes"
+                  label="所有文稿"
+                  icon={FileText}
+                  current={location.pathname === '/notes'}
+                  onClick={onNavigate}
+                />
+                {pinnedNotes.length > 0 && (
+                  <>
+                    <p className="px-[9px] pb-1 pt-2 text-caption text-text-disabled">固定</p>
+                    {pinnedNotes.map((slug) => (
+                      <ContextRow
+                        key={slug}
+                        to={`/notes/${encodeURIComponent(slug)}`}
+                        label={notes.titleOf(slug)}
+                        icon={FileText}
+                        current={location.pathname === `/notes/${encodeURIComponent(slug)}`}
+                        onClick={onNavigate}
+                      />
+                    ))}
+                  </>
+                )}
+              </nav>
+            )}
+
+            {contextMode === 'settings' && (
+              <nav aria-label="设置分节" className="flex flex-col gap-px">
+                {SETTINGS_SECTIONS.map((section) => (
+                  <ContextRow
+                    key={section.id}
+                    to={
+                      section.id === SETTINGS_SECTIONS[0]?.id
+                        ? '/settings'
+                        : `/settings?section=${encodeURIComponent(section.id)}`
+                    }
+                    label={section.label}
+                    current={section.id === currentSettingsSection}
+                    onClick={onNavigate}
+                  />
+                ))}
+              </nav>
+            )}
+          </section>
+        )}
+
         {hasActivity && (
           <Link
             to="/insight"
             onClick={onNavigate}
             aria-current={isOnInsight ? 'page' : undefined}
-            aria-label="光阴"
+            aria-label="回看"
             data-insight-card
-            className={`mb-4 flex flex-col rounded-[12px] px-3 pb-3 pt-2.5 text-left transition-colors ${
+            className={`mt-4 flex flex-col rounded-[12px] px-3 pb-2.5 pt-2.5 text-left transition-colors ${
               isOnInsight
-                ? ACTIVE_SURFACE_CLASS
-                : 'bg-rail-card shadow-[0_1px_2px_rgba(16,24,40,0.04),inset_0_0_0_1px_var(--app-border-subtle)] hover:bg-rail-card-hover'
+                ? RAIL_ACTIVE_CLASS
+                : 'bg-rail-card shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:bg-rail-card-hover'
             }`}
           >
-            <span className="flex items-center justify-between text-label font-semibold text-text-secondary">
-              光阴
+            <span className="flex items-center justify-between text-caption text-text-secondary">
+              回看
               <ChevronRight size={13} strokeWidth={1.6} aria-hidden="true" className="opacity-70" />
             </span>
-            {/*
-              Three figures, one glance (`ADR-0275`): how much was written this
-              year, how many days that was spread over, and how much has been
-              written altogether. The arrangement is Apple Journal's Insights
-              card; the drawing is Mist's — the rail's quiet panel, four levels
-              of ink, no accent fill and no gradient. The card explains nothing
-              beyond its labels.
-            */}
-            <span className="mt-1.5 flex items-start justify-between gap-2">
-              <span className="flex min-w-0 flex-col">
-                <b
-                  data-insight-value="entries"
-                  className="text-h1-m font-semibold leading-none tabular-nums tracking-[-0.02em] text-text-primary"
-                >
-                  {yearEntries.toLocaleString('zh-CN')}
-                </b>
-                <span className="mt-1.5 text-label text-text-secondary">条记录</span>
-                <span className="text-caption text-text-disabled">今年</span>
-              </span>
-              <span className="flex shrink-0 flex-col gap-2">
-                <span className="flex flex-col">
-                  <span className="flex items-center gap-1">
-                    <CalendarDays
-                      size={12}
-                      strokeWidth={1.6}
-                      aria-hidden="true"
-                      className="text-text-secondary"
-                    />
-                    <b
-                      data-insight-value="days"
-                      className="text-h3-d font-semibold leading-none tabular-nums text-text-primary"
-                    >
-                      {yearDays.toLocaleString('zh-CN')}
-                    </b>
-                  </span>
-                  <span className="mt-1 text-caption text-text-disabled">记录天数</span>
-                </span>
-                <span className="flex flex-col">
-                  <span className="flex items-center gap-1">
-                    <PenLine
-                      size={12}
-                      strokeWidth={1.6}
-                      aria-hidden="true"
-                      className="text-text-secondary"
-                    />
-                    <b
-                      data-insight-value="characters"
-                      className="text-h3-d font-semibold leading-none tabular-nums text-text-primary"
-                    >
-                      {characters.toLocaleString('zh-CN')}
-                    </b>
-                  </span>
-                  <span className="mt-1 text-caption text-text-disabled">累计字数</span>
-                </span>
-              </span>
+            <span className="mt-1.5 flex items-baseline gap-1.5">
+              <b
+                data-insight-value="week"
+                className="font-mono text-[22px] font-semibold leading-none tabular-nums tracking-[-0.02em] text-text-primary"
+              >
+                {weekEntries}
+              </b>
+              <span className="text-caption text-text-secondary">条记录</span>
+            </span>
+            <span
+              data-activity-week
+              aria-hidden="true"
+              className="mt-2 flex h-[18px] items-end justify-between gap-1 border-b border-border-subtle pb-1"
+            >
+              {week.map((day) => (
+                <i
+                  key={day.day}
+                  title={`${day.day} · ${day.entries} 条`}
+                  className={`max-w-3 flex-1 rounded-[1px] ${
+                    day.isToday ? 'bg-text-soft' : 'bg-border-default'
+                  }`}
+                  style={{ height: `${Math.max(3, Math.round((day.entries / peak) * 15))}px` }}
+                />
+              ))}
+            </span>
+            <span className="mt-1.5 truncate font-mono text-caption text-text-disabled">
+              本周
             </span>
           </Link>
         )}
 
-        <nav aria-label="三个目的地" className="flex shrink-0 flex-col gap-px">
-          <NavRow to="/timeline" end label="随记" icon={List} onClick={onNavigate} />
-          <NavRow to="/notes" label="文稿" icon={FileText} onClick={onNavigate} />
-          <NavRow to="/tasks" label="待办" icon={ListChecks} onClick={onNavigate} />
-        </nav>
+        <div className="flex-1" />
       </div>
 
       <div className="mt-auto border-t border-border-subtle/70 px-1 pt-2.5">
@@ -263,7 +425,9 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
           className={({ isActive }) =>
             `flex h-8 w-full items-center gap-[9px] rounded-[8px] px-[9px] text-label transition-colors ${
               isActive
-                ? 'bg-bg-active-pill font-medium text-text-primary'
+                ? isSettings
+                  ? 'bg-bg-ui text-text-primary'
+                  : RAIL_ACTIVE_CLASS
                 : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
             }`
           }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorage } from './memory-storage';
-import { assertWorkspacePath, listPathsInDirectory, StorageError } from './types';
+import {
+  assertWorkspacePath,
+  listPathsInDirectory,
+  resolveWorkspacePath,
+  StorageError,
+} from './types';
 
 describe('assertWorkspacePath', () => {
   it('accepts nested relative paths', () => {
@@ -12,6 +17,26 @@ describe('assertWorkspacePath', () => {
     for (const path of ['', '/etc/passwd', 'journal/../../secret', 'journal//x.org', 'a\\b.org']) {
       expect(() => assertWorkspacePath(path)).toThrow(StorageError);
     }
+  });
+});
+
+describe('resolveWorkspacePath', () => {
+  it('resolves links beside the document that wrote them', () => {
+    expect(resolveWorkspacePath('image.png', 'notes/2026/entry.org')).toBe(
+      'notes/2026/image.png',
+    );
+    expect(resolveWorkspacePath('./assets/image.png', 'notes/2026/entry.org')).toBe(
+      'notes/2026/assets/image.png',
+    );
+    expect(resolveWorkspacePath('../shared/image.png', 'notes/2026/entry.org')).toBe(
+      'notes/shared/image.png',
+    );
+  });
+
+  it('rejects a relative path that climbs outside the workspace', () => {
+    expect(resolveWorkspacePath('../../image.png', 'notes/entry.org')).toBeNull();
+    expect(resolveWorkspacePath('/image.png', 'notes/entry.org')).toBeNull();
+    expect(resolveWorkspacePath('image.png', '../notes/entry.org')).toBeNull();
   });
 });
 

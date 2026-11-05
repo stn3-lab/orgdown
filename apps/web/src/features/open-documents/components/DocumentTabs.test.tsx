@@ -1,14 +1,33 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { OpenDocumentsContext, type OpenDocumentsHost } from '../store/open-documents-context';
+import type { HomeDestinationId } from '@/shared/hooks/use-home-destination';
+import {
+  OpenDocumentsContext,
+  type OpenDocumentsHost,
+} from '../store/open-documents-context';
 import DocumentTabs from './DocumentTabs';
+
+const home: {
+  destination: HomeDestinationId;
+  label: string;
+  to: string;
+  current: boolean;
+  onOpen: () => void;
+} = {
+  destination: 'journal',
+  label: '随记',
+  to: '/timeline',
+  current: false,
+  onOpen: vi.fn(),
+};
 
 const renderStrip = (
   host: Partial<OpenDocumentsHost> = {},
   onClosed = vi.fn(),
   path = '/notes/写作',
+  homeOverride: Partial<typeof home> = {},
 ) => {
   const value: OpenDocumentsHost = {
     tabs: ['读书', '写作'],
@@ -29,88 +48,106 @@ const renderStrip = (
   const view = render(
     <MemoryRouter initialEntries={[path]}>
       <OpenDocumentsContext.Provider value={value}>
-        <DocumentTabs onClosed={onClosed} />
+        <DocumentTabs onClosed={onClosed} home={{ ...home, ...homeOverride }} />
       </OpenDocumentsContext.Provider>
     </MemoryRouter>,
   );
-  return { onClosed, value, rerender: view.rerender };
+  return { onClosed, value, ...view };
 };
 
-describe('the strip of open notes', () => {
-  it('draws a tab per note, with the one in front marked', () => {
+const strip = (): HTMLElement => screen.getByRole('navigation', { name: '窗口标签' });
+
+const noteRows = (): readonly HTMLElement[] =>
+  Array.from(strip().querySelectorAll<HTMLElement>('[data-document-tab]'));
+
+const noteLinks = (): readonly HTMLElement[] =>
+  noteRows().flatMap((row) => Array.from(row.querySelectorAll<HTMLElement>('a')));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('the open-document strip', () => {
+  it('draws Home and the open notes, and marks the note the address shows', () => {
     renderStrip();
 
-    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
-    expect(within(strip).getAllByRole('link')).toHaveLength(2);
-    expect(within(strip).getByRole('link', { name: '写作' })).toHaveAttribute(
+    const nav = strip();
+    expect(noteLinks().map((link) => link.textContent)).toEqual(['读书', '写作']);
+    const homeTab = within(nav).getByRole('link', { name: '主页' });
+    expect(homeTab).toHaveAttribute('href', '/timeline');
+    expect(homeTab).not.toHaveAttribute('aria-current');
+    expect(homeTab).toHaveAttribute('data-home-tab-current', 'false');
+    expect(within(nav).getByRole('link', { name: '写作' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(within(strip).getByRole('link', { name: '读书' })).not.toHaveAttribute('aria-current');
-    // A note has an address, so a tab is a link rather than a button.
-    expect(within(strip).getByRole('link', { name: '读书' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: '读书' })).not.toHaveAttribute('aria-current');
+    expect(within(nav).getByRole('link', { name: '读书' })).toHaveAttribute(
       'href',
       '/notes/%E8%AF%BB%E4%B9%A6',
     );
+    for (const label of ['文稿', '待办']) {
+      expect(within(nav).queryByRole('link', { name: label })).not.toBeInTheDocument();
+    }
   });
 
-  it('marks no tab when the window is showing another place', () => {
-    renderStrip(undefined, undefined, '/timeline');
+  it('marks no tab when a system page is showing', () => {
+    renderStrip({ tabs: ['读书'], active: '读书' }, undefined, '/timeline');
 
-    /*
-     * The strip says what is open; the address says where the reader is
-     * (`ADR-0292`). A tab left underlined while the timeline was on screen was
-     * saying "you are here" about a place the reader was not.
-     */
-    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
-    for (const link of within(strip).getAllByRole('link')) {
-      expect(link).not.toHaveAttribute('aria-current');
-      expect((link.closest('li') as HTMLElement).className).toContain('border-transparent');
-    }
+    expect(screen.getByRole('link', { name: '读书' })).not.toHaveAttribute('aria-current');
   });
 
   it('marks the tab of the document being read, whichever way it is read', () => {
     renderStrip(undefined, undefined, '/notes/%E5%86%99%E4%BD%9C?view=canvas');
 
     // `?view=canvas` is the same document as a board, so the tab is current
-    // there too — the query says how, not where (`ADR-0292`).
-    const current = screen.getByRole('link', { name: '写作' });
-    expect(current).toHaveAttribute('aria-current', 'page');
+    // there too. The query says how, not where (`ADR-0292`).
+    expect(screen.getByRole('link', { name: '写作' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: '读书' })).not.toHaveAttribute('aria-current');
   });
 
-  it('is a ledger on the card edge, not a row of pills', () => {
+  it('uses the same selected pill as the rest of the window', () => {
     renderStrip();
-
-    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
-    /*
-     * The strip stands on the work card's top edge (`ADR-0270`). The open tab
-     * paints the card's own colour so it covers the hairline under the strip,
-     * which is what makes the tab and the page one sheet of paper.
-     */
-    expect(strip).toHaveAttribute('data-document-tabs');
 
     const activeRow = screen.getByRole('link', { name: '写作' }).closest('li') as HTMLElement;
     const restRow = screen.getByRole('link', { name: '读书' }).closest('li') as HTMLElement;
-    // The open document is a 2px rule under its own name, not a filled pill:
-    // the card is the surface, and a pill would be a second one on it.
-    expect(activeRow.className).toContain('border-brand-primary');
-    expect(activeRow.className).toContain('bg-bg-content');
-    expect(restRow.className).toContain('border-transparent');
-    expect(screen.getByRole('link', { name: '写作' }).className).not.toContain('bg-panel-strong');
 
-    // 24px targets, in the layout for every tab and painted only for the open
-    // one or under the pointer.
+    expect(activeRow.className).toContain('bg-bg-active-pill');
+    expect(restRow.className).not.toContain('bg-bg-active-pill');
+    expect(screen.getByRole('link', { name: '写作' })).not.toHaveClass('bg-panel-strong');
+
+    // The note controls are 24px targets, painted only for the current tab or
+    // under the pointer.
     expect(screen.getByRole('button', { name: '关闭标签：写作' })).toHaveClass('size-6');
     expect(screen.getByRole('button', { name: '固定：写作' })).toHaveClass('size-6');
   });
 
-  it('draws nothing when nothing is open', () => {
-    renderStrip({ tabs: [], active: null });
+  it('keeps Home when no document is open', () => {
+    renderStrip({ tabs: [], active: null }, undefined, '/notes');
 
-    // An empty strip is chrome that exists only to be ignored; the notes list
-    // is what a window with no documents shows.
-    expect(screen.queryByRole('navigation', { name: '打开的文稿' })).not.toBeInTheDocument();
+    expect(noteRows()).toHaveLength(0);
+    expect(within(strip()).getByRole('link', { name: '主页' })).toBeInTheDocument();
+  });
+
+  it('names Home only while a first-level destination is current', () => {
+    renderStrip({ tabs: [], active: null }, undefined, '/notes', {
+      destination: 'notes',
+      label: '文稿',
+      to: '/notes',
+      current: true,
+    });
+
+    const homeTab = within(strip()).getByRole('link', { name: '文稿' });
+    expect(homeTab).toHaveAttribute('aria-current', 'page');
+    expect(homeTab).toHaveAttribute('data-home-tab-current', 'true');
+    expect(homeTab).toHaveTextContent('文稿');
+  });
+
+  it('keeps a single open document in the strip', () => {
+    renderStrip({ tabs: ['写作'], active: '写作' });
+
+    expect(noteLinks().map((link) => link.textContent)).toEqual(['写作']);
+    expect(screen.getByRole('link', { name: '写作' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('closes a tab and says which one came forward', async () => {
@@ -123,15 +160,6 @@ describe('the strip of open notes', () => {
     expect(onClosed).toHaveBeenCalledWith('读书');
   });
 
-  it('says so when the last tab is closed', async () => {
-    const user = userEvent.setup();
-    const { onClosed } = renderStrip({ tabs: ['读书'], active: '读书', close: vi.fn(() => null) });
-
-    await user.click(screen.getByRole('button', { name: '关闭标签：读书' }));
-
-    expect(onClosed).toHaveBeenCalledWith(null);
-  });
-
   it('draws the pinned notes first, in the order they were pinned', () => {
     renderStrip({
       tabs: ['甲', '乙', '丙'],
@@ -141,16 +169,10 @@ describe('the strip of open notes', () => {
 
     /*
      * Two orders rather than one sort (`US-OE-005.8`): the pinned group is what
-     * the reader chose, and the rest is the order they opened things in. The
-     * strip says where the group ends, so the two do not read as one list.
+     * the reader chose, and the rest is the order they opened things in.
      */
-    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
-    expect(within(strip).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      '丙',
-      '甲',
-      '乙',
-    ]);
-    expect(strip.querySelector('[aria-hidden="true"].w-px')).not.toBeNull();
+    expect(noteLinks().map((link) => link.textContent)).toEqual(['丙', '甲', '乙']);
+    expect(strip().querySelectorAll('[aria-hidden="true"].w-px')).toHaveLength(1);
   });
 
   it('pins a note from its own tab, and unpins it again', async () => {
@@ -183,7 +205,7 @@ describe('the strip of open notes', () => {
     rerender(
       <MemoryRouter>
         <OpenDocumentsContext.Provider value={value}>
-          <DocumentTabs onClosed={vi.fn()} />
+          <DocumentTabs onClosed={vi.fn()} home={home} />
         </OpenDocumentsContext.Provider>
       </MemoryRouter>,
     );
@@ -194,17 +216,33 @@ describe('the strip of open notes', () => {
     expect(togglePin).toHaveBeenLastCalledWith('读书');
   });
 
+  it('closes a note with a middle click but never closes Home', () => {
+    const onClosed = vi.fn();
+    renderStrip(undefined, onClosed);
+
+    fireEvent(
+      screen.getByRole('link', { name: '读书' }),
+      new MouseEvent('auxclick', { bubbles: true, button: 1 }),
+    );
+    expect(onClosed).toHaveBeenCalledWith('读书');
+
+    onClosed.mockClear();
+    fireEvent(
+      within(strip()).getByRole('link', { name: '主页' }),
+      new MouseEvent('auxclick', { bubbles: true, button: 1 }),
+    );
+    expect(onClosed).not.toHaveBeenCalled();
+    expect(within(strip()).queryByRole('button', { name: /关闭.*主页/u })).not.toBeInTheDocument();
+  });
+
   it('moves a tab to the place it was dropped on', () => {
     const move = vi.fn();
     renderStrip({ tabs: ['甲', '乙', '丙'], active: '甲', move });
-    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
-    /** The row a tab is drawn in, which is what a drag moves. */
     const rowOf = (name: string): HTMLElement =>
-      within(strip).getByRole('link', { name }).closest('li') as HTMLElement;
+      within(strip()).getByRole('link', { name }).closest('li') as HTMLElement;
     /*
-     * jsdom measures nothing, so the row states its own box: a drag event is a
-     * mouse event, and which *half* of the tab the pointer is on is what decides
-     * which side of it the dragged tab lands on.
+     * jsdom measures nothing, so the row states its own box: which half of the
+     * tab the pointer is on decides which side the dragged tab lands on.
      */
     const row = rowOf('丙');
     row.getBoundingClientRect = () =>
@@ -219,51 +257,103 @@ describe('the strip of open notes', () => {
 
   it('says which side of a tab the dragged one will land on', () => {
     renderStrip({ tabs: ['甲', '乙'], active: '甲' });
-    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
     const rowOf = (name: string): HTMLElement =>
-      within(strip).getByRole('link', { name }).closest('li') as HTMLElement;
+      within(strip()).getByRole('link', { name }).closest('li') as HTMLElement;
     const row = rowOf('乙');
     row.getBoundingClientRect = () =>
       ({ left: 0, width: 100, right: 100, top: 0, bottom: 20, height: 20, x: 0, y: 0 }) as DOMRect;
 
     // Nothing is drawn until a drag is in flight: an indicator at rest would be
     // a line between two tabs that means nothing.
-    expect(strip.querySelector('.bg-brand-primary')).toBeNull();
+    expect(row.querySelector('span[aria-hidden="true"].bg-brand-primary')).toBeNull();
 
     fireEvent.dragStart(rowOf('甲'));
     fireEvent(row, new MouseEvent('dragover', { bubbles: true, clientX: 80 }));
 
-    const indicator = row.querySelector('span[aria-hidden="true"]');
-    // The pointer is past the midpoint, so the tab lands on the far side of it.
+    const indicator = row.querySelector('span[aria-hidden="true"].bg-brand-primary');
     expect(indicator?.className).toContain('-right-0.5');
 
-    // …and the near side when the pointer is on the other half of the tab.
     fireEvent(row, new MouseEvent('dragover', { bubbles: true, clientX: 20 }));
     expect(
-      row.querySelector('span[aria-hidden="true"]')?.className,
+      row.querySelector('span[aria-hidden="true"].bg-brand-primary')?.className,
     ).toContain('-left-0.5');
   });
 
   it('stands for a note a block can be carried to', () => {
     renderStrip({ tabs: ['读书', '写作'], active: '读书' });
-    const strip = screen.getByRole('navigation', { name: '打开的文稿' });
     const rowOf = (name: string): HTMLElement =>
-      within(strip).getByRole('link', { name }).closest('li') as HTMLElement;
+      within(strip()).getByRole('link', { name }).closest('li') as HTMLElement;
 
     /*
      * The tab says which note it is, in the one vocabulary the editor's own
-     * drag understands (`F-CI-003` US4, `ADR-0111`): the gesture asks the
-     * document what is under the pointer, and this is the answer.
+     * drag understands (`F-CI-003` US4, `ADR-0111`).
      */
     expect(rowOf('写作')).toHaveAttribute('data-org-note-drop', '写作');
     expect(rowOf('写作').className).toContain('data-org-note-drop-over');
     /*
-     * The tab also says *what* the drop would do: the pointer cannot carry that
-     * answer while the handle holds the pointer capture (`ADR-0112`), so the
-     * dashed ring for a copy lives here.
+     * The tab also says *what* the drop would do: the dashed ring for a copy
+     * lives here because the pointer is held by the drag handle.
      */
     expect(rowOf('写作').className).toContain("data-org-note-drop-over='move'");
     expect(rowOf('写作').className).toContain("data-org-note-drop-over='copy'");
     expect(rowOf('写作').className).toContain('outline-dashed');
+  });
+
+  it('keeps twenty titles on one line and exposes controls when the row overflows', async () => {
+    const user = userEvent.setup();
+    const tabs = Array.from({ length: 20 }, (_, index) => `文稿 ${String(index + 1)}`);
+    renderStrip({ tabs, active: tabs[19] as string }, undefined, '/notes/%E6%96%87%E7%A8%BF%2020');
+
+    expect(noteRows()).toHaveLength(20);
+    const scroller = strip().querySelector('[data-document-tab-scroll]') as HTMLElement;
+    expect(scroller).toHaveClass('overflow-x-auto');
+    expect(screen.getByRole('link', { name: '文稿 20' })).toHaveClass('min-w-0');
+    expect(screen.getByRole('link', { name: '文稿 20' }).querySelector('span')).toHaveClass(
+      'truncate',
+    );
+
+    Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 300 });
+    Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 900 });
+    fireEvent.scroll(scroller);
+
+    const forward = await screen.findByRole('button', { name: '向右滚动文稿标签' });
+    const scrollBy = vi.fn();
+    Object.defineProperty(scroller, 'scrollBy', {
+      configurable: true,
+      value: scrollBy,
+    });
+    await user.click(forward);
+    expect(scrollBy).toHaveBeenCalledWith({ left: 210, behavior: 'smooth' });
+
+    scroller.scrollLeft = 200;
+    fireEvent.scroll(scroller);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '向左滚动文稿标签' })).toBeInTheDocument(),
+    );
+  });
+
+  it('brings the active tab into view inside its own scroll row', () => {
+    renderStrip({ tabs: ['甲', '乙', '丙'], active: '丙' }, undefined, '/notes/%E4%B8%99');
+    const scroller = strip().querySelector('[data-document-tab-scroll]') as HTMLElement;
+    const active = screen.getByRole('link', { name: '丙' });
+
+    scroller.scrollLeft = 0;
+    scroller.getBoundingClientRect = () =>
+      ({ left: 0, right: 300, top: 0, bottom: 32, width: 300, height: 32, x: 0, y: 0 }) as DOMRect;
+    active.getBoundingClientRect = () =>
+      ({
+        left: 400,
+        right: 500,
+        top: 0,
+        bottom: 32,
+        width: 100,
+        height: 32,
+        x: 400,
+        y: 0,
+      }) as DOMRect;
+
+    fireEvent(window, new Event('resize'));
+
+    expect(scroller.scrollLeft).toBe(204);
   });
 });

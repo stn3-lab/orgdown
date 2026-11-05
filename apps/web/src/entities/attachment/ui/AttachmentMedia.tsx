@@ -4,8 +4,15 @@ import { useAttachmentRepository } from '@/app/providers/use-workspace-repositor
 import { buildCaptionsVtt } from '@/features/voice-capture/model/transcript-in';
 
 interface AttachmentMediaProps {
-  /** Workspace-relative path, as it appears in the `file:` link. */
+  /** Workspace-relative or document-relative path from the `file:` link. */
   readonly path: string;
+  /**
+   * Workspace-relative path of the document that wrote the link.
+   *
+   * Org resolves `file:image.png` beside that document. Omit it for links that
+   * are already rooted at the workspace.
+   */
+  readonly relativeTo?: string | undefined;
   /**
    * What the link called it — the name the user dropped or pasted, when the
    * link carries one. The stored name is a UUID, which is nobody's word for it.
@@ -51,6 +58,7 @@ interface AttachmentMediaProps {
  */
 const AttachmentMedia = ({
   path,
+  relativeTo,
   label = null,
   captions = null,
   variant = 'inline',
@@ -69,9 +77,12 @@ const AttachmentMedia = ({
   useEffect(() => {
     let objectUrl: string | null = null;
     let cancelled = false;
+    setUrl(null);
+    setKind(null);
+    setIsMissing(false);
 
     void (async () => {
-      const blob = await repository.read(path);
+      const blob = await repository.read(path, { relativeTo });
       if (cancelled) {
         return;
       }
@@ -94,7 +105,7 @@ const AttachmentMedia = ({
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [path, repository]);
+  }, [path, relativeTo, repository]);
 
   /*
    * A caption track has to be a URL, so the entry's text becomes a tiny in-memory

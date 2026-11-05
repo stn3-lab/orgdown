@@ -13,7 +13,7 @@
  */
 export const ORG_BLOCK_CLASSES = {
   /** A quotation: a bar on the left, and text the reader knows is not theirs. */
-  quote: 'border-l-2 border-subtle pl-3 text-text-secondary',
+  quote: 'border-l-2 border-border-subtle pl-3 text-text-secondary',
   /** A code or example block: a panel, in the mono face. */
   /*
    * `font-mono` is part of the panel, not a detail of one surface. The reading

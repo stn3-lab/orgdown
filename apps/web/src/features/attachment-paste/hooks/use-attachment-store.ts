@@ -45,8 +45,11 @@ export interface StoreOutcome {
  *
  * @returns The store action.
  */
-export const useAttachmentStore = (): AttachmentStore => {
+export const useAttachmentStore = (
+  options: { readonly noteId?: string } = {},
+): AttachmentStore => {
   const repository = useAttachmentRepository();
+  const noteId = options.noteId;
 
   const store = useCallback(
     async (files: readonly File[]): Promise<StoreOutcome> => {
@@ -58,14 +61,16 @@ export const useAttachmentStore = (): AttachmentStore => {
           refused.push(refusal);
           continue;
         }
-        const path = await repository.save(file, extensionForFile(file));
+        const path = await repository.save(file, extensionForFile(file), {
+          ...(noteId === undefined ? {} : { noteId }),
+        });
         // The original name travels as the link's description: the stored name
         // is an identifier, and an identifier is not something to read.
         links.push(attachmentLink(path, file.name));
       }
       return { links, refused };
     },
-    [repository],
+    [noteId, repository],
   );
 
   return { store };

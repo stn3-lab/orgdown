@@ -95,8 +95,7 @@ const CalendarSubscriptionDialog = ({
     <Modal open={open} title="订阅日历" onClose={onClose}>
       <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">订阅日历</h2>
       <p className="mt-2 text-small text-text-secondary">
-        填入一个日历订阅地址（<span className="font-mono text-label">.ics</span>）。它作为<strong>只读</strong>来源显示在日历里，
-        不会写进你的文件，也不会被改动 —— 订阅是视图，不是存储。
+        只读 · 不写入文件
       </p>
 
       <label className="mt-4 block">
@@ -128,26 +127,18 @@ const CalendarSubscriptionDialog = ({
         </p>
       )}
 
-      <p className="mt-4 text-label text-text-disabled">
-        订阅由本地 agent 桥接去读，所以地址要能从这台机器访问；如果提示连不上，先运行
-        <span className="ml-1 font-mono">pnpm --filter @orgdown/api dev</span>。
-      </p>
-
       {/*
         The other direction, in the same dialog because it is the same decision:
         a subscription is an address somebody gave you, and publishing is an
         address you give out. Both are the calendar crossing the machine's edge.
       */}
       <section className="mt-6 border-t border-border-subtle pt-4">
-        <h3 className="text-label font-medium text-text-secondary">让别人订阅 OrgDown</h3>
+        <h3 className="text-label font-medium text-text-secondary">发布只读订阅</h3>
         {published === null ? (
           <p className="mt-2 text-small text-text-secondary">正在读发布地址…</p>
         ) : published.enabled ? (
           <>
-            <p className="mt-2 text-small text-text-secondary">
-              每个来源一个地址，粘进 Apple 日历（文件 ▸ 新建日历订阅）或 Outlook 即可。地址本身就是秘密：
-              谁拿到它，谁就能读到这个日历。
-            </p>
+            <p className="mt-2 text-label text-text-disabled">地址即凭证，只读</p>
             {/*
               The switch is the service's, so the buttons say what they will do
               to it — and when the token came from the environment, there is
@@ -157,8 +148,7 @@ const CalendarSubscriptionDialog = ({
             <div className="mt-2 flex items-center gap-2">
               {published.source === 'env' ? (
                 <p className="text-label text-text-disabled">
-                  这份服务是用启动参数 <span className="font-mono">ORGDOWN_CALENDAR_TOKEN</span> 打开的，
-                  应用里改不了它；要关就换掉那个参数再启动。
+                  当前由启动参数 <span className="font-mono">ORGDOWN_CALENDAR_TOKEN</span> 控制。
                 </p>
               ) : (
                 <>
@@ -245,9 +235,7 @@ const CalendarSubscriptionDialog = ({
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-label text-text-disabled">
-              默认只绑本机（127.0.0.1）：这个窗口和这台机器上的日历程序能读。
-            </p>
+            <p className="mt-3 text-label text-text-disabled">默认仅本机可读</p>
             {/*
               The network switch (`ADR-0037` §4). Off unless asked for, and even
               when it is on it opens exactly one thing: a read-only feed behind
@@ -267,10 +255,7 @@ const CalendarSubscriptionDialog = ({
               <span>
                 让同一个局域网里的设备订阅
                 <span className="mt-0.5 block text-label text-text-disabled">
-                  打开后，服务会监听所有网卡，手机/平板可以订阅下面的地址，也能打开你分享出去的文稿页面。
-                  <strong className="font-medium">只开放只读的已发布内容</strong>
-                  ：它们仍然需要地址里的 token；agent、捕捉、写入这些接口依旧只接受本机请求。
-                  地址就是凭证，别贴到公开的地方。
+                  只开放已发布的只读内容；地址即凭证。
                 </span>
               </span>
             </label>
@@ -282,21 +267,13 @@ const CalendarSubscriptionDialog = ({
           </>
         ) : (
           <>
-            <p className="mt-2 text-small text-text-secondary">
-              发布默认是关的：地址谁拿到谁就能读，所以由你决定什么时候有它。打开之后，每个来源会有一个地址，
-              地址记在这份工作区的 <span className="font-mono text-label">.orgdown/calendar.json</span> 里。
-            </p>
             <button
               type="button"
               onClick={() => onPublish({ enabled: true })}
-              className="mt-2 inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
+              className="mt-2 inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent"
             >
               打开发布
             </button>
-            <p className="mt-2 text-label text-text-disabled">
-              需要 <span className="font-mono">ORGDOWN_WORKSPACE</span> 指向这份工作区；
-              如果桥接说不知道工作区在哪，就是它没被指过。
-            </p>
           </>
         )}
       </section>
@@ -324,7 +301,7 @@ const CalendarSubscriptionDialog = ({
         <button
           type="button"
           onClick={commit}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent"
         >
           保存
         </button>

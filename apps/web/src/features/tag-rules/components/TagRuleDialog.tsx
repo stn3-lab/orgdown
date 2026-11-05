@@ -92,17 +92,9 @@ const TagRuleDialog = ({
   };
 
   return (
-    <Modal open={open} title={existing === null ? '添加规则' : '编辑规则'} onClose={onClose}>
-      <h2 className="text-h3-d font-semibold text-text-primary">
-        {existing === null ? '写一条规则' : '改这条规则'}
-      </h2>
-      <p className="mt-1 text-small text-text-secondary">
-        条件符合的记录，<strong className="font-semibold">之后</strong>
-        每记下一条，就自己带上这些标签；已经写下的那些不会被动，想整理就用规则行上的
-        「整理已有的…」——那里会先把计划摆出来。查询语法和搜索框一样。
-      </p>
+    <Modal open={open} title="自动归类规则" onClose={onClose}>
 
-      <label className="mt-4 block text-label font-medium text-text-secondary" htmlFor="rule-name">
+      <label className="block text-label font-medium text-text-secondary" htmlFor="rule-name">
         名称
       </label>
       <input
@@ -116,7 +108,7 @@ const TagRuleDialog = ({
       />
 
       <label className="mt-3 block text-label font-medium text-text-secondary" htmlFor="rule-query">
-        条件
+        当记录匹配
       </label>
       <input
         id="rule-query"
@@ -126,16 +118,14 @@ const TagRuleDialog = ({
         placeholder="例如：tag:会议"
         className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 font-mono text-small text-text-primary outline-none focus:border-brand-primary"
       />
-      <p className="mt-1.5 text-label text-text-disabled">
-        {query.trim() === ''
-          ? '和搜索框同一个语法：tag:、todo:、due:、after:、before:、in:、has:、prop:，可以用 or、括号与 -。'
-          : found.loading
-            ? '正在数…'
-            : `这个条件现在能找到 ${String(found.data ?? 0)} 条记录；新记下的会自动带上标签，已经写下的要在「整理已有的…」里点头才会动。`}
-      </p>
+      {query.trim() !== '' && (
+        <p className="mt-1.5 text-label text-text-disabled" role="status">
+          {found.loading ? '正在查找…' : `匹配 ${String(found.data ?? 0)} 条现有记录`}
+        </p>
+      )}
 
       <label className="mt-3 block text-label font-medium text-text-secondary" htmlFor="rule-tags">
-        加上这些标签
+        添加标签
       </label>
       <input
         id="rule-tags"
@@ -170,9 +160,9 @@ const TagRuleDialog = ({
           type="button"
           onClick={submit}
           disabled={!ready}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
         >
-          {existing === null ? '添加' : '保存'}
+          保存规则
         </button>
       </div>
     </Modal>

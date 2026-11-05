@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UserEvent } from '@testing-library/user-event';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
 import { CommandProvider } from '@/features/commands';
 import JournalPage from './JournalPage';
@@ -43,12 +43,23 @@ const stubBridgeSequence = (bodies: readonly unknown[]) => {
   return fetchMock;
 };
 
+/** Stands in for the window chrome's one search entrance. */
+const TitlebarSearchLink = () => {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate('/?search=1')}>
+      窗口搜索
+    </button>
+  );
+};
+
 const renderPage = () =>
   render(
     <WorkspaceProvider>
       <CommandProvider>
           <MemoryRouter>
             <JournalPage />
+            <TitlebarSearchLink />
           </MemoryRouter>
       </CommandProvider>
     </WorkspaceProvider>,
@@ -143,8 +154,8 @@ describe('AI polish', () => {
 describe('asking the workspace a question', () => {
   /** Opens the search and types a query. */
   const searchFor = async (user: UserEvent, query: string) => {
-    await user.click(screen.getByRole('button', { name: '搜索' }));
-    await user.type(screen.getByLabelText('搜索工作区'), query);
+    await user.click(screen.getByRole('button', { name: '窗口搜索' }));
+    await user.type(await screen.findByLabelText('搜索工作区'), query);
     /*
      * Wait for the result, not for the count line: the count renders before the
      * debounced search has run, so "找到 0 条" is on screen for a moment even
@@ -185,8 +196,8 @@ describe('asking the workspace a question', () => {
      * finding nothing, and the question a scan cannot answer is still a good
      * one (`F-IA-003`).
      */
-    await user.click(screen.getByRole('button', { name: '搜索' }));
-    await user.type(screen.getByLabelText('搜索工作区'), '拖延');
+    await user.click(screen.getByRole('button', { name: '窗口搜索' }));
+    await user.type(await screen.findByLabelText('搜索工作区'), '拖延');
     expect(await screen.findByText('没有找到匹配的记录。')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '让 agent 按意思找找看' }));

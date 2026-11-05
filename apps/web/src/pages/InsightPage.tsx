@@ -4,9 +4,8 @@ import InsightStats from '@/features/insight/components/InsightStats';
 import InsightCalendar from '@/features/insight/components/InsightCalendar';
 import {
   PageBody,
-  PageHeading,
+  PageIdentity,
   PageShell,
-  PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
 
 /**
@@ -27,18 +26,11 @@ const InsightPage = () => {
 
   return (
     <PageShell data-insight-shell>
-      <PageToolbar>
-        <PageHeading
-          title="光阴"
-          meta={
-            <p className="text-label tabular-nums text-text-secondary">
-              本周 · {formatCardDay(weekStart)} – {formatCardDay(weekEnd)}
-            </p>
-          }
-        />
-      </PageToolbar>
-
-      <PageBody className="pb-24 pt-5">
+      <PageIdentity title="光阴" />
+      <PageBody className="pb-24">
+        <p className="mb-5 text-label tabular-nums text-text-secondary">
+          本周 · {formatCardDay(weekStart)} – {formatCardDay(weekEnd)}
+        </p>
         <InsightStats />
         <div className="mt-10">
           <InsightCalendar />

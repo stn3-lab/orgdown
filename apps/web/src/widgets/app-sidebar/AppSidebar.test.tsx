@@ -10,6 +10,10 @@ import {
 } from '@orgdown/orgdown-core';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import { ChatPanelProvider } from '@/features/universal-chat/store/ChatPanelProvider';
+import {
+  OpenDocumentsContext,
+  type OpenDocumentsHost,
+} from '@/features/open-documents/store/open-documents-context';
 import type { Workspace } from '@/app/providers/workspace-context';
 import AppSidebar from './AppSidebar';
 
@@ -118,76 +122,63 @@ describe('AppSidebar', () => {
     expect(screen.queryByRole('heading', { name: '产出' })).not.toBeInTheDocument();
   });
 
-  it('reports the writing as one card that opens 光阴', async () => {
+  it('reports the week as the prototype review card', async () => {
     seed();
     renderSidebar();
 
-    const card = await screen.findByRole('link', { name: '光阴' });
+    const card = await screen.findByRole('link', { name: '回看' });
     expect(card).toHaveAttribute('href', '/insight');
 
     /*
-     * Apple Journal's Insights card, content only (`ADR-0275`): this year's
-     * records large, the days they were written on and every character ever
-     * written small. The drawing stays Mist's — the rail's quiet panel, not a
-     * filled accent and not a gradient.
+     * The prototype's rail reports the week in one quiet card: one number, the
+     * seven-day shape, and a short footer. It is not a dashboard and it is not
+     * a fourth destination.
      */
-    expect(card).toHaveTextContent('条记录');
-    expect(card).toHaveTextContent('今年');
-    expect(card).toHaveTextContent('记录天数');
-    expect(card).toHaveTextContent('累计字数');
+    expect(card).toHaveTextContent('回看');
     expect(card).toHaveClass('bg-rail-card');
     expect(card.className).not.toContain('linear-gradient');
 
-    const value = (name: string): string =>
-      card.querySelector(`[data-insight-value="${name}"]`)?.textContent ?? '';
-    expect(value('entries')).toBe('2');
-    expect(value('days')).toBe('1');
-    expect(Number(value('characters'))).toBeGreaterThan(0);
+    expect(card.querySelector('[data-insight-value="week"]')).toHaveTextContent('2');
+    expect(card.querySelectorAll('[data-activity-week] i')).toHaveLength(7);
 
-    /* No chart: the card reports in figures, so there is no grid to read. */
+    /* No heatmap: the seven ticks report a week, not a second statistics page. */
     expect(card.querySelector('[data-activity-heatmap]')).toBeNull();
 
     /*
-     * The 光阴 card stands above the three destinations (`ADR-0273`), with a gap
-     * under it: a report is read before a map is walked, and the gap keeps it
-     * from reading as a fourth destination.
+     * The review card follows the three destinations, as it does in the
+     * prototype, and keeps a gap so it does not read as a fourth destination.
      */
     const nav = screen.getByRole('navigation', { name: '三个目的地' });
     expect(card.parentElement).toContainElement(nav);
-    expect(card.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(card).toHaveClass('mb-4');
+    expect(nav.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card).toHaveClass('mt-4');
   });
 
-  it('marks the 光阴 card while 光阴 is open', async () => {
+  it('marks the review card while 光阴 is open', async () => {
     seed();
     renderSidebar('/insight');
 
-    const card = await screen.findByRole('link', { name: '光阴' });
+    const card = await screen.findByRole('link', { name: '回看' });
     expect(card).toHaveAttribute('aria-current', 'page');
   });
 
-  it('omits the 光阴 card while the workspace is empty', async () => {
+  it('omits the review card while the workspace is empty', async () => {
     setWorkspaceFiles({});
     renderSidebar();
 
     await screen.findByRole('navigation', { name: '三个目的地' });
-    expect(screen.queryByRole('link', { name: '光阴' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '回看' })).not.toBeInTheDocument();
   });
 
-  it('starts with the first place, not with a brand block', async () => {
+  it('starts with the prototype workspace identity and does not add a creation row', async () => {
     setWorkspaceFiles({});
     renderSidebar();
 
-    /*
-     * The host says which application this is (`ADR-0270`): a name, a mark and
-     * a subtitle at the top of the rail were three lines of chrome above the
-     * first destination, and none of them was a place.
-     */
     const rail = screen.getByRole('complementary', { name: '工作区' });
     expect(await within(rail).findByRole('navigation', { name: '三个目的地' })).toBeInTheDocument();
-    expect(within(rail).queryByRole('img')).not.toBeInTheDocument();
-    expect(within(rail).queryByText('本地 · 纯文本')).not.toBeInTheDocument();
-    expect(within(rail).queryByText('OrgDown')).not.toBeInTheDocument();
+    expect(within(rail).getByText('OrgDown')).toBeInTheDocument();
+    expect(within(rail).getByText('本地 · 纯文本')).toBeInTheDocument();
+    expect(within(rail).queryByRole('link', { name: '新文稿' })).not.toBeInTheDocument();
   });
 
   it('draws each destination as one small mark beside its word', async () => {
@@ -232,12 +223,16 @@ describe('AppSidebar', () => {
      * this test exists to keep out. jsdom computes no layout, so the contract is
      * asserted on the classes that hold it.
      */
-    expect(rail).toHaveClass('lg:h-full');
+    expect(rail).toHaveClass('h-full');
     expect(rail).not.toHaveClass('lg:sticky');
     expect(rail).not.toHaveClass('border-r');
     expect(rail).not.toHaveClass('bg-bg-sidebar');
-    expect(rail.firstElementChild).toHaveClass('overflow-y-auto');
-    expect(rail.firstElementChild).toContainElement(
+    expect(rail).toHaveClass('w-[var(--app-rail-width)]');
+    expect(rail).not.toHaveClass('app-sidebar-material');
+    expect(rail).not.toHaveClass('rounded-[var(--app-content-radius)]');
+    const body = rail.querySelector('[data-sidebar-body]');
+    expect(body).toHaveClass('overflow-y-auto');
+    expect(body).toContainElement(
       within(rail).getByRole('navigation', { name: '三个目的地' }),
     );
   });
@@ -282,6 +277,103 @@ describe('AppSidebar', () => {
       expect(await workspaceRef.current?.storage.readText(bucket.path)).toContain('--['),
     );
     await waitFor(() => expect(screen.queryByText('write the report')).not.toBeInTheDocument());
+  });
+
+  it('gives the active task function its smart lists without moving the rail', async () => {
+    seed();
+    renderSidebar('/tasks?list=important');
+
+    const destinations = await screen.findByRole('navigation', { name: '三个目的地' });
+    const lists = await screen.findByRole('navigation', { name: '待办清单' });
+
+    expect(within(destinations).getByRole('link', { name: '待办' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(lists).getByRole('link', { name: '我的一天' })).toHaveAttribute(
+      'href',
+      '/tasks',
+    );
+    expect(within(lists).getByRole('link', { name: '重要' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(lists).getByRole('link', { name: /全部/ })).toHaveAttribute(
+      'href',
+      '/tasks?list=all',
+    );
+
+    /*
+     * The top-level function and the second-level list are two maps, not two
+     * copies of one map. The parent keeps ink; only the child wears the pill.
+     */
+    expect(destinations.parentElement).toContainElement(lists);
+    expect(within(destinations).getByRole('link', { name: '待办' })).toHaveClass('bg-bg-ui');
+    expect(screen.getByText('清单')).toBeInTheDocument();
+  });
+
+  it('puts the workspace pinned documents under the active document function', async () => {
+    seed();
+    const host: OpenDocumentsHost = {
+      tabs: ['reading'],
+      active: 'reading',
+      pinned: ['reading'],
+      recentlyClosed: [],
+      remember: vi.fn(),
+      close: vi.fn(() => null),
+      togglePin: vi.fn(),
+      move: vi.fn(),
+      closeOthers: vi.fn(() => null),
+      closeAll: vi.fn(() => null),
+      reopenClosed: vi.fn(() => null),
+      rename: vi.fn(),
+      forget: vi.fn(),
+    };
+
+    render(
+      <ChatPanelProvider>
+        <MemoryRouter initialEntries={['/notes/reading']}>
+          <OpenDocumentsContext.Provider value={host}>
+            <AppSidebar />
+          </OpenDocumentsContext.Provider>
+        </MemoryRouter>
+      </ChatPanelProvider>,
+    );
+
+    const links = await screen.findByRole('navigation', { name: '文稿快捷入口' });
+    expect(within(links).getByRole('link', { name: '所有文稿' })).toHaveAttribute(
+      'href',
+      '/notes',
+    );
+    expect(within(links).getByRole('link', { name: 'reading' })).toHaveAttribute(
+      'href',
+      '/notes/reading',
+    );
+    expect(within(links).getByRole('link', { name: 'reading' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.queryByRole('link', { name: '新文稿' })).not.toBeInTheDocument();
+    expect(screen.getByText('固定')).toBeInTheDocument();
+  });
+
+  it('turns the settings destination into the current settings margin', async () => {
+    setWorkspaceFiles({});
+    renderSidebar('/settings?section=settings-appearance');
+
+    const sections = await screen.findByRole('navigation', { name: '设置分节' });
+    expect(within(sections).getByRole('link', { name: '外观' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(sections).getByRole('link', { name: '工作区' })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    expect(within(sections).getByRole('link', { name: '外观' })).toHaveAttribute(
+      'href',
+      '/settings?section=settings-appearance',
+    );
   });
 
 });

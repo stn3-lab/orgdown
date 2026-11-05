@@ -40,16 +40,35 @@ describe('OrgText structure', () => {
     render(<OrgText content={'| 名字 | 数 |\n|------+---:|\n| 甲 | 1 |'} />);
 
     expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: '名字' })).toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: '甲' })).toBeInTheDocument();
+    expect(screen.getByRole('table')).toHaveClass('w-full', 'border-collapse');
+    expect(screen.getByRole('columnheader', { name: '名字' })).toHaveClass(
+      'border-border-default',
+    );
+    expect(screen.getByRole('cell', { name: '甲' })).toHaveClass('border-border-subtle');
+    expect(screen.getByRole('cell', { name: '甲' })).not.toHaveClass('border-subtle');
     // The rule is a rule, not a row of dashes.
     expect(screen.queryByText(/---/)).not.toBeInTheDocument();
+  });
+
+  it('keeps a table copy control above the table rather than over its header', () => {
+    render(<OrgText content={'| 名字 | 数 |\n|------+---:|\n| 甲 | 1 |'} />);
+
+    const copy = screen.getByRole('button', { name: '复制这张表' });
+    expect(copy.parentElement).toHaveAttribute('data-table-copy');
+    expect(copy.parentElement).toHaveClass('flex', 'justify-end');
+    expect(copy.parentElement).not.toHaveClass('absolute');
   });
 
   it('draws a quote as a quote, without its markers', () => {
     render(<OrgText content={'#+BEGIN_QUOTE\n引用一句\n#+END_QUOTE'} />);
 
     expect(screen.getByText('引用一句')).toBeInTheDocument();
+    expect(screen.getByText('引用一句').closest('blockquote')).toHaveClass(
+      'border-border-subtle',
+    );
+    expect(screen.getByText('引用一句').closest('blockquote')).not.toHaveClass(
+      'border-subtle',
+    );
     expect(screen.queryByText(/#\+BEGIN_QUOTE/)).not.toBeInTheDocument();
   });
 
@@ -311,7 +330,14 @@ describe('OrgText links', () => {
     const onOpenReference = vi.fn();
     const user = userEvent.setup();
     render(
-      <NoteNameProvider lookup={{ slugOf: () => 'notes-about-reading', has: () => true }}>
+      <NoteNameProvider
+        lookup={{
+          slugOf: () => 'notes-about-reading',
+          has: () => true,
+          titleOf: () => '读书笔记',
+          subtitleOf: () => null,
+        }}
+      >
         <OrgText content="见 [[读书笔记]]。" onOpenReference={onOpenReference} />
       </NoteNameProvider>,
     );

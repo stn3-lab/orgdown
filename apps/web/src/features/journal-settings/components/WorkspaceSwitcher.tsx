@@ -65,51 +65,47 @@ const WorkspaceSwitcher = () => {
     }
   };
 
+  if (folders === null || folders.length <= 1) {
+    return null;
+  }
+
   return (
-    <div className="mt-3 border-t border-border-subtle pt-3">
+    <div className="mt-5 border-t border-border-subtle pt-3">
       <p className="flex items-center gap-1.5 text-label font-medium text-text-secondary">
         <FolderTree size={13} strokeWidth={1.6} aria-hidden="true" />
-        这个安装里用过的工作区
+        最近打开
       </p>
-      {folders === null ? (
-        <p className="mt-1 text-label text-text-disabled">正在读取…</p>
-      ) : folders.length <= 1 ? (
-        <p className="mt-1 text-label text-text-disabled">
-          只打开过这一个。用「选择本地文件夹」换一个，两个都会留在这里。
-        </p>
-      ) : (
-        <ul className="mt-1 flex flex-col gap-1">
-          {folders.map((folder) => (
-            <li key={folder.path} className="flex items-baseline justify-between gap-2">
-              <span className="min-w-0">
-                <span className="text-small text-text-primary">{folder.name}</span>
-                <span className="ml-2 text-label text-text-disabled">{folder.path}</span>
-              </span>
-              {folder.path === current?.path ? (
-                <span className="shrink-0 text-label text-text-disabled">现在这个</span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void switchTo(folder.path);
-                  }}
-                  className="shrink-0 rounded-control px-2 py-1 text-label text-text-secondary transition-colors hover:bg-bg-subtle hover:text-text-primary"
-                >
-                  切换
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="mt-1 flex flex-col">
+        {folders.map((folder) => (
+          <li
+            key={folder.path}
+            className="flex items-start justify-between gap-3 border-b border-border-subtle py-2 last:border-b-0"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-small text-text-primary">{folder.name}</span>
+              <span className="block truncate text-label text-text-disabled">{folder.path}</span>
+            </span>
+            {folder.path === current?.path ? (
+              <span className="shrink-0 pt-0.5 text-label text-text-disabled">现在这个</span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  void switchTo(folder.path);
+                }}
+                className="shrink-0 rounded-control px-2 py-1 text-label text-text-secondary transition-colors hover:bg-bg-subtle hover:text-text-primary"
+              >
+                切换
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
       {trouble !== null && (
         <p role="status" className="mt-1 text-label text-functional-error">
           {trouble}
         </p>
       )}
-      <p className="mt-1 text-label text-text-disabled">
-        切换会把这个窗口和旁边的服务一起换过去；文件夹里的文件一个字都不动。
-      </p>
     </div>
   );
 };

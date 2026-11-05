@@ -147,12 +147,11 @@ const InsightStats = () => {
         no 深度: nothing in the workspace says which of those minutes were deep.
       */}
       <StatGrid label="本周" columns={3}>
-        <StatCell size="compact" value={String(counts.records)} label="随记" hint="本周写下" />
+        <StatCell size="compact" value={String(counts.records)} label="随记" />
         <StatCell
           size="compact"
           value={formatTrackedMinutes(counts.trackedMinutes)}
           label="计时"
-          hint="本周记下"
         />
         <StatCell
           size="compact"
@@ -162,7 +161,6 @@ const InsightStats = () => {
               : `${String(counts.promisesDone)}/${String(counts.promisesTotal)}`
           }
           label="到期"
-          hint="本周截止"
         />
       </StatGrid>
 
@@ -175,9 +173,7 @@ const InsightStats = () => {
       )}
 
       {isEmpty && (
-        <p className="mt-6 text-small text-text-secondary">
-          还没有记录。写下第一条，这里就会有第一格。
-        </p>
+        <p className="mt-6 text-small text-text-secondary">还没有记录。</p>
       )}
 
       {insights !== null && !isEmpty && (
@@ -185,16 +181,8 @@ const InsightStats = () => {
           <StatGrid label="累计" columns={4} data-content-surface="metrics" className="mt-8">
             <StatCell value={insights.totals.entries.toLocaleString('zh-CN')} label="条目" />
             <StatCell value={insights.totals.days.toLocaleString('zh-CN')} label="记录天数" />
-            <StatCell
-              value={insights.totals.characters.toLocaleString('zh-CN')}
-              label="字数"
-              hint="不含空白"
-            />
-            <StatCell
-              value={insights.streak.toLocaleString('zh-CN')}
-              label="连续天数"
-              hint={insights.streak > 0 ? '到今天为止' : '今天或昨天还没写'}
-            />
+            <StatCell value={insights.totals.characters.toLocaleString('zh-CN')} label="字数" />
+            <StatCell value={insights.streak.toLocaleString('zh-CN')} label="连续天数" />
           </StatGrid>
 
           {/* Read out of the `CLOCK:` lines the tasks already hold (`F-TPM-007`). */}
@@ -268,12 +256,13 @@ const InsightStats = () => {
                 </div>
               </div>
             </div>
-            <p className="mt-3 text-label text-text-disabled">
-              一格一天，颜色越深那天写得越多。
-              {insights.busiest === null
-                ? ''
-                : `最活跃的一天是 ${formatJournalDay(insights.busiest.day)}，${insights.busiest.entries} 条。`}
-            </p>
+            {insights.busiest !== null && (
+              <p className="mt-3 text-label text-text-disabled">
+                最活跃 <span className="tabular-nums">{formatJournalDay(insights.busiest.day)}</span>
+                {' · '}
+                <span className="tabular-nums">{insights.busiest.entries} 条</span>
+              </p>
+            )}
           </section>
 
           {renameStatus !== null && (

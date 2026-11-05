@@ -186,6 +186,25 @@ describe('TasksPage', () => {
     expect(screen.getByRole('button', { expanded: false })).toHaveTextContent('已完成 · 1 条');
   });
 
+  it('shows the label of an internal link instead of Org syntax', async () => {
+    const user = userEvent.setup();
+    useWorkspaceWith({
+      'journal/2026/2026-01-05.org': bucketTextFor(
+        '2026-01-05',
+        '09:15',
+        '- [ ] 把结论写回 [[orgdown://note/spaced][间隔重复]]',
+      ),
+    });
+    renderPage();
+    await openList(user, '全部');
+
+    expect(await screen.findByText('把结论写回 间隔重复')).toBeInTheDocument();
+    expect(screen.queryByText(/\[\[orgdown:/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('checkbox', { name: '完成：把结论写回 间隔重复' }),
+    ).toBeInTheDocument();
+  });
+
   it('reopens a finished task', async () => {
     const user = userEvent.setup();
     useWorkspaceWith({
@@ -220,9 +239,7 @@ describe('TasksPage', () => {
     useWorkspaceWith({});
     renderPage();
 
-    expect(
-      await screen.findByText(/工作区里也还没有待办。在随记或文稿里写 - \[ \] 待办内容/u),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('今天还没有安排。')).toBeInTheDocument();
     expect(screen.queryByText(/从下面的建议里挑几条/u)).toBeNull();
   });
 
@@ -232,9 +249,7 @@ describe('TasksPage', () => {
     });
     renderPage();
 
-    expect(
-      await screen.findByText(/今天还没有安排，也没有到期的事。去「全部」里挑几件/u),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('今天没有到期的事。')).toBeInTheDocument();
   });
 
   it('gathers tasks from notes, filed under the note they live in', async () => {

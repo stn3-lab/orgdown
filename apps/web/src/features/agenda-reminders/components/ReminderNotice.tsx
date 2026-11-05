@@ -1,4 +1,4 @@
-import { AlarmClock } from 'lucide-react';
+import { AlarmClock, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useReviewReminder } from '@/features/review-reminder/hooks/use-review-reminder';
 import { useAgendaReminders } from '../hooks/use-agenda-reminders';
@@ -67,36 +67,46 @@ const ReminderNotice = () => {
       /* The card's body is not pressable, so it does not take the page's wheel (`ADR-0258`). */
       data-floating-notice
       /*
-        Above the compact shell's bar on a narrow window (`ADR-0123`).
-
         A window this short is a phone with the keyboard up, where the notice
         would cover the only writing on screen; the reminder is not lost — it
         stays pending and speaks again on the agenda surface (`ADR-0285`).
+
+        The notice belongs between the chrome and the work card at every width.
+        A corner card looked quieter, but it covered task rows, note text and
+        settings at desktop widths: a reminder may take space, never somebody
+        else's words.
       */
-      className="fixed bottom-16 right-4 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-card border border-border-default bg-bg-subtle px-4 py-3 shadow-overlay lg:bottom-4 [@media(max-height:420px)]:hidden"
+      className="relative z-40 mx-3 mb-2 flex min-h-9 items-center gap-2 border-b border-border-subtle px-1 pb-2 text-label [@media(max-height:420px)]:hidden"
     >
-      <p className="flex items-center gap-2 text-label text-text-secondary">
-        <AlarmClock size={13} strokeWidth={1.6} aria-hidden="true" />
-        {view.label}
-      </p>
-      <p className="mt-1 text-body font-medium text-text-primary">{view.title}</p>
-      <p className="mt-0.5 text-small text-text-secondary">{view.detail}</p>
-      <div className="mt-2 flex items-center gap-2">
+      <AlarmClock
+        size={13}
+        strokeWidth={1.6}
+        aria-hidden="true"
+        className="shrink-0 text-text-secondary"
+      />
+      <div className="flex min-w-0 flex-1 items-baseline gap-x-3">
+        <p className="min-w-0 truncate text-ui font-medium text-text-primary">{view.title}</p>
+        <p className="shrink-0 text-caption text-text-secondary">
+          {view.detail === '' ? view.label : view.detail}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
         <Link
           to={view.href}
           onClick={view.onDismiss}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white"
+          className="inline-flex h-7 items-center justify-center rounded-[8px] bg-brand-primary px-3 text-label font-medium text-on-accent"
         >
           {view.action}
         </Link>
         <button
           type="button"
           onClick={view.onDismiss}
-          className="rounded-full px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+          title={view.quiet}
+          aria-label="知道了"
+          className="grid size-7 place-items-center rounded-full text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
         >
-          知道了
+          <X size={14} strokeWidth={1.7} aria-hidden="true" />
         </button>
-        <span className="ml-auto text-label text-text-disabled">{view.quiet}</span>
       </div>
     </aside>
   );

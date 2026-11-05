@@ -124,8 +124,8 @@ describe('App Component', () => {
 
     // The card and the page behind it read the same workspace snapshot, so the
     // count refreshes when the file does.
-    const insight = await within(rail).findByRole('link', { name: '光阴' });
-    await waitFor(() => expect(insight).toHaveTextContent(/1\s*条记录/));
+    const insight = await within(rail).findByRole('link', { name: '回看' });
+    await waitFor(() => expect(insight).toHaveTextContent(/回看\s*1\s*条记录\s*本周/));
   });
 
   it('takes a rail capture to the composer and consumes the request', async () => {
@@ -252,17 +252,21 @@ describe('App Component', () => {
     );
     expect(scrollport).toHaveClass('overflow-y-auto', 'rounded-[inherit]');
     /*
-     * The rail and the card stand on one plane under the window's chrome
-     * (`ADR-0268`): the shell row holds both, and the plane is its parent.
+     * The transparent rail and the one work card stand on the same plane under
+     * the window chrome (`ADR-0268`): the shell row holds both, and the canvas
+     * is its parent.
      */
-    const row = main.parentElement;
+    const row = main.closest('[data-app-shell-row]');
     expect(row).toHaveAttribute('data-app-shell-row');
     expect(row?.parentElement).toHaveClass('app-canvas', 'h-screen', 'overflow-hidden');
     expect(row?.parentElement?.querySelector('[data-app-chrome]')).toBeInTheDocument();
-    expect(rail).toHaveClass('lg:h-full');
+    expect(rail).toHaveClass('h-full');
     expect(rail).not.toHaveClass('lg:sticky');
     expect(rail).not.toHaveClass('border-r');
     expect(rail).not.toHaveClass('bg-bg-sidebar');
+    expect(rail).toHaveClass('w-[var(--app-rail-width)]');
+    expect(rail).not.toHaveClass('app-sidebar-material');
+    expect(rail).not.toHaveClass('rounded-[var(--app-content-radius)]');
 
     /*
      * The composer is a row of the stream, not an overlay parked over it
@@ -274,29 +278,30 @@ describe('App Component', () => {
     expect(composer.closest('[data-composer]')).toHaveAttribute('data-composer-variant', 'inline');
   });
 
-  it('switches explicit light and dark from the rail and caches the choice', async () => {
+  it('folds and unfolds the rail without giving the page its own sidebar', async () => {
     const user = userEvent.setup();
-    const store = storageStub([[WELCOME_SEEN_KEY, '1']]);
-    vi.stubGlobal('localStorage', store);
     render(<App />);
-    await screen.findByRole('heading', { level: 1 });
 
-    const dark = await screen.findByRole('button', { name: '当前为深色，切换到浅色' });
-    expect(dark).toHaveAttribute('aria-pressed', 'true');
-    expect(document.documentElement).toHaveClass('dark');
+    const rail = await screen.findByRole('complementary', { name: '工作区' });
+    const row = rail.closest('[data-app-shell-row]');
+    expect(row).toHaveAttribute('data-sidebar-state', 'expanded');
 
-    await user.click(dark);
+    await user.click(screen.getByRole('button', { name: '收起侧栏' }));
 
-    await waitFor(() => expect(document.documentElement).not.toHaveClass('dark'));
-    expect(store.getItem('orgdown.appearance')).toBe('light');
+    expect(row).toHaveAttribute('data-sidebar-state', 'collapsed');
+    const slot = row?.querySelector('[data-sidebar-slot]');
+    expect(slot).toHaveClass('w-0', 'opacity-0', 'pointer-events-none');
+    expect(slot).toHaveAttribute('inert');
+    expect(screen.getByRole('button', { name: '展开侧栏' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
-    const light = await screen.findByRole('button', { name: '当前为浅色，切换到深色' });
-    expect(light).toHaveAttribute('aria-pressed', 'false');
+    await user.click(screen.getByRole('button', { name: '展开侧栏' }));
 
-    await user.click(light);
-
-    await waitFor(() => expect(document.documentElement).toHaveClass('dark'));
-    expect(store.getItem('orgdown.appearance')).toBe('dark');
+    expect(row).toHaveAttribute('data-sidebar-state', 'expanded');
+    expect(slot).toHaveClass('w-[var(--app-rail-width)]', 'opacity-100');
+    expect(slot).not.toHaveAttribute('inert');
   });
 
   it('redirects a legacy cluster address into the same note reading', async () => {
@@ -314,30 +319,62 @@ describe('App Component', () => {
     expect(window.location.hash).toBe('#inspector');
   });
 
-  it('keeps the open documents on the card edge, outside what scrolls', async () => {
+  it('keeps open documents in the window chrome and the system destinations in the rail', async () => {
     const user = userEvent.setup();
     render(<App />);
     await screen.findByRole('heading', { level: 1 });
 
-    await user.click(
-      within(screen.getByRole('complementary', { name: '工作区' })).getByRole('link', {
-        name: /^文稿/,
-      }),
-    );
-    const field = await screen.findByLabelText('新文稿标题');
-    await user.type(field, `窗格{Enter}`);
-    await screen.findByRole('heading', { name: '窗格' });
+    /** Writes a note and leaves the reader on it. */
+    const create = async (title: string): Promise<void> => {
+      await user.click(
+        within(screen.getByRole('complementary', { name: '工作区' })).getByRole('link', {
+          name: /^文稿/,
+        }),
+      );
+      const field = await screen.findByLabelText('新文稿标题');
+      await user.type(field, `${title}{Enter}`);
+      /*
+       * The notes list renders the new title as an `h2` before the route change
+       * settles. The document identity is the `h1`, so waiting for that level
+       * prevents the next create from starting during the first note's mount.
+       */
+      await screen.findByRole('heading', { level: 1, name: title });
+    };
 
-    /*
-     * A document is a property of the window (`ADR-0270`): the strip stands on
-     * the work card's own top edge, above the scrolling column, so it stays put
-     * when the page scrolls and when a search replaces the stream.
-     */
-    const strip = await screen.findByRole('navigation', { name: '打开的文稿' });
+    await create('窗格');
+    const strip = await screen.findByRole('navigation', { name: '窗口标签' });
     const main = screen.getByRole('main');
-    expect(main).toContainElement(strip);
+    expect(strip.querySelectorAll('[data-home-tab]')).toHaveLength(1);
+    const homeTab = strip.querySelector('[data-home-tab]') as HTMLAnchorElement;
+    expect(homeTab).toHaveAttribute('aria-label', '主页');
+    expect(homeTab).not.toHaveAttribute('aria-current');
+    expect(homeTab.textContent).toBe('');
+    expect(
+      Array.from(strip.querySelectorAll('[data-document-tab] a')).map(
+        (link) => link.textContent,
+      ),
+    ).toEqual(['窗格']);
+    expect(within(strip).getByRole('link', { name: '窗格' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    // The strip is part of the window's one chrome row, not a title row inside
+    // the paper and not a second row above it.
+    expect(main).not.toContainElement(strip);
     expect(document.querySelector('[data-main-scroll]')).not.toContainElement(strip);
-    expect(document.querySelector('[data-app-chrome]')).not.toContainElement(strip);
+    expect(document.querySelector('[data-app-chrome]')).toContainElement(strip);
+    expect(main.closest('[data-work-area]')?.firstElementChild).toBe(main);
+
+    await create('窗格乙');
+    expect(
+      await within(screen.getByRole('navigation', { name: '窗口标签' })).findByRole('link', {
+        name: '窗格乙',
+      }),
+    ).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('keeps the pinned notes when the other tabs are closed', async () => {
@@ -356,14 +393,14 @@ describe('App Component', () => {
       );
       const field = await screen.findByLabelText('新文稿标题');
       await user.type(field, `${title}{Enter}`);
-      await screen.findByRole('heading', { name: title });
+      await screen.findByRole('heading', { level: 1, name: title });
     };
 
-    const strip = () => screen.getByRole('navigation', { name: '打开的文稿' });
+    const strip = () => screen.getByRole('navigation', { name: '窗口标签' });
     const tabs = (): readonly (string | null)[] =>
-      within(strip())
-        .getAllByRole('link')
-        .map((link) => link.textContent);
+      Array.from(strip().querySelectorAll<HTMLAnchorElement>('[data-document-tab] a')).map(
+        (link) => link.textContent,
+      );
 
     await create('甲');
     await user.click(screen.getByRole('button', { name: '更多文稿操作' }));
@@ -410,34 +447,36 @@ describe('App Component', () => {
       );
       const field = await screen.findByLabelText('新文稿标题');
       await user.type(field, `${title}{Enter}`);
-      await screen.findByRole('heading', { name: title });
+      await screen.findByRole('heading', { level: 1, name: title });
     };
-    const strip = (): HTMLElement => screen.getByRole('navigation', { name: '打开的文稿' });
+    const strip = (): HTMLElement => screen.getByRole('navigation', { name: '窗口标签' });
+    const tabs = (): readonly (string | null)[] =>
+      Array.from(strip().querySelectorAll<HTMLAnchorElement>('[data-document-tab] a')).map(
+        (link) => link.textContent,
+      );
 
     await create('甲');
     await create('乙');
 
     // Close the note behind the reader: the one in front does not move.
-    await user.click(screen.getByRole('button', { name: '关闭标签：甲' }));
+    const stripBeforeClose = await screen.findByRole('navigation', { name: '窗口标签' });
+    await user.click(
+      within(stripBeforeClose).getByRole('button', { name: '关闭标签：甲' }),
+    );
     await waitFor(() =>
       expect(
-        within(strip())
-          .getAllByRole('link')
-          .map((link) => link.textContent),
+        Array.from(strip().querySelectorAll<HTMLAnchorElement>('[data-document-tab] a')).map(
+          (link) => link.textContent,
+        ),
       ).toEqual(['乙']),
     );
+    expect(screen.getByRole('heading', { name: '乙' })).toBeInTheDocument();
 
     await user.keyboard('{Meta>}{Shift>}t{/Shift}{/Meta}');
 
     // It comes back beside the one that was open, and in front: reopening is
     // "give me that note", which is the same answer VS Code's chord gives (R72).
-    await waitFor(() =>
-      expect(
-        within(strip())
-          .getAllByRole('link')
-          .map((link) => link.textContent),
-      ).toEqual(['乙', '甲']),
-    );
+    await waitFor(() => expect(tabs()).toEqual(['乙', '甲']));
     expect(await screen.findByRole('heading', { name: '甲' })).toBeInTheDocument();
   });
 });

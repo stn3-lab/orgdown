@@ -51,6 +51,17 @@ export type WidgetRequest =
   | {
       readonly kind: 'properties';
       readonly rows: readonly PropertyRow[];
+    }
+  /**
+   * A metadata locator. The information margin owns the content; the editor
+   * only keeps a way back to it.
+   */
+  | {
+      readonly kind: 'metadata';
+      readonly label: string;
+      readonly closed: boolean;
+      readonly startLine: number;
+      readonly endLine: number;
     };
 
 /** A request, in the element the widget left for it. */
@@ -114,6 +125,16 @@ const drawingOf = (id: number, node: HTMLElement, request: WidgetRequest): Widge
       };
     case 'properties':
       return { kind: 'properties', id, node, rows: request.rows };
+    case 'metadata':
+      return {
+        kind: 'metadata',
+        id,
+        node,
+        label: request.label,
+        closed: request.closed,
+        startLine: request.startLine,
+        endLine: request.endLine,
+      };
   }
 };
 

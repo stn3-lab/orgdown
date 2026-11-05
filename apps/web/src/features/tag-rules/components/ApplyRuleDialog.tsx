@@ -46,7 +46,7 @@ const ApplyRuleDialog = ({ rule, repository, isBusy, onApply, onClose }: ApplyRu
   const current = rule === null || plan === undefined ? null : plan;
 
   return (
-    <Modal open={rule !== null} title="整理已有的记录" onClose={onClose}>
+    <Modal open={rule !== null} title="用于已有记录" onClose={onClose}>
       <p className="text-small text-text-secondary">
         {rule === null ? '' : `规则「${rule.name}」`}
       </p>
@@ -64,8 +64,8 @@ const ApplyRuleDialog = ({ rule, repository, isBusy, onApply, onClose }: ApplyRu
           ) : (
             <>
               <p className="mt-3 text-small text-text-primary" role="status">
-                会改动 {current.changes.length} 条记录（{current.files} 个文件），
-                加上 {current.adds.map((tag) => `#${tag}`).join('、')}。
+                {current.changes.length} 条记录 · {current.files} 个文件 · 添加{' '}
+                {current.adds.map((tag) => `#${tag}`).join('、')}
               </p>
               {current.alreadyTagged > 0 && (
                 <p className="mt-1 text-label text-text-disabled">
@@ -88,14 +88,14 @@ const ApplyRuleDialog = ({ rule, repository, isBusy, onApply, onClose }: ApplyRu
               </ul>
               {current.changes.length > 50 && (
                 <p className="mt-1 text-label text-text-disabled">
-                  下面还有 {current.changes.length - 50} 条，上面列的是前 50 条。
+                  另有 {current.changes.length - 50} 条未展开
                 </p>
               )}
             </>
           )}
 
           <p className="mt-2 text-label text-text-disabled">
-            动的只是标签：文字一个字都不改。整批算一个动作，一次 Cmd+Z 可以全部退回。
+            只改标签。整批可一次撤销。
           </p>
 
           <div className="mt-3 flex gap-2">
@@ -105,16 +105,16 @@ const ApplyRuleDialog = ({ rule, repository, isBusy, onApply, onClose }: ApplyRu
               onClick={() =>
                 onApply(current.changes.map((change) => ({ kind: change.kind, id: change.id })))
               }
-              className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+              className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
             >
-              就这样
+              应用标签
             </button>
             <button
               type="button"
               onClick={onClose}
               className="rounded-full border border-border-default px-3 py-1.5 text-small text-text-secondary transition-colors hover:text-text-primary"
             >
-              先不动
+              取消
             </button>
           </div>
         </>

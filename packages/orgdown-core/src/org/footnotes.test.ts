@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { footnotePattern, parseFootnoteDefinition } from './footnotes.ts';
+import {
+  footnotePattern,
+  footnoteReferencesIn,
+  parseFootnoteDefinition,
+} from './footnotes.ts';
 
 describe('parseFootnoteDefinition', () => {
   it('reads a definition at the start of a line', () => {
@@ -47,5 +51,86 @@ describe('footnotePattern', () => {
 
     expect([...text.matchAll(footnotePattern())]).toHaveLength(2);
     expect([...text.matchAll(footnotePattern())]).toHaveLength(2);
+  });
+});
+
+describe('footnoteReferencesIn', () => {
+  it('reports citations in document order with their definitions', () => {
+    const text = [
+      '#+TITLE: Notes',
+      'A claim[fn:source] and another[fn:2].',
+      '',
+      '[fn:source] The source, with its explanation.',
+      '[fn:2] Second definition.',
+    ].join('\n');
+
+    expect(footnoteReferencesIn(text)).toEqual([
+      {
+        label: 'source',
+        text: 'The source, with its explanation.',
+        inline: false,
+        hasDefinition: true,
+        index: text.indexOf('[fn:source]'),
+        line: 1,
+      },
+      {
+        label: '2',
+        text: 'Second definition.',
+        inline: false,
+        hasDefinition: true,
+        index: text.indexOf('[fn:2].'),
+        line: 1,
+      },
+    ]);
+  });
+
+  it('does not report the definition line as a second citation', () => {
+    const text = 'A claim[fn:a].\n[fn:a] The definition.';
+
+    expect(footnoteReferencesIn(text)).toHaveLength(1);
+    expect(footnoteReferencesIn(text)[0]).toMatchObject({ line: 0, label: 'a' });
+  });
+
+  it('reads indented continuation lines as part of a definition', () => {
+    const text = [
+      'A claim[fn:long].',
+      '[fn:long] First line.',
+      '  Second line.',
+      '  Third line.',
+    ].join('\n');
+
+    expect(footnoteReferencesIn(text)[0]?.text).toBe(
+      'First line. Second line. Third line.',
+    );
+  });
+
+  it('keeps inline definitions at the place they are cited', () => {
+    const text = 'Before[fn:: Written inline] after.';
+
+    expect(footnoteReferencesIn(text)).toEqual([
+      {
+        label: '',
+        text: 'Written inline',
+        inline: true,
+        hasDefinition: true,
+        index: text.indexOf('[fn::'),
+        line: 0,
+      },
+    ]);
+  });
+
+  it('reports a named citation whose definition is missing', () => {
+    expect(footnoteReferencesIn('A claim[fn:gone].')[0]).toMatchObject({
+      label: 'gone',
+      text: '',
+      hasDefinition: false,
+    });
+  });
+
+  it('returns a fresh result for the same document each time', () => {
+    const text = 'A[fn:1].\n[fn:1] Definition.';
+
+    expect(footnoteReferencesIn(text)).toHaveLength(1);
+    expect(footnoteReferencesIn(text)).toHaveLength(1);
   });
 });

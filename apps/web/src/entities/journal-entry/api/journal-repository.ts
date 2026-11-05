@@ -25,6 +25,7 @@ import {
   parsePlanningLine,
   readDocumentProperties,
   readClockIntervals,
+  readTodoKeywords,
   readJournalEntries,
   readStamps,
   removeJournalEntry,
@@ -43,6 +44,7 @@ import {
   type OrgClockInterval,
   type NoteIdentity,
   type TaskPlanningLine,
+  type TodoKeywordSet,
   type JournalBucket,
   type JournalEntry,
   type JournalGranularity,
@@ -449,6 +451,14 @@ interface IndexedDocument {
   /** Text scanned for references. */
   readonly text: string;
   /**
+   * The TODO vocabulary declared by the document's full source.
+   *
+   * A note's `text` is its body projection, which deliberately excludes the
+   * contiguous file header. The declaration may live there, so task extraction
+   * needs this separately from the text whose line numbers the interface uses.
+   */
+  readonly taskKeywords: TodoKeywordSet;
+  /**
    * The dates this document's tasks inherit, from its planning line
    * (`F-TPM-001`).
    *
@@ -474,6 +484,8 @@ interface IndexedDocument {
    * file per snapshot rather than one per link.
    */
   readonly aliases?: readonly string[];
+  /** The note's optional display subtitle. */
+  readonly subtitle?: string | null;
 }
 
 /**
@@ -1236,6 +1248,7 @@ const noteIdentitiesOf = (documents: readonly IndexedDocument[]): readonly NoteI
     .map((document) => ({
       slug: document.id,
       title: document.label,
+      subtitle: document.subtitle ?? null,
       aliases: document.aliases ?? [],
     }));
 
@@ -1367,6 +1380,7 @@ export const createJournalRepository = (
     | {
         readonly path: string;
         readonly text: string;
+        readonly keywords: TodoKeywordSet;
         /** The file's contents after replacing that text, or `null` when it cannot be. */
         readonly fileFor: (next: string) => string | null;
       }
@@ -1381,7 +1395,12 @@ export const createJournalRepository = (
       const note = parseNoteFile(path, file);
       return note === null
         ? null
-        : { path, text: note.body, fileFor: (next) => replaceNoteBody(file, path, next) };
+        : {
+            path,
+            text: note.body,
+            keywords: readTodoKeywords(file),
+            fileFor: (next) => replaceNoteBody(file, path, next),
+          };
     }
 
     const buckets = toJournalBucketsDescending(await storage.list(JOURNAL_DIRECTORY), granularity);
@@ -1392,6 +1411,7 @@ export const createJournalRepository = (
         return {
           path: bucket.path,
           text: entry.content,
+          keywords: readTodoKeywords(text),
           fileFor: (next) => updateJournalEntry(text, entry.id, next, now()),
         };
       }
@@ -1525,7 +1545,9 @@ export const createJournalRepository = (
          * anything else in the preamble are properties of the note too, and a
          * `prop:` query should find them (`F-OE-014` US14.2).
          */
-        return note === null ? null : { note, properties: readDocumentProperties(text) };
+        return note === null
+          ? null
+          : { note, properties: readDocumentProperties(text), source: text };
       }),
     );
 
@@ -1537,6 +1559,7 @@ export const createJournalRepository = (
         label: firstLineOf(ref.entry.content),
         day: ref.entry.day === '' ? ref.bucket.id : ref.entry.day,
         text: ref.entry.content,
+        taskKeywords: readTodoKeywords(ref.entry.content),
         properties: ref.entry.properties,
         planning: ref.entry.planning === null ? null : parsePlanningLine(ref.entry.planning),
       })),
@@ -1555,8 +1578,10 @@ export const createJournalRepository = (
                  * and a search snippet made of metadata explains nothing.
                  */
                 text: parsed.note.body,
+                taskKeywords: readTodoKeywords(parsed.source),
                 properties: parsed.properties,
                 aliases: parsed.note.aliases,
+                subtitle: parsed.note.subtitle,
                 // A note's planning lines are body lines, already in `text`.
                 planning: null,
               },
@@ -1601,7 +1626,7 @@ export const createJournalRepository = (
   ): readonly QueryDocument[] =>
     documents.map((document) => {
       const id = documentId(document.kind, document.id);
-      const tasks = extractTasks(document.text).map((task) => ({
+      const tasks = extractTasks(document.text, document.taskKeywords).map((task) => ({
         done: task.done,
         due: task.deadline?.day ?? task.scheduled?.day ?? null,
       }));
@@ -1998,7 +2023,9 @@ export const createJournalRepository = (
        */
       const isTask =
         targetLine !== null &&
-        extractTasks(targetBody).some((task) => task.lineIndex === targetLine);
+        extractTasks(targetBody, target.keywords).some(
+          (task) => task.lineIndex === targetLine,
+        );
       if (targetLine === null || !isTask) {
         return false;
       }
@@ -2460,7 +2487,10 @@ export const createJournalRepository = (
            * written into the file and then be invisible to the list that wrote
            * it.
            */
-          tasks: withInheritedDates(extractTasks(document.text), document.planning),
+          tasks: withInheritedDates(
+            extractTasks(document.text, document.taskKeywords),
+            document.planning,
+          ),
         })),
       );
 
@@ -2498,7 +2528,7 @@ export const createJournalRepository = (
       ];
 
       for (const document of sources) {
-        for (const task of extractTasks(document.text)) {
+        for (const task of extractTasks(document.text, document.taskKeywords)) {
           const clock = runningClockOf(document.text, task.lineIndex);
           if (clock !== null) {
             return {
@@ -2521,7 +2551,7 @@ export const createJournalRepository = (
       const totals = new Map<string, number>();
 
       for (const document of documents) {
-        for (const task of extractTasks(document.text)) {
+        for (const task of extractTasks(document.text, document.taskKeywords)) {
           const clocks = readClockIntervals(
             document.text,
             taskClockRange(document.text, task.lineIndex),
@@ -2556,7 +2586,7 @@ export const createJournalRepository = (
         if (sums.size === 0) {
           continue;
         }
-        for (const task of extractTasks(document.text)) {
+        for (const task of extractTasks(document.text, document.taskKeywords)) {
           if (task.kind !== 'headline') {
             continue;
           }
@@ -2586,7 +2616,7 @@ export const createJournalRepository = (
          * heading that is not a task keeps the document's own label instead of
          * being dropped.
          */
-        const tasks = extractTasks(document.text);
+        const tasks = extractTasks(document.text, document.taskKeywords);
 
         for (const clock of clocks) {
           const day = toLocalDay(clock.startedAt);
@@ -2754,7 +2784,9 @@ export const createJournalRepository = (
             tags: extractTags(document.text),
             references: targetsOf(document.text, noteIdentities),
             backlinks: links.countFor(key),
-            openTasks: extractTasks(document.text).filter((task) => !task.done).length,
+            openTasks: extractTasks(document.text, document.taskKeywords).filter(
+              (task) => !task.done,
+            ).length,
           };
         }),
       );

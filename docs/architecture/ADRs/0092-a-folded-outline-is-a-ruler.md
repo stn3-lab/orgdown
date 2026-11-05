@@ -1,6 +1,6 @@
 # ADR-0092: A Folded Outline Is a Ruler of the Document
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by `ADR-0108` and `ADR-0306`
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`features/note-outline/model/rail.ts`,

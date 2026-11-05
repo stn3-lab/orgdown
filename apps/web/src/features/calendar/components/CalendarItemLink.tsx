@@ -41,16 +41,12 @@ const CalendarItemLink = ({
       {children}
     </span>
   ) : (
-    /*
-     * A calendar line is one text line tall (18px), which is under the floor a
-     * finger needs — and it **cannot wear the invisible ring** the other small
-     * controls wear: `truncate` sets `overflow: hidden`, so a ring drawn around
-     * it is clipped away (`ADR-0225` measured exactly that). Growing the line
-     * itself is a month grid's density, which is a design decision rather than a
-     * bug fix, so the control is marked as the open gap and the probe reports it
-     * by name instead of passing over it.
-     */
-    <Link to={item.href} data-hit-target-pending className={className} title={title} onClick={onFollow}>
+    <Link
+      to={item.href}
+      className={`min-h-6 ${className ?? ''}`}
+      title={title}
+      onClick={onFollow}
+    >
       {children}
     </Link>
   );

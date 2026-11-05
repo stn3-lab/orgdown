@@ -38,6 +38,15 @@ export interface OutlineEntry {
 export const OUTLINE_MINIMUM = 3;
 
 /**
+ * How much writing makes a directory worth keeping on screen.
+ *
+ * A short note with two or three headings can be read in one glance. Once the
+ * text itself is long enough to scroll, the directory becomes navigation rather
+ * than furniture even when the heading count is modest.
+ */
+export const OUTLINE_CHARACTER_MINIMUM = 1200;
+
+/**
  * Builds the outline of a document.
  *
  * A heading with no title is left out: an anchor is still generated for it (a
@@ -56,6 +65,24 @@ export const outlineOf = (content: string): readonly OutlineEntry[] =>
       level: heading.level,
       line: heading.line,
     }));
+
+/**
+ * Whether a note is large enough to need a directory.
+ *
+ * Heading count and text length answer different questions: many short sections
+ * are a map, while a long note with few headings is still a place the reader can
+ * get lost in. Either is enough to show the left-hand directory.
+ *
+ * @param entries - The note's outline.
+ * @param content - The note's text.
+ * @returns Whether the outline earns a place on screen.
+ */
+export const shouldShowOutline = (
+  entries: readonly OutlineEntry[],
+  content: string,
+): boolean =>
+  entries.length >= OUTLINE_MINIMUM ||
+  content.replace(/\s/gu, '').length >= OUTLINE_CHARACTER_MINIMUM;
 
 /**
  * The section a line belongs to.

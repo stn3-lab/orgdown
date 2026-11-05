@@ -17,29 +17,25 @@ interface PromoteDialogProps {
   readonly onPromote: (target: PromotionTarget) => void;
 }
 
-/** One destination: what it is called, what it does, and its glyph. */
+/** One destination: what it is called, and its glyph. */
 const DESTINATIONS: readonly {
   readonly target: PromotionTarget;
   readonly label: string;
-  readonly hint: string;
   readonly icon: typeof CheckSquare;
 }[] = [
   {
     target: 'task',
-    label: '变成待办',
-    hint: '在这条记录里加一行待办，日期与它一致',
+    label: '加一条待办',
     icon: CheckSquare,
   },
   {
     target: 'today',
     label: '加进今天',
-    hint: '同上，并放进「我的一天」',
     icon: CalendarPlus,
   },
   {
     target: 'note',
-    label: '整理成文稿',
-    hint: '新建一篇文稿，正文里写出它来自哪条记录',
+    label: '另存为文稿',
     icon: NotebookPen,
   },
 ];
@@ -53,8 +49,8 @@ const DESTINATIONS: readonly {
  * becoming something to work on. Naming it once is what lets the user learn it
  * once.
  *
- * The dialog also says the thing that makes promotion safe: the record is not
- * consumed. Every destination adds; none of them edits what was written.
+ * Each destination is named by its result rather than described underneath.
+ * Every destination adds; none of them edits what was written.
  *
  * @param props - Component props.
  * @returns The rendered dialog.
@@ -96,18 +92,11 @@ const PromoteDialog = ({
                 <span className="block text-small font-medium text-text-primary">
                   {destination.label}
                 </span>
-                <span className="mt-0.5 block text-label text-text-secondary">
-                  {destination.hint}
-                </span>
               </span>
             </button>
           </li>
         ))}
       </ul>
-
-      <p className="text-label text-text-disabled">
-        提升不改动你写下的字：原来的记录留在随记上，只是多了去处。
-      </p>
     </div>
   </Modal>
 );

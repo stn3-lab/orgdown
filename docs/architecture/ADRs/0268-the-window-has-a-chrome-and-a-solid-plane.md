@@ -1,6 +1,6 @@
 # ADR-0268: The Window Has a Chrome, and Its Plane Is One Solid Colour
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by `ADR-0317`
 * **Date**: 2026-10-28
 * **Deciders**: OrgDown product owner and maintainers (second pass of the Mist
   comparison against the prototype)

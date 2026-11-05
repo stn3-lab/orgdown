@@ -97,8 +97,8 @@ describe('InsightCalendar', () => {
   it('says where the recorded time of this window went, by tag', async () => {
     /*
      * `ADR-0184`: the same range the grid is drawing, asked about effort rather
-     * than about appointments — and the sentence at the bottom is not decoration,
-     * because an interval counts under every tag of its document.
+     * than about appointments. The repeated hour under two tags is visible in
+     * the data itself, so the sidebar does not need to explain it (`ADR-0296`).
      */
     useWorkspaceWith({
       'notes/tech.org': [
@@ -135,7 +135,7 @@ describe('InsightCalendar', () => {
     // Time whose document carries no tag is a row of its own, not a hole.
     expect(within(sidebar).getByText('未打标签')).toBeInTheDocument();
     expect(within(sidebar).getByText('0:30')).toBeInTheDocument();
-    expect(within(sidebar).getByText(/各项相加会大于总时长/u)).toBeInTheDocument();
+    expect(within(sidebar).queryByText(/各项相加会大于总时长/u)).not.toBeInTheDocument();
   });
 
   it('opens as a month, with the toolbar Apple arranges', async () => {

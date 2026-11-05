@@ -18,8 +18,11 @@ const note = (
   status: Note['status'] = null,
 ): Note => ({
   slug,
+  source: '',
   title,
+  subtitle: null,
   body,
+  bodySourceLines: [],
   status,
   audience: null,
   aliases: [],

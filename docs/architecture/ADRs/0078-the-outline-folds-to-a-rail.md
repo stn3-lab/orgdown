@@ -1,6 +1,6 @@
 # ADR-0078: The Outline Folds to a Rail
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by `ADR-0306`
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`features/note-outline/components/{OutlinePane,OutlineRail}.tsx`,

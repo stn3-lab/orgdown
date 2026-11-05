@@ -40,7 +40,7 @@ export class TableWidget extends WidgetType {
    */
   override toDOM(): HTMLElement {
     const node = document.createElement('div');
-    node.className = 'cm-org-table';
+    node.className = 'cm-org-table cm-org-portal-block';
     this.host.attach(node, {
       kind: 'table',
       rows: this.table.rows,

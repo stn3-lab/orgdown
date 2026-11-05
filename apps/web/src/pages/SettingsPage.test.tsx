@@ -62,7 +62,7 @@ describe('SettingsPage', () => {
     // The first section is the one at the top, and it is the only one drawn.
     expect(nav.querySelector('[aria-current="true"]')).toHaveTextContent('工作区');
     expect(document.querySelectorAll('[data-settings-surface]')).toHaveLength(1);
-    expect(screen.getByRole('heading', { level: 2, name: '工作区' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: '工作区' })).toHaveClass('sr-only');
     expect(screen.queryByRole('heading', { level: 2, name: '外观' })).not.toBeInTheDocument();
   });
 

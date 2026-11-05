@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import Modal from '@/shared/components/Modal';
-import { TEMPLATE_DIRECTORY } from '@orgdown/orgdown-core';
 import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface SaveTemplateDialogProps {
@@ -58,21 +57,17 @@ const SaveTemplateDialog = ({
   return (
     <Modal open={open} title="存为模板" onClose={onClose}>
       <h2 className="text-h3-d font-semibold text-text-primary">把这一段留下当模板</h2>
-      <p className="mt-1 text-small text-text-secondary">
-        存进 <code className="font-mono">{TEMPLATE_DIRECTORY}/</code>
-        ，写法就是普通 Org 文件，随时可以打开改。日期写成{' '}
-        <code className="font-mono">%&lt;%Y-%m-%d&gt;</code>，用它的时候才会变成那天的日期。
-      </p>
-
-      <input
-        ref={inputRef}
-        value={name}
-        onChange={(event: ChangeEvent<HTMLInputElement>) => setName(event.target.value)}
-        onKeyDown={handleKeyDown}
-        aria-label="模板名称"
-        placeholder="例如：每周复盘"
-        className="mt-4 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
-      />
+      <label className="mt-4 flex flex-col gap-1">
+        <span className="text-label text-text-secondary">模板名称</span>
+        <input
+          ref={inputRef}
+          value={name}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => setName(event.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="每周复盘"
+          className="w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
+        />
+      </label>
 
       <div className="mt-4 flex items-center justify-end gap-2">
         <button
@@ -86,7 +81,7 @@ const SaveTemplateDialog = ({
           type="button"
           onClick={submit}
           disabled={name.trim() === ''}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
         >
           存为模板
         </button>

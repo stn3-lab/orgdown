@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { TemplateBlank } from '@orgdown/orgdown-core';
@@ -28,17 +28,11 @@ describe('the blanks form', () => {
     const field = screen.getByLabelText('状态');
     // The default is what the field starts at, so taking it is leaving it.
     expect(field).toHaveValue('草稿');
-    // The candidates are offered, in the interface's words…
-    expect(screen.getByText('模板给的候选：定稿、归档——也可以写别的。')).toBeInTheDocument();
-    // …and as a real list on the control.
-    const list = field.getAttribute('list');
-    expect(list).not.toBeNull();
-    const offered = [...document.querySelectorAll(`#${String(list)} option`)].map((option) =>
-      option.getAttribute('value'),
-    );
-    expect(offered).toEqual(['定稿', '归档']);
+    // The candidates are controls, so the choice does not need a sentence.
+    await userEvent.click(screen.getByRole('button', { name: '定稿' }));
+    expect(field).toHaveValue('定稿');
 
-    // Something the list does not name is allowed: it is an offer.
+    // Something the candidates do not name is allowed: it is an offer.
     await userEvent.clear(field);
     await userEvent.type(field, '搁置');
     await userEvent.click(screen.getByRole('button', { name: '插入' }));
@@ -51,7 +45,8 @@ describe('the blanks form', () => {
       <TemplateBlanksDialog open blanks={BLANKS} onUse={() => undefined} onCancel={() => undefined} />,
     );
 
-    expect(screen.queryByText(/模板给的候选/u)).toBeInTheDocument();
-    expect(screen.getByLabelText('主题').getAttribute('list')).toBeNull();
+    const first = screen.getByLabelText('主题').closest('div');
+    expect(first).not.toBeNull();
+    expect(within(first as HTMLElement).queryByRole('button')).not.toBeInTheDocument();
   });
 });

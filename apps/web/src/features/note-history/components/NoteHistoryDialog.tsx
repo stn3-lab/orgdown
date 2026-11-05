@@ -101,9 +101,6 @@ const NoteHistoryDialog = ({
   return (
     <Modal open={open} title="历史版本" onClose={onClose}>
       <h2 className="text-h3-d font-semibold text-text-primary">这篇文稿以前是什么样</h2>
-      <p className="mt-1 text-small text-text-secondary">
-        每次保存前都会留下一版，最多 20 版；恢复走的是普通写入，所以一次 Cmd+Z 就能退回。
-      </p>
 
       {/*
         A milestone is the other half of the same idea: the automatic versions
@@ -112,9 +109,6 @@ const NoteHistoryDialog = ({
       */}
       <div className="mt-4 rounded-control border border-border-subtle bg-bg-ui/40 p-3">
         <p className="text-small text-text-primary">给现在这一版起个名字</p>
-        <p className="mt-1 text-label text-text-secondary">
-          自动版本记的是时间，里程碑记的是意义：写完之后、给人看过之前，正是该留一个名字的时候。
-        </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <input
             value={name}
@@ -160,9 +154,7 @@ const NoteHistoryDialog = ({
       </div>
 
       {snapshots !== null && snapshots.length === 0 && (
-        <p className="mt-4 text-small text-text-disabled">
-          还没有历史版本。改动并保存一次之后，这里就会出现上一版。
-        </p>
+        <p className="mt-4 text-small text-text-disabled">还没有历史版本。</p>
       )}
 
       {snapshots !== null && snapshots.length > 0 && (
@@ -286,7 +278,7 @@ const NoteHistoryDialog = ({
               onRestore(snapshot.body);
             }
           }}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
         >
           恢复这一版
         </button>

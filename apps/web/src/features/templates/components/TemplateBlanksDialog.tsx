@@ -56,46 +56,43 @@ const TemplateBlanksDialog = ({
           onUse(blanks.map(answerOf));
         }}
       >
-        <p className="text-small text-text-secondary">
-          这个模板会问几件事。填好之后它会变成一段普通文字——模板不会被记住，改它也不会改到模板本身。
-        </p>
-
-        <div className="mt-4 flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
           {blanks.map((blank) => (
-            <label key={blank.index} className="flex flex-col gap-1">
-              <span className="text-label text-text-secondary">{blank.question}</span>
+            <div key={blank.index} className="flex flex-col gap-1">
+              <label
+                htmlFor={`template-blank-${String(blank.index)}`}
+                className="text-label text-text-secondary"
+              >
+                {blank.question}
+              </label>
               <input
+                id={`template-blank-${String(blank.index)}`}
                 // eslint-disable-next-line jsx-a11y/no-autofocus -- the first thing a form wants is the first answer.
                 autoFocus={blank.index === 0}
-                aria-label={blank.question}
                 value={answerOf(blank)}
                 onChange={(event) => setAnswer(blank, event.target.value)}
-                /*
-                 * Org's completion list, offered rather than enforced
-                 * (`ADR-0247`): the reader may pick from it or write something
-                 * of their own, which is what `require-match` nil means.
-                 */
-                list={blank.options.length > 0 ? `blank-${String(blank.index)}` : undefined}
                 className="rounded-control border border-border-default bg-transparent px-3 py-2 text-body text-text-primary outline-none"
               />
               {blank.options.length > 0 && (
-                <datalist id={`blank-${String(blank.index)}`}>
+                <span className="mt-0.5 flex flex-wrap gap-1.5">
                   {blank.options.map((option) => (
-                    <option key={option} value={option} />
+                    <button
+                      key={option}
+                      type="button"
+                      aria-pressed={answerOf(blank) === option}
+                      onClick={() => setAnswer(blank, option)}
+                      className={`rounded-full px-2.5 py-0.5 text-label transition-colors ${
+                        answerOf(blank) === option
+                          ? 'bg-brand-primary/15 text-brand-primary'
+                          : 'bg-bg-ui text-text-secondary hover:text-text-primary'
+                      }`}
+                    >
+                      {option}
+                    </button>
                   ))}
-                </datalist>
-              )}
-              {blank.default !== null && (
-                <span className="text-label text-text-disabled">
-                  不填就用「{blank.default}」。
                 </span>
               )}
-              {blank.options.length > 0 && (
-                <span className="text-label text-text-disabled">
-                  模板给的候选：{blank.options.join('、')}——也可以写别的。
-                </span>
-              )}
-            </label>
+            </div>
           ))}
         </div>
 
@@ -109,7 +106,7 @@ const TemplateBlanksDialog = ({
           </button>
           <button
             type="submit"
-            className="rounded-control bg-brand-primary px-3 py-1.5 text-small font-medium text-white"
+            className="rounded-control bg-brand-primary px-3 py-1.5 text-small font-medium text-on-accent"
           >
             {submitLabel}
           </button>

@@ -4,11 +4,13 @@
  * Single source of truth for every app in this monorepo. Import it *after*
  * `@import "tailwindcss";` so the generated utilities pick these values up.
  *
- * Visual language: Mist. One plane, one work card, a bare rail and one indigo
- * accent. The host owns the window; the application fills its viewport with a
- * soft neutral stage. The rail paints nothing, and the working surface is a
- * white card resting above that stage. Type uses the system stack with an
- * installed Alibaba PuHuiTi preferred, and documents are read in a serif face.
+ * Visual language: Mist. One translucent stage, one work card, a bare rail and
+ * one indigo accent. The host owns the window; the application fills its
+ * viewport with a soft neutral stage over the host material. The rail paints
+ * nothing, and the working surface is a paper card resting above that stage.
+ * Type uses the system stack with an installed Alibaba PuHuiTi preferred. UI,
+ * document and code faces are separate settings so a workspace can change one
+ * without silently changing the other two.
  *
  * This file is the executable source of truth for values. `docs/design-system.md`
  * states the rules they encode and the reasoning behind them; when the two ever
@@ -24,6 +26,21 @@
  */
 :root {
   color-scheme: light;
+
+  /*
+   * Typography inputs.
+   *
+   * These are the stable contract for a future font setting: the settings layer
+   * can override any of the three variables on the document element without
+   * touching component classes. UI and document text intentionally share the
+   * same default because OrgDown uses one voice for navigation and prose; code
+   * keeps a dedicated face so columns and indentation stay legible.
+   */
+  --app-font-ui:
+    'Alibaba PuHuiTi 3.0', 'Alibaba PuHuiTi', 'SF Pro Text', -apple-system, BlinkMacSystemFont,
+    'PingFang SC', 'Helvetica Neue', 'Noto Sans SC', system-ui, sans-serif;
+  --app-font-document: var(--app-font-ui);
+  --app-font-mono: 'SFMono-Regular', 'SF Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
 
   /* Backgrounds — the window plane and the paper that rests on it. */
   --app-bg-base: #eef2f8;
@@ -42,14 +59,18 @@
   --app-quiet-surface: rgba(17, 24, 39, 0.03);
 
   /*
-   * The window's plane, not the stage outside it. The host owns the desktop, so
-   * the application paints the flat shell tint the prototype's window uses; the
-   * gradient belongs to a stage this application does not have (`ADR-0268`).
+   * The window plane is translucent so the native material can show through in
+   * Electron. The two stops and the quiet radials keep it from reading as a
+   * dead flat rectangle while still belonging to the workspace, not to a
+   * simulated desktop.
    */
-  --app-surface: #eef2f8;
+  --app-surface: rgba(238, 242, 248, 0.74);
+  --app-surface-deep: rgba(228, 235, 245, 0.7);
+  --app-stage-glow: rgba(255, 255, 255, 0.66);
+  --app-stage-shade: rgba(173, 188, 211, 0.22);
 
-  /* The drawer and overlays keep the glass; only the plane is flat. */
-  --app-material: rgba(238, 242, 248, 0.86);
+  /* The drawer and overlays keep a slightly stronger glass than the plane. */
+  --app-material: rgba(238, 242, 248, 0.84);
 
   /* The flat scrim behind a dialog: no blur, no gradient (`ADR-0266`). */
   --app-backdrop: rgba(9, 12, 17, 0.42);
@@ -131,24 +152,31 @@
 .dark {
   color-scheme: dark;
 
-  /* Dark plane: the card is the lit surface, not a hole cut in the window. */
-  --app-bg-base: #0b0e13;
-  --app-bg-subtle: #191d25;
+  /*
+   * Dark is a slate working environment, not a black hole. The card remains
+   * lighter than the plane, but both stay above the near-black range so text,
+   * controls and the native window material keep a visible separation.
+   */
+  --app-bg-base: #242d3a;
+  --app-bg-subtle: #353f4e;
   --app-bg-ui: rgba(255, 255, 255, 0.05);
   --app-bg-ui-hover: rgba(255, 255, 255, 0.08);
   --app-bg-sidebar: transparent;
-  --app-bg-content: #191d25;
+  --app-bg-content: #303a48;
   --app-bg-nav-selected: rgba(255, 255, 255, 0.07);
-  --app-bg-active-pill: rgba(255, 255, 255, 0.08);
+  --app-bg-active-pill: rgba(255, 255, 255, 0.1);
   --app-bg-rail-card: rgba(255, 255, 255, 0.045);
   --app-bg-rail-card-hover: rgba(255, 255, 255, 0.08);
-  --app-toolbar-surface: rgba(25, 29, 37, 0.72);
+  --app-toolbar-surface: rgba(48, 58, 72, 0.72);
   --app-panel-surface: rgba(255, 255, 255, 0.05);
   --app-panel-strong: rgba(255, 255, 255, 0.08);
   --app-quiet-surface: rgba(255, 255, 255, 0.035);
 
-  --app-surface: #0b0e13;
-  --app-material: rgba(9, 12, 17, 0.6);
+  --app-surface: rgba(36, 45, 58, 0.72);
+  --app-surface-deep: rgba(31, 39, 51, 0.74);
+  --app-stage-glow: rgba(92, 111, 141, 0.2);
+  --app-stage-shade: rgba(16, 21, 29, 0.24);
+  --app-material: rgba(41, 51, 65, 0.84);
 
   --app-backdrop: rgba(9, 12, 17, 0.42);
 
@@ -159,7 +187,7 @@
   --app-border-toolbar: rgba(255, 255, 255, 0.06);
   --app-border-active-ring: rgba(255, 255, 255, 0.12);
 
-  --app-scrollbar-thumb: rgba(255, 255, 255, 0.4);
+  --app-scrollbar-thumb: rgba(255, 255, 255, 0.34);
 
   --app-text-primary: #f2f4f8;
   --app-text-soft: #c3cbd8;
@@ -192,14 +220,14 @@
   --app-syntax-function: #b281eb;
   --app-syntax-type: #6bdfff;
 
-  --app-prompt-surface: #1f242d;
+  --app-prompt-surface: #394453;
 
 
   --app-shadow-content:
-    0 20px 46px -30px rgba(0, 0, 0, 0.8),
+    0 20px 46px -30px rgba(0, 0, 0, 0.48),
     inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   --app-shadow-card: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --app-shadow-overlay: 0 30px 90px rgba(0, 0, 0, 0.56);
+  --app-shadow-overlay: 0 30px 90px rgba(0, 0, 0, 0.42);
 }
 
 /*
@@ -226,8 +254,22 @@
   --app-context-width: 288px;
   --app-chat-width: 360px;
   --app-page-gutter: 36px;
+  /* Vertical breathing room is deliberately larger than the side gutter. */
+  --app-page-gutter-y: 48px;
   --app-page-measure: 50.75rem;
+  /* Two 0.9rem CodeMirror gutters: fold and block handle. */
+  --app-editor-gutter-width: 1.8rem;
+  /*
+   * The visual gap between a document's reading column and its material. The
+   * material lives on the same paper; this only locates the connecting line.
+   */
+  --app-document-margin-gap: 32px;
   --app-toolbar-height: 46px;
+  /*
+   * The chrome controls end on the rail's right edge. The macOS host subtracts
+   * its native traffic-light reserve from this width in `app/styles/index.css`.
+   */
+  --app-chrome-controls-width: var(--app-rail-width);
   --app-shell-blur: 24px;
   --app-shell-saturation: 120%;
 }
@@ -236,6 +278,7 @@
   :root,
   [data-ui-theme='mist'] {
     --app-page-gutter: 32px;
+    --app-page-gutter-y: 40px;
   }
 }
 
@@ -243,6 +286,7 @@
   :root,
   [data-ui-theme='mist'] {
     --app-page-gutter: 20px;
+    --app-page-gutter-y: 28px;
   }
 }
 
@@ -312,20 +356,17 @@
   /*
    * Font family
    *
-   * The interface prefers an installed Alibaba PuHuiTi, then the system stack,
-   * so macOS and iOS still render SF and PingFang. No webfont is loaded: the
-   * application must open offline and make no third-party request.
-   *
-   * Documents are read in a serif face (`--font-content-serif`); records,
-   * tasks and chrome stay in the interface face. That separation is a reading
-   * decision, not two competing systems (`ADR-0266`).
+   * The interface and documents both prefer an installed Alibaba PuHuiTi, so
+   * chrome and prose read as one family. The aliases below are the compatibility
+   * layer for components written before the three-axis contract existed. No
+   * webfont is loaded: the application must open offline and make no third-party
+   * request.
    */
-  --font-sans:
-    'Alibaba PuHuiTi 3.0', 'Alibaba PuHuiTi', 'SF Pro Text', -apple-system, BlinkMacSystemFont,
-    'PingFang SC', 'Helvetica Neue', 'Noto Sans SC', system-ui, sans-serif;
-  --font-content: var(--font-sans);
-  --font-content-serif: 'New York', 'Songti SC', 'Source Han Serif SC', 'Noto Serif SC', Georgia, serif;
-  --font-content-mono: 'SFMono-Regular', 'SF Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
+  --font-sans: var(--app-font-ui);
+  --font-content: var(--app-font-document);
+  --font-content-serif: var(--app-font-document);
+  --font-content-mono: var(--app-font-mono);
+  --font-mono: var(--app-font-mono);
 
   /*
    * Font size (with line height), following the iOS text styles.
@@ -341,6 +382,12 @@
    */
   --text-h1-m: 30px;
   --text-h1-m--line-height: 36px;
+  /*
+   * A destination's name. The prototype sets the desktop measure at 26px so a
+   * page title leads the content without reading as the document's own title.
+   */
+  --text-page-title: 26px;
+  --text-page-title--line-height: 30px;
   --text-doc-title: 34px;
   --text-doc-title--line-height: 37px;
   /*

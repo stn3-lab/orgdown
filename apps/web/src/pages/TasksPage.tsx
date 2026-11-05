@@ -63,7 +63,7 @@ import {
   PAGE_LEDGER_CLASS,
   PAGE_LEDGER_ROW_CLASS,
   PageBody,
-  PageHeading,
+  PageIdentity,
   PageShell,
   PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
@@ -72,6 +72,7 @@ import { taskClockKey } from '@/entities/journal-entry/api/journal-repository';
 import { documentHref } from '@/shared/lib/org/document-href';
 import OverflowMenu from '@/shared/components/OverflowMenu';
 import { isImeComposing } from '@/shared/lib/dom/ime';
+import { plainLine } from '@/shared/lib/text/preview';
 
 /**
  * What to say when a list is empty.
@@ -85,32 +86,38 @@ const emptyMessage = (view: TaskListView, openTasks: number): string => {
   switch (view) {
     case 'my-day':
       return openTasks === 0
-        ? '今天还没有安排，工作区里也还没有待办。在随记或文稿里写 - [ ] 待办内容，或者在这里加一条。'
-        : '今天还没有安排，也没有到期的事。去「全部」里挑几件，或者写点新东西。';
+        ? '今天还没有安排。'
+        : '今天没有到期的事。';
     case 'planned':
-      return '没有带日期的事。在标题下加一行 DEADLINE: <2026-09-20 Sun> 就会出现。';
+      return '没有带日期的事。';
     case 'waiting':
-      /*
-       * The list is filled by the **document's own vocabulary** (`ADR-0024`), so
-       * an empty one is not "you have nothing waiting" but "nothing is spelled
-       * that way yet" — and the sentence has to say how to spell it
-       * (`ADR-0146`).
-       */
-      return '没有等待中的事。文档里在「进行中」之后多声明一个关键词（文稿页的「关键词」，例如 #+TODO: TODO DOING WAIT | DONE），标题任务标上它就收在这里。';
+      return '没有等待中的事。';
     case 'important':
-      return '没有标为重要的事。标题加 [#A] 就是重要。';
+      return '没有重要的事。';
     case 'all':
-      return '没有未完成的待办。在随记或文稿里写 - [ ] 待办内容 就会出现在这里。';
+      return '没有未完成的待办。';
   }
 };
 
+/**
+ * The task's words as a reader sees them.
+ *
+ * The file keeps link and emphasis syntax; a row that printed it made an
+ * internal link look like an address nobody could follow. Writes and drag
+ * payloads keep using {@link WorkspaceTask.task.text}.
+ *
+ * @param item - Task from the workspace snapshot.
+ * @returns The readable title.
+ */
+const readableTaskTitle = (item: WorkspaceTask): string => plainLine(item.task.text);
+
 /** What the inline composer invites, per list. */
 const ADD_PLACEHOLDERS: Readonly<Record<TaskListView, string>> = {
-  'my-day': '加一件今天要做的事，回车即可',
-  planned: '加一件待办，回车即可',
-  waiting: '加一件待办，回车即可',
-  important: '加一件待办，回车即可',
-  all: '加一件待办，回车即可',
+  'my-day': '添加今天要做的事…',
+  planned: '添加待办…',
+  waiting: '添加待办…',
+  important: '添加待办…',
+  all: '添加待办…',
 };
 
 /**
@@ -429,15 +436,13 @@ const TasksPage = () => {
 
     if (!changed) {
       setNotice(
-        `「${item.task.text}」没有改动：这篇文档还写不了这个状态。标题任务的「进行中」` +
-          '要等它的文档声明第二个未完成关键词，例如 #+TODO: TODO DOING | DONE；' +
-          '勾选框随时可以在三列之间移动。',
+        `「${readableTaskTitle(item)}」没有改动：这篇文档还没有声明这个状态。`,
       );
       return;
     }
 
     const target = board.find((column) => column.state === state);
-    setNotice(`「${item.task.text}」已移到「${target?.title ?? state}」。`);
+    setNotice(`「${readableTaskTitle(item)}」已移到「${target?.title ?? state}」。`);
     reload();
   });
 
@@ -506,7 +511,7 @@ const TasksPage = () => {
         ],
       },
     ];
-  }, [sections, currentView, current?.label, today]);
+  }, [sections, currentView, current?.label, today, warningDays]);
 
   useDeclareChatContext(chatContext);
 
@@ -661,7 +666,7 @@ const TasksPage = () => {
   const openDates = useMemoizedFn(async (item: WorkspaceTask) => {
     const read = await readDates(item);
     if (read === null) {
-      setNotice(`「${item.task.text}」的原文找不到了，日期没有改动。`);
+      setNotice(`「${readableTaskTitle(item)}」的原文找不到了，日期没有改动。`);
       return;
     }
     setDateTarget({ item, ...read });
@@ -724,7 +729,9 @@ const TasksPage = () => {
       }
       const next = setPlanningDate(note.body, target.item.task.lineIndex, kind, day);
       if (next === note.body) {
-        setNotice(`「${target.item.task.text}」的日期没有改动：这一条还没有可以写日期的标题。`);
+        setNotice(
+          `「${readableTaskTitle(target.item)}」的日期没有改动：这一条还没有可以写日期的标题。`,
+        );
         return;
       }
       await noteRepository.save(target.item.id, next);
@@ -741,6 +748,7 @@ const TasksPage = () => {
   );
 
   const renderRow = (item: WorkspaceTask) => {
+    const title = readableTaskTitle(item);
     const due = describeDue(item.task, today, warningDays);
     const repeater = item.task.deadline?.repeater ?? item.task.scheduled?.repeater ?? null;
     /** Whether ticking this row reschedules it instead of finishing it. */
@@ -756,186 +764,201 @@ const TasksPage = () => {
         data-task-surface="row"
         className={PAGE_LEDGER_ROW_CLASS}
       >
-        <div className="flex items-start gap-3 px-1 py-3.5">
+        <div className="flex items-start gap-2.5 px-1 py-3.5 md:gap-3">
+          <div className="flex shrink-0 items-start gap-2">
+            {/*
+             * The step count is To Do's "1/3": enough to see how much of the work
+             * is left without opening anything, and the only thing about a task
+             * that changed without the user touching it.
+             */}
+            {item.steps.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={areStepsOpen}
+                aria-label={
+                  areStepsOpen ? `收起步骤：${title}` : `展开步骤：${title}`
+                }
+                onClick={() =>
+                  setOpenSteps((current) => {
+                    const next = new Set(current);
+                    if (next.has(key)) {
+                      next.delete(key);
+                    } else {
+                      next.add(key);
+                    }
+                    return next;
+                  })
+                }
+                className="mt-[0.15rem] flex shrink-0 items-center gap-0.5 rounded-[3px] px-1 py-0.5 text-label tabular-nums text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
+              >
+                {areStepsOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                {stepsDone}/{item.steps.length}
+              </button>
+            )}
+            <input
+              type="checkbox"
+              checked={item.task.done}
+              /*
+               * Ticking a repeating task reschedules it rather than finishing it
+               * (`F-TPM-005`), so the control says so: "完成" would promise
+               * something the file does not do.
+               */
+              aria-label={
+                item.task.done
+                  ? `重新打开：${title}`
+                  : repeating
+                    ? `顺延到下一次：${title}`
+                    : `完成：${title}`
+              }
+              onChange={() => {
+                void handleToggle(item);
+              }}
+              /*
+               * Ticking a row is the one act a task list exists for, and a 16px
+               * box is 16px to a finger: the invisible ring brings it to 24, the
+               * same as the step boxes below (`ADR-0225`). Four pixels a side is
+               * inside the row's own 12px gap, so it steals nothing.
+               */
+              data-hit-target
+              className="mt-[0.3rem] h-4 w-4 cursor-pointer accent-brand-primary [--hit-ring:-4px]"
+            />
+          </div>
           {/*
-            The step count is To Do's "1/3": enough to see how much of the work
-            is left without opening anything, and the only thing about a task
-            that changed without the user touching it.
+            The title owns the first line on a phone, and the facts that qualify
+            it wrap below. At a desk those facts return beside the title, where
+            scanning across one row is still the cheaper reading.
           */}
-          {item.steps.length > 0 && (
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5 md:flex-row md:items-start md:gap-3">
+            {/*
+              The task's own words are the way into its panel (`ADR-0124`): a
+              button rather than an inert span, because until now the one thing a
+              row is *about* did nothing when it was clicked, and the three things
+              a row cannot say were behind a menu that looks like a right-click.
+            */}
             <button
               type="button"
-              aria-expanded={areStepsOpen}
-              aria-label={
-                areStepsOpen ? `收起步骤：${item.task.text}` : `展开步骤：${item.task.text}`
-              }
-              onClick={() =>
-                setOpenSteps((current) => {
-                  const next = new Set(current);
-                  if (next.has(key)) {
-                    next.delete(key);
-                  } else {
-                    next.add(key);
-                  }
-                  return next;
-                })
-              }
-              className="mt-[0.15rem] flex shrink-0 items-center gap-0.5 rounded-[3px] px-1 py-0.5 text-label tabular-nums text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
+              onClick={() => {
+                if (isPanelTask(item)) {
+                  closePanel();
+                  return;
+                }
+                void openPanel(item);
+              }}
+              aria-expanded={isPanelTask(item)}
+              data-task-title
+              className={`line-clamp-2 min-w-0 flex-1 text-left text-small transition-colors hover:text-brand-primary md:line-clamp-1 ${
+                item.task.done ? 'text-text-disabled line-through' : 'text-text-primary'
+              }`}
             >
-              {areStepsOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-              {stepsDone}/{item.steps.length}
+              {title}
             </button>
-          )}
-          <input
-            type="checkbox"
-            checked={item.task.done}
-            /*
-             * Ticking a repeating task reschedules it rather than finishing it
-             * (`F-TPM-005`), so the control says so: "完成" would promise
-             * something the file does not do.
-             */
-            aria-label={
-              item.task.done
-                ? `重新打开：${item.task.text}`
-                : repeating
-                  ? `顺延到下一次：${item.task.text}`
-                  : `完成：${item.task.text}`
-            }
-            onChange={() => {
-              void handleToggle(item);
-            }}
-            /*
-             * Ticking a row is the one act a task list exists for, and a 16px
-             * box is 16px to a finger: the invisible ring brings it to 24, the
-             * same as the step boxes below (`ADR-0225`). Four pixels a side is
-             * inside the row's own 12px gap, so it steals nothing.
-             */
-            data-hit-target
-            className="mt-[0.3rem] h-4 w-4 cursor-pointer accent-brand-primary [--hit-ring:-4px]"
-          />
-          {/*
-            The task's own words are the way into its panel (`ADR-0124`): a
-            button rather than an inert span, because until now the one thing a
-            row is *about* did nothing when it was clicked, and the three things
-            a row cannot say were behind a menu that looks like a right-click.
-          */}
-          <button
-            type="button"
-            onClick={() => {
-              if (isPanelTask(item)) {
-                closePanel();
-                return;
-              }
-              void openPanel(item);
-            }}
-            aria-expanded={isPanelTask(item)}
-            className={`min-w-0 flex-1 truncate text-left text-small transition-colors hover:text-brand-primary ${
-              item.task.done ? 'text-text-disabled line-through' : 'text-text-primary'
-            }`}
-          >
-            {item.task.text}
-          </button>
-          {item.task.priority !== null && (
-            <span
-              title="优先级"
-              className="shrink-0 rounded-[3px] bg-bg-ui px-1.5 py-0.5 text-label font-medium text-text-secondary"
-            >
-              #{item.task.priority}
-            </span>
-          )}
-          {/*
-            The document's own word for a state that is not a next action
-            (`WAITING`, `SOMEDAY`). It is shown as written: we can read where a
-            document put a keyword, not what the user meant by it.
-          */}
-          {item.task.parked && (
-            <span
-              title="文档把这个状态声明在「进行中」之后，因此它不是一个现在要做的动作"
-              className="shrink-0 rounded-[3px] bg-bg-ui px-1.5 py-0.5 text-label font-medium text-text-secondary"
-            >
-              {item.task.keyword}
-            </span>
-          )}
-          {due.tone !== 'none' && (
-            <span className={`shrink-0 text-label ${DUE_TONE_CLASSES[due.tone]}`}>{due.label}</span>
-          )}
-          {due.note !== null && (
-            <span className="shrink-0 text-label text-text-disabled">{due.note}</span>
-          )}
-          {repeater !== null && (
-            <span title="重复" className="shrink-0 text-label text-text-disabled">
-              重复 {repeater}
-            </span>
-          )}
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:shrink-0 md:justify-end">
+              {item.task.priority !== null && (
+                <span
+                  title="优先级"
+                  className="shrink-0 rounded-[3px] bg-bg-ui px-1.5 py-0.5 text-label font-medium text-text-secondary"
+                >
+                  #{item.task.priority}
+                </span>
+              )}
+              {/*
+                The document's own word for a state that is not a next action
+                (`WAITING`, `SOMEDAY`). It is shown as written: we can read where a
+                document put a keyword, not what the user meant by it.
+              */}
+              {item.task.parked && (
+                <span
+                  className="shrink-0 rounded-[3px] bg-bg-ui px-1.5 py-0.5 text-label font-medium text-text-secondary"
+                >
+                  {item.task.keyword}
+                </span>
+              )}
+              {due.tone !== 'none' && (
+                <span className={`shrink-0 text-label ${DUE_TONE_CLASSES[due.tone]}`}>
+                  {due.label}
+                </span>
+              )}
+              {due.note !== null && (
+                <span className="shrink-0 text-label text-text-disabled">{due.note}</span>
+              )}
+              {repeater !== null && (
+                <span title="重复" className="shrink-0 text-label text-text-disabled">
+                  重复 {repeater}
+                </span>
+              )}
+            </div>
+          </div>
           {/*
             Time is spent on a task from this row (`F-TPM-007`): the control
             starts or stops the clock, and the total beside it is what the task
             recorded so far — read from the file, not kept here.
           */}
-          <ClockButton
-            label={item.task.text}
-            isRunning={isRunningTask(item)}
-            minutes={recordedMinutes(item)}
-            total={formatClockDuration(recordedMinutes(item))}
-            subtree={subtreeMinutes(item)}
-            disabled={clock.isBusy}
-            onToggle={() => {
-              if (isRunningTask(item)) {
-                void clock.stop();
-                return;
+          <div className="flex shrink-0 items-center gap-0.5">
+            <ClockButton
+              label={title}
+              isRunning={isRunningTask(item)}
+              minutes={recordedMinutes(item)}
+              total={formatClockDuration(recordedMinutes(item))}
+              subtree={subtreeMinutes(item)}
+              disabled={clock.isBusy}
+              onToggle={() => {
+                if (isRunningTask(item)) {
+                  void clock.stop();
+                  return;
+                }
+                void clock.start(item);
+              }}
+            />
+            <button
+              type="button"
+              aria-pressed={inMyDay}
+              aria-label={
+                inMyDay ? `从我的一天移除：${title}` : `加入我的一天：${title}`
               }
-              void clock.start(item);
-            }}
-          />
-          <button
-            type="button"
-            aria-pressed={inMyDay}
-            aria-label={
-              inMyDay ? `从我的一天移除：${item.task.text}` : `加入我的一天：${item.task.text}`
-            }
-            onClick={() => {
-              if (inMyDay) {
-                myDay.remove(key);
-              } else {
-                myDay.add(key);
-              }
-            }}
-            /* 22px drawn, 28px to a finger — the row's 12px gaps leave room. */
-            data-hit-target
-            className={`shrink-0 rounded-full p-1 transition-colors ${
-              inMyDay
-                ? 'bg-brand-primary/15 text-brand-primary'
-                : 'text-text-disabled hover:bg-bg-ui-hover hover:text-text-primary'
-            }`}
-          >
-            <Sun size={14} />
-          </button>
-          {/*
-            The two things a row cannot do from the row itself: give itself a
-            date (written where Org keeps one, `ADR-0029`) and open the file it
-            was written in. They wait one deliberate step away, because the row
-            is for reading a task and the tick is for acting on it.
-          */}
-          <OverflowMenu
-            label={`更多：${item.task.text}`}
-            items={[
-              {
-                id: 'dates',
-                label: '日期…',
-                onSelect: () => void openDates(item),
-              },
-              {
-                id: 'clocks',
-                label: '计时记录…',
-                onSelect: () => void openClockRecords(item),
-              },
-              {
-                id: 'source',
-                label: '打开源文件',
-                onSelect: () => navigate(documentHref(item.kind, item.id)),
-              },
-            ]}
-          />
+              onClick={() => {
+                if (inMyDay) {
+                  myDay.remove(key);
+                } else {
+                  myDay.add(key);
+                }
+              }}
+              /* 22px drawn, 28px to a finger — the row's 12px gaps leave room. */
+              data-hit-target
+              className={`shrink-0 rounded-full p-1 transition-colors ${
+                inMyDay
+                  ? 'bg-brand-primary/15 text-brand-primary'
+                  : 'text-text-disabled hover:bg-bg-ui-hover hover:text-text-primary'
+              }`}
+            >
+              <Sun size={14} />
+            </button>
+            {/*
+              The two things a row cannot do from the row itself: give itself a
+              date (written where Org keeps one, `ADR-0029`) and open the file it
+              was written in. They wait one deliberate step away, because the row
+              is for reading a task and the tick is for acting on it.
+            */}
+            <OverflowMenu
+              label={`更多：${title}`}
+              items={[
+                {
+                  id: 'dates',
+                  label: '日期…',
+                  onSelect: () => void openDates(item),
+                },
+                {
+                  id: 'clocks',
+                  label: '计时记录…',
+                  onSelect: () => void openClockRecords(item),
+                },
+                {
+                  id: 'source',
+                  label: '打开源文件',
+                  onSelect: () => navigate(documentHref(item.kind, item.id)),
+                },
+              ]}
+            />
+          </div>
         </div>
         {areStepsOpen && item.steps.length > 0 && (
           <ul className="mb-2 ml-8 space-y-1 border-l border-border-subtle pl-3">
@@ -975,27 +998,23 @@ const TasksPage = () => {
         it is a sheet, where there is no room for a second column.
       */}
       <div className={`min-w-0 flex-1 pb-32 ${panelFor !== null ? 'lg:max-w-none' : ''}`}>
+        <PageIdentity
+          title={current?.label ?? '待办'}
+          width={layout === 'board' ? 'wide' : 'measure'}
+        />
         {/*
           The page is only what the list contains. Which list it is lives in the
           rail, together with every other destination (`F-TPM-001`), so nothing
-          here repeats the application's navigation — the header states what is
-          open and how much of it there is.
+          here repeats the application's navigation. The strip carries the date
+          and count, while the list tabs below name the chosen list.
         */}
-        <PageToolbar>
-          <PageHeading
-            title={current?.label ?? '待办'}
-            /*
-              The day beside the name (`ADR-0278`): a task list is read against
-              a date, and 「我的一天」 only means something once the day is
-              named. The counts stay the sentence they were.
-            */
-            meta={
-              <p className="shrink-0 text-label tabular-nums text-text-secondary">
-                {formatCardDay(today)} ·
-              </p>
-            }
-            description={`${openCount} 项未完成 · 共 ${data?.total ?? 0} 项`}
-          />
+        <PageToolbar width={layout === 'board' ? 'wide' : 'measure'}>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-label tabular-nums text-text-secondary">
+            <p className="shrink-0">{formatCardDay(today)} ·</p>
+            <p className="shrink-0">
+              {openCount} 项未完成 · 共 {data?.total ?? 0} 项
+            </p>
+          </div>
           {/*
             The rail is gone below `md`, so the page keeps its own way back —
             and only there: beside a rail it would be a second navigation.
@@ -1045,13 +1064,14 @@ const TasksPage = () => {
         </PageToolbar>
 
         {/* A board needs the room three columns take; a list does not. */}
-        <PageBody width={layout === 'board' ? 'wide' : 'measure'} className="pb-24 pt-2">
+        <PageBody width={layout === 'board' ? 'wide' : 'measure'} className="pb-24">
           {/*
             The lists are the page's tabs (`ADR-0278`), at every width. They used
             to appear only where the rail had no room for them, which left a
             desktop with one visible list and no way to choose another.
           */}
           <div
+            data-page-context-nav
             role="group"
             aria-label="切换清单"
             className="flex flex-wrap items-center gap-0.5 border-b border-border-toolbar pb-3"
@@ -1091,7 +1111,7 @@ const TasksPage = () => {
               className="mb-6 border-y border-border-toolbar bg-quiet-surface px-3 py-3"
             >
               <p className="text-small text-text-primary">
-                「{clock.running.task.text}」的计时还开着：从{' '}
+                「{plainLine(clock.running.task.text)}」的计时还开着：从{' '}
                 {clock.running.clock.startedAt.toLocaleString('zh-CN', {
                   month: 'numeric',
                   day: 'numeric',
@@ -1110,7 +1130,7 @@ const TasksPage = () => {
                   onClick={() => {
                     void clock.closeAt(new Date());
                   }}
-                  className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                  className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent transition-opacity hover:opacity-90 disabled:opacity-40"
                 >
                   结束于现在
                 </button>
@@ -1180,7 +1200,7 @@ const TasksPage = () => {
                 </span>
               </div>
               <h2 className="mt-2 max-w-[38rem] font-content-serif text-h1-m font-medium tracking-[-0.01em] text-text-primary">
-                {focusItem.task.text}
+                {readableTaskTitle(focusItem)}
               </h2>
               {describeDue(focusItem.task, today, warningDays).tone !== 'none' && (
                 <p className="mt-1.5 text-small text-text-secondary">
@@ -1195,7 +1215,7 @@ const TasksPage = () => {
                   onClick={() => {
                     void clock.stop();
                   }}
-                  className="inline-flex h-8 items-center rounded-[8px] bg-brand-primary px-3.5 text-ui font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                  className="inline-flex h-8 items-center rounded-[8px] bg-brand-primary px-3.5 text-ui font-medium text-on-accent transition-opacity hover:opacity-90 disabled:opacity-40"
                 >
                   停止
                 </button>
@@ -1281,7 +1301,10 @@ const TasksPage = () => {
                         : section.title}
                     </h2>
                   )}
-                  <ul data-task-surface="ledger" className={PAGE_LEDGER_CLASS}>
+                  <ul
+                    data-task-surface="ledger"
+                    className={`${PAGE_LEDGER_CLASS} -ml-[var(--app-task-ledger-leading)] w-[calc(100%+var(--app-task-ledger-leading))]`}
+                  >
                     {section.items.map(renderRow)}
                   </ul>
                 </section>
@@ -1304,7 +1327,10 @@ const TasksPage = () => {
                 </button>
               </h2>
               {isDoneOpen && (
-                <ul data-task-surface="ledger" className={PAGE_LEDGER_CLASS}>
+                <ul
+                  data-task-surface="ledger"
+                  className={`${PAGE_LEDGER_CLASS} -ml-[var(--app-task-ledger-leading)] w-[calc(100%+var(--app-task-ledger-leading))]`}
+                >
                   {done.map(renderRow)}
                 </ul>
               )}
@@ -1320,7 +1346,7 @@ const TasksPage = () => {
 
       {panelFor !== null && (
         <TaskPanel
-          taskText={panelFor.task.text}
+        taskText={readableTaskTitle(panelFor)}
           keyword={panelFor.task.keyword ?? null}
           priority={panelFor.task.priority ?? null}
           dueLabel={describeDue(panelFor.task, today, warningDays).label}
@@ -1392,7 +1418,7 @@ const TasksPage = () => {
 
       <TaskDateDialog
         open={dateTarget !== null}
-        taskText={dateTarget?.item.task.text ?? ''}
+        taskText={dateTarget === null ? '' : readableTaskTitle(dateTarget.item)}
         dates={dateTarget?.dates ?? { scheduled: null, deadline: null }}
         ownership={dateTarget?.ownership ?? null}
         today={today}

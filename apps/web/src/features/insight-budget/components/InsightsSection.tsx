@@ -49,10 +49,7 @@ const InsightsSection = () => {
       data-settings-surface="insights"
       className="mt-7 border-t border-border-toolbar pt-5"
     >
-      <SubSectionHead
-        title="洞察"
-        note="每一种建议最多几条；关掉的那一种不再出现在页面上，也不会去问 agent。"
-      />
+      <SubSectionHead title="洞察" />
       {INSIGHT_KINDS.map((kind) => (
         <SettingRow key={kind} title={INSIGHT_LABELS[kind]}>
           <ChoiceGroup

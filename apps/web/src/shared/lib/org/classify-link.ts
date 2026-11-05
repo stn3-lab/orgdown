@@ -38,18 +38,17 @@ export type LinkAction =
 /**
  * Whether a `file:` target stays inside the workspace.
  *
- * Relative, no traversal, forward slashes only — the same rule the storage port
- * enforces, applied here so a link that could escape the workspace is never
- * treated as an attachment in the first place.
+ * Forward slashes only. `.` and `..` are allowed here because the attachment
+ * reader resolves them against the document that wrote the link and rejects a
+ * result that escapes the workspace.
  *
  * @param path - Target of the `file:` link.
- * @returns `true` when the path may be read.
+ * @returns `true` when the path is a safe relative candidate.
  */
 const isWorkspacePath = (path: string): boolean =>
   path !== '' &&
   !path.startsWith('/') &&
-  !path.includes('\\') &&
-  !path.split('/').some((segment) => segment === '' || segment === '.' || segment === '..');
+  !path.includes('\\');
 
 /**
  * Classifies a link target.

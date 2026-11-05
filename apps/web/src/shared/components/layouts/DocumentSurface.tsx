@@ -1,5 +1,5 @@
 import type { HTMLAttributes, ReactNode } from 'react';
-import { PageShell, PageWithMargin } from './PageFrame';
+import { PageContentColumn, PageShell } from './PageFrame';
 
 interface DocumentSurfaceProps
   extends Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'children'> {
@@ -19,12 +19,7 @@ interface DocumentSurfaceProps
    * readings a note has; the address decides that (`ADR-0285`).
    */
   readonly views?: ReactNode;
-  /**
-   * The document's controls, at the end of the toolbar.
-   *
-   * One visible action and one menu: a header of thirteen equally weighted
-   * buttons is a header nobody reads (`ADR-0285`).
-   */
+  /** The document's controls, at the end of the toolbar. */
   readonly actions?: ReactNode;
   /** Said above the toolbar while something is about to happen to the document. */
   readonly banner?: ReactNode;
@@ -45,15 +40,13 @@ interface DocumentSurfaceProps
  * One document, whatever it is being read as (`ADR-0285`).
  *
  * The body, its references and the canvas are three readings of one object, so
- * they share one surface: the same toolbar, the same place for the name, and the
- * same edge for the material beside it. Before this each reading built its own
- * header, and the two grew apart — one carried thirteen icon buttons, the other
- * a page heading.
+ * they share one surface: the same content-owned identity, the same reading
+ * edge, and the same place for the material beside it.
  *
- * The toolbar is the same card as the page (`ADR-0268`): paper behind it so the
- * text cannot show through while scrolling, and no second material of its own.
- * On a window too short for a header — a phone with the keyboard up — it scrolls
- * away with the page instead of sitting over the writing (`ADR-0178`).
+ * The identity is content, not chrome: it scrolls with the document and shares
+ * the reading rail with the writing. The document's margin stays beside that
+ * column inside the same card, where it can switch between outline and
+ * references without claiming a second part of the page.
  *
  * @param props - Component props.
  * @returns The rendered document surface.
@@ -69,33 +62,76 @@ const DocumentSurface = ({
   children,
   className = '',
   ...rest
-}: DocumentSurfaceProps) => (
-  <PageShell className={className} {...rest}>
-    {banner}
-    <header
-      data-app-topbar
-      data-window-drag
-      className="sticky top-0 z-30 mb-5 flex min-h-[var(--app-toolbar-height)] flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border-toolbar bg-bg-content px-[var(--app-page-gutter)] py-2 [@media(max-height:600px)]:static"
+}: DocumentSurfaceProps) => {
+  const hasMargin = margin !== undefined && margin !== null;
+  const documentHead = (
+    <div
+      data-document-head
+      className="mb-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 pt-[var(--app-page-gutter-y)]"
     >
       <div className="min-w-[8rem] flex-1">
+        {meta !== undefined && (
+          <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-text-disabled">
+            {meta}
+          </div>
+        )}
         {/*
-          The name wraps before the actions do (`ADR-0142`): squeezed, it became
-          one character per line and the actions ran off the window.
+          The name wraps before the actions do (`ADR-0142`): squeezed, it
+          became one character per line and the actions ran off the window.
         */}
-        <div className="min-w-0">{title}</div>
-        {meta !== undefined && <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-text-disabled">{meta}</div>}
+        <div data-document-title className="min-w-0">
+          {title}
+        </div>
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-1">
+      <div data-document-commands className="flex flex-wrap items-center justify-end gap-1">
         {views}
         {actions}
       </div>
-    </header>
-    {width === 'wide' ? (
-      <div className="px-[var(--app-page-gutter)]">{children}</div>
-    ) : (
-      <PageWithMargin margin={margin}>{children}</PageWithMargin>
-    )}
-  </PageShell>
-);
+    </div>
+  );
+
+  return (
+    <PageShell className={className} {...rest}>
+      {banner}
+      {width === 'wide' ? (
+        <PageContentColumn width="full">
+          <div className="mx-auto max-w-[var(--app-page-measure)]">{documentHead}</div>
+          {children}
+        </PageContentColumn>
+      ) : (
+        <PageContentColumn width={hasMargin ? 'with-margin' : 'measure'}>
+          <div className="w-full max-w-[var(--app-page-measure)]">{documentHead}</div>
+          <div
+            data-document-layout
+            className={`flex min-w-0 items-start justify-start ${
+              hasMargin ? 'gap-8' : ''
+            }`}
+          >
+            <div
+              data-page-reading-column
+              className="w-full min-w-0 max-w-[var(--app-page-measure)]"
+            >
+              {children}
+            </div>
+            {hasMargin ? (
+              <div
+                data-document-margin
+                /*
+                 * The note sheet draws a hairline and one spacing step before
+                 * its first editable line. Mirror that inset here so the
+                 * outline/reference tabs start on the writing's first line,
+                 * rather than on the decorative edge above it.
+                 */
+                className="sticky top-4 hidden h-[calc(100dvh-var(--app-toolbar-height)-2.5rem)] w-[var(--app-context-width)] shrink-0 overflow-hidden pt-[calc(1rem+1px)] min-[1180px]:block"
+              >
+                {margin}
+              </div>
+            ) : null}
+          </div>
+        </PageContentColumn>
+      )}
+    </PageShell>
+  );
+};
 
 export default DocumentSurface;

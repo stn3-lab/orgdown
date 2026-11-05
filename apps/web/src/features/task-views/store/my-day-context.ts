@@ -110,3 +110,16 @@ export const useMyDay = (): MyDayState => {
 
   return shared ?? owned;
 };
+
+/**
+ * Reads only the keys on today's list.
+ *
+ * A navigation rail needs the keys to count a list, not the actions that change
+ * it. This read does not own a second copy of the file when it stands outside
+ * the provider: an unowned surface correctly reports no chosen tasks instead of
+ * starting a competing read and write loop.
+ *
+ * @returns Today's chosen task keys, or an empty list outside the provider.
+ */
+export const useMyDayKeys = (): readonly string[] =>
+  useContext(MyDayContext)?.keys ?? [];

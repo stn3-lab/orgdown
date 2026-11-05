@@ -72,7 +72,7 @@ const LinkPreviewCard = ({ anchor, preview }: LinkPreviewCardProps) => {
        * layer that owns it says so here.
        */
       aria-hidden="true"
-      className="fixed z-50 w-80 max-w-[90vw] cursor-pointer rounded-card border border-subtle bg-bg-base p-3 shadow-overlay"
+      className="fixed z-50 w-80 max-w-[90vw] cursor-pointer rounded-card border border-border-subtle bg-bg-base p-3 shadow-overlay"
       style={{
         top: placement?.top ?? 0,
         left: placement?.left ?? 0,

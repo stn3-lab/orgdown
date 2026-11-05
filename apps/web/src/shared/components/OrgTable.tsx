@@ -38,7 +38,14 @@ const OrgTable = ({ rows, headCount, alignments, renderCell }: OrgTableProps) =>
     const alignment = alignments?.[column] ?? 'default';
     return alignment === 'default' ? undefined : alignment;
   };
-  const cellClass = 'border border-subtle px-2 py-1 align-top';
+  const cellClass = (column: number, columns: number): string =>
+    [
+      'border-b border-border-subtle px-2 py-1.5 align-top',
+      column === 0 ? 'pl-0' : '',
+      column === columns - 1 ? 'pr-0' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
 
   /*
    * A table is copied as **tab-separated values** (`ADR-0214`): that is what a
@@ -49,38 +56,48 @@ const OrgTable = ({ rows, headCount, alignments, renderCell }: OrgTableProps) =>
   const asTabSeparated = rows.map((cells) => cells.join('\t')).join('\n');
 
   return (
-    <div className="relative my-2">
-    <CopyButton text={asTabSeparated} noun="这张表" className="absolute right-0 top-0 z-10" />
-    <table className="my-2 border-collapse text-small">
-      {head.length > 0 && (
-        <thead>
-          {head.map((cells, row) => (
+    <div className="relative my-3">
+      {/*
+       * The copy control gets its own row above the table. Floating it over the
+       * table's corner made it cover the last header cell at narrow widths.
+       */}
+      <div data-table-copy className="flex justify-end pb-1">
+        <CopyButton text={asTabSeparated} noun="这张表" />
+      </div>
+      <table className="w-full border-collapse text-small">
+        {head.length > 0 && (
+          <thead>
+            {head.map((cells, row) => (
+              <tr key={row}>
+                {cells.map((cell, column) => (
+                  <th
+                    key={column}
+                    style={{ textAlign: alignOf(column) }}
+                    className={`${cellClass(column, cells.length)} border-t border-border-default font-medium text-text-primary`}
+                  >
+                    {renderCell(cell, row, column)}
+                  </th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+        )}
+        <tbody>
+          {body.map((cells, row) => (
             <tr key={row}>
               {cells.map((cell, column) => (
-                <th
+                <td
                   key={column}
                   style={{ textAlign: alignOf(column) }}
-                  className={`${cellClass} font-medium text-text-primary`}
+                  className={cellClass(column, cells.length)}
                 >
-                  {renderCell(cell, row, column)}
-                </th>
+                  {renderCell(cell, row + head.length, column)}
+                </td>
               ))}
             </tr>
           ))}
-        </thead>
-      )}
-      <tbody>
-        {body.map((cells, row) => (
-          <tr key={row}>
-            {cells.map((cell, column) => (
-              <td key={column} style={{ textAlign: alignOf(column) }} className={cellClass}>
-                {renderCell(cell, row + head.length, column)}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+        </tbody>
+      </table>
     </div>
   );
 };

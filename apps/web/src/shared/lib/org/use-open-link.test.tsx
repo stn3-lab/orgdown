@@ -122,7 +122,12 @@ describe('useOpenLink', () => {
    */
   it('routes a name to the note that answers to it', async () => {
     const holder = renderOpenerIn(
-      { slugOf: () => 'notes-about-reading', has: () => true },
+      {
+        slugOf: () => 'notes-about-reading',
+        has: () => true,
+        titleOf: () => 'Reading notes',
+        subtitleOf: () => null,
+      },
       '/notes/reading',
     );
 
@@ -135,7 +140,12 @@ describe('useOpenLink', () => {
 
   it('carries the written name when no note has it', async () => {
     const holder = renderOpenerIn(
-      { slugOf: () => 'reading-notes', has: () => false },
+      {
+        slugOf: () => 'reading-notes',
+        has: () => false,
+        titleOf: () => 'Reading notes',
+        subtitleOf: () => null,
+      },
       '/notes/reading',
     );
 

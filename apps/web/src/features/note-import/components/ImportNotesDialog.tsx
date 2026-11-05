@@ -217,16 +217,13 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
         onClose();
       }}
     >
-      <p className="text-small text-text-secondary">
-        选几个文件，或者整个文件夹。它们会成为 <code>notes/</code> 里的文稿。
-      <strong>Markdown、HTML、OPML、Word、Evernote（.enex）和 Notion 导出（.zip）会转成 Org</strong>
-        （标题、列表、勾选项、代码块、引用、表格、链接、脚注），纯文本原样导入；文稿里用到的图片等媒体会一并复制进来。
+      <p className="text-label text-text-disabled">
+        Markdown · HTML · OPML · Word · Evernote · Notion
       </p>
       {readers !== undefined && readers.extensions.length > 0 && (
-        <p className="mt-1 text-small text-text-secondary">
-          还有插件认领的格式：
+        <p className="mt-1 text-label text-text-disabled">
+          插件格式：
           {[...new Set(readers.extensions)].join('、')}
-          ——它们由你装的那个插件来读，读出来的仍然是先给你看的这份计划。
         </p>
       )}
 
@@ -378,7 +375,7 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
                 setProgress(null);
               });
           }}
-          className="rounded-control bg-brand-primary px-3 py-1.5 text-small text-white transition-colors hover:bg-brand-primary/90 disabled:opacity-60"
+          className="rounded-control bg-brand-primary px-3 py-1.5 text-small text-on-accent transition-colors hover:bg-brand-primary/90 disabled:opacity-60"
         >
           {isWriting ? '正在导入…' : '导入'}
         </button>

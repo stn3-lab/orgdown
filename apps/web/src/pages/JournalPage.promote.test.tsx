@@ -84,6 +84,14 @@ const renderJournal = () =>
     </CommandProvider>,
   );
 
+/** Reads the documents written as stable note bundles. */
+const createdNoteTexts = async (storage: StoragePort): Promise<readonly string[]> => {
+  const paths = (await storage.list('notes')).filter((path) =>
+    /^notes\/\d{4}-\d{2}-\d{2}\/[^/]+\/[^/]+\.org$/u.test(path),
+  );
+  return Promise.all(paths.map(async (path) => (await storage.readText(path)) ?? ''));
+};
+
 describe('promoting a journal entry', () => {
   it('turns a fresh capture into a note from its next-step hand-off', async () => {
     const user = userEvent.setup();
@@ -98,9 +106,10 @@ describe('promoting a journal entry', () => {
     await user.click(within(handoff).getByRole('button', { name: '成文稿' }));
 
     await waitFor(async () => {
-      const note = await storage.readText('notes/fresh-capture-worth-keeping.org');
-      expect(note).toContain('#+TITLE: Fresh capture worth keeping');
-      expect(note).toContain('orgdown://journal/');
+      const notes = await createdNoteTexts(storage);
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toContain('#+TITLE: Fresh capture worth keeping');
+      expect(notes[0]).toContain('orgdown://journal/');
     });
     expect(
       await screen.findByRole('heading', { name: 'Fresh capture worth keeping' }),
@@ -114,15 +123,16 @@ describe('promoting a journal entry', () => {
 
     await openEntryActions(user);
     await user.click(screen.getByRole('menuitem', { name: '提升…' }));
-    await user.click(await screen.findByRole('button', { name: /整理成文稿/ }));
+    await user.click(await screen.findByRole('button', { name: /另存为文稿/ }));
 
-    // The note exists, named after the entry's first line.
+    // The note exists with the entry's first line as its display title.
     await waitFor(async () => {
-      const note = await storage.readText('notes/interval-repetition.org');
-      expect(note).toContain('#+TITLE: Interval repetition');
-      expect(note).toContain('worth revisiting');
+      const notes = await createdNoteTexts(storage);
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toContain('#+TITLE: Interval repetition');
+      expect(notes[0]).toContain('worth revisiting');
       // The reference is what makes the entry show a backlink afterwards.
-      expect(note).toContain(`orgdown://journal/${ENTRY_ID}`);
+      expect(notes[0]).toContain(`orgdown://journal/${ENTRY_ID}`);
     });
 
     // And the user lands on it, ready to keep writing.
@@ -136,7 +146,7 @@ describe('promoting a journal entry', () => {
 
     await openEntryActions(user);
     await user.click(screen.getByRole('menuitem', { name: '提升…' }));
-    await user.click(await screen.findByRole('button', { name: /整理成文稿/ }));
+    await user.click(await screen.findByRole('button', { name: /另存为文稿/ }));
 
     await waitFor(async () => {
       const journal = await storage.readText('journal/2026/2026-01-05.org');
@@ -152,7 +162,7 @@ describe('promoting a journal entry', () => {
 
     await openEntryActions(user);
     await user.click(screen.getByRole('menuitem', { name: '提升…' }));
-    await user.click(await screen.findByRole('button', { name: /变成待办/ }));
+    await user.click(await screen.findByRole('button', { name: /加一条待办/ }));
 
     /*
      * The task joins the record rather than being copied somewhere else
@@ -190,7 +200,7 @@ describe('promoting a journal entry', () => {
 
     await openEntryActions(user);
     await user.click(screen.getByRole('menuitem', { name: '提升…' }));
-    await user.click(await screen.findByRole('button', { name: /变成待办/ }));
+    await user.click(await screen.findByRole('button', { name: /加一条待办/ }));
 
     // Said rather than done: the record already carries this piece of work.
     expect(await screen.findByText(/已经在这条记录的待办里/)).toBeInTheDocument();
@@ -218,7 +228,7 @@ describe('promoting a journal entry', () => {
     await openEntryActions(user);
     await user.click(screen.getByRole('menuitem', { name: '提升…' }));
     expect(await screen.findByText('用选中的这段')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /变成待办/ }));
+    await user.click(screen.getByRole('button', { name: /加一条待办/ }));
 
     await waitFor(async () => {
       const journal = await storage.readText('journal/2026/2026-01-05.org');

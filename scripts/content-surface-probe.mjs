@@ -222,7 +222,6 @@ try {
   await appearance.getByRole('button', { name: '浅色' }).click();
   await page.waitForFunction(() => !document.documentElement.classList.contains('dark'));
   await page.screenshot({ path: `${screens}/content-settings-light.png` });
-  await page.getByRole('button', { name: '完成' }).click();
   console.log(`✓ settings: ${String(settings.length)} groups are rules on the page sheet`);
 
   const lightPages = [

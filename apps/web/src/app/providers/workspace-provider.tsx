@@ -92,6 +92,20 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
   const [seed, setSeed] = useState<string | null>(null);
   const seedName = import.meta.env.DEV ? clientEnv.workspaceSeed : '';
   const settingsRef = useRef(settings);
+  /** The carrier currently rendered, used to ignore writes from a replaced one. */
+  const activeStorageRef = useRef(storage);
+  activeStorageRef.current = storage;
+  /**
+   * Settings are local state first and persisted second.
+   *
+   * A switch in the window should not wait for a file round-trip, and a failed
+   * write must not fold the interface back to its previous shape. The counter
+   * also prevents a slow initial read from replacing edits the user made while
+   * it was in flight.
+   */
+  const settingsRevisionRef = useRef(0);
+  /** One writer at a time, so concurrent patches cannot overwrite each other. */
+  const settingsWriteQueueRef = useRef<Promise<void>>(Promise.resolve());
   /**
    * The carrier whose configuration has been read.
    *
@@ -120,7 +134,9 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
   // changes — including after the user connects a directory.
   useEffect(() => {
     let cancelled = false;
+    const revisionAtRead = settingsRevisionRef.current;
     setSettingsOf(null);
+    settingsWriteQueueRef.current = Promise.resolve();
     /*
      * A carrier that cannot be read has no settings, which is the defaults: the
      * alternative is a workspace that never becomes readable because one read
@@ -129,8 +145,11 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
     void readWorkspaceSettings(storage)
       .catch(() => DEFAULT_WORKSPACE_SETTINGS)
       .then((loaded) => {
-        if (!cancelled) {
-          setSettings(loaded);
+        if (!cancelled && activeStorageRef.current === storage) {
+          if (settingsRevisionRef.current === revisionAtRead) {
+            settingsRef.current = loaded;
+            setSettings(loaded);
+          }
           setSettingsOf(storage);
         }
       });
@@ -304,9 +323,42 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
 
   const updateSettings = useCallback(
     async (patch: Partial<WorkspaceSettings>) => {
+      const carrier = storage;
+      if (activeStorageRef.current !== carrier) {
+        return;
+      }
+
       const next = { ...settingsRef.current, ...patch };
-      await writeWorkspaceSettings(storage, next);
+      settingsRevisionRef.current += 1;
+      settingsRef.current = next;
       setSettings(next);
+
+      /*
+       * Merge every patch against the latest local snapshot, then persist the
+       * snapshots in order. Parallel writes used to race on one settings file,
+       * and a slower patch could overwrite a newer one.
+       */
+      const write = settingsWriteQueueRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          if (activeStorageRef.current === carrier) {
+            await writeWorkspaceSettings(carrier, next);
+          }
+        });
+      settingsWriteQueueRef.current = write.catch(() => undefined);
+
+      try {
+        await write;
+      } catch (error) {
+        /*
+         * The local choice remains usable. Most callers intentionally do not
+         * await a preference write, so rejecting here would surface as an
+         * unhandled rejection without giving the user a way to recover.
+         */
+        if (activeStorageRef.current === carrier) {
+          console.warn('OrgDown: workspace settings could not be persisted.', error);
+        }
+      }
     },
     [storage],
   );

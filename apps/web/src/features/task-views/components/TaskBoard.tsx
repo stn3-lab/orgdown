@@ -9,6 +9,7 @@ import { describeDue } from '@/shared/lib/date/task-due';
 import { DUE_TONE_CLASSES } from '@/shared/components/due-tone-classes';
 import ClockButton from '@/features/time-tracking/components/ClockButton';
 import { formatClockDuration } from '@orgdown/orgdown-core';
+import { plainLine } from '@/shared/lib/text/preview';
 
 /** The clock, as a card needs it (`F-TPM-007`). */
 export interface BoardClock {
@@ -82,7 +83,12 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
   };
 
   return (
-    <div data-task-surface="board" className="flex gap-4 overflow-x-auto pb-4">
+    <div
+      role="region"
+      aria-label="任务看板，可横向滚动"
+      data-task-surface="board"
+      className="flex snap-x snap-proximity gap-4 overflow-x-auto overscroll-x-contain pb-4"
+    >
       {columns.map((column) => (
         <section
           key={column.state}
@@ -105,7 +111,7 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
               onMove(item, column.state);
             }
           }}
-          className={`flex w-72 shrink-0 flex-col border-t border-border-toolbar pt-3 transition-colors ${
+          className={`flex w-72 shrink-0 snap-start flex-col border-t border-border-toolbar pt-3 transition-colors ${
             over === column.state
               ? 'border-brand-primary/60 bg-brand-primary/5'
               : ''
@@ -118,7 +124,6 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
                 {column.items.length + column.hidden}
               </span>
             </div>
-            <p className="mt-1 text-label text-text-disabled">{column.hint}</p>
           </header>
 
           {column.items.length === 0 && (
@@ -129,6 +134,7 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
 
           <ul data-task-surface="ledger" className="flex flex-1 flex-col border-b border-border-subtle">
             {column.items.map((item) => {
+              const title = plainLine(item.task.text);
               const due = describeDue(item.task, today, warningDays);
               const repeater = item.task.deadline?.repeater ?? item.task.scheduled?.repeater ?? null;
 
@@ -147,10 +153,10 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
                         item.task.done ? 'text-text-disabled line-through' : 'text-text-primary'
                       }`}
                     >
-                      {item.task.text}
+                      {title}
                     </span>
                     <OverflowMenu
-                      label={`移动：${item.task.text}`}
+                      label={`移动：${title}`}
                       items={columns.map((target) => ({
                         id: `move-${target.state}`,
                         label: target.title,
@@ -196,7 +202,7 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
                     */}
                     <span className="ml-auto">
                       <ClockButton
-                        label={item.task.text}
+                        label={title}
                         isRunning={clock.isTiming(item)}
                         minutes={clock.minutesFor(item)}
                         total={formatClockDuration(clock.minutesFor(item))}

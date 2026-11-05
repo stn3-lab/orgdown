@@ -1,8 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import AppSidebar from '@/widgets/app-sidebar/AppSidebar';
 import ChatPanel from '@/features/universal-chat/components/ChatPanel';
-import ReminderNotice from '@/features/agenda-reminders/components/ReminderNotice';
 import LinkPreviewLayer from '@/features/link-preview/components/LinkPreviewLayer';
 import ExternalChangeNotice from '@/features/external-change/components/ExternalChangeNotice';
 import EditorCommands from '@/features/org-editor/ui/EditorCommands';
@@ -10,8 +9,6 @@ import PluginCommands from '@/features/plugins/components/PluginCommands';
 import PluginRunNotice from '@/features/plugins/components/PluginRunNotice';
 import PluginScheduler from '@/features/plugins/components/PluginScheduler';
 import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
-import DocumentTabs from '@/features/open-documents/components/DocumentTabs';
-import { useTabLanding } from '@/features/open-documents';
 import AppChrome from './AppChrome';
 import CompactBar from './CompactBar';
 import ContentCardViewport from './ContentCardViewport';
@@ -40,7 +37,6 @@ interface LayoutProps {
  */
 const Layout: React.FC<LayoutProps> = ({ children, footerNotice }) => {
   const chat = useChatPanel();
-  const land = useTabLanding();
   /*
    * Whether the workspace is open is a fact about the window, not about a page:
    * a control that writes settings or reads files means nothing until the
@@ -48,13 +44,14 @@ const Layout: React.FC<LayoutProps> = ({ children, footerNotice }) => {
    * for rather than slept through (`scripts/lib/browser.mjs`, the probes).
    */
   const { status } = useWorkspace();
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   return (
     /*
-     * One flat plane, one card (`ADR-0268`): the window's chrome stands on the
-     * plane above both the rail and the work card, the rail paints nothing, and
-     * the white card rests above the plane. The host owns the window, so the
-     * application draws no second window edge.
+     * One translucent stage, one card (`ADR-0268`, `ADR-0317`): the window's
+     * chrome stands on the stage above both the rail and the work card, the rail
+     * paints nothing, and the card rests above the stage. The host owns the
+     * window, so the application draws no second window edge.
      *
      * The rail and content do not draw two background columns. The seam that
      * used to divide them was the reason the window read as a dashboard bolted
@@ -68,42 +65,51 @@ const Layout: React.FC<LayoutProps> = ({ children, footerNotice }) => {
      *
      * The chat is a dock when it is open (`F-IA-009`): it belongs to the window
      * rather than to a page, so it survives navigation and the page it is
-     * standing beside keeps its own width. It paints no card of its own — the
-     * work card stays the only raised surface.
+     * standing beside keeps its own width. It shares the stage with the rail and
+     * paints neither a card nor a divider; the work card stays the only raised
+     * surface.
      */
     <div
       data-workspace-status={status}
       className="app-canvas flex h-screen flex-col overflow-hidden text-text-primary"
     >
-      <AppChrome />
+      <AppChrome
+        isSidebarCollapsed={isSidebarCollapsed}
+        onToggleSidebar={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
+      />
       <div
         data-app-shell-row
-        className="flex min-h-0 min-w-0 flex-1 gap-2.5 pb-3 pl-3 pr-3"
+        data-sidebar-state={isSidebarCollapsed ? 'collapsed' : 'expanded'}
+        className="flex min-h-0 min-w-0 flex-1 pb-3 pl-3 pr-3"
       >
-        <AppSidebar footerNotice={footerNotice} />
+        <div
+          data-sidebar-slot
+          aria-hidden={isSidebarCollapsed}
+          inert={isSidebarCollapsed ? true : undefined}
+          className={`hidden shrink-0 overflow-hidden transition-[width,opacity,margin] duration-200 ease-[cubic-bezier(0.2,0.7,0.2,1)] motion-reduce:transition-none lg:block ${
+            isSidebarCollapsed
+              ? 'pointer-events-none w-0 opacity-0'
+              : 'mr-2.5 w-[var(--app-rail-width)] opacity-100'
+          }`}
+        >
+          <AppSidebar footerNotice={footerNotice} />
+        </div>
         {/*
           `min-h-full` on a page means "at least the card", which is a definite
           height here because this column is one.
         */}
-        <main
-          /*
-           * The compact shell's bar is fixed to the bottom of the window
-           * (`ADR-0123`), so the card it stands over pays for it: without this
-           * the last line of a page is behind the bar.
-           */
-          className="relative z-10 min-h-0 min-w-0 flex-1 overflow-hidden rounded-content-card border border-border-content bg-bg-content shadow-content"
-        >
-          {/*
-            The open documents stand on the card's own top edge (`ADR-0270`):
-            above the scrollport, so they never move with the content, and on
-            the card's surface rather than on the plane, so the strip reads as
-            the top of the paper rather than as a second toolbar over it. A
-            strip inside the scrollport would leave the screen the moment the
-            page moved.
-          */}
-          <DocumentTabs onClosed={land} />
-          <ContentCardViewport>{children}</ContentCardViewport>
-        </main>
+        <div data-work-area className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <main
+            /*
+             * The compact shell's bar is fixed to the bottom of the window
+             * (`ADR-0123`), so the card it stands over pays for it: without this
+             * the last line of a page is behind the bar.
+             */
+            className="relative z-10 min-h-0 min-w-0 flex-1 overflow-hidden rounded-content-card border border-border-content bg-bg-content shadow-content"
+          >
+            <ContentCardViewport>{children}</ContentCardViewport>
+          </main>
+        </div>
         {chat.isOpen && <ChatPanel />}
       </div>
       {/*
@@ -112,11 +118,6 @@ const Layout: React.FC<LayoutProps> = ({ children, footerNotice }) => {
         drawer (`ADR-0123`).
       */}
       <CompactBar />
-      {/*
-        What is due belongs to the window, not to a page (`ADR-0042`): a deadline
-        does not stop being today because somebody is reading their notes.
-      */}
-      <ReminderNotice />
       {/*
         A folder that changed under the reader, in the other corner: what is due
         is a promise (`ADR-0042`), this is a fact (`ADR-0004`), and they are

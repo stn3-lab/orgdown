@@ -87,6 +87,18 @@ const seedFiles = (files: Record<string, string | Blob>): void => {
   };
 };
 
+/** Reads the documents written as stable note bundles. */
+const createdNoteTexts = async (): Promise<readonly string[]> => {
+  const storage = workspaceRef.current?.storage;
+  if (storage === undefined) {
+    return [];
+  }
+  const paths = (await storage.list('notes')).filter((path) =>
+    /^notes\/\d{4}-\d{2}-\d{2}\/[^/]+\/[^/]+\.org$/u.test(path),
+  );
+  return Promise.all(paths.map(async (path) => (await storage.readText(path)) ?? ''));
+};
+
 const renderBoard = (board = '技术调研') =>
   render(
     <MemoryRouter initialEntries={[`/notes/${board}?view=canvas`]}>
@@ -576,7 +588,7 @@ describe('ClusterBoardPage', () => {
     tap(await within(canvas).findByRole('button', { name: '展开「资料」的引用' }));
     const panel = await screen.findByRole('complementary', { name: '这条的引用' });
     expect(within(panel).getByText('资料 的引用')).toBeInTheDocument();
-    expect(within(panel).getByText(/它自己的/u)).toBeInTheDocument();
+    expect(within(panel).getByRole('region', { name: '它引用的' })).toBeInTheDocument();
 
     // The row carries the reference the window's preview layer looks for.
     expect(within(panel).getByRole('link', { name: '别人的做法' })).toHaveAttribute(
@@ -897,22 +909,20 @@ describe('ClusterBoardPage', () => {
 
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: '让 agent 编排一遍' }));
-    const panel = await screen.findByRole('region', { name: '让 agent 编排一遍' });
+    const panel = await screen.findByRole('region', { name: /让 agent 编排/ });
     await user.type(within(panel).getByLabelText('修改要求'), '写成一篇调研报告{Enter}');
 
     // Nothing is written by asking: the review comes first (`ADR-0036`).
-    await expect(
-      workspaceRef.current?.storage.readText('notes/结题报告.org'),
-    ).resolves.toBeNull();
+    await expect(createdNoteTexts()).resolves.toEqual([]);
     expect(await within(panel).findByText(/参考资料的要点/)).toBeInTheDocument();
 
     await user.click(within(panel).getByRole('button', { name: '应用选中的改动' }));
 
     // The output is created as a draft, with the composed body.
     await waitFor(async () => {
-      await expect(workspaceRef.current?.storage.readText('notes/结题报告.org')).resolves.toBe(
+      await expect(createdNoteTexts()).resolves.toEqual([
         `#+TITLE: 结题报告\n#+STATUS: draft\n\n${composed.trim()}\n`,
-      );
+      ]);
     });
   });
 

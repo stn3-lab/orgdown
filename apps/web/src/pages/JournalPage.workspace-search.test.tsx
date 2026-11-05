@@ -56,10 +56,10 @@ const seed = (): void => {
   };
 };
 
-const renderApp = () =>
+const renderApp = (initialEntries: readonly string[] = ['/']) =>
   render(
     <CommandProvider>
-        <MemoryRouter initialEntries={['/']}>
+        <MemoryRouter initialEntries={[...initialEntries]}>
           <Routes>
             <Route path="/" element={<JournalPage />} />
             <Route path="/notes/:slug" element={<NotePage />} />
@@ -99,9 +99,8 @@ const sentPrompt = (fetchMock: ReturnType<typeof stubBridge>): string => {
 /** Opens the search surface and types a query. */
 const search = async (query: string) => {
   const user = userEvent.setup();
-  renderApp();
-  await user.click(await screen.findByRole('button', { name: '搜索' }));
-  await user.type(screen.getByLabelText('搜索工作区'), query);
+  renderApp(['/?search=1']);
+  await user.type(await screen.findByLabelText('搜索工作区'), query);
   return user;
 };
 
@@ -277,14 +276,22 @@ describe('workspace search', () => {
   it('says it searches the workspace, not just the journal', async () => {
     seed();
     const user = userEvent.setup();
-    renderApp();
+    renderApp(['/?search=1']);
 
-    await user.click(await screen.findByRole('button', { name: '搜索' }));
     // The label is a promise about scope; notes are inside it now.
     const field = await screen.findByLabelText('搜索工作区');
-    expect(field).toHaveAttribute('placeholder', expect.stringContaining('文稿'));
-    // And it is the one place the filter syntax is discovered at all.
-    expect(field).toHaveAttribute('placeholder', expect.stringContaining('tag:'));
+    expect(field).toHaveAttribute('placeholder', '搜索随记与文稿…');
+    expect(field).not.toHaveAttribute('placeholder', expect.stringContaining('tag:'));
+
+    // The field itself offers the query language when someone starts typing,
+    // rather than teaching the syntax in a sentence.
+    await user.type(field, 't');
+    expect(
+      await within(await screen.findByRole('listbox', { name: '查询建议' })).findByRole(
+        'option',
+        { name: /tag:/ },
+      ),
+    ).toBeInTheDocument();
   });
 
   it('finds a note by its content and opens it', async () => {
@@ -393,11 +400,10 @@ describe('saving an answer', () => {
     const user = userEvent.setup();
     stubBridge({ text: '燕麦奶要买无糖的 [1]。', agent: 'codex' });
     seed();
-    renderApp();
+    renderApp(['/?search=1']);
 
     const before = (await workspaceRef.current?.storage.list('notes')) ?? [];
-    await user.click(screen.getByRole('button', { name: '搜索' }));
-    await user.type(screen.getByLabelText('搜索工作区'), '燕麦奶');
+    await user.type(await screen.findByLabelText('搜索工作区'), '燕麦奶');
     await waitFor(() => expect(screen.getByText('找到 1 条')).toBeInTheDocument());
 
     await user.click(screen.getByRole('button', { name: '问一问' }));

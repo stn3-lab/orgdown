@@ -44,9 +44,8 @@ interface OutlineListProps {
  * into a fan of lines beside the words the pane exists to show. The border is
  * transparent rather than absent at rest, so revealing it moves nothing.
  *
- * A row's hover fill is `bg-ui-hover` rather than `bg-ui` for the same kind of
- * reason: the reading surface draws this tree on a `bg-ui` inset, where a
- * `bg-ui` hover would be invisible.
+ * The row is unbacked: the directory's left rule and ink carry the state, so
+ * the tree never becomes a stack of pills beside the writing.
  */
 const OutlineList = ({ nodes, current, onOpen, nested }: OutlineListProps) => (
   <ol
@@ -72,10 +71,11 @@ const OutlineList = ({ nodes, current, onOpen, nested }: OutlineListProps) => (
             aria-current={isCurrent ? 'location' : undefined}
             /* The whole heading, for a row too narrow to draw all of it. */
             title={node.entry.title}
-            className={`flex w-full items-center rounded-control px-2 py-1 text-left text-small transition-colors ${
+            data-outline-row
+            className={`flex w-full items-center border-l-2 py-1 pl-2 text-left text-small transition-colors ${
               isCurrent
-                ? 'bg-brand-primary/15 font-medium text-brand-primary'
-                : 'text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary'
+                ? 'border-brand-primary font-medium text-brand-primary'
+                : 'border-transparent text-text-secondary hover:border-border-default hover:text-text-primary'
             }`}
           >
             <span className="truncate">{node.entry.title}</span>
@@ -97,9 +97,9 @@ const OutlineList = ({ nodes, current, onOpen, nested }: OutlineListProps) => (
  * to jump. It is the same address a reference uses, so "jump to that section"
  * has one implementation rather than two.
  *
- * It draws *rows and nesting only*: the material around it belongs to the place
- * it is drawn in, which is why the reading surface hands it a card's inset fill
- * and `OutlinePane` hands it a titled pane (`ADR-0069`).
+ * It draws *rows and nesting only*: the surface around it belongs to the place
+ * it is drawn in. On a document page that place is either a transparent gutter
+ * rail or a temporary navigation layer, never a card (`ADR-0306`).
  *
  * @param props - Component props.
  * @returns The rendered outline.

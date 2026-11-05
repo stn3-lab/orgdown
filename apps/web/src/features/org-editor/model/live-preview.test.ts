@@ -397,6 +397,78 @@ describe('previewBlocks', () => {
   });
 });
 
+describe('previewBlocks with document information', () => {
+  it('folds the whole structural preamble into one locator', () => {
+    const content = [
+      '# export setup',
+      '#+TITLE: A title',
+      '#+AUTHOR: San',
+      '# #+OPTIONS: toc:3',
+      '#+LATEX_HEADER: \\usepackage{bookmark}',
+      '#+LATEX_HEADER: \\usepackage{xeCJK}',
+      '',
+      '* Notes',
+    ].join('\n');
+
+    const information = previewBlocks(content, false, true).filter(
+      (block) => block.kind === 'information',
+    );
+
+    expect(information).toEqual([
+      {
+        kind: 'information',
+        from: 0,
+        to: content.indexOf('\n\n* Notes'),
+        startLine: 0,
+        endLine: 5,
+        label: '文档信息 · 3 项 · 6 行',
+        closed: true,
+      },
+    ]);
+  });
+
+  it('keeps metadata under a heading separate and leaves body comments as source', () => {
+    const content = [
+      '#+AUTHOR: San',
+      '',
+      '* Notes',
+      '# a local note',
+      '#+CUSTOM: body',
+    ].join('\n');
+
+    const information = previewBlocks(content, false, true).filter(
+      (block) => block.kind === 'information',
+    );
+
+    expect(information).toEqual([
+      expect.objectContaining({ label: '文档信息 · 1 项 · 1 行', endLine: 0 }),
+      expect.objectContaining({ label: '信息 · CUSTOM', startLine: 4, endLine: 4 }),
+    ]);
+  });
+
+  it('folds adjacent body metadata into one compact locator', () => {
+    const content = [
+      '* Notes',
+      ':PROPERTIES:',
+      ':ID: one',
+      ':END:',
+      '#+CUSTOM: body',
+    ].join('\n');
+
+    const information = previewBlocks(content, false, true).filter(
+      (block) => block.kind === 'information',
+    );
+
+    expect(information).toEqual([
+      expect.objectContaining({
+        label: '信息 · 2 项 · 4 行',
+        startLine: 1,
+        endLine: 4,
+      }),
+    ]);
+  });
+});
+
 describe('headingLevelOf', () => {
   it('reads the depth of a heading', () => {
     expect(headingLevelOf('*** Three deep')).toBe(3);

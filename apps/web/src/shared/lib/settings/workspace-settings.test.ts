@@ -47,13 +47,13 @@ describe('parseWorkspaceSettings', () => {
       insights: DEFAULT_INSIGHT_BUDGET,
       previewMode: DEFAULT_PREVIEW_MODE,
       notesSort: 'title',
-      outlineFolded: false,
       openTabs: [],
       activeTab: null,
       pinnedNotes: [],
       recentlyClosed: [],
       editorMode: 'live',
       renderValues: false,
+      metadataDisplay: 'structured',
       readingWidth: 'comfortable',
       textSize: 'default',
       reviewReminder: null,
@@ -104,13 +104,13 @@ describe('parseWorkspaceSettings', () => {
       insights: DEFAULT_INSIGHT_BUDGET,
       previewMode: DEFAULT_PREVIEW_MODE,
       notesSort: 'title',
-      outlineFolded: false,
       openTabs: [],
       activeTab: null,
       pinnedNotes: [],
       recentlyClosed: [],
       editorMode: 'live',
       renderValues: false,
+      metadataDisplay: 'structured',
       readingWidth: 'comfortable',
       textSize: 'default',
       reviewReminder: null,
@@ -126,6 +126,13 @@ describe('parseWorkspaceSettings', () => {
      */
     expect(parseWorkspaceSettings('{"renderValues":"yes"}').renderValues).toBe(false);
     expect(parseWorkspaceSettings('{}').renderValues).toBe(false);
+  });
+
+  it('keeps the line-by-line preview mode, and refuses a mode it cannot read', () => {
+    expect(parseWorkspaceSettings('{"editorMode":"line"}').editorMode).toBe('line');
+    expect(parseWorkspaceSettings('{"editorMode":"live"}').editorMode).toBe('live');
+    expect(parseWorkspaceSettings('{"editorMode":"source"}').editorMode).toBe('source');
+    expect(parseWorkspaceSettings('{"editorMode":"typora"}').editorMode).toBe('live');
   });
 
   it('keeps the address of a subscribed calendar, trimmed', () => {
@@ -263,11 +270,13 @@ describe('parseWorkspaceSettings', () => {
     expect(parseWorkspaceSettings('{}').tasksLayout).toBe('list');
   });
 
-  it('reads a folded outline, and shows the pane until asked otherwise', () => {
-    expect(parseWorkspaceSettings('{"outlineFolded":true}').outlineFolded).toBe(true);
-    /* A hidden outline that nobody hid is invisible navigation (R62). */
-    expect(parseWorkspaceSettings('{}').outlineFolded).toBe(false);
-    expect(parseWorkspaceSettings('{"outlineFolded":"yes"}').outlineFolded).toBe(false);
+  it('drops the retired outline-folded setting', () => {
+    /*
+     * The outline no longer has a durable open/closed state: it rests as a
+     * gutter rail and opens as a temporary layer (`ADR-0306`). Workspaces that
+     * still contain the old key must open without carrying a meaningless mode.
+     */
+    expect(parseWorkspaceSettings('{"outlineFolded":true}')).not.toHaveProperty('outlineFolded');
   });
 
   it('reads the notes that were open, and which one was in front', () => {
@@ -407,13 +416,13 @@ describe('read/writeWorkspaceSettings', () => {
       insights: DEFAULT_INSIGHT_BUDGET,
       previewMode: DEFAULT_PREVIEW_MODE,
       notesSort: 'recent',
-      outlineFolded: true,
       openTabs: ['reading', 'writing'],
       activeTab: 'writing',
       pinnedNotes: ['writing'],
       recentlyClosed: ['reading'],
       editorMode: 'live',
       renderValues: false,
+      metadataDisplay: 'structured',
       readingWidth: 'comfortable',
       textSize: 'default',
       reviewReminder: null,
@@ -454,13 +463,13 @@ describe('read/writeWorkspaceSettings', () => {
       insights: DEFAULT_INSIGHT_BUDGET,
       previewMode: DEFAULT_PREVIEW_MODE,
       notesSort: 'recent',
-      outlineFolded: true,
       openTabs: ['reading', 'writing'],
       activeTab: 'writing',
       pinnedNotes: ['writing'],
       recentlyClosed: ['reading'],
       editorMode: 'live',
       renderValues: false,
+      metadataDisplay: 'structured',
       readingWidth: 'comfortable',
       textSize: 'default',
       reviewReminder: null,

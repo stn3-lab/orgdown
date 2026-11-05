@@ -85,6 +85,18 @@ describe('OrgEditor', () => {
     });
   });
 
+  it('draws a file directive as metadata rather than document prose', async () => {
+    renderEditor(['* 要回答的问题', '#+TODO: TODO DOING WAIT | DONE', '正文'].join('\n'));
+    const editor = await screen.findByLabelText('编辑条目');
+
+    await waitFor(() => {
+      const directive = [...editor.querySelectorAll('.cm-line')].find((line) =>
+        line.textContent?.includes('#+TODO:'),
+      );
+      expect(directive?.classList.contains('cm-org-directive')).toBe(true);
+    });
+  });
+
   it('hides an emphasis the caret is not in, and brings its markers back', async () => {
     renderEditor('say *bold* here');
     const editor = await screen.findByLabelText('编辑条目');
@@ -286,6 +298,69 @@ describe('OrgEditor', () => {
     });
 
     await waitFor(() => expect(lines()).toEqual(['a *bold* b', 'c docs d']));
+  });
+
+  it('shows the caret line as source and keeps every other line drawn', async () => {
+    const value = 'a *bold* b\nc [[https://example.com][docs]] d';
+    renderEditor(value, 'line');
+
+    const editor = await screen.findByLabelText('编辑条目');
+    const lines = () =>
+      [...editor.querySelectorAll('.cm-line')].map((line) => line.textContent ?? '');
+
+    /*
+     * The caret starts at offset zero, so the first line is the one being
+     * edited. Unlike live preview, the whole line is source: line preview is
+     * the Typora-shaped mode `ADR-0295`, not a different reveal boundary for
+     * each inline element.
+     */
+    await waitFor(() => expect(lines()).toEqual(['a *bold* b', 'c docs d']));
+
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    act(() => {
+      view?.dispatch({ selection: { anchor: value.indexOf('c ') + 2 } });
+    });
+
+    // The reveal moves with the caret, and only that line changes.
+    await waitFor(() =>
+      expect(lines()).toEqual(['a bold b', 'c [[https://example.com][docs]] d']),
+    );
+    expect(view?.state.doc.toString()).toBe(value);
+  });
+
+  it('draws a multi-line block while the caret is outside it in line mode', async () => {
+    const value = '| 名字 | 数 |\n|------+---:|\n| 甲 | 1 |\n\n下面一行';
+    renderEditor(value, 'line');
+
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+
+    expect(editor.querySelector('table')).toBeNull();
+    act(() => {
+      view?.dispatch({ selection: { anchor: value.length } });
+    });
+
+    // A line is the reveal unit for prose, but a block remains one thing:
+    // showing only one row of a table as source would be neither reading nor
+    // editing (`ADR-0047`, `ADR-0295`).
+    await waitFor(() => expect(editor.querySelector('table')).not.toBeNull());
+    expect(view?.state.doc.toString()).toBe(value);
+  });
+
+  it('shows the whole table as source while the caret is anywhere inside it', async () => {
+    const value = '| 名字 | 数 |\n|------+---:|\n| *甲* | 1 |\n\n下面一行';
+    renderEditor(value, 'line');
+
+    const editor = await screen.findByLabelText('编辑条目');
+
+    /*
+     * Line preview treats a multi-line block as one element (`ADR-0047`), so an
+     * emphasis in the last row cannot stay drawn while the caret is editing the
+     * first row. Half a table as source would make the structure harder to read
+     * at exactly the moment somebody is changing it.
+     */
+    await waitFor(() => expect(editor.textContent).toContain('| *甲* | 1 |'));
+    expect(editor.querySelector('table')).toBeNull();
   });
 
   it('ticks a task through the checkbox it draws', async () => {
@@ -570,6 +645,35 @@ describe('OrgEditor', () => {
     });
     fireEvent.keyDown(editor, { key: 'ArrowUp' });
 
+    await waitFor(() => expect(editor.querySelector('table')).toBeNull());
+    expect(documentTextOf(editor)).toBe(value);
+  });
+
+  it('walks into a drawn table across the blank lines around it', async () => {
+    const value = ['上面一行', '', '| 名字 | 数 |', '|------+---:|', '| 甲 | 1 |', '', '下面一行'].join(
+      '\n',
+    );
+    renderEditor(value);
+
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement)!;
+
+    // The blank line below the table is part of the widget's visual height.
+    // Moving up from the line after it must still land inside the table.
+    act(() => {
+      view.dispatch({ selection: { anchor: value.length } });
+    });
+    await waitFor(() => expect(editor.querySelector('table')).not.toBeNull());
+    fireEvent.keyDown(editor, { key: 'ArrowUp' });
+    await waitFor(() => expect(editor.querySelector('table')).toBeNull());
+
+    // The same rule holds when moving down from above. A blank line is a gap,
+    // not content that may be skipped together with the block.
+    act(() => {
+      view.dispatch({ selection: { anchor: 0 } });
+    });
+    await waitFor(() => expect(editor.querySelector('table')).not.toBeNull());
+    fireEvent.keyDown(editor, { key: 'ArrowDown' });
     await waitFor(() => expect(editor.querySelector('table')).toBeNull());
     expect(documentTextOf(editor)).toBe(value);
   });

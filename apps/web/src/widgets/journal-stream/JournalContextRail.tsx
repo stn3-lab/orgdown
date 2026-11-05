@@ -103,7 +103,7 @@ const JournalContextRail = ({
               <X size={13} strokeWidth={1.7} aria-hidden="true" />
             </button>
           </div>
-          <h2 className="mt-2 font-content-serif text-[18px] font-medium leading-[1.35] text-text-primary">
+          <h2 className="mt-2 font-content-serif text-h3-d font-medium text-text-primary">
             <Link to={`/notes/${encodeURIComponent(continued.slug)}`} className="hover:text-brand-text">
               {continued.title}
             </Link>
@@ -126,7 +126,7 @@ const JournalContextRail = ({
             </p>
             <time
               dateTime={selected.ref.entry.createdAt}
-              className="font-mono text-caption text-text-disabled"
+              className="font-mono text-label tabular-nums text-text-disabled"
             >
               {formatTimeOfDay(selected.ref.entry.createdAt)}
             </time>
@@ -136,7 +136,7 @@ const JournalContextRail = ({
             is the writer's, and a rail that printed `*状态差*` with its asterisks
             would be showing the file instead of the thought.
           */}
-          <div className="mt-2 max-h-[7.5rem] overflow-hidden font-content-serif text-[17px] leading-[1.5] text-text-primary">
+          <div className="mt-2 max-h-[7.5rem] overflow-hidden font-content-serif text-record text-text-primary">
             <DocumentText content={excerpt} />
           </div>
 
@@ -152,7 +152,7 @@ const JournalContextRail = ({
                 <Sparkles size={12} strokeWidth={1.7} aria-hidden="true" className="text-brand-text" />
                 机器建议 · 不会写入
               </p>
-              <p className="mt-1.5 text-label leading-[1.55] text-text-secondary">
+              <p className="mt-1.5 text-small text-text-secondary">
                 {suggestion.reason}
               </p>
               <button

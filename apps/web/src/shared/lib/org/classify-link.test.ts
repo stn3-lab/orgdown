@@ -26,6 +26,18 @@ describe('classifyLink', () => {
     expect(classifyLink('attachments/diagram.png')).toBeNull();
   });
 
+  it('recognises document-relative file links', () => {
+    expect(classifyLink('file:image.png')).toEqual({ kind: 'file', path: 'image.png' });
+    expect(classifyLink('file:./assets/image.png')).toEqual({
+      kind: 'file',
+      path: './assets/image.png',
+    });
+    expect(classifyLink('file:../shared/image.png')).toEqual({
+      kind: 'file',
+      path: '../shared/image.png',
+    });
+  });
+
   it('recognises web and mail targets', () => {
     expect(classifyLink('https://example.com')).toEqual({
       kind: 'external',

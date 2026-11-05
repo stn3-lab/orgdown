@@ -21,6 +21,7 @@ export {
   assertWorkspacePath,
   listPathsInDirectory,
   normaliseWorkspaceDirectory,
+  resolveWorkspacePath,
   StorageError,
   type StorageKind,
   type StoragePort,

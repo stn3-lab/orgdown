@@ -74,6 +74,21 @@ describe('ChatHome', () => {
     expect(await screen.findByLabelText('对工作区说话')).toHaveFocus();
   });
 
+  it('shows what the box can do without explaining its command syntax', async () => {
+    const user = userEvent.setup();
+    useWorkspaceWith();
+    renderHome();
+
+    const box = await screen.findByLabelText('对工作区说话');
+    expect(box).toHaveAttribute('placeholder', '问点什么…');
+    await user.click(screen.getByRole('tab', { name: '写' }));
+    expect(box).toHaveValue('写：');
+    expect(box).toHaveAttribute('placeholder', '写一篇什么…');
+    await user.click(screen.getByRole('tab', { name: '问' }));
+    expect(box).toHaveValue('');
+    expect(box).toHaveAttribute('placeholder', '问点什么…');
+  });
+
   it('says what today holds, and offers the timeline', async () => {
     // Written the way the application writes, so the numbers come from real
     // entries rather than from a fixture that only looks like one.

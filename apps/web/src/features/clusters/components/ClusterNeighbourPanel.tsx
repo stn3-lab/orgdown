@@ -206,21 +206,13 @@ const ClusterNeighbourPanel = ({
           </button>
         </span>
       </div>
-      <p className="mt-1 text-label text-text-disabled">
-        {node.onCanvas ? (
-          <>
-            它自己的 <code className="text-text-secondary">[[…]]</code> 都在这儿，收到哪里由你决定——
-            收下就是往这篇文稿写一条引用。
-          </>
-        ) : (
-          /*
-           * Following a neighbour that is not a card yet is deliberately a
-           * different sentence: nothing here is on the board, and reading a
-           * document must never look like it put something on one.
-           */
-          <>这篇还没收进资料：你可以顺着看，也可以把它收到{target}。</>
-        )}
-      </p>
+      {/*
+        Following a neighbour that is not a card is a state, not a tutorial:
+        reading a document must never look like it put something on the board.
+      */}
+      {!node.onCanvas && (
+        <p className="mt-1 text-label text-text-disabled">这篇还没收进资料。</p>
+      )}
       {group('它引用的', <ArrowUpRight size={13} strokeWidth={1.6} aria-hidden="true" />, outgoing)}
       {group('引用它的', <ArrowDownLeft size={13} strokeWidth={1.6} aria-hidden="true" />, incoming)}
     </aside>

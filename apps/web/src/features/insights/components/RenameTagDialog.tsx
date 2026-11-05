@@ -29,10 +29,7 @@ const RenameTagDialog = ({ tag, onClose, onRename }: RenameTagDialogProps) => {
     <Modal open={tag !== null} title="重命名标签" onClose={onClose}>
       <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">重命名标签</h2>
       <p className="mt-1 text-small text-text-secondary">
-        标签不是存在某处的东西，而是文件里的一个词：改名会改写
-        <strong className="font-medium">所有</strong>提到它的文件（
-        <code>#{tag}</code> 以及它命名空间下的 <code>#{tag}/…</code>）。这些改动算
-        <strong className="font-medium">一步</strong>，一次撤销就能全部退回。
+        会改写所有提到 <code>#{tag}</code> 和 <code>#{tag}/…</code> 的文件 · 可一次撤销
       </p>
 
       <label className="mt-4 block text-label font-medium text-text-secondary" htmlFor="tag-name">
@@ -62,7 +59,7 @@ const RenameTagDialog = ({ tag, onClose, onRename }: RenameTagDialogProps) => {
               onRename(tag, next);
             }
           }}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
         >
           改写
         </button>

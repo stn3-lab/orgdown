@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ShellWorkspace, ShellWorkspaceBridge } from '@/shared/lib/storage';
@@ -51,6 +51,21 @@ describe('the workspace switcher', () => {
     withShell(null);
     const { container } = render(<WorkspaceSwitcher />);
 
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows nothing when this is the only folder in the installation', async () => {
+    withShell(
+      bridge([{ path: '/Users/san/Work', name: 'Work' }], {
+        path: '/Users/san/Work',
+        name: 'Work',
+      }),
+    );
+    const { container } = render(<WorkspaceSwitcher />);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(container).toBeEmptyDOMElement();
   });
 

@@ -61,9 +61,12 @@ const RECORDING_NAME = 'voice.webm';
  * @param onLink - Where the link to the stored recording goes.
  * @returns The recorder and its state.
  */
-export const useVoiceNote = (onLink: VoiceNoteLink): VoiceNote => {
+export const useVoiceNote = (
+  onLink: VoiceNoteLink,
+  options: { readonly noteId?: string } = {},
+): VoiceNote => {
   const voice = useVoiceRecording();
-  const { store } = useAttachmentStore();
+  const { store } = useAttachmentStore(options);
   const [failure, setFailure] = useState<VoiceNoteFailure | null>(null);
   const { isRecording, start, stop } = voice;
 

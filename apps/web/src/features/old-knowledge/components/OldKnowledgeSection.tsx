@@ -68,9 +68,7 @@ const OldKnowledgeSection = ({
           <History size={14} />
           旧知识
         </h2>
-        <p className="mt-1 px-0 text-label text-text-disabled">
-          从前写过、和这篇有共同标签或引用的记录，都在两个月以前——当年那件事，也许现在用得上。
-        </p>
+        <p className="mt-1 px-0 text-label text-text-disabled">共同标签或引用 · 两个月以前</p>
       </div>
       <button
         type="button"

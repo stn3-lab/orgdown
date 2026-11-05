@@ -15,7 +15,7 @@
  * error, because "not written yet" is the ordinary state of a workspace.
  */
 
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { isFingerprintSubject } from '@orgdown/orgdown-core';
@@ -59,6 +59,19 @@ const isMissing = (error: unknown): boolean =>
   typeof error === 'object' &&
   error !== null &&
   (error as { readonly code?: string }).code === 'ENOENT';
+
+/**
+ * Returns a temporary path no concurrent writer can share.
+ *
+ * Atomic replacement needs a sibling file so `rename` stays on one volume.
+ * A fixed suffix is not enough: two writes to the same document would race,
+ * and one rename would make the other fail with ENOENT.
+ *
+ * @param target - Absolute destination path.
+ * @returns A unique temporary path beside the destination.
+ */
+const temporaryPathFor = (target: string): string =>
+  `${target}.${String(process.pid)}.${randomUUID()}.orgdown-tmp`;
 
 /**
  * Lists every file below a directory, recursively.
@@ -137,9 +150,15 @@ export const writeWorkspaceText = async (
   const target = resolveInsideWorkspace(root, path);
   const directory = dirname(target);
   await mkdir(directory, { recursive: true });
-  const temporary = `${target}.orgdown-tmp`;
-  await writeFile(temporary, text, 'utf8');
-  await rename(temporary, target);
+  const temporary = temporaryPathFor(target);
+  try {
+    await writeFile(temporary, text, 'utf8');
+    await rename(temporary, target);
+  } catch (error) {
+    // Cleanup is best effort; the write error is the one the caller needs.
+    await unlink(temporary).catch(() => undefined);
+    throw error;
+  }
 };
 
 /**
@@ -175,9 +194,14 @@ export const writeWorkspaceBytes = async (
 ): Promise<void> => {
   const target = resolveInsideWorkspace(root, path);
   await mkdir(dirname(target), { recursive: true });
-  const temporary = `${target}.orgdown-tmp`;
-  await writeFile(temporary, bytes);
-  await rename(temporary, target);
+  const temporary = temporaryPathFor(target);
+  try {
+    await writeFile(temporary, bytes);
+    await rename(temporary, target);
+  } catch (error) {
+    await unlink(temporary).catch(() => undefined);
+    throw error;
+  }
 };
 
 /**

@@ -58,9 +58,6 @@ const TranscriberSection = () => {
         <label className="flex flex-col gap-2.5 border-b border-border-subtle py-[18px] sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-7">
           <span className="min-w-0">
             <span className="block text-ui font-medium text-text-primary">程序</span>
-            <span className="mt-1 block text-caption text-text-secondary">
-              把文本打印到标准输出；清空表示不配置。
-            </span>
           </span>
           <input
             type="text"
@@ -84,9 +81,6 @@ const TranscriberSection = () => {
         <label className="flex flex-col gap-2.5 border-b border-border-subtle py-[18px] last:border-b-0 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-7">
           <span className="min-w-0">
             <span className="block text-ui font-medium text-text-primary">参数</span>
-            <span className="mt-1 block text-caption text-text-secondary">
-              <code>{'{file}'}</code> 会换成录音路径；留空表示不带参数。
-            </span>
           </span>
           <input
             type="text"

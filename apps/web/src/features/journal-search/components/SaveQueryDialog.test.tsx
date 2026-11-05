@@ -18,7 +18,7 @@ describe('naming a view', () => {
     // Re-opening the dialog is how a view is edited, so it opens with what the
     // view already says (`ADR-0117`).
     expect(screen.getByLabelText('视图名称')).toHaveValue('还没处理');
-    expect(screen.getByRole('button', { name: '旧的在前' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '较早在前' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: '按月' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: '替换视图' })).toBeInTheDocument();
   });

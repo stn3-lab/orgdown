@@ -1,13 +1,11 @@
 #!/usr/bin/env node
 /**
- * Every text field, and whether the ring agrees with the shape of the field.
+ * Every text field, and whether focus has a visible, quiet surface cue.
  *
- * `ADR-0120` decided the rule — a field that is one rounded element rings itself;
- * a bare input on a rounded surface rings the surface, which is why the surface
- * carries `data-field` — but the list of fields it was decided *about* lived in
- * one afternoon's throwaway probe. That list is this file: without it, the next
- * screen with an input has nobody asking whether its ring and its corners are
- * the same control drawn twice.
+ * Text fields no longer draw an outer focus ring. The focused input, or its
+ * `data-field` surface, changes its background or border instead. The list of
+ * fields this rule covers lives here so the next screen with an input has
+ * somebody asking whether it still says where the caret is.
  *
  * Run it through the host, which starts the application and sets `ORG_BASE`:
  *
@@ -15,10 +13,9 @@
  * node scripts/ui-probe.mjs scripts/focus-ring-probe.mjs --seed demo
  * ```
  *
- * It focuses each field the way a keyboard would, reads where the ring actually
- * landed (`getComputedStyle` on the element and on its `[data-field]` owner), and
- * fails when a square ring is drawn inside a rounded surface — or when a field
- * takes focus with no ring at all.
+ * It focuses each field the way a keyboard would, compares its surface before
+ * and after focus, and fails when an outer ring appears or when focus has no
+ * visible cue at all.
  *
  * One kind of field is allowed to draw no ring: one that carries
  * `data-field-focus="caret"`, which says the field holds the caret whenever it
@@ -108,17 +105,24 @@ function measureInBrowser() {
     .map((element) => {
       /*
        * Focused the way the field is focused in use. `:focus-visible` matches a
-       * focused text field whatever the pointer did, so this is the same ring the
+       * focused text field whatever the pointer did, so this is the same cue the
        * keyboard sees (`ADR-0120`).
        */
-      element.focus();
+      element.blur();
 
       const marked = element.closest('[data-field]');
-      const ring = marked ?? element;
-      const ringStyle = getComputedStyle(ring);
-      const ringRadius = radiusOf(ring);
+      const surface = marked ?? element;
+      const before = getComputedStyle(surface);
+      const beforeBackground = before.backgroundColor;
+      const beforeBorder = before.borderColor;
+      const ringRadius = radiusOf(surface);
       const shell = shellOf(element);
-      const ringDrawn = ringStyle.outlineStyle !== 'none' && Number.parseFloat(ringStyle.outlineWidth) > 0;
+      element.focus();
+      const after = getComputedStyle(surface);
+      const ringDrawn =
+        after.outlineStyle !== 'none' && Number.parseFloat(after.outlineWidth) > 0;
+      const surfaceChanged =
+        after.backgroundColor !== beforeBackground || after.borderColor !== beforeBorder;
 
       /*
        * A field may declare that it states focus itself (`ADR-0273`). The
@@ -127,26 +131,27 @@ function measureInBrowser() {
        * focus. The exemption is not a word — the cue it promises is measured
        * here, and a declared field with no cue still fails.
        */
-      const declaresCue = ring.getAttribute('data-field-focus') === 'caret';
-      const axis = declaresCue ? ring.querySelector('[data-composer-axis]') : null;
+      const declaresCue = surface.getAttribute('data-field-focus') === 'caret';
+      const axis = declaresCue ? surface.querySelector('[data-composer-axis]') : null;
       const cue = axis === null ? null : getComputedStyle(axis).borderLeftStyle;
 
       return {
         field: nameOf(element),
-        ringOn: ring === element ? '字段自己' : `表面：${nameOf(ring)}`,
+        surface: surface === element ? '字段自己' : `表面：${nameOf(surface)}`,
         ringRadius,
         shell: shell === null ? null : { name: nameOf(shell), radius: radiusOf(shell) },
         ringDrawn,
+        surfaceChanged,
         declaresCue,
         cue,
         problem: declaresCue
           ? cue !== 'solid'
             ? '声明由插入符表示焦点，轴线却没有实质状态'
             : null
-          : !ringDrawn
-            ? '聚焦了却没有环'
-            : ringRadius < 8 && shell !== null
-              ? '方环画在圆角表面里'
+          : ringDrawn
+            ? '仍然画了外侧焦点环'
+            : !surfaceChanged
+              ? '聚焦了却没有可见的表面提示'
               : null,
       };
     });
@@ -213,7 +218,7 @@ for (const screen of SCREENS) {
       `  ${row.problem === null ? '✓' : '✗'} ${row.field} · ` +
         (row.declaresCue
           ? `焦点由插入符表示（轴线 ${row.cue ?? '无'}）`
-          : `环在 ${row.ringOn}（半径 ${row.ringRadius}px）` +
+          : `表面提示在 ${row.surface}（半径 ${row.ringRadius}px）` +
             `${row.shell === null ? ' · 没有圆角外壳' : ` · 外壳 ${row.shell.name}（半径 ${row.shell.radius}px）`}`) +
         `${row.problem === null ? '' : ` · ${row.problem}`}`,
     );
@@ -230,5 +235,5 @@ await browser.close();
  * is a command that failed (`docs/guides/ui-probes.md`).
  */
 if (failures > 0) {
-  throw new Error(`${failures} 个输入框的焦点环与它所在的形状对不上`);
+  throw new Error(`${failures} 个输入框的焦点提示不符合规则`);
 }

@@ -3,11 +3,10 @@ import { FIELD_VALUES, QUERY_FIELDS, type QueryField } from './query.ts';
 /**
  * What the search box offers while the user is typing (`F-IA-003` AC5).
  *
- * The query language is the feature (`F-OE-014`) and a feature nobody can
- * discover is one nobody has: the placeholder says `tag:` exists, and this says
- * which fields there are and what they accept. Suggestions are built from the
- * same tables the engine evaluates with — `QUERY_FIELDS` and `FIELD_VALUES` —
- * so a suggestion cannot name something the engine would not understand.
+ * The query language is the feature (`F-OE-014`), so the field itself offers
+ * which fields exist and what they accept. Suggestions are built from the same
+ * tables the engine evaluates with — `QUERY_FIELDS` and `FIELD_VALUES` — so a
+ * suggestion cannot name something the engine would not understand.
  */
 
 /** One thing the box can offer. */

@@ -14,17 +14,20 @@
  * step (`ADR-0002`).
  */
 
+import { readStamps } from '@orgdown/orgdown-core';
+import { spokenStamp } from '@/shared/lib/date/spoken-stamp';
+
 /** How much of a document a preview shows; a preview is a label, not a document. */
 export const PREVIEW_LIMIT = 140;
 
 /**
  * Lines that say where a document is rather than what it says.
  *
- * Keywords (`#+TITLE:`), drawers (`:ID:`), and the horizontal rules Org uses as
- * section separators. They are structure: a preview made of them would be a
- * preview of the file.
+ * Keywords (`#+TITLE:`), comments (`# export setup`), drawers (`:ID:`), and
+ * the horizontal rules Org uses as section separators. They are structure: a
+ * preview made of them would be a preview of the file.
  */
-const SKIP_LINE = /^\s*(?:#\+|:[A-Za-z0-9_-]+:|-{5,}|={5,})/;
+const SKIP_LINE = /^\s*(?:#\+|#(?:\s|$)|:[A-Za-z0-9_-]+:|-{5,}|={5,})/;
 
 /**
  * A line that is nothing but an attachment link.
@@ -43,16 +46,6 @@ const ATTACHMENT_ONLY_LINE = /^\s*\[\[file:[^\]]+\](?:\[[^\]]*\])?\]\s*$/;
  */
 const TABLE_RULE_LINE = /^\s*\|?[-+|:\s]*-[-+|:\s]*\|?\s*$/;
 
-/**
- * Turns one line of Org into the words a reader sees.
- *
- * Markup comes off: a link shows its label (an internal target shows its name),
- * emphasis markers disappear, a bullet or a checkbox keeps its words, and a
- * trailing tag is not prose.
- *
- * @param line - Line of Org.
- * @returns Plain text, or an empty string when the line was only markup.
- */
 /** A link, with its optional label: `[[target]]` or `[[target][words]]`. */
 const LINK = /\[\[([^\]]+)\](?:\[([^\]]*)\])?\]/g;
 
@@ -63,6 +56,50 @@ const LINK = /\[\[([^\]]+)\](?:\[([^\]]*)\])?\]/g;
  * are not handed to it.
  */
 const stripEmphasis = (text: string): string => text.replace(/[*/_=~+]/g, '');
+
+/**
+ * Replaces Org's file spelling of a moment with the words a reader says.
+ *
+ * `<2026-10-28 Wed 14:00-15:00>` is useful while editing and unreadable in a
+ * one-line excerpt, so a preview says the same moment the document surfaces do.
+ * Replacements run from the end so every earlier column remains valid.
+ *
+ * @param text - One line of Org.
+ * @returns The line with its timestamps spoken.
+ */
+const speakStamps = (text: string): string => {
+  let spoken = text;
+  for (const stamp of [...readStamps(text)].reverse()) {
+    spoken =
+      spoken.slice(0, stamp.column) +
+      spokenStamp(stamp) +
+      spoken.slice(stamp.column + stamp.raw.length);
+  }
+  return spoken;
+};
+
+/**
+ * Turns inline Org into the words a reader sees.
+ *
+ * Links keep their labels, emphasis markers disappear, and timestamps are
+ * spoken. Table rows call this once per cell so the source pipes never reach
+ * the screen.
+ *
+ * @param text - Inline Org.
+ * @returns Plain inline text.
+ */
+const plainInline = (text: string): string => {
+  const parts: string[] = [];
+  let last = 0;
+  for (const match of text.matchAll(LINK)) {
+    const at = match.index ?? 0;
+    parts.push(stripEmphasis(text.slice(last, at)), match[2] ?? match[1] ?? '');
+    last = at + match[0].length;
+  }
+  parts.push(stripEmphasis(text.slice(last)));
+
+  return speakStamps(parts.join('')).replace(/\s+/g, ' ').trim();
+};
 
 /**
  * Turns one line of Org into the words a reader sees.
@@ -89,22 +126,32 @@ export const plainLine = (line: string): string => {
      */
     .replace(/\s+:[\p{L}\p{N}_@#%:/-]+:\s*$/u, '');
 
-  /*
-   * What the line says. The words a link shows are kept **out** of the emphasis
-   * pass: an unlabelled `[[orgdown://journal/entry-1]]` is a name, and running
-   * the emphasis markers over it turns it into `orgdown:journalentry-1` — which
-   * is a word no file contains (a defect the rule's own test found).
-   */
-  const parts: string[] = [];
-  let last = 0;
-  for (const match of text.matchAll(LINK)) {
-    const at = match.index ?? 0;
-    parts.push(stripEmphasis(text.slice(last, at)), match[2] ?? match[1] ?? '');
-    last = at + match[0].length;
+  if (TABLE_RULE_LINE.test(text)) {
+    return '';
   }
-  parts.push(stripEmphasis(text.slice(last)));
 
-  return parts.join('').replace(/\s+/g, ' ').trim();
+  /*
+   * A row is cells, not pipes. Splitting it is what makes a table useful in an
+   * excerpt: the reader sees the facts in the order the table states them and
+   * never sees the file's column grammar.
+   */
+  if (text.trimStart().startsWith('|')) {
+    return text
+      .trim()
+      .replace(/^\|/u, '')
+      .replace(/\|$/u, '')
+      .split(/(?<!\\)\|/u)
+      .map((cell) => plainInline(cell.replace(/\\\|/gu, '|')))
+      .filter((cell) => cell !== '')
+      .join(' · ');
+  }
+
+  /*
+   * The words a link shows stay **out** of the emphasis pass: an unlabelled
+   * `[[orgdown://journal/entry-1]]` is a name, and stripping emphasis markers
+   * from it would invent a word no file contains.
+   */
+  return plainInline(text);
 };
 
 /**

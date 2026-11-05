@@ -41,7 +41,7 @@ export class PropertiesWidget extends WidgetType {
    */
   override toDOM(): HTMLElement {
     const node = document.createElement('div');
-    node.className = 'cm-org-properties';
+    node.className = 'cm-org-properties cm-org-portal-block';
     this.host.attach(node, { kind: 'properties', rows: this.rows });
     return node;
   }

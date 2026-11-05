@@ -38,8 +38,11 @@ describe('parseNoteFile', () => {
 
     expect(parseNoteFile('notes/reading.org', text)).toEqual({
       slug: 'reading',
+      source: text,
       title: 'Reading',
+      subtitle: null,
       body: 'Some notes.',
+      bodySourceLines: [2],
       status: null,
       audience: null,
       aliases: [],
@@ -52,8 +55,11 @@ describe('parseNoteFile', () => {
   it('falls back to the slug when the file has no title', () => {
     expect(parseNoteFile('notes/ideas.org', 'just a thought')).toEqual({
       slug: 'ideas',
+      source: 'just a thought',
       title: 'ideas',
+      subtitle: null,
       body: 'just a thought',
+      bodySourceLines: [0],
       status: null,
       audience: null,
       aliases: [],
@@ -63,11 +69,61 @@ describe('parseNoteFile', () => {
     });
   });
 
-  it('ignores other file keywords before the title', () => {
+  it('keeps a keyword before the title in the file header', () => {
     const note = parseNoteFile('notes/a.org', '#+AUTHOR: me\n#+TITLE: Real title\n\nbody');
 
     expect(note?.title).toBe('Real title');
     expect(note?.body).toBe('body');
+  });
+
+  it('keeps text above the title and below its header', () => {
+    const note = parseNoteFile(
+      'notes/mid-title.org',
+      [
+        'Opening paragraph.',
+        '',
+        '#+TITLE: Real title',
+        '#+SUBTITLE: A subtitle',
+        '',
+        'Later paragraph.',
+      ].join('\n'),
+    );
+
+    expect(note?.title).toBe('Real title');
+    expect(note?.subtitle).toBe('A subtitle');
+    expect(note?.body).toBe('Opening paragraph.\n\nLater paragraph.');
+  });
+
+  it('reads a title below setup comments and a property drawer', () => {
+    const text = [
+      '# setup for export',
+      ':PROPERTIES:',
+      ':ID: 0B63B7E1-535B-4C26-AD81-003CC7183E16',
+      ':END:',
+      '#+STARTUP: overview',
+      '',
+      '#+TITLE: The real title',
+      '#+SUBTITLE: From the file header',
+      '#+AUTHOR: San',
+      '',
+      'body',
+    ].join('\n');
+
+    const note = parseNoteFile('notes/setup.org', text);
+
+    expect(note?.title).toBe('The real title');
+    expect(note?.subtitle).toBe('From the file header');
+    expect(note?.body).toBe('body');
+    expect(note?.bodySourceLines).toEqual([10]);
+  });
+
+  it('does not read a title keyword from the document body', () => {
+    const note = parseNoteFile(
+      'notes/body-title.org',
+      '* A headline\n#+TITLE: Not the document title\n',
+    );
+
+    expect(note?.title).toBe('body-title');
   });
 
   it('returns null for a path that is not a note', () => {
@@ -79,7 +135,10 @@ describe('parseNoteFile', () => {
 
     expect(parseNoteFile('notes/round-trip.org', serializeNote(note))).toEqual({
       slug: 'round-trip',
+      source: serializeNote(note),
       ...note,
+      bodySourceLines: [2, 3, 4, 5],
+      subtitle: null,
       status: null,
       audience: null,
       aliases: [],
@@ -346,11 +405,11 @@ describe('replaceNoteBody', () => {
     );
   });
 
-  it('replaces everything below the title, which is what the editor holds', () => {
-    // Keywords below the title are body text: the editor shows them, so the
-    // caller passes them back. They only survive through that round trip.
+  it('keeps every line in the file preamble outside the body write', () => {
+    // The editor edits prose; file keywords remain part of the header even when
+    // the title and its adjacent metadata are saved through a body-only path.
     expect(replaceNoteBody('#+TITLE: T\n#+FILETAGS: :a:\nold\n', 'notes/t.org', 'new')).toBe(
-      '#+TITLE: T\nnew\n',
+      '#+TITLE: T\n#+FILETAGS: :a:\nnew\n',
     );
   });
 
@@ -376,6 +435,20 @@ describe('replaceNoteBody', () => {
 
     expect(replaceNoteBody(text, 'notes/t.org', 'body')).toBe(text);
   });
+
+  it('keeps a blank line between a multi-keyword header and the body', () => {
+    const text = ['#+TITLE: Reading notes', '#+AUTHOR: San', '', '* Notes', 'body'].join('\n');
+    const body = parseNoteFile('notes/reading.org', text)?.body ?? '';
+
+    expect(replaceNoteBody(text, 'notes/reading.org', body)).toBe(`${text}\n`);
+  });
+
+  it('does not use a title below other text as the start of the body', () => {
+    const text = `${['Opening paragraph.', '', '#+TITLE: T', '', 'Later paragraph.'].join('\n')}\n`;
+
+    expect(replaceNoteBody(text, 'notes/t.org', 'Opening paragraph.\n\nLater paragraph.')).toBe(text);
+    expect(replaceNoteBody(text, 'notes/t.org', 'Changed.')).toBe('Changed.\n#+TITLE: T\n');
+  });
 });
 
 describe('toggleNoteCheckboxOnLine', () => {
@@ -396,6 +469,14 @@ describe('toggleNoteCheckboxOnLine', () => {
 
     expect(toggleNoteCheckboxOnLine(text, 'notes/t.org', 0)).toBe(
       '#+TITLE: T\n\n- [X] keep  my   spacing\n',
+    );
+  });
+
+  it('maps a body line to the file when the title is below other content', () => {
+    const text = 'Opening paragraph.\n#+TITLE: T\n\n- [ ] one\n';
+
+    expect(toggleNoteCheckboxOnLine(text, 'notes/t.org', 1)).toBe(
+      'Opening paragraph.\n#+TITLE: T\n\n- [X] one\n',
     );
   });
 
@@ -420,17 +501,16 @@ describe('setNoteTaskState', () => {
     );
   });
 
-  it('reads the keywords the body declares, not the ones the file does not', () => {
+  it('reads task keywords from the file header even though the body omits them', () => {
     /*
-     * A task list reads the body, so that is where a declaration has to be for
-     * the middle column to mean anything. A `#+TODO:` in the header is
-     * metadata about the note and stays exactly that.
+     * A declaration in the structured preamble is still metadata about the
+     * whole note, even though the editor no longer draws that preamble as prose.
      */
     const declared = ['#+TITLE: T', '', '#+TODO: TODO DOING | DONE', '* TODO Ship it', ''].join(
       '\n',
     );
 
-    expect(setNoteTaskState(declared, 'notes/t.org', 1, 'doing')).toBe(
+    expect(setNoteTaskState(declared, 'notes/t.org', 0, 'doing')).toBe(
       ['#+TITLE: T', '', '#+TODO: TODO DOING | DONE', '* DOING Ship it', ''].join('\n'),
     );
   });

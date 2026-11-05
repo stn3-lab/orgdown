@@ -101,6 +101,18 @@ export interface StoragePort {
    * @returns Workspace-relative file paths, sorted ascending.
    */
   list(directory?: string): Promise<readonly string[]>;
+  /**
+   * Resolves a path written in a document to a workspace-relative path.
+   *
+   * A `file:` link is often relative to the document that contains it. Wrappers
+   * that map a logical note path to a file elsewhere in an adopted workspace
+   * implement this method so callers do not have to know about that mapping.
+   *
+   * @param path - Path as written in the document.
+   * @param relativeTo - Workspace-relative document path, when known.
+   * @returns The resolved path, or `null` when it would escape the workspace.
+   */
+  resolvePath?(path: string, relativeTo?: string): Promise<string | null>;
 }
 
 /** Raised when a storage adapter cannot fulfil a request. */
@@ -134,6 +146,55 @@ export const assertWorkspacePath = (path: string): void => {
       throw new StorageError(`Unsupported segment in workspace path: "${path}".`);
     }
   }
+};
+
+/**
+ * Resolves a document-relative path without allowing it outside the workspace.
+ *
+ * `.` segments are harmless and `..` is allowed only while there is a directory
+ * left to leave. The returned path is always normalized and safe to pass to a
+ * carrier.
+ *
+ * @param path - Path as written in the document.
+ * @param relativeTo - Workspace-relative document path, when known.
+ * @returns The normalized workspace path, or `null` when it escapes the root.
+ */
+export const resolveWorkspacePath = (
+  path: string,
+  relativeTo?: string,
+): string | null => {
+  if (path === '' || path.startsWith('/') || path.includes('\\')) {
+    return null;
+  }
+
+  const segments: string[] = [];
+  if (relativeTo !== undefined) {
+    if (relativeTo === '' || relativeTo.startsWith('/') || relativeTo.includes('\\')) {
+      return null;
+    }
+    for (const segment of relativeTo.split('/').slice(0, -1)) {
+      if (segment === '' || segment === '.' || segment === '..') {
+        return null;
+      }
+      segments.push(segment);
+    }
+  }
+
+  for (const segment of path.split('/')) {
+    if (segment === '' || segment === '.') {
+      continue;
+    }
+    if (segment === '..') {
+      if (segments.length === 0) {
+        return null;
+      }
+      segments.pop();
+      continue;
+    }
+    segments.push(segment);
+  }
+
+  return segments.length === 0 ? null : segments.join('/');
 };
 
 /**

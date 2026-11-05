@@ -29,13 +29,11 @@ interface TaskDateDialogProps {
 /** One of the two dates, with its quick choices and a day picker. */
 const DateSection = ({
   title,
-  hint,
   day,
   today,
   onPick,
 }: {
   readonly title: string;
-  readonly hint: string;
   readonly day: string | null;
   readonly today: string;
   readonly onPick: (day: string | null) => void;
@@ -55,10 +53,7 @@ const DateSection = ({
 
   return (
     <section className="rounded-card bg-bg-base p-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-small font-medium text-text-primary">{title}</h3>
-        <p className="text-label text-text-disabled">{hint}</p>
-      </div>
+      <h3 className="text-small font-medium text-text-primary">{title}</h3>
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {quick.map((choice) => (
@@ -73,7 +68,7 @@ const DateSection = ({
             }}
             className={`rounded-full px-3 py-1 text-small transition-colors ${
               day === choice.day
-                ? 'bg-brand-primary font-medium text-white'
+                ? 'bg-brand-primary font-medium text-on-accent'
                 : 'bg-bg-ui text-text-secondary hover:text-text-primary'
             }`}
           >
@@ -137,25 +132,23 @@ export const TaskDateFields = ({
 }: Omit<TaskDateDialogProps, 'open' | 'taskText' | 'onClose'>) => (
   <div className="flex flex-col gap-3">
     <DateSection
-      title="计划"
-      hint="什么时候动手"
+      title="计划日"
       day={dates.scheduled}
       today={today}
       onPick={(day) => onChange('scheduled', day)}
     />
     <DateSection
-      title="截止"
-      hint="什么时候必须完成"
+      title="截止日"
       day={dates.deadline}
       today={today}
       onPick={(day) => onChange('deadline', day)}
     />
 
     {ownership === 'block' && (
-      <p className="rounded-card bg-bg-ui px-3 py-2 text-label text-text-secondary">
-        这是一条勾选框：日期写在它所在的那一块（上方那行标题）上，所以改动会影响这一整块里的
-        其它条目。要让某一条自己带日期，把它写成带关键词的标题任务。
-      </p>
+      <div className="flex items-center justify-between gap-2 rounded-card bg-bg-ui px-3 py-2 text-label">
+        <span className="text-text-secondary">作用范围</span>
+        <span className="font-medium text-text-primary">整块标题</span>
+      </div>
     )}
   </div>
 );
@@ -191,7 +184,7 @@ const TaskDateDialog = ({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent transition-opacity hover:opacity-90"
         >
           完成
         </button>

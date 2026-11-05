@@ -5,8 +5,11 @@ import { sortNotes } from './sort-notes';
 
 const note = (slug: string, title: string): Note => ({
   slug,
+  source: '',
   title,
+  subtitle: null,
   body: '',
+  bodySourceLines: [],
   status: null,
   audience: null,
   aliases: [],

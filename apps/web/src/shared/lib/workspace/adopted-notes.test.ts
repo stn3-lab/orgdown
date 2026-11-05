@@ -61,6 +61,14 @@ describe('withAdoptedNotes', () => {
     expect(await storage.modifiedAt?.('notes/thinking.org')).toBe(await raw.modifiedAt?.('books/thinking.org'));
   });
 
+  it('resolves an attachment link against the note file that really exists', async () => {
+    const { storage } = emacsFolder();
+
+    expect(await storage.resolvePath?.('diagram.png', 'notes/thinking.org')).toBe(
+      'books/diagram.png',
+    );
+  });
+
   it('leaves every other directory alone', async () => {
     const { storage } = emacsFolder();
 

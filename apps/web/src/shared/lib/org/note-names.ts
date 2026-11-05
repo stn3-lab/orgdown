@@ -29,6 +29,10 @@ export interface NoteLookup {
    * nothing here — yet" can be said, with a way out (`F-OE-009` AC-OE-009.1).
    */
   readonly has: (slug: string) => boolean;
+  /** The document's display title, falling back to its stable id. */
+  readonly titleOf: (slug: string) => string;
+  /** The document's optional display subtitle. */
+  readonly subtitleOf: (slug: string) => string | null;
 }
 
 /**
@@ -50,7 +54,12 @@ export const slugOfName: ResolveNoteName = (name) => noteSlug(name);
  * Names resolve to their own slug, and every address counts as taken: a surface
  * with no workspace to consult never claims something is missing.
  */
-export const NO_NOTE_LOOKUP: NoteLookup = { slugOf: slugOfName, has: () => true };
+export const NO_NOTE_LOOKUP: NoteLookup = {
+  slugOf: slugOfName,
+  has: () => true,
+  titleOf: (slug) => slug,
+  subtitleOf: () => null,
+};
 
 /** The workspace's answers, put in scope by {@link NoteNameProvider}. */
 export const NoteNameContext = createContext<NoteLookup>(NO_NOTE_LOOKUP);

@@ -36,8 +36,8 @@ export const OUTPUT_KEY = 'output';
 export interface CanvasOwnNode {
   readonly slug: string;
   readonly title: string;
-  /** The line under the title, in the card. */
-  readonly note: string;
+  /** Live state shown under the title, or nothing when the title is enough. */
+  readonly note: string | null;
 }
 
 /** One piece of material on the canvas, as the page resolved it. */
@@ -286,10 +286,10 @@ const OwnCard = ({
       className={`absolute cursor-grab select-none rounded-[var(--app-panel-radius)] px-4 py-3 backdrop-blur-xl ${
         tinted
           ? `border border-brand-primary/35 bg-brand-primary/10 shadow-card ${
-              selected ? 'ring-2 ring-brand-primary/15' : ''
+              selected ? 'ring-1 ring-inset ring-brand-primary/30' : ''
             }`
           : `border border-border-panel bg-panel-strong shadow-card ${
-              selected ? 'ring-2 ring-brand-primary/15' : ''
+              selected ? 'ring-1 ring-inset ring-brand-primary/25' : ''
             }`
       }`}
     >
@@ -308,7 +308,9 @@ const OwnCard = ({
       >
         {node.title}
       </Link>
-      <p className="mt-1 line-clamp-2 text-label text-text-secondary">{node.note}</p>
+      {node.note !== null && (
+        <p className="mt-1 line-clamp-2 text-label text-text-secondary">{node.note}</p>
+      )}
       <ExpandControl
         cardKey={nodeKey}
         title={node.title}
@@ -790,7 +792,7 @@ const ClusterCanvas = ({
               data-selected={selected === material.key ? 'true' : undefined}
               className={`absolute flex cursor-grab select-none flex-col overflow-hidden rounded-[var(--app-panel-radius)] border bg-panel-strong px-4 py-3 shadow-card backdrop-blur-xl transition-colors hover:bg-panel-surface ${
                 selected === material.key
-                  ? 'border-brand-primary/45 ring-2 ring-brand-primary/10'
+                  ? 'border-brand-primary/40 bg-brand-primary/5'
                   : 'border-border-panel'
               }`}
             >

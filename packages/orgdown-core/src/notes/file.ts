@@ -8,6 +8,7 @@
 
 import { parseNotePath } from './paths.ts';
 import { toggleCheckboxOnLine } from '../org/edit.ts';
+import { documentPreambleEndLine } from '../org/document-metadata.ts';
 import { readTodoKeywords } from '../org/keywords.ts';
 import { rescheduleTask } from '../org/repeat.ts';
 import { setTaskState, toggleTaskKeyword, type TaskState } from '../org/tasks.ts';
@@ -22,10 +23,32 @@ export const NOTE_STATUSES: readonly NoteStatus[] = ['draft', 'shaping', 'publis
 export interface Note {
   /** Slug taken from the file name. */
   readonly slug: string;
+  /**
+   * The complete source as it was read.
+   *
+   * The body omits the title header, so an inspector that shows every piece of
+   * metadata needs the source beside the projection people edit.
+   */
+  readonly source: string;
   /** Title from `#+TITLE:`, or the slug when the file has none. */
   readonly title: string;
-  /** Everything after the title line, trimmed. */
+  /** Subtitle from `#+SUBTITLE:`, or `null` when the file says none. */
+  readonly subtitle: string | null;
+  /**
+   * The document text without the title header, trimmed.
+   *
+   * Metadata is removed by identity, not by cutting everything before or after
+   * its line: a file whose `#+TITLE:` sits below other text keeps that text.
+   */
   readonly body: string;
+  /**
+   * Source line for each body line.
+   *
+   * The title header may sit anywhere in the preamble, so equal indices are not
+   * guaranteed. The inspector uses this map to bring a metadata line back to
+   * the writing surface without guessing.
+   */
+  readonly bodySourceLines: readonly number[];
   /**
    * How far along the document is, from `#+STATUS:`.
    *
@@ -75,6 +98,9 @@ export interface Note {
 /** Matches the title keyword, case-insensitively as Org does. */
 const TITLE_PATTERN = /^#\+TITLE:\s?(.*)$/i;
 
+/** Matches the subtitle keyword, case-insensitively as Org does. */
+const SUBTITLE_PATTERN = /^#\+SUBTITLE:\s?(.*)$/i;
+
 /**
  * The keywords this module owns in a note's preamble (`ADR-0027`, `ADR-0132`).
  *
@@ -83,7 +109,10 @@ const TITLE_PATTERN = /^#\+TITLE:\s?(.*)$/i;
  * reads keywords out of the body it was given, so moving a line between header
  * and body here would silently change which tasks exist.
  */
-const PREAMBLE_KEYWORD_LINE = /^#\+(?:STATUS|AUDIENCE|OUTPUT|OUTPUT_BY|ALIASES):/i;
+const PREAMBLE_KEYWORD_LINE = /^#\+(?:SUBTITLE|STATUS|AUDIENCE|OUTPUT|OUTPUT_BY|ALIASES):/i;
+
+/** The first headline, where the document body has definitely begun. */
+const HEADLINE_LINE = /^\*+\s/u;
 
 /** Matches the status keyword, case-insensitively as Org does. */
 const STATUS_PATTERN = /^#\+STATUS:\s?(.*)$/i;
@@ -182,6 +211,17 @@ export const readNoteStatus = (text: string): NoteStatus | null => {
 };
 
 /**
+ * Reads the document's subtitle.
+ *
+ * @param text - File contents.
+ * @returns The subtitle, or `null` when the file does not declare one.
+ */
+export const readNoteSubtitle = (text: string): string | null => {
+  const value = readKeyword(text, SUBTITLE_PATTERN);
+  return value === null || value === '' ? null : value;
+};
+
+/**
  * Reads who a document is for.
  * @param text - File contents.
  * @returns The audience, or `null` when the file does not say.
@@ -245,9 +285,9 @@ export const readNoteOutputBy = (text: string): string | null => readKeyword(tex
  *
  * After the title when the file has one, and after the keywords it should
  * follow — so a file gains `#+TITLE:`, `#+STATUS:`, `#+AUDIENCE:` in that
- * order. A file with none of them gets the keyword at the very top, which is
- * still its preamble: `scanNote` reads leading `#+` lines as header whatever
- * they say.
+ * order. A file with none of them gets the keyword at the very top. Metadata
+ * lookup may find a title anywhere in the preamble; that does not make every
+ * line above it part of the header.
  *
  * @param lines - File contents split into lines.
  * @param follows - Patterns for the keywords this one should come after.
@@ -453,64 +493,140 @@ export const setNoteOutputBy = (
   ]);
 };
 
+/** Where a note's display metadata sits in its source lines. */
+interface NoteScan {
+  /** The value of `#+TITLE:`, when the preamble declares one. */
+  readonly title: string | null;
+  /** Source index of the title line, or `null` when the note has no title. */
+  readonly titleLine: number | null;
+  /** First source line after the title's adjacent keyword header. */
+  readonly headerEnd: number;
+}
+
 /**
-   * Finds where a note's header ends and its body begins.
-   *
-   * The header is the title, the other keyword lines (the application writes
-   * `#+STATUS:` and `#+AUDIENCE:` there, `ADR-0027`) and the blank lines between
-   * them: a keyword is the file's, not the editor's, so it must not appear in
-   * the text the editor owns and rewrites. Block delimiters are content and end
-   * the header.
-   *
-   * Shared by reading and writing, so the two cannot disagree about which lines
-   * belong to the user's header — a note is written by hand as often as it is
-   * written here.
+ * Finds a note's title without deciding where its body ends.
+ *
+ * Org file keywords belong to the document preamble, which ends at the first
+ * headline. A `#+TITLE:` may therefore sit below setup comments, export
+ * settings, a property drawer, or even ordinary text. That position says
+ * nothing about whether the lines above it are content.
  *
  * @param lines - File contents split into lines.
- * @returns The title, and the index of the first body line. The body starts at
- *   `0` for a file with no title, because then the whole file is the body.
+ * @returns The title and the line range of its adjacent header.
  */
-const scanNote = (lines: readonly string[]): { title: string | null; bodyStart: number } => {
+const scanNote = (lines: readonly string[]): NoteScan => {
+  let title: string | null = null;
+  let titleLine: number | null = null;
+
   for (const [index, line] of lines.entries()) {
+    if (HEADLINE_LINE.test(line)) {
+      break;
+    }
+
     const match = TITLE_PATTERN.exec(line);
     if (match !== null) {
-      /*
-       * The keywords and blank lines after the title belong to the header:
-       * leaving them there keeps a rewrite from reflowing a file the user laid
-       * out, and keeps `#+STATUS:` out of the body the editor shows.
-       */
-      let bodyStart = index + 1;
-      while (
-        bodyStart < lines.length &&
-        (lines[bodyStart].trim() === '' || PREAMBLE_KEYWORD_LINE.test(lines[bodyStart]))
-      ) {
-        bodyStart += 1;
-      }
-      return { title: match[1].trim(), bodyStart };
-    }
-    if (line.trim() !== '' && !line.startsWith('#+')) {
-      // A body before any keyword: treat the file as title-less.
+      title = match[1].trim();
+      titleLine = index;
       break;
     }
   }
 
-  return { title: null, bodyStart: 0 };
+  if (titleLine === null) {
+    return { title: null, titleLine: null, headerEnd: 0 };
+  }
+
+  /*
+   * The keywords and blank lines after the title belong to the header. Lines
+   * before the title remain body candidates: a frontmatter parser may read
+   * metadata wherever Org allows it, but it must not use that location as a
+   * pair of scissors for the document.
+   */
+  let headerEnd = titleLine + 1;
+  while (
+    headerEnd < lines.length &&
+    (lines[headerEnd].trim() === '' || PREAMBLE_KEYWORD_LINE.test(lines[headerEnd]))
+  ) {
+    headerEnd += 1;
+  }
+
+  return { title, titleLine, headerEnd };
 };
 
 /**
- * The body of a note, as a task list reads it.
+ * The source lines that make up a note's body.
  *
- * Keywords are read from here rather than from the whole file, because the body
- * is the text tasks are found in. A declaration the reader cannot see is one
- * the writer must not act on, or a task would be counted as open by one half of
- * the application and written as something else by the other.
+ * The title header is metadata. Every other line — including lines above
+ * `#+TITLE:` — belongs to the document and keeps its original source order.
  *
  * @param lines - File contents split into lines.
- * @param bodyStart - Index of the first body line.
- * @returns The body as one string.
+ * @param scan - The note's title metadata location.
+ * @param preambleEnd - First source line after the contiguous file preamble.
+ * @returns Source indices in body order.
  */
-const bodyOf = (lines: readonly string[], bodyStart: number): string =>
-  lines.slice(bodyStart).join('\n');
+const bodyLineIndexes = (
+  lines: readonly string[],
+  scan: NoteScan,
+  preambleEnd: number,
+): readonly number[] =>
+  lines.flatMap((_, index) => {
+    if (index < preambleEnd) {
+      return [];
+    }
+    if (scan.titleLine !== null && index >= scan.titleLine && index < scan.headerEnd) {
+      return [];
+    }
+    return [index];
+  });
+
+/**
+ * Reads a note's body together with its source-line map.
+ *
+ * The body is trimmed like the public value has always been. Keeping the map
+ * means a checkbox or task index still addresses the exact source line even
+ * when the title sits below other content.
+ *
+ * @param lines - File contents split into lines.
+ * @param scan - The note's title metadata location.
+ * @param preambleEnd - First source line after the contiguous file preamble.
+ * @returns The body text and the source index of each retained line.
+ */
+const readNoteBody = (
+  lines: readonly string[],
+  scan: NoteScan,
+  preambleEnd: number,
+): { readonly text: string; readonly sourceLines: readonly number[] } => {
+  const indexes = bodyLineIndexes(lines, scan, preambleEnd);
+  let start = 0;
+  let end = indexes.length;
+
+  while (start < end && (lines[indexes[start] as number] as string).trim() === '') {
+    start += 1;
+  }
+  while (end > start && (lines[indexes[end - 1] as number] as string).trim() === '') {
+    end -= 1;
+  }
+
+  const sourceLines = indexes.slice(start, end);
+  return {
+    text: sourceLines.map((index) => lines[index] as string).join('\n').trim(),
+    sourceLines,
+  };
+};
+
+/**
+ * Reads the body projection of complete source.
+ *
+ * @param text - Full note source.
+ * @param lines - Source split into lines.
+ * @param scan - The note's title metadata location.
+ * @returns The body text and source-line map.
+ */
+const readCurrentNoteBody = (
+  text: string,
+  lines: readonly string[],
+  scan: NoteScan,
+): { readonly text: string; readonly sourceLines: readonly number[] } =>
+  readNoteBody(lines, scan, documentPreambleEndLine(text));
 
 /**
  * Parses a note file.
@@ -525,12 +641,17 @@ export const parseNoteFile = (path: string, text: string): Note | null => {
   }
 
   const lines = text.split('\n');
-  const { title, bodyStart } = scanNote(lines);
+  const scan = scanNote(lines);
+  const { title } = scan;
+  const { text: body, sourceLines: bodySourceLines } = readCurrentNoteBody(text, lines, scan);
 
   return {
     slug,
+    source: text,
     title: title === null || title === '' ? slug : title,
-    body: lines.slice(bodyStart).join('\n').trim(),
+    subtitle: readNoteSubtitle(text),
+    body,
+    bodySourceLines,
     status: readNoteStatus(text),
     audience: readNoteAudience(text),
     aliases: readNoteAliases(text),
@@ -544,10 +665,12 @@ export const parseNoteFile = (path: string, text: string): Note | null => {
  * Replaces a note's body, leaving its header byte for byte.
  *
  * This is the note-side equivalent of the journal's line-range edits: the
- * editor owns the body, and the header above it — the title line and the blank
- * lines the user left after it — is copied verbatim, so a rewrite cannot reflow
- * a file they laid out. A file with no title does not acquire one, because
- * inventing a line the user never wrote is a surprise, not a feature.
+ * editor owns the body, and the title header — the title line, its adjacent
+ * metadata and the blank lines the user left after it — is copied verbatim, so
+ * a rewrite cannot reflow a file they laid out. The header may sit below
+ * ordinary content; those lines remain body in their original order. A file
+ * with no title does not acquire one, because inventing a line the user never
+ * wrote is a surprise, not a feature.
  *
  * The body is replaced wholesale, so a caller passes what the editor holds:
  * keywords below the title are body, and are the editor's to show and change
@@ -564,11 +687,37 @@ export const replaceNoteBody = (text: string, path: string, body: string): strin
   }
 
   const lines = text.split('\n');
-  const { bodyStart } = scanNote(lines);
+  const scan = scanNote(lines);
+  const preambleEnd = documentPreambleEndLine(text);
+  const current = readCurrentNoteBody(text, lines, scan);
+  const titleLine = scan.titleLine;
   const trimmed = body.trim();
+
+  const nextBody = trimmed === '' ? [] : trimmed.split('\n');
+  const titleStartsInPreamble = titleLine !== null && titleLine < preambleEnd;
+  let leadingHeaderEnd = titleStartsInPreamble
+    ? Math.max(preambleEnd, scan.headerEnd)
+    : preambleEnd;
+  if (preambleEnd > 0) {
+    while (leadingHeaderEnd < lines.length && (lines[leadingHeaderEnd] ?? '').trim() === '') {
+      leadingHeaderEnd += 1;
+    }
+  }
+  const leadingHeader = lines.slice(0, leadingHeaderEnd);
+  const titleHeader =
+    titleLine !== null && titleLine >= leadingHeaderEnd
+      ? lines.slice(titleLine, scan.headerEnd)
+      : [];
+  const prefixLines =
+    titleLine !== null && titleLine >= leadingHeaderEnd
+      ? current.sourceLines.filter((line) => line < titleLine).length
+      : 0;
+  const split = Math.min(prefixLines, nextBody.length);
   const next = [
-    ...lines.slice(0, bodyStart),
-    ...(trimmed === '' ? [] : trimmed.split('\n')),
+    ...leadingHeader,
+    ...nextBody.slice(0, split),
+    ...titleHeader,
+    ...nextBody.slice(split),
   ]
     .join('\n')
     .trimEnd();
@@ -577,43 +726,82 @@ export const replaceNoteBody = (text: string, path: string, body: string): strin
 };
 
 /**
- * Writes a note's title into its file.
+ * Writes a note's display metadata into its file.
  *
- * Renaming is a title change — the file name follows the title, not the other
- * way round — so this edits that one line and leaves the rest of the file
- * alone. A hand-written note with no title line gains one, because that is
- * exactly what the user asked for; anything else above the body stays put.
+ * A title is content, not identity. Editing it updates `#+TITLE:` and
+ * `#+SUBTITLE:` and leaves the stable file name and every inbound reference
+ * alone. A hand-written note with no title line gains one; everything else in
+ * the preamble stays byte for byte.
+ *
+ * @param text - Current file contents.
+ * @param path - Workspace-relative path, used to confirm it is a note.
+ * @param metadata - New title and optional subtitle.
+ * @returns The new file contents, or `null` when the path is not a note.
+ */
+export const setNoteMetadata = (
+  text: string,
+  path: string,
+  metadata: {
+    readonly title: string;
+    readonly subtitle: string | null;
+  },
+): string | null => {
+  if (parseNotePath(path) === null) {
+    return null;
+  }
+
+  const lines = text.split('\n');
+  const scan = scanNote(lines);
+  let titleIndex = scan.titleLine;
+  const titleLine = `#+TITLE: ${metadata.title.trim()}`;
+
+  if (titleIndex !== null) {
+    lines[titleIndex] = titleLine;
+  } else {
+    lines.unshift(titleLine);
+    titleIndex = 0;
+    if (lines[1] !== undefined && lines[1].trim() !== '') {
+      lines.splice(1, 0, '');
+    }
+  }
+
+  const subtitle = metadata.subtitle?.trim() ?? '';
+  const headline = lines.findIndex((line) => HEADLINE_LINE.test(line));
+  const preambleEnd = headline < 0 ? lines.length : headline;
+  const subtitleIndex = lines.findIndex(
+    (line, index) => index < preambleEnd && SUBTITLE_PATTERN.test(line),
+  );
+  if (subtitle === '') {
+    if (subtitleIndex >= 0) {
+      lines.splice(subtitleIndex, 1);
+    }
+  } else if (subtitleIndex >= 0) {
+    lines[subtitleIndex] = `#+SUBTITLE: ${subtitle}`;
+  } else {
+    lines.splice(titleIndex + 1, 0, `#+SUBTITLE: ${subtitle}`);
+  }
+
+  return lines.join('\n');
+};
+
+/**
+ * Writes a note's title while preserving its subtitle.
  *
  * @param text - Current file contents.
  * @param path - Workspace-relative path, used to confirm it is a note.
  * @param title - New title.
  * @returns The new file contents, or `null` when the path is not a note.
  */
-export const setNoteTitle = (text: string, path: string, title: string): string | null => {
-  if (parseNotePath(path) === null) {
-    return null;
-  }
-
-  const lines = text.split('\n');
-  const titleIndex = lines.findIndex((line) => TITLE_PATTERN.test(line));
-  const titleLine = `#+TITLE: ${title}`;
-
-  if (titleIndex >= 0) {
-    lines[titleIndex] = titleLine;
-    return lines.join('\n');
-  }
-
-  const body = text.trim();
-  return body === '' ? `${titleLine}\n` : `${titleLine}\n\n${body}\n`;
-};
+export const setNoteTitle = (text: string, path: string, title: string): string | null =>
+  setNoteMetadata(text, path, { title, subtitle: readNoteSubtitle(text) });
 
 /**
  * Toggles a checkbox in a note's body (`F-TPM-001`).
  *
  * The index counts from the first line of the body — what the editor shows —
- * and is mapped through the same scan that reads the file, so a title, a blank
- * line or a drawer above the body cannot shift the wrong line. Only the state
- * character changes, exactly as it does in the journal.
+ * and is mapped through the same scan that reads the file, so a title or a
+ * metadata line anywhere in the preamble cannot shift the wrong line. Only the
+ * state character changes, exactly as it does in the journal.
  *
  * @param text - Current file contents.
  * @param path - Workspace-relative path, used to confirm it is a note.
@@ -629,8 +817,10 @@ export const toggleNoteCheckboxOnLine = (
     return null;
   }
 
-  const { bodyStart } = scanNote(text.split('\n'));
-  return toggleCheckboxOnLine(text, bodyStart + bodyLineIndex);
+  const lines = text.split('\n');
+  const scan = scanNote(lines);
+  const sourceLine = readCurrentNoteBody(text, lines, scan).sourceLines[bodyLineIndex];
+  return sourceLine === undefined ? text : toggleCheckboxOnLine(text, sourceLine);
 };
 
 /**
@@ -639,7 +829,7 @@ export const toggleNoteCheckboxOnLine = (
  * The sibling of {@link toggleNoteCheckboxOnLine}: a note can hold either
  * shape, and the caller knows which one it found. The body offset is applied
  * here, because the line index a task list carries is relative to the body
- * while the file starts with a title.
+ * while metadata may sit anywhere in the file's preamble.
  *
  * @param text - Full file contents.
  * @param path - Note path, validated so a stray call cannot edit something else.
@@ -656,8 +846,12 @@ export const toggleNoteTaskKeyword = (
   }
 
   const lines = text.split('\n');
-  const { bodyStart } = scanNote(lines);
-  return toggleTaskKeyword(text, bodyStart + bodyLineIndex, readTodoKeywords(bodyOf(lines, bodyStart)));
+  const scan = scanNote(lines);
+  const body = readCurrentNoteBody(text, lines, scan);
+  const sourceLine = body.sourceLines[bodyLineIndex];
+  return sourceLine === undefined
+    ? text
+    : toggleTaskKeyword(text, sourceLine, readTodoKeywords(text));
 };
 
 /**
@@ -685,22 +879,22 @@ export const setNoteTaskState = (
   }
 
   const lines = text.split('\n');
-  const { bodyStart } = scanNote(lines);
-  return setTaskState(
-    text,
-    bodyStart + bodyLineIndex,
-    state,
-    readTodoKeywords(bodyOf(lines, bodyStart)),
-  );
+  const scan = scanNote(lines);
+  const body = readCurrentNoteBody(text, lines, scan);
+  const sourceLine = body.sourceLines[bodyLineIndex];
+  if (sourceLine === undefined) {
+    return text;
+  }
+  return setTaskState(text, sourceLine, state, readTodoKeywords(text));
 };
 
 /**
  * Moves a repeating task in a note on to its next occurrence (`F-TPM-005`).
  *
  * The sibling of the two toggles above, with the same body offset: a task list
- * counts lines from the body, a file starts with a title, and only this module
- * knows where the difference is. Only the day inside the planning timestamp
- * changes.
+ * counts lines from the body, while metadata may interrupt that order, and only
+ * this module knows the source-line mapping. Only the day inside the planning
+ * timestamp changes.
  *
  * @param text - Current file contents.
  * @param path - Workspace-relative path, used to confirm it is a note.
@@ -718,8 +912,10 @@ export const rescheduleNoteTask = (
     return null;
   }
 
-  const { bodyStart } = scanNote(text.split('\n'));
-  return rescheduleTask(text, bodyStart + bodyLineIndex, today);
+  const lines = text.split('\n');
+  const scan = scanNote(lines);
+  const sourceLine = readCurrentNoteBody(text, lines, scan).sourceLines[bodyLineIndex];
+  return sourceLine === undefined ? text : rescheduleTask(text, sourceLine, today);
 };
 
 /**
@@ -733,11 +929,16 @@ export const rescheduleNoteTask = (
  * @returns File contents terminated by a single newline.
  */
 export const serializeNote = (
-  note: Pick<Note, 'title' | 'body'> & { readonly status?: NoteStatus | null },
+  note: Pick<Note, 'title' | 'body'> & {
+    readonly subtitle?: string | null;
+    readonly status?: NoteStatus | null;
+  },
 ): string => {
   const body = note.body.trim();
+  const subtitle = note.subtitle?.trim() ?? '';
   const head = [
     `#+TITLE: ${note.title}`,
+    ...(subtitle === '' ? [] : [`#+SUBTITLE: ${subtitle}`]),
     ...(note.status === undefined || note.status === null ? [] : [`#+STATUS: ${note.status}`]),
   ].join('\n');
 

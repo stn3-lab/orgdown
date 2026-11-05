@@ -3,10 +3,14 @@ import { isReportablePath } from '../workspace/unreadable.ts';
 /**
  * Where notes live (`F-OE-005`, `F-CI-001` AC4).
  *
- * A note is a plain `.org` file under `notes/`, named after its title. The name
- * is the identity, which keeps the workspace browsable in a file manager — and
- * means renaming a note on disk is a rename of its reference, which is a
- * trade-off worth stating rather than discovering.
+ * A note is a plain `.org` file under `notes/`. New notes use a stable,
+ * time-based id and live in their own bundle:
+ *
+ * `notes/2026-11-02/20261102-143015-1/20261102-143015-1.org`
+ *
+ * The bundle keeps assets and references beside the document without using
+ * the display title as identity. Existing flat `notes/<slug>.org` files remain
+ * valid and are never migrated implicitly.
  */
 
 /** Directory holding standalone notes. */
@@ -42,12 +46,90 @@ export const noteSlug = (title: string): string => {
   return slug === '' ? 'note' : slug;
 };
 
+/** The stable id format used for new note bundles. */
+const NOTE_BUNDLE_ID_PATTERN = /^(\d{4})(\d{2})(\d{2})-\d{6}-\d+$/u;
+
+/** The canonical bundle path for a stable note id. */
+const noteBundlePathOfId = (id: string): string | null => {
+  const match = NOTE_BUNDLE_ID_PATTERN.exec(id);
+  if (match === null) {
+    return null;
+  }
+  const [, year, month, day] = match;
+  return `${NOTE_DIRECTORY}/${year}-${month}-${day}/${id}/${id}${NOTE_EXTENSION}`;
+};
+
 /**
- * Builds a note's workspace path.
- * @param slug - Note slug.
- * @returns The path.
+ * Builds a note's canonical workspace path.
+ *
+ * A stable bundle id addresses its dated bundle. A legacy or adopted slug keeps
+ * the flat `notes/<slug>.org` address, so existing workspaces stay readable and
+ * are never migrated implicitly.
+ *
+ * @param slug - Stable note id or legacy slug.
+ * @returns The canonical workspace path.
  */
-export const notePath = (slug: string): string => `${NOTE_DIRECTORY}/${slug}${NOTE_EXTENSION}`;
+export const notePath = (slug: string): string =>
+  noteBundlePathOfId(slug) ?? `${NOTE_DIRECTORY}/${slug}${NOTE_EXTENSION}`;
+
+/**
+ * The day a stable note id was created.
+ *
+ * The id carries the local day so a bundle can be located without consulting a
+ * database or moving the file when the title changes.
+ *
+ * @param id - Stable note id.
+ * @returns `YYYY-MM-DD`, or `null` when the id is not a bundle id.
+ */
+export const noteBundleDayOfId = (id: string): string | null => {
+  const match = NOTE_BUNDLE_ID_PATTERN.exec(id);
+  if (match === null) {
+    return null;
+  }
+  const [, year, month, day] = match;
+  return `${year}-${month}-${day}`;
+};
+
+/**
+ * The real workspace path for a new note bundle.
+ *
+ * @param id - Stable note id.
+ * @returns The bundle's document path, or `null` for a legacy slug.
+ */
+export const noteBundlePath = (id: string): string | null => noteBundlePathOfId(id);
+
+/**
+ * The logical asset directory for a note.
+ *
+ * The storage adapter maps this to the real bundle's `assets/` directory.
+ *
+ * @param id - Stable note id.
+ * @returns The logical asset path prefix.
+ */
+export const noteAssetsPath = (id: string): string => `${NOTE_DIRECTORY}/${id}/assets`;
+
+/**
+ * The logical reference directory for a note.
+ *
+ * @param id - Stable note id.
+ * @returns The logical reference path prefix.
+ */
+export const noteReferencesPath = (id: string): string =>
+  `${NOTE_DIRECTORY}/${id}/references`;
+
+/**
+ * Builds a stable id for a note created at a particular time.
+ *
+ * @param createdAt - Creation time.
+ * @param sequence - One-based sequence within the same second.
+ * @returns `YYYYMMDD-HHmmss-N`.
+ */
+export const noteBundleId = (createdAt: Date, sequence = 1): string => {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  const date = `${createdAt.getFullYear()}${pad(createdAt.getMonth() + 1)}${pad(createdAt.getDate())}`;
+  const time = `${pad(createdAt.getHours())}${pad(createdAt.getMinutes())}${pad(createdAt.getSeconds())}`;
+  return `${date}-${time}-${Math.max(1, Math.trunc(sequence))}`;
+};
 
 /**
  * Reads the slug out of a note path.
@@ -55,11 +137,20 @@ export const notePath = (slug: string): string => `${NOTE_DIRECTORY}/${slug}${NO
  * @returns The slug, or `null` when the path is not a note.
  */
 export const parseNotePath = (path: string): string | null => {
-  const match = /^notes\/(.+)\.org$/.exec(path);
-  if (match === null || match[1].includes('/')) {
+  const flat = /^notes\/([^/]+)\.org$/u.exec(path);
+  if (flat !== null) {
+    return flat[1] ?? null;
+  }
+
+  const bundle = /^notes\/(\d{4}-\d{2}-\d{2})\/([^/]+)\/([^/]+)\.org$/u.exec(path);
+  if (bundle === null) {
     return null;
   }
-  return match[1];
+  const [, day, directory, filename] = bundle;
+  if (directory !== filename || noteBundleDayOfId(directory ?? '') !== day) {
+    return null;
+  }
+  return directory ?? null;
 };
 
 /**
@@ -77,6 +168,7 @@ export const unreadableNoteFiles = (paths: readonly string[]): readonly string[]
   paths.filter(
     (path) =>
       path.startsWith(`${NOTE_DIRECTORY}/`) &&
+      !/^notes\/\d{4}-\d{2}-\d{2}\/[^/]+\/(?:assets|references)\//u.test(path) &&
       isReportablePath(path) &&
       parseNotePath(path) === null,
   );

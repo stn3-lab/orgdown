@@ -4,13 +4,28 @@ import { Send } from 'lucide-react';
 import WorkspaceAnswerCard from '@/features/ai-search/components/WorkspaceAnswerCard';
 import AppendToNoteDialog from '@/features/ai-search/components/AppendToNoteDialog';
 import { useChatAsk } from '../hooks/use-chat-ask';
-import { useChatComposer } from '../hooks/use-chat-composer';
+import {
+  chatModeOf,
+  useChatComposer,
+  withChatMode,
+  type ChatMode,
+} from '../hooks/use-chat-composer';
 import { useHomeSummary } from '../hooks/use-home-summary';
 import { useSaveAnswer } from '../hooks/use-save-answer';
 import { useChatDraft } from '../hooks/use-chat-draft';
 import ConversationMenu from './ConversationMenu';
 import { PageShell } from '@/shared/components/layouts/PageFrame';
 import { isImeComposing } from '@/shared/lib/dom/ime';
+
+/** The two verbs the opening surface can complete without an open document. */
+const HOME_MODES: readonly {
+  readonly id: Extract<ChatMode, 'ask' | 'write'>;
+  readonly label: string;
+  readonly placeholder: string;
+}[] = [
+  { id: 'ask', label: '问', placeholder: '问点什么…' },
+  { id: 'write', label: '写', placeholder: '写一篇什么…' },
+];
 
 /**
  * The chat as the app's opening surface (`F-IA-009`, `ADR-0026`).
@@ -37,6 +52,8 @@ const ChatHome = () => {
   const summary = useHomeSummary();
   const saver = useSaveAnswer();
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const mode = chatModeOf(composer.draft);
+  const modeOption = HOME_MODES.find((option) => option.id === mode) ?? HOME_MODES[0];
 
   /*
    * The caret is already in the box, which is the promise this surface makes:
@@ -52,12 +69,9 @@ const ChatHome = () => {
       <p className="mb-2 text-caption font-medium tracking-[0.08em] text-text-secondary">
         orgdown
       </p>
-      <h1 className="text-h1-m font-semibold leading-[1.2] tracking-[-0.035em] text-text-primary">
+      <h1 className="text-page-title font-semibold leading-[1.2] tracking-[-0.035em] text-text-primary sm:text-h1-m">
         有什么想法？丢给我就好。
       </h1>
-      <p className="mt-2 text-small text-text-secondary">
-        问它，或者让它记住。它只读你点过的材料；没有问题可答时，先在你的工作区里检索。
-      </p>
 
       {/*
         The same conversation control as the dock (`ADR-0040`): the home surface
@@ -72,6 +86,30 @@ const ChatHome = () => {
         data-field
         className="mt-6 rounded-[var(--app-panel-radius)] border border-border-panel bg-panel-surface px-4 py-3 shadow-card backdrop-blur-xl"
       >
+        <div role="tablist" aria-label="对话动作" className="mb-2 flex items-center gap-1">
+          {HOME_MODES.map((option) => {
+            const selected = mode === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => {
+                  composer.setDraft(withChatMode(composer.draft, option.id));
+                  inputRef.current?.focus();
+                }}
+                className={`h-6 rounded-full px-2.5 text-label transition-colors ${
+                  selected
+                    ? 'bg-brand-primary/12 text-brand-primary'
+                    : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
         <textarea
           ref={inputRef}
           value={composer.draft}
@@ -87,20 +125,17 @@ const ChatHome = () => {
           }}
           rows={3}
           aria-label="对工作区说话"
-          placeholder="问点什么；「记住：…」记一条；「写：…」起草一篇"
+          placeholder={modeOption.placeholder}
           className="w-full resize-none bg-transparent text-body leading-relaxed text-text-primary outline-none placeholder:text-text-disabled"
         />
         <div className="mt-2 flex items-center justify-between gap-3">
-          <p className="text-label text-text-disabled">
-            Enter 发送，Shift+Enter 换行；写下的直接进随记，对文档的改动要逐处确认。
-          </p>
           <button
             type="button"
             aria-label="发送"
             onClick={() => {
               void composer.send([]);
             }}
-            className="shrink-0 rounded-full bg-brand-primary p-2 text-white transition-opacity hover:opacity-90"
+            className="shrink-0 rounded-full bg-brand-primary p-2 text-on-accent transition-opacity hover:opacity-90"
           >
             <Send size={16} />
           </button>

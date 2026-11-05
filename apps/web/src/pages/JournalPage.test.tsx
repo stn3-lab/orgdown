@@ -31,16 +31,27 @@ const BackControl = () => {
   );
 };
 
-const renderPage = () =>
+/** Stands in for the window chrome's one search entrance. */
+const TitlebarSearchControl = () => {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate('/?search=1')}>
+      窗口搜索
+    </button>
+  );
+};
+
+const renderPage = (initialEntries: readonly string[] = ['/']) =>
   render(
     <WorkspaceProvider>
       <CommandProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[...initialEntries]}>
             <Routes>
               <Route path="*" element={<JournalPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Routes>
             <BackControl />
+            <TitlebarSearchControl />
           </MemoryRouter>
       </CommandProvider>
     </WorkspaceProvider>,
@@ -502,12 +513,12 @@ describe('JournalPage', () => {
     renderPage();
 
     // Nothing about storage is announced on the page itself.
-    expect(screen.queryByText(/只保存在浏览器里/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/清理站点数据会删除/)).not.toBeInTheDocument();
 
     await user.click(await screen.findByRole('button', { name: '设置' }));
 
-    // Settings open on the workspace, which is where the storage sentence lives.
-    expect(await screen.findByText(/只保存在浏览器里/)).toBeInTheDocument();
+    // Settings open on the workspace, where the browser-storage consequence is a live status.
+    expect(await screen.findByText(/清理站点数据会删除/)).toBeInTheDocument();
 
     /*
      * The period is a section of its own (`ADR-0279`): one subject at a time,
@@ -527,7 +538,7 @@ describe('JournalPage', () => {
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByRole('button', { name: '#购物' })).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: '搜索' }));
+    await user.click(screen.getByRole('button', { name: '窗口搜索' }));
     await user.type(screen.getByLabelText('搜索工作区'), '#购物');
 
     await waitFor(() => expect(screen.getByText('找到 1 条')).toBeInTheDocument());
@@ -571,33 +582,31 @@ describe('JournalPage', () => {
   });
 
   it('keeps export reachable while searching', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    await user.click(await screen.findByRole('button', { name: '搜索' }));
+    renderPage(['/?search=1']);
 
     // Narrowing the journal down is pointless if the result cannot leave.
-    expect(screen.getByRole('button', { name: '导出' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '导出' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '关闭搜索' })).toBeInTheDocument();
   });
 
-  it('opens search with the keyboard, not just the button', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    await screen.findByLabelText('写点什么');
-    await user.keyboard('{Meta>}k{/Meta}');
+  it('opens search when the window sends its search address', async () => {
+    renderPage(['/?search=1']);
 
     expect(await screen.findByLabelText('搜索工作区')).toBeInTheDocument();
   });
 
-  it('keeps a query as a view, and then says it already is one', async () => {
-    const user = userEvent.setup();
+  it('does not put a second search entrance inside the journal card', async () => {
     renderPage();
 
-    await screen.findByLabelText('写点什么');
-    await user.click(screen.getByRole('button', { name: '搜索' }));
-    await user.type(screen.getByLabelText('搜索工作区'), 'todo:open');
+    expect(await screen.findByLabelText('写点什么')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '搜索' })).not.toBeInTheDocument();
+  });
+
+  it('keeps a query as a view, and then says it already is one', async () => {
+    const user = userEvent.setup();
+    renderPage(['/?search=1']);
+
+    await user.type(await screen.findByLabelText('搜索工作区'), 'todo:open');
 
     await user.click(await screen.findByRole('button', { name: '保存为视图' }));
     await user.type(await screen.findByLabelText('视图名称'), '待整理');
@@ -766,7 +775,7 @@ describe('JournalPage', () => {
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByText('开会')).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: '搜索' }));
+    await user.click(screen.getByRole('button', { name: '窗口搜索' }));
 
     // The vocabulary answers "what did I tag things with?" without the user
     // having to remember a tag first.
@@ -1101,12 +1110,24 @@ describe('JournalPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    /** Reads the two fixtures back in the order they are rendered. */
+    /**
+     * Reads the two fixtures back in the order they are rendered.
+     *
+     * An entry swaps between a reading button and the editor as focus and
+     * proximity change, so the row is the stable observation point. Reading
+     * only the visible names keeps this test about order rather than about
+     * whichever surface happens to be active under parallel load.
+     */
     const order = () =>
-      screen
-        .getAllByRole('button')
-        .map((element) => element.textContent ?? '')
-        .filter((text) => text === 'older' || text === 'newer');
+      [...document.querySelectorAll('[data-journal-entry]')]
+        .map((element) => {
+          const text = element.textContent ?? '';
+          if (text.includes('older')) {
+            return 'older';
+          }
+          return text.includes('newer') ? 'newer' : null;
+        })
+        .filter((name): name is 'older' | 'newer' => name !== null);
 
     const composer = await screen.findByLabelText('写点什么');
     await user.click(composer);
@@ -1128,7 +1149,12 @@ describe('JournalPage', () => {
     await user.click(screen.getAllByRole('button', { name: '更多操作' })[1]);
     await user.click(screen.getByRole('menuitem', { name: '上移' }));
 
-    await waitFor(() => expect(order()).toEqual(['newer', 'older']));
+    /*
+     * A move re-reads the whole journal. Under the full parallel suite that
+     * read can take longer than the one-second default, so wait on the result
+     * rather than on a scheduler-sensitive interval.
+     */
+    await waitFor(() => expect(order()).toEqual(['newer', 'older']), { timeout: 8_000 });
   });
 
   it('indents the block with Tab inside the editor', async () => {

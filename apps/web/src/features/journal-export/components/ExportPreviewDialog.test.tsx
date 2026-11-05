@@ -45,7 +45,7 @@ describe('the export preview of a document with an include', () => {
   it('shows the passage the file would contain, not the directive', async () => {
     seed({ 'notes/a.org': '#+TITLE: 被引的一篇\n\n* 一节\n一节的话。' });
     const user = userEvent.setup();
-    const { container } = render(
+    render(
       <ExportPreviewDialog
         open
         doc={{
@@ -60,7 +60,8 @@ describe('the export preview of a document with an include', () => {
 
     await user.click(screen.getByRole('button', { name: 'Markdown' }));
 
-    const preview = container.querySelector<HTMLElement>('[data-export-preview-text]');
+    // The modal is portaled to `document.body`, outside the render container.
+    const preview = document.querySelector<HTMLElement>('[data-export-preview-text]');
     expect(preview).not.toBeNull();
     await waitFor(() => expect(preview?.textContent ?? '').toContain('一节的话。'));
     // The directive itself must not be in the file the user is about to write.

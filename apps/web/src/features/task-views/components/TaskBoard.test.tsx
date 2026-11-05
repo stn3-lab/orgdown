@@ -99,10 +99,9 @@ describe('TaskBoard', () => {
     expect(screen.getByRole('region', { name: /进行中/ })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: /已完成/ })).toBeInTheDocument();
 
-    // The middle column can be empty and still be there; the hint is what makes
-    // it useful rather than mysterious.
+    // The middle column can be empty and still be there: it is where work goes.
     const doing = screen.getByRole('region', { name: /进行中/ });
-    expect(within(doing).getByText(/\[-\]/)).toBeInTheDocument();
+    expect(within(doing).getByText('把事项拖到这里')).toBeInTheDocument();
   });
 
   it('moves a card to the column it is dropped on', () => {
@@ -156,6 +155,22 @@ describe('TaskBoard', () => {
 
     expect(scope.getByText('#A')).toBeInTheDocument();
     expect(scope.getByRole('link', { name: 'Chores' })).toHaveAttribute('href', '/notes/chores');
+  });
+
+  it('draws an internal link as its label without losing the raw title for actions', () => {
+    /*
+     * The task text is Org source, but a board card is a reading surface. The
+     * raw line still identifies the task to its writers and menus; only what a
+     * reader sees is flattened.
+     */
+    renderBoard([task('写回 [[orgdown://note/spaced][间隔重复]] 的结论')]);
+
+    expect(screen.getByText('写回 间隔重复 的结论')).toBeInTheDocument();
+    expect(screen.queryByText(/\[\[orgdown:/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '移动：写回 间隔重复 的结论' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '开始计时：写回 间隔重复 的结论' }),
+    ).toBeInTheDocument();
   });
 
   it('says how many cards a column is not showing', () => {

@@ -83,9 +83,6 @@ const ContentGapsSection = ({
             <Puzzle size={14} />
             可能缺的一节
           </h2>
-          <p className="mt-1 text-label text-text-disabled">
-            同主题的别的记录里有、这篇没有的小节。是漏了还是不需要，你说了算。
-          </p>
         </div>
         <button
           type="button"
@@ -186,9 +183,7 @@ const ContentGapsSection = ({
                   记成待办
                 </button>
                 {item.topic === null && (
-                  <span className="text-label text-text-disabled">
-                    还没问过 agent——先问一句，它会给这个缺口一个能写的题目。
-                  </span>
+                  <span className="text-label text-text-disabled">题目待生成</span>
                 )}
                 <RejectSuggestionButton
                   surface="content-gaps"

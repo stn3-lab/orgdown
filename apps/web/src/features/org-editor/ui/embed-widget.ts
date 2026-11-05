@@ -37,7 +37,7 @@ export class EmbedWidget extends WidgetType {
    */
   override toDOM(): HTMLElement {
     const node = document.createElement('span');
-    node.className = 'block max-w-full';
+    node.className = 'cm-org-portal-block max-w-full';
     this.host.attach(node, { kind: 'embed', embed: this.embed });
     return node;
   }

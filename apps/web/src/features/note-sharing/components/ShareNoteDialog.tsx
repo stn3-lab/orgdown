@@ -110,11 +110,12 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
 
   return (
     <Modal open={open} title="分享这篇文稿" onClose={onClose}>
-      <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">分享《{title}》</h2>
-      <p className="mt-2 text-small text-text-secondary">
-        分享出去的是一张<strong className="font-medium text-text-primary">只读</strong>网页，
-        由导出用的同一份渲染器生成：格式、列表、表格、图片都在，但谁也改不了你的文件。
-      </p>
+      <div className="flex items-center gap-2">
+        <h2 className="text-h2-d font-semibold tracking-tight text-text-primary">分享《{title}》</h2>
+        <span className="rounded-full bg-bg-ui px-2 py-0.5 text-label text-text-secondary">
+          只读网页
+        </span>
+      </div>
 
       {error !== null && <p className="mt-3 text-small text-functional-error">{error}</p>}
 
@@ -129,7 +130,7 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
           onClick={() => {
             void run(() => bridge.publish(slug, { lan: state.lan.enabled }));
           }}
-          className="mt-4 flex items-center gap-2 rounded-control bg-brand-primary px-3 py-2 text-small font-medium text-white transition-colors hover:bg-brand-primary-hover disabled:opacity-60"
+          className="mt-4 flex items-center gap-2 rounded-control bg-brand-primary px-3 py-2 text-small font-medium text-on-accent transition-colors hover:bg-brand-primary-hover disabled:opacity-60"
         >
           <Link2 size={16} strokeWidth={1.6} />
           创建分享链接
@@ -138,8 +139,7 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
 
       {state !== null && link !== undefined && (
         <div className="mt-4">
-          <p className="text-label text-text-secondary">把它发给谁，谁就能读这篇文稿</p>
-          <div className="mt-1.5 flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <code className="min-w-0 flex-1 truncate rounded-control bg-bg-ui px-2.5 py-1.5 text-small text-text-primary">
               {address}
             </code>
@@ -185,9 +185,8 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
             <span>
               允许局域网访问
               <span className="mt-0.5 block text-label text-text-disabled">
-                打开之后，同一个 Wi-Fi 里的手机也能打开这个地址
-                {state.lan.address === null ? '（这台机器现在没有可用的网络地址）' : `：${state.lan.address}`}
-                。这个开关是和订阅日历共用的，因为它问的是同一件事。
+                同 Wi-Fi 设备：
+                {state.lan.address === null ? '当前没有可用地址' : state.lan.address}
               </span>
             </span>
           </label>
@@ -210,8 +209,7 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
             <span>
               允许搜索引擎收录
               <span className="mt-0.5 block text-label text-text-disabled">
-                默认不允许：地址本身就是秘密，被收录等于它已经被花掉了。关掉只会请对方删除，
-                已经抓走的那一份能不能忘掉，不由我们决定。
+                关闭只能请求对方删除；已经抓取的内容无法保证撤销。
               </span>
             </span>
           </label>
@@ -227,11 +225,11 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
           >
             <label className="text-label font-medium text-text-secondary" htmlFor="share-password">
               密码（可留空）
-              <span className="mt-0.5 block font-normal text-text-disabled">
-                {link.locked
-                  ? '这一页现在需要密码；换个新密码会立刻生效，留空提交则取消密码。'
-                  : '填一个密码，地址就不再是唯一的门槛。'}
-              </span>
+              {link.locked && (
+                <span className="mt-0.5 block font-normal text-text-disabled">
+                  当前需要密码；留空提交可取消。
+                </span>
+              )}
             </label>
             <div className="mt-1.5 flex items-center gap-2">
               <input

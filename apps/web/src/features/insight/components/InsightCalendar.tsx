@@ -590,7 +590,7 @@ const InsightCalendar = () => {
               </button>
               <button
                 type="submit"
-                className="inline-flex h-8 items-center justify-center rounded-control bg-brand-primary px-4 text-ui font-medium text-white transition-opacity hover:opacity-90"
+                className="inline-flex h-8 items-center justify-center rounded-control bg-brand-primary px-4 text-ui font-medium text-on-accent transition-opacity hover:opacity-90"
               >
                 添加
               </button>

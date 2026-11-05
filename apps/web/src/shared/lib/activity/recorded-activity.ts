@@ -235,7 +235,7 @@ export const describeRecordedDay = (
     return '现在是关着的：窗口里不会记录任何东西。';
   }
   if (!day.recorded) {
-    return '今天还没有记录。桌面应用开着的时候才会记。';
+    return '今天还没有记录。';
   }
   if (day.segments.length === 0) {
     return '今天还没有记下成段的时段。';

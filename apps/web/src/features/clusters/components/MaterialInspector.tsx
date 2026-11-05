@@ -105,8 +105,8 @@ const MaterialInspector = ({
     </div>
 
     {subject === null ? (
-      <div className="mt-8 border-t border-border-subtle pt-4 text-caption leading-[1.7] text-text-secondary">
-        点一下画布上的资料，这里会显示它从哪里来、在正文的哪一行，以及是否已经进入产出。
+      <div className="mt-8 border-t border-border-subtle pt-4 text-small text-text-secondary">
+        未选择资料
       </div>
     ) : (
       <>
@@ -162,7 +162,7 @@ const MaterialInspector = ({
               onClick={() => {
                 onLocateInDocument(subject.key);
               }}
-              className="flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-brand-primary text-caption font-semibold text-white transition-opacity hover:opacity-90"
+              className="flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-brand-primary text-caption font-semibold text-on-accent transition-opacity hover:opacity-90"
             >
               <LocateFixed size={12} strokeWidth={1.8} aria-hidden="true" />
               在正文里定位
@@ -203,10 +203,6 @@ const MaterialInspector = ({
           )}
         </div>
 
-        <p className="mt-5 flex items-start gap-1.5 border-t border-border-subtle pt-3 text-caption leading-[1.5] text-text-disabled">
-          <span className="mt-1 size-1 shrink-0 rounded-full bg-accents-teal" aria-hidden="true" />
-          来源是工作区里的原始文件；这里不放第二份正文。
-        </p>
       </>
     )}
   </aside>

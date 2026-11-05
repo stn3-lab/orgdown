@@ -209,7 +209,7 @@ describe('describeRecordedDay', () => {
 
   it('says plainly when nothing has been recorded yet', () => {
     expect(describeRecordedDay({ recorded: false, segments: [] }, { enabled: true })).toBe(
-      '今天还没有记录。桌面应用开着的时候才会记。',
+      '今天还没有记录。',
     );
   });
 

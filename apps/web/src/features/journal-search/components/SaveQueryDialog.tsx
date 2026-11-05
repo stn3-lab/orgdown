@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from 'react';
 import Modal from '@/shared/components/Modal';
 import type {
   SavedQuery,
@@ -14,10 +21,10 @@ import { isImeComposing } from '@/shared/lib/dom/ime';
  * it is a choice rather than an absence so that a view saved before this field
  * existed can be edited back to it.
  */
-const SORTS: readonly { readonly value: SavedQuerySort; readonly label: string; readonly hint: string }[] = [
-  { value: 'document', label: '默认顺序', hint: '文件自己的顺序：越新的桶越靠前' },
-  { value: 'oldest', label: '旧的在前', hint: '按日期与时间从早到晚——给「还没处理」这类视图' },
-  { value: 'title', label: '按标题', hint: '按条目第一行与文稿标题' },
+const SORTS: readonly { readonly value: SavedQuerySort; readonly label: string }[] = [
+  { value: 'document', label: '文件顺序' },
+  { value: 'oldest', label: '较早在前' },
+  { value: 'title', label: '按标题' },
 ];
 
 /** The section sizes a view can be kept in. */
@@ -66,6 +73,7 @@ const SaveQueryDialog = ({
   const [sort, setSort] = useState<SavedQuerySort>('document');
   const [group, setGroup] = useState<SavedQueryGroup>('day');
   const inputRef = useRef<HTMLInputElement>(null);
+  const nameId = useId();
 
   useEffect(() => {
     if (open) {
@@ -95,23 +103,24 @@ const SaveQueryDialog = ({
 
   return (
     <Modal open={open} title="保存为视图" onClose={onClose}>
-      <h2 className="text-h3-d font-semibold text-text-primary">把这个查询留下来</h2>
-      <p className="mt-1 text-small text-text-secondary">
-        视图会出现在侧栏，点一下就按这个查询重新翻一遍工作区。
-      </p>
-
-      <p className="mt-4 rounded-control bg-bg-ui px-3 py-2 font-mono text-label text-text-secondary">
+      <p
+        aria-label="查询"
+        className="rounded-control bg-bg-ui px-3 py-2 font-mono text-label text-text-secondary"
+      >
         {query}
       </p>
 
+      <label htmlFor={nameId} className="mt-4 block text-label font-medium text-text-secondary">
+        视图名称
+      </label>
       <input
+        id={nameId}
         ref={inputRef}
         value={name}
         onChange={(event: ChangeEvent<HTMLInputElement>) => setName(event.target.value)}
         onKeyDown={handleKeyDown}
-        aria-label="视图名称"
         placeholder="例如：待整理"
-        className="mt-4 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
+        className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
       />
 
       {/*
@@ -128,11 +137,10 @@ const SaveQueryDialog = ({
               key={option.value}
               type="button"
               aria-pressed={sort === option.value}
-              title={option.hint}
               onClick={() => setSort(option.value)}
               className={`rounded-full px-3 py-1 text-small transition-colors ${
                 sort === option.value
-                  ? 'bg-brand-primary text-white'
+                  ? 'bg-brand-primary text-on-accent'
                   : 'bg-bg-ui text-text-secondary hover:text-text-primary'
               }`}
             >
@@ -153,7 +161,7 @@ const SaveQueryDialog = ({
               onClick={() => setGroup(option.value)}
               className={`rounded-full px-3 py-1 text-small transition-colors ${
                 group === option.value
-                  ? 'bg-brand-primary text-white'
+                  ? 'bg-brand-primary text-on-accent'
                   : 'bg-bg-ui text-text-secondary hover:text-text-primary'
               }`}
             >
@@ -175,7 +183,7 @@ const SaveQueryDialog = ({
           type="button"
           onClick={submit}
           disabled={name.trim() === ''}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
         >
           {existing === null ? '保存视图' : '替换视图'}
         </button>

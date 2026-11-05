@@ -20,7 +20,7 @@
  */
 
 import { JOURNAL_DIRECTORY } from '../journal/paths.ts';
-import { NOTE_DIRECTORY, NOTE_EXTENSION, parseNotePath } from './paths.ts';
+import { NOTE_DIRECTORY, NOTE_EXTENSION, notePath, parseNotePath } from './paths.ts';
 
 /** Where this workspace keeps its notes. */
 export type NoteRoot = 'notes' | 'workspace';
@@ -119,16 +119,26 @@ export const noteCatalog = (listing: readonly string[]): NoteCatalog => {
     }
   }
 
+  /*
+   * A workspace that already has a note in `notes/` is not adopted. Mixing
+   * root-level Org files into that catalog made unrelated files appear as
+   * notes and made a new workspace look as if it had moved them.
+   */
   if (kept.size > 0) {
-    return { root: 'notes', listing: inNotes, bySlug: kept, paths: [...kept.values()] };
+    return {
+      root: 'notes',
+      listing: inNotes,
+      bySlug: kept,
+      paths: [...kept.values()],
+    };
   }
 
   const adopted = listing.filter(isAdoptable).sort(byDepth);
-  if (adopted.length === 0) {
+  if (kept.size === 0 && adopted.length === 0) {
     return { ...EMPTY, listing: inNotes };
   }
 
-  const bySlug = new Map<string, string>();
+  const bySlug = new Map<string, string>(kept);
   for (const path of adopted) {
     const name = nameOf(path);
     /*
@@ -158,8 +168,12 @@ export const noteCatalog = (listing: readonly string[]): NoteCatalog => {
      * it: it is reported as unreadable, which is what it was before too.
      */
     listing: [
-      ...[...bySlug.keys()].map((slug) => `${NOTE_DIRECTORY}/${slug}${NOTE_EXTENSION}`),
-      ...inNotes.filter((path) => parseNotePath(path) === null),
+      ...[...bySlug.keys()].map((slug) => notePath(slug)),
+      ...inNotes.filter(
+        (path) =>
+          parseNotePath(path) === null &&
+          !/^notes\/\d{4}-\d{2}-\d{2}\//u.test(path),
+      ),
     ],
     bySlug,
     paths: [...bySlug.values()],

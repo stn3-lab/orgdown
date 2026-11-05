@@ -48,10 +48,74 @@ export const PAGE_SECTION_CLASS = 'border-t border-border-toolbar pt-5';
 export const PAGE_NOTICE_CLASS =
   'border-l-2 border-border-default pl-3 text-label text-text-secondary';
 
+/**
+ * The visible name of a page or document.
+ *
+ * A page title is content: it shares the page rail with the working column,
+ * scrolls with it, and never becomes a sticky title bar. The prototype uses
+ * 30px on a phone and 26px from `sm` upward.
+ */
+export const PAGE_TITLE_CLASS =
+  'font-sans text-h1-m font-semibold tracking-[-0.025em] text-text-primary sm:text-page-title';
+
+/**
+ * The name of an open document.
+ *
+ * A document identity names the thing already open; it is not the document's
+ * first heading. The prototype sets it in the content serif: 28px on a phone
+ * and 34px from `sm` upward.
+ */
+export const DOCUMENT_IDENTITY_CLASS =
+  'font-content-serif text-[28px] font-medium tracking-[-0.03em] text-text-primary sm:text-doc-title';
+
 interface PageShellProps extends HTMLAttributes<HTMLDivElement> {
   /** Page content. */
   readonly children: ReactNode;
 }
+
+/** The width a page asks its toolbar and body to share. */
+export type PageWidth = 'measure' | 'wide' | 'full' | 'with-margin';
+
+const PAGE_WIDTH_CLASS: Readonly<Record<PageWidth, string>> = {
+  measure: 'max-w-[var(--app-page-measure)]',
+  wide: 'max-w-6xl',
+  full: '',
+  'with-margin':
+    'max-w-[calc(var(--app-page-measure)+var(--app-context-width)+var(--app-document-margin-gap)+var(--app-page-gutter)+var(--app-page-gutter))]',
+};
+
+interface PageContentColumnProps extends HTMLAttributes<HTMLDivElement> {
+  /** The width the column keeps on a window with room to spare. */
+  readonly width?: PageWidth;
+  /** Content inside the page's shared gutter and measure. */
+  readonly children: ReactNode;
+}
+
+/**
+ * The one horizontal column a page uses for its toolbar and its body.
+ *
+ * A toolbar and a body that each centre on their own measure drift away from
+ * one another as the window changes. The column therefore shares one maximum
+ * width and one centre line: below that width it uses the card, above it the
+ * content stops growing and the remaining space is balanced on both sides.
+ *
+ * @param props - Component props.
+ * @returns The page's horizontal content column.
+ */
+export const PageContentColumn = ({
+  width = 'measure',
+  className = '',
+  children,
+  ...props
+}: PageContentColumnProps) => (
+  <div
+    data-page-column={width}
+    className={`mx-auto w-full px-[var(--app-page-gutter)] ${PAGE_WIDTH_CLASS[width]} ${className}`}
+    {...props}
+  >
+    {children}
+  </div>
+);
 
 /**
  * The common page root.
@@ -66,8 +130,12 @@ export const PageShell = ({ children, className = '', ...props }: PageShellProps
 );
 
 interface PageToolbarProps extends HTMLAttributes<HTMLElement> {
-  /** Toolbar controls, title and metadata. */
+  /** Controls and live state belonging to the working surface. */
   readonly children: ReactNode;
+  /** The body width this toolbar should stand above. */
+  readonly width?: PageWidth;
+  /** Classes for the toolbar's inner content column. */
+  readonly contentClassName?: string;
 }
 
 /**
@@ -78,14 +146,27 @@ interface PageToolbarProps extends HTMLAttributes<HTMLElement> {
  * as the timeline's toolbar so pages change their content, not the window they
  * appear to live in.
  */
-export const PageToolbar = ({ children, className = '', ...props }: PageToolbarProps) => (
+export const PageToolbar = ({
+  children,
+  className = '',
+  contentClassName = '',
+  width = 'measure',
+  ...props
+}: PageToolbarProps) => (
   <header
+    data-page-toolbar
     data-app-topbar
     data-window-drag
-    className={`sticky top-0 z-30 flex min-h-[var(--app-toolbar-height)] shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-bg-content px-[var(--app-page-gutter)] py-1 ${className}`}
+    className={`sticky top-0 z-30 min-h-[var(--app-toolbar-height)] shrink-0 bg-bg-content ${className}`}
     {...props}
   >
-    {children}
+    <PageContentColumn
+      data-page-toolbar-content
+      width={width}
+      className={`flex min-h-[var(--app-toolbar-height)] flex-wrap items-center gap-x-3 gap-y-2 py-1 ${contentClassName}`}
+    >
+      {children}
+    </PageContentColumn>
   </header>
 );
 
@@ -93,7 +174,7 @@ interface PageBodyProps extends HTMLAttributes<HTMLDivElement> {
   /** Page content. */
   readonly children: ReactNode;
   /** The width the page needs for its own composition. */
-  readonly width?: 'measure' | 'wide' | 'full';
+  readonly width?: PageWidth;
 }
 
 /** The page's working area, with one shared gutter and width rhythm. */
@@ -103,14 +184,14 @@ export const PageBody = ({
   width = 'measure',
   ...props
 }: PageBodyProps) => (
-  <div
-    className={`mx-auto w-full px-[var(--app-page-gutter)] ${
-      width === 'measure' ? 'max-w-[var(--app-page-measure)]' : width === 'wide' ? 'max-w-6xl' : ''
-    } ${className}`}
+  <PageContentColumn
+    data-page-body
+    width={width}
+    className={`py-[var(--app-page-gutter-y)] ${className}`}
     {...props}
   >
-    {children}
-  </div>
+    <div data-page-body-content>{children}</div>
+  </PageContentColumn>
 );
 
 interface PageWithMarginProps extends HTMLAttributes<HTMLDivElement> {
@@ -128,8 +209,8 @@ interface PageWithMarginProps extends HTMLAttributes<HTMLDivElement> {
  * beside the text. The reading column never gives way for it — it keeps its
  * measure, and the margin claims width only on the windows that have it.
  *
- * The width is the measure plus the margin plus the gap between them, so a page
- * with an empty margin is centred exactly as a page without one.
+ * The width is the measure plus the margin plus the gap between them. Drawing
+ * or hiding the margin changes only the right edge; the reading rail stays put.
  *
  * @param props - Component props.
  * @returns The composed page area.
@@ -140,51 +221,42 @@ export const PageWithMargin = ({
   className = '',
   ...props
 }: PageWithMarginProps) => (
-  <div
-    className={`mx-auto flex w-full items-start justify-center gap-8 px-[var(--app-page-gutter)] ${
-      margin === undefined || margin === null
-        ? 'max-w-[var(--app-page-measure)]'
-        : 'max-w-[calc(var(--app-page-measure)+var(--app-context-width)+2rem)]'
-    } ${className}`}
+  <PageContentColumn
+    width={margin === undefined || margin === null ? 'measure' : 'with-margin'}
+    className={`flex items-start justify-start gap-8 ${className}`}
     {...props}
   >
-    <div className="w-full min-w-0 max-w-[var(--app-page-measure)]">{children}</div>
+    <div
+      data-page-reading-column
+      className="w-full min-w-0 max-w-[var(--app-page-measure)]"
+    >
+      {children}
+    </div>
     {margin}
-  </div>
+  </PageContentColumn>
 );
 
-interface PageHeadingProps {
-  /** Small context label above the page's name. */
-  readonly eyebrow?: string;
-  /** The page's visible name. */
+interface PageIdentityProps {
+  /** The destination's accessible name. */
   readonly title: string;
-  /** One short sentence explaining what the page is for. */
-  readonly description?: string;
-  /** Counts or status that belong to the title. */
-  readonly meta?: ReactNode;
+  /** The width the title shares with the page body. */
+  readonly width?: PageWidth;
+  /** Extra classes for the title's own content column. */
+  readonly className?: string;
 }
 
-/** The shared title block used when a page needs an introduction. */
-export const PageHeading = ({ eyebrow, title, description, meta }: PageHeadingProps) => (
-  <div className="min-w-0">
-    {eyebrow !== undefined && (
-      <p className="mb-1 text-caption font-medium tracking-[0.08em] text-text-secondary">
-        {eyebrow}
-      </p>
-    )}
-    {/*
-      One line, because the toolbar is one line: a title stacked over its own
-      sentence is a page header inside a window header. The description follows
-      the name at reading size and truncates before the actions do.
-    */}
-    <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h1 className="truncate text-h1-m font-semibold tracking-[-0.032em] text-text-primary">
-        {title}
-      </h1>
-      {meta}
-      {description !== undefined && (
-        <p className="min-w-0 truncate text-label text-text-secondary">{description}</p>
-      )}
-    </div>
-  </div>
+/**
+ * The accessible name of a destination.
+ *
+ * The work strip already names the destination. The heading remains in the
+ * accessibility tree so every route still has exactly one `h1`, but it is not
+ * painted again as a title row inside the paper.
+ */
+export const PageIdentity = ({
+  title,
+  className = '',
+}: PageIdentityProps) => (
+  <h1 data-page-identity className={`sr-only ${className}`}>
+    {title}
+  </h1>
 );

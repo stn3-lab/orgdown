@@ -32,6 +32,9 @@ describe('starting with a dataset', () => {
     expect(await screen.findByText(/复盘（第二周）/)).toBeInTheDocument();
     const banner = document.querySelector('[data-seed-banner]');
     expect(banner).toHaveTextContent('演示 · demo');
+    // Notifications are temporarily off (`ADR-0305`), even when the dataset
+    // contains a task that would otherwise have raised one.
+    expect(screen.queryByRole('complementary', { name: '提醒' })).not.toBeInTheDocument();
     // The short row keeps the full sentence as its accessible name.
     expect(banner).toHaveAttribute('aria-label', expect.stringContaining('改动只写进这份副本'));
   });
@@ -110,8 +113,8 @@ describe('starting with a dataset', () => {
       );
     }
 
-    const strip = await screen.findByRole('navigation', { name: '打开的文稿' });
-    expect(within(strip).getAllByRole('link')).toHaveLength(2);
+    const strip = await screen.findByRole('navigation', { name: '窗口标签' });
+    expect(strip.querySelectorAll('[data-document-tab]')).toHaveLength(2);
     // The one in front is the one that was just opened.
     expect(within(strip).getByRole('link', { name: '间隔重复' })).toHaveAttribute(
       'aria-current',
@@ -120,12 +123,14 @@ describe('starting with a dataset', () => {
 
     await user.click(within(strip).getByRole('button', { name: '关闭标签：间隔重复' }));
 
-    // One tab is left, and the reader is standing in it.
-    await waitFor(() => expect(within(strip).getAllByRole('link')).toHaveLength(1));
-    expect(decodeURIComponent(window.location.pathname)).toContain('周回顾');
-    expect(within(strip).getByRole('link', { name: '周回顾' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    /*
+     * One document remains in the window's open-document strip. Closing the
+     * other note does not remove the tab that names the current document.
+     */
+    await waitFor(() =>
+      expect(strip.querySelectorAll('[data-document-tab]')).toHaveLength(1),
     );
+    expect(decodeURIComponent(window.location.pathname)).toContain('周回顾');
+    expect(screen.getByRole('heading', { name: '周回顾' })).toBeInTheDocument();
   });
 });

@@ -11,7 +11,7 @@ interface DocumentEditPanelProps {
   /** Whether the workspace can be written to at all. */
   readonly disabled?: boolean;
   /**
-   * What the panel is called, and what it asks for.
+   * What the panel is called.
    *
    * The pass is the same wherever it is used — ask, compare, take what you want —
    * but the words are not: the note page asks the agent to *change* what is
@@ -19,7 +19,6 @@ interface DocumentEditPanelProps {
    * materials (`ADR-0130`). Defaults are the note page's.
    */
   readonly title?: string;
-  readonly hint?: string;
   /** Hides the panel. */
   readonly onClose: () => void;
 }
@@ -40,7 +39,6 @@ const DocumentEditPanel = ({
   edit,
   disabled = false,
   title = '让 agent 改一遍',
-  hint = '说清要改什么（例如"把所有三级标题提升为二级标题"），改完你可以逐处决定要不要。',
   onClose,
 }: DocumentEditPanelProps) => {
   const [instruction, setInstruction] = useState('');
@@ -69,15 +67,10 @@ const DocumentEditPanel = ({
       className={`${PAGE_SECTION_CLASS} mt-8`}
     >
       <header className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-h3-d font-semibold text-text-primary">
-            <Sparkles aria-hidden="true" size={16} strokeWidth={1.6} />
-            {title}
-          </h2>
-          <p className="mt-1 text-small text-text-secondary">
-            {hint}
-          </p>
-        </div>
+        <h2 className="flex items-center gap-2 text-h3-d font-semibold text-text-primary">
+          <Sparkles aria-hidden="true" size={16} strokeWidth={1.6} />
+          {title}
+        </h2>
         <button
           type="button"
           onClick={onClose}
@@ -94,7 +87,7 @@ const DocumentEditPanel = ({
         rows={2}
         disabled={disabled}
         aria-label="修改要求"
-        placeholder="例如：把所有三级标题提升为二级标题，列表项改成动词开头"
+        placeholder="想把哪里改成什么？"
         className="font-content mt-3 w-full resize-y border-b border-border-toolbar bg-transparent px-1 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
       />
 
@@ -103,7 +96,7 @@ const DocumentEditPanel = ({
           type="button"
           disabled={disabled || edit.isAsking || instruction.trim() === ''}
           onClick={ask}
-          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
         >
           {edit.isAsking ? '正在改…' : hasProposal ? '再改一遍' : '开始'}
         </button>

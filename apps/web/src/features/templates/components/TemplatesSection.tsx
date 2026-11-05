@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
-import { TEMPLATE_DIRECTORY } from '@orgdown/orgdown-core';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import OrgEditor from '@/features/org-editor/ui/OrgEditor';
 import { DEFAULT_EDITOR_MODE } from '@/shared/lib/settings/editor-mode';
@@ -78,7 +77,7 @@ const TemplatesSection = () => {
         return;
       }
       setRenaming(null);
-      setNotice(`已改名为「${typed.trim()}」；用它的时候菜单里就是这个名字。`);
+      setNotice(`已改名为「${typed.trim()}」。`);
       refresh();
     });
   };
@@ -90,7 +89,7 @@ const TemplatesSection = () => {
         return;
       }
       setRemoving(null);
-      setNotice(`已删除「${template.name}」。已经用它写过的东西不受影响。`);
+      setNotice(`已删除「${template.name}」。已写内容不受影响。`);
       refresh();
     });
   };
@@ -99,7 +98,7 @@ const TemplatesSection = () => {
   const keep = (template: TemplateSummary, text: string): void => {
     void saveTemplate(storage, template.name, text).then(() => {
       setEditing(null);
-      setNotice(`已保存「${template.name}」——下次用它的时候就是这个样子。`);
+      setNotice(`已保存「${template.name}」。`);
       refresh();
     });
   };
@@ -123,19 +122,11 @@ const TemplatesSection = () => {
       data-settings-surface="templates"
       className="mt-7 border-t border-border-toolbar pt-5"
     >
-      <SubSectionHead
-        title="模板"
-        note={
-          <>
-            它们就是 <code className="font-mono">{TEMPLATE_DIRECTORY}/</code>
-            里的普通 Org 文件，随时可以用别的程序改；这里列的是菜单会给出的那些。
-          </>
-        }
-      />
+      <SubSectionHead title="模板" />
 
       {templates !== undefined && templates.length === 0 && (
         <p className="mt-3 text-small text-text-secondary">
-          还没有模板。写下要重复用的那一段，再从它的「更多操作」里选「存为模板」。
+          还没有模板。从文稿的「更多操作」存为模板。
         </p>
       )}
 
@@ -259,13 +250,10 @@ const TemplatesSection = () => {
                     onClick={() => {
                       keep(template, draft);
                     }}
-                    className="inline-flex h-8 items-center justify-center rounded-control bg-brand-primary px-4 text-ui font-medium text-white"
+                    className="inline-flex h-8 items-center justify-center rounded-control bg-brand-primary px-4 text-ui font-medium text-on-accent"
                   >
                     保存模板
                   </button>
-                  <span className="text-label text-text-disabled">
-                    {'普通 Org 文本：%^{问题} 会问，%<%Y-%m-%d> 到用的时候才变成日期。'}
-                  </span>
                 </div>
               </div>
             )}
@@ -273,14 +261,13 @@ const TemplatesSection = () => {
             {removing === template.path && (
               <div className={`${PAGE_NOTICE_CLASS} mt-2`}>
                 <p className="text-label text-functional-error">
-                  删除会把 <code className="font-mono">{template.path}</code> 从工作区移除；已经用它写过的
-                  东西不受影响，因为它用的时候就已经展开成文字了。
+                  会删除 <code className="font-mono">{template.path}</code>。已写内容不受影响。
                 </p>
                 <div className="mt-2 flex gap-2">
                   <button
                     type="button"
                     onClick={() => drop(template)}
-                    className="rounded-full bg-functional-error px-3 py-1 text-label font-semibold text-white"
+                    className="rounded-full bg-functional-error px-3 py-1 text-label font-semibold text-on-accent"
                   >
                     确认删除
                   </button>

@@ -30,6 +30,11 @@ import {
 } from './deadline-warning';
 import { DEFAULT_EDITOR_MODE, isEditorMode, type EditorMode } from './editor-mode';
 import { DEFAULT_RENDER_VALUES, isRenderValues } from './render-values';
+import {
+  DEFAULT_METADATA_DISPLAY,
+  isMetadataDisplay,
+  type MetadataDisplay,
+} from './metadata-display';
 import { DEFAULT_PREVIEW_MODE, isPreviewMode, type PreviewMode } from './preview-mode';
 import {
   DEFAULT_INSIGHT_BUDGET,
@@ -149,15 +154,6 @@ export interface WorkspaceSettings {
    * carrier learns to tell time would be a surprise.
    */
   readonly notesSort?: NotesSort;
-  /**
-   * Whether the note's outline is folded to its rail (`F-OE-004`).
-   *
-   * A reading habit like the two list layouts: a writer who wants the width for
-   * the text folds the outline once and means it, and the same note on another
-   * machine should open the same way. Off by default, because a hidden outline
-   * that nobody hid is invisible navigation (R62).
-   */
-  readonly outlineFolded?: boolean;
   /**
    * The notes that were open, in the order their tabs stood (`F-OE-005` US1).
    *
@@ -357,9 +353,10 @@ export interface WorkspaceSettings {
   /**
    * How Org's syntax is drawn while the text is being edited (`ADR-0044`).
    *
-   * Live preview draws the writing and brings an element's syntax back while
-   * the caret is inside it; source mode shows the file. The reading surfaces are
-   * unaffected either way — they were already the mode with nothing to edit.
+   * Live preview brings an element's syntax back while the caret is inside it;
+   * line preview brings the caret's whole line back; source mode shows the file.
+   * The reading surfaces are unaffected either way — they were already the mode
+   * with nothing to edit.
    */
   readonly editorMode?: EditorMode;
   /**
@@ -374,6 +371,14 @@ export interface WorkspaceSettings {
    * editor inside them.
    */
   readonly renderValues?: boolean;
+  /**
+   * How the document information margin presents metadata.
+   *
+   * `structured` draws known fields and leaves unknown material in source form;
+   * `source` shows every keyword and drawer as written. The writing surface
+   * never decides visibility from this setting.
+   */
+  readonly metadataDisplay?: MetadataDisplay;
   /**
    * How wide a document is allowed to be (`ADR-0059`).
    *
@@ -744,7 +749,6 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   groupEntriesBy: 'day',
   notesLayout: 'list',
   notesSort: 'title',
-  outlineFolded: false,
   openTabs: [],
   activeTab: null,
   recentlyClosed: [],
@@ -768,6 +772,7 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   previewMode: DEFAULT_PREVIEW_MODE,
   editorMode: DEFAULT_EDITOR_MODE,
   renderValues: DEFAULT_RENDER_VALUES,
+  metadataDisplay: DEFAULT_METADATA_DISPLAY,
   readingWidth: DEFAULT_READING_WIDTH,
   textSize: DEFAULT_TEXT_SIZE,
   reviewReminder: null,
@@ -809,7 +814,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly groupEntriesBy?: unknown;
     readonly notesLayout?: unknown;
     readonly notesSort?: unknown;
-    readonly outlineFolded?: unknown;
     readonly openTabs?: unknown;
     readonly activeTab?: unknown;
     readonly pinnedNotes?: unknown;
@@ -829,6 +833,7 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly previewMode?: unknown;
     readonly editorMode?: unknown;
     readonly renderValues?: unknown;
+    readonly metadataDisplay?: unknown;
     readonly readingWidth?: unknown;
     readonly textSize?: unknown;
     readonly reviewReminder?: unknown;
@@ -869,10 +874,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     notesSort: isNotesSort(record.notesSort)
       ? record.notesSort
       : DEFAULT_WORKSPACE_SETTINGS.notesSort,
-    outlineFolded:
-      typeof record.outlineFolded === 'boolean'
-        ? record.outlineFolded
-        : DEFAULT_WORKSPACE_SETTINGS.outlineFolded,
     openTabs,
     /*
      * The tab in front has to be one of the tabs: a setting naming a note that
@@ -929,6 +930,9 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     renderValues: isRenderValues(record.renderValues)
       ? record.renderValues
       : DEFAULT_WORKSPACE_SETTINGS.renderValues,
+    metadataDisplay: isMetadataDisplay(record.metadataDisplay)
+      ? record.metadataDisplay
+      : DEFAULT_WORKSPACE_SETTINGS.metadataDisplay,
     readingWidth: isReadingWidth(record.readingWidth)
       ? record.readingWidth
       : DEFAULT_WORKSPACE_SETTINGS.readingWidth,

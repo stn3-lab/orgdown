@@ -1,12 +1,9 @@
 # ADR-0270: The Window's Strip Holds the Open Documents
 
-* **Status**: Accepted, amended by
-  [ADR-0292](0292-a-tab-is-a-document-history-is-the-windows.md) (the chrome's
-  left side carries the window's back and forward controls, and the marked tab
-  is the document the address is showing)
+* **Status**: Superseded by
+  [ADR-0314](0314-workspace-tabs-name-destinations-and-hold-open-notes.md)
 * **Date**: 2026-10-28
-* **Deciders**: OrgDown product owner and maintainers (third pass of the Mist
-  comparison against the prototype)
+* **Deciders**: OrgDown product owner and maintainers
 * **Revises**: `ADR-0089` (the strip stood at the top of the window's content,
   inside the scrolling column), `ADR-0268` (the rail kept the brand; the
   chrome's left side was an empty drag handle)

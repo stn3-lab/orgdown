@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "journalGranularity": "weekly",
+  "preferredAgent": null,
+  "suggestTagsOnCapture": false,
+  "quietSuggestions": false,
+  "clipboardCapture": false,
+  "appearance": "light",
+  "interfaceTheme": "mist",
+  "groupEntriesBy": "day",
+  "notesLayout": "list",
+  "notesSort": "title",
+  "openTabs": [
+    "技术调研"
+  ],
+  "activeTab": "技术调研",
+  "pinnedNotes": [],
+  "recentlyClosed": [],
+  "tasksLayout": "list",
+  "chatPlacement": "dock",
+  "startup": "resume",
+  "exportLayout": {
+    "theme": "auto",
+    "page": "a4",
+    "orientation": "portrait",
+    "margin": "normal",
+    "textSize": "medium"
+  },
+  "captureShortcuts": {
+    "blank": "CommandOrControl+Shift+I",
+    "context": "CommandOrControl+Shift+S"
+  },
+  "contextCapture": true,
+  "activityCapture": false,
+  "savedQueries": [],
+  "tagRules": [],
+  "calendarSources": [
+    "planned",
+    "deadline",
+    "event",
+    "recorded",
+    "imported"
+  ],
+  "calendarFeedUrl": null,
+  "transcriber": null,
+  "currentChatId": null,
+  "remindDueItems": true,
+  "deadlineWarningDays": 14,
+  "insights": {
+    "revisits": 5,
+    "discoveries": 5,
+    "oldKnowledge": 12,
+    "gaps": 8,
+    "themes": 3
+  },
+  "previewMode": "card",
+  "editorMode": "live",
+  "renderValues": false,
+  "readingWidth": "comfortable",
+  "textSize": "default",
+  "reviewReminder": null
+}

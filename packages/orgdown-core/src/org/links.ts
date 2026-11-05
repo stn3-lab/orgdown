@@ -256,6 +256,8 @@ export interface NoteIdentity {
   readonly slug: string;
   /** `#+TITLE:`, or the file name when the file declares none. */
   readonly title: string;
+  /** `#+SUBTITLE:`, when the note declares one. */
+  readonly subtitle?: string | null;
   /**
    * The other names the note answers to (`F-OE-009` US4, `ADR-0196`).
    *

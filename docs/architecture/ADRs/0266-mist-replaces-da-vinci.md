@@ -1,6 +1,6 @@
 # ADR-0266: Mist Replaces Da Vinci
 
-* **Status**: Accepted
+* **Status**: Accepted, partly superseded by `ADR-0309`; revised by `ADR-0317`
 * **Date**: 2026-10-28
 * **Deciders**: OrgDown product owner and maintainers (the approved Mist
   direction in `docs/design/prototype/`)
@@ -64,9 +64,9 @@ rewrite. What changes is that there is now one language, not two.
 | Layer | Mist |
 | :--- | :--- |
 | Stage | A soft neutral plane with four large radial fields, topped by a 3.5% grain. The host window remains the only window: no fake desktop, traffic lights or outer edge. |
-| Rail | 176px, transparent, no divider, no material. Rows are 32px tall with a 16px icon and 13px text; the current row is a white pill with an inset hairline. |
-| Work card | `#FCFDFF` paper, 18px radius, one restrained ambient shadow. It is the only large white object; there is no blur inside it. |
-| Toolbar | 46px, sticky, the card's own paper and a hairline beneath. |
+| Rail | 288px, full-height translucent material with one hairline and no independent radius. It owns the native traffic-light row while open. Rows are 32px tall with a 14px icon and 13px text; the current row is a white pill with an inset hairline. |
+| Paper | `#FCFDFF`, inset in the tinted work plane, 12px radius and one restrained ambient shadow. It is the only large white object; there is no blur inside it. |
+| Window chrome | 44px, outside the page and above the work plane; it contains history, open documents and window tools. |
 | Context column | 288px, material cards at 13px. |
 | Chat dock | A column of the same plane: 360px, a hairline on its left, no card, no shadow; 320px between 1024 and 1279px. |
 | Overlay | 12px radius, paper, hairline, the overlay shadow. |
@@ -107,9 +107,9 @@ pair that nothing uses, because an unused token generates no CSS at all:
 
 | Token | Size / line height | Used for |
 | :--- | :--- | :--- |
-| `text-h1-m` | 30 / 36 | The week's large figure on a narrow screen |
+| `text-h1-m` | 30 / 36 | A phone document title and the week's large figure on a narrow screen |
 | `text-h1-d` | 26 / 30 | A page title |
-| `text-doc-title` | 34 / 37 | A document's title |
+| `text-doc-title` | 34 / 37 | A document title at `sm` and above |
 | `text-h2-d` | 20 / 25 | A note row, a section heading |
 | `text-h3-d` | 16 / 22 | A subsection inside a card |
 | `text-body` | 16 / 26.4 | Interface prose |
@@ -190,7 +190,7 @@ Every claim above is measured on the running application at 1440×1024,
 
 | Probe | Holds |
 | :--- | :--- |
-| `theme-toggle` | `mist`, 176px rail, 18px card, 46px toolbar, auto-hiding scrollbar, chat dock, the 3 + 1 destinations |
+| `theme-toggle` | `mist`, 288px full-height rail, 12px paper, 44px chrome, auto-hiding scrollbar, chat dock, the 3 + 1 destinations |
 | `shape` | The seven radii, the light card shadow, the dark card hairline |
 | `type-scale` | Twelve declared pairs, each computing to its declaration, every visible text inside the table |
 | `icon-style` | 1.6px stroke, a closed size set including 12px |
@@ -198,7 +198,7 @@ Every claim above is measured on the running application at 1440×1024,
 | `continuous-stream` | A record is a band, not a card; 812px stream; 36px gutter; 14.5px text |
 | `accessible-controls` | The rail's three destinations and the week card's current state |
 | `hit-target` / `focus-ring` | 24px targets and rings that take the shape of the field |
-| `shell-boundary` / `layer` | 46px `data-app-topbar`; the dock static; settings a page |
+| `shell-boundary` / `layer` | 44px `data-app-topbar`; native vibrancy compensation; the dock static; settings a page |
 
 ## Consequences
 
@@ -241,8 +241,9 @@ The decision is satisfied when:
 
 * `interface-theme.ts` registers only `mist`, and a stored `da-vinci` renders as
   `mist` without an error;
-* the rail is 176px, paints no material, carries 随记 / 文稿 / 待办 and the 光阴
-  week card, and carries no counts, sublists or saved views;
+* the rail is 288px with a translucent material and one hairline, carries the
+  `OrgDown` identity, direct creation, a compact 光阴 row, and 随记 / 文稿 / 待办,
+  and carries no sublists or saved views;
 * `/insight` renders the week's numbers and its calendar, and `/review`,
   `/review/*`, `/calendar` and `/insights` redirect to it (`ADR-0288`);
 * `/settings` is a page and all three entry points navigate to it;
@@ -251,6 +252,15 @@ The decision is satisfied when:
 * every colour, radius, shadow and type step used by the application is
   declared in `tokens.css`;
 * the probes above pass in both appearances and at all three widths.
+
+## Current shell amendment
+
+`ADR-0309` supersedes the first Mist shell's transparent 176px rail, 46px
+sticky toolbar, 18px floating work card, and serif document face. The current
+application uses a 288px full-height material rail, a 44px window chrome, a
+12px paper inset in a tinted work plane, and one sans reading face. The Mist
+principles above remain the reason for that structure; the amended values are
+the current contract.
 
 ## Supersession note
 

@@ -68,7 +68,6 @@ const ClipSection = () => {
       <SubSectionHead
         title="剪藏"
         icon={<Bookmark size={14} aria-hidden="true" />}
-        note="一个书签，把浏览器里的页面或选中一段剪进今天的随记；应用要开着。"
       />
 
       {status === 'unavailable' && (
@@ -85,7 +84,7 @@ const ClipSection = () => {
             onClick={() => {
               void generate();
             }}
-            className="mt-2 rounded-control bg-brand-primary px-3 py-1 text-label font-medium text-white"
+            className="mt-2 rounded-control bg-brand-primary px-3 py-1 text-label font-medium text-on-accent"
           >
             生成剪藏书签
           </button>
@@ -123,10 +122,6 @@ const ClipSection = () => {
             rows={3}
             className="mt-2 w-full resize-none rounded-control border border-border-default bg-bg-subtle px-2 py-1 font-mono text-label text-text-secondary"
           />
-          <p className="mt-1 text-label text-text-disabled">
-            拖不动的话：新建一个书签，把上面这一整段粘到「网址」里，名字随便取。
-            「换一个」会让旧书签立刻失效。
-          </p>
         </div>
       )}
     </section>

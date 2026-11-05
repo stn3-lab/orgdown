@@ -63,10 +63,9 @@ describe('editing a document’s task keywords', () => {
     );
     renderNote();
 
-    // The control says what the document uses, so the line is discoverable.
-    const control = await screen.findByRole('button', { name: '任务关键词' });
-    expect(control).toHaveTextContent('TODO/NEXT · DONE');
-
+    // The property menu says what the document uses, so the line is discoverable.
+    await user.click(await screen.findByRole('button', { name: '文稿属性' }));
+    const control = await screen.findByRole('menuitem', { name: '关键词 · TODO/NEXT / DONE' });
     await user.click(control);
     expect(await screen.findByLabelText('未完成关键词')).toHaveValue('TODO NEXT');
 
@@ -85,9 +84,10 @@ describe('editing a document’s task keywords', () => {
     const text = (await storage.readText('notes/report.org')) ?? '';
     expect(text.match(/#\+TODO:/g)).toHaveLength(1);
     expect(text).toContain('* NEXT ask somebody');
-    // And the control now reads the new set, because the file is what it reads.
-    expect(await screen.findByRole('button', { name: '任务关键词' })).toHaveTextContent(
-      'TODO/DOING/WAITING · DONE',
-    );
+    // And the menu now reads the new set, because the file is what it reads.
+    await user.click(await screen.findByRole('button', { name: '文稿属性' }));
+    expect(
+      await screen.findByRole('menuitem', { name: '关键词 · TODO/DOING/WAITING / DONE' }),
+    ).toBeInTheDocument();
   });
 });

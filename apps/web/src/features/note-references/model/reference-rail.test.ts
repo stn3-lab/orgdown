@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  layoutMaterialGroups,
   layoutReferences,
   RAIL_CARD_GAP,
   RAIL_CARD_HEIGHT,
@@ -79,21 +80,11 @@ describe('layoutReferences', () => {
     expect(layout.belowItem).toBe('c');
   });
 
-  it('marks the reference nearest the middle of the window', () => {
-    const layout = layoutReferences([at('a', 40), at('b', 210), at('c', 380)], options);
-
-    expect(layout.active).toBe('b');
-  });
-
-  /*
-   * The mark says what is being read. A reference counted off the window is not
-   * on screen, so marking it would light nothing.
-   */
-  it('marks nothing when no card is drawn', () => {
+  it('does not invent a reading mark from the window position', () => {
     const layout = layoutReferences([at('above', -500)], options);
 
     expect(layout.cards).toEqual([]);
-    expect(layout.active).toBeNull();
+    expect(layout).not.toHaveProperty('active');
   });
 
   it('draws nothing for no references', () => {
@@ -104,7 +95,64 @@ describe('layoutReferences', () => {
       below: 0,
       belowItem: null,
       crowded: [],
-      active: null,
     });
+  });
+});
+
+describe('layoutMaterialGroups', () => {
+  /** One paragraph card at one distance from the rail's top. */
+  const group = (
+    id: string,
+    top: number,
+    height: number,
+  ): { readonly item: string; readonly top: number; readonly height: number } => ({
+    item: id,
+    top,
+    height,
+  });
+
+  it('uses each group height when one card clears the next', () => {
+    const layout = layoutMaterialGroups(
+      [group('a', 120, 130), group('b', 260, 82)],
+      { height: 400, gap: RAIL_CARD_GAP, overscan: 400, maxDrift: RAIL_MAX_DRIFT },
+    );
+
+    expect(layout.cards).toEqual([
+      { item: 'a', top: 120 },
+      { item: 'b', top: 260 },
+    ]);
+  });
+
+  it('pushes a group below the previous group when they overlap', () => {
+    const layout = layoutMaterialGroups(
+      [group('a', 120, 130), group('b', 180, 82)],
+      { height: 400, gap: RAIL_CARD_GAP, overscan: 400, maxDrift: 100 },
+    );
+
+    expect(layout.cards).toEqual([
+      { item: 'a', top: 120 },
+      { item: 'b', top: 120 + 130 + RAIL_CARD_GAP },
+    ]);
+  });
+
+  it('counts a group it cannot keep close enough to its paragraph', () => {
+    const layout = layoutMaterialGroups(
+      [group('a', 120, 130), group('b', 180, 82)],
+      { height: 400, gap: RAIL_CARD_GAP, overscan: 400, maxDrift: 20 },
+    );
+
+    expect(layout.cards).toEqual([{ item: 'a', top: 120 }]);
+    expect(layout.crowded).toEqual(['b']);
+  });
+
+  it('counts groups above and below the visible window', () => {
+    const layout = layoutMaterialGroups(
+      [group('above', -500, 82), group('here', 100, 82), group('below', 900, 82)],
+      { height: 400, gap: RAIL_CARD_GAP, overscan: 400, maxDrift: RAIL_MAX_DRIFT },
+    );
+
+    expect(layout.cards).toEqual([{ item: 'here', top: 100 }]);
+    expect(layout.aboveItem).toBe('above');
+    expect(layout.belowItem).toBe('below');
   });
 });

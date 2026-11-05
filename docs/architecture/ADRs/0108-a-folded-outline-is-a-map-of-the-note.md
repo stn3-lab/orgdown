@@ -1,6 +1,6 @@
 # ADR-0108: A Folded Outline Is a Map of the Note
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by `ADR-0306`
 * **Date**: 2026-09-16
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`features/note-outline/model/rail.ts`,

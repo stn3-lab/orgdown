@@ -336,24 +336,94 @@ const guardNavigation = (window: BrowserWindow): void => {
   });
 };
 
+/**
+ * Keeps macOS's native window buttons visible after history, focus and display
+ * transitions.
+ *
+ * A transparent vibrant window can drop the buttons while the renderer remains
+ * intact, especially after repeated browser-history traversals. Visibility is
+ * therefore asserted at each lifecycle boundary rather than once at creation.
+ *
+ * @param window - The application window whose controls must stay visible.
+ */
+const keepMacWindowControlsVisible = (window: BrowserWindow): void => {
+  if (process.platform !== 'darwin' || window.isDestroyed() || window.isFullScreen()) {
+    return;
+  }
+  window.setWindowButtonVisibility(true);
+};
+
 /** Opens the application window, or brings the one that exists to the front. */
 const openWindow = async (): Promise<void> => {
   if (mainWindow !== null && !mainWindow.isDestroyed()) {
+    keepMacWindowControlsVisible(mainWindow);
     mainWindow.show();
     mainWindow.focus();
     return;
   }
 
+  const isMac = process.platform === 'darwin';
   const window = new BrowserWindow({
     width: 1180,
     height: 820,
     minWidth: 720,
     minHeight: 520,
-    // The reference interface uses a hidden-titlebar window on macOS; other
-    // platforms keep their own title bar rather than growing a second one.
-    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const } : {}),
+    /*
+     * The shell-boundary probe still needs a real renderer, but it must not
+     * take the user's foreground. Keeping the window hidden lets Playwright
+     * inspect and operate the same page without presenting a native window.
+     */
+    show: process.env.ORGDOWN_PROBE_HIDDEN !== '1',
+    /*
+     * The macOS window is the outer material. Native vibrancy supplies the
+     * desktop light through the rail; the renderer paints the work-plane tint
+     * and the paper above it. Other platforms keep their own opaque chrome.
+     */
+    ...(isMac
+      ? {
+          titleBarStyle: 'hiddenInset' as const,
+          trafficLightPosition: { x: 18, y: 16 },
+          vibrancy: 'under-window' as const,
+          visualEffectState: 'active' as const,
+          backgroundColor: '#00000000',
+          transparent: true,
+        }
+      : {}),
     webPreferences: windowPreferences(PRELOAD),
   });
+
+  if (isMac) {
+    const keepControls = (): void => {
+      keepMacWindowControlsVisible(window);
+    };
+    keepControls();
+    window.on('focus', keepControls);
+    /*
+     * A transparent vibrant window can hide the native buttons when it loses
+     * key-window status. Re-assert them on both the window and app event: the
+     * latter also covers focus moving to another OrgDown window.
+     */
+    window.on('blur', keepControls);
+    window.on('show', keepControls);
+    window.on('restore', keepControls);
+    window.on('ready-to-show', keepControls);
+    window.webContents.on('did-finish-load', keepControls);
+    window.webContents.on('did-navigate', keepControls);
+    window.webContents.on('did-navigate-in-page', keepControls);
+    window.on('leave-full-screen', keepControls);
+    const keepOnBrowserBlur = (
+      _event: Electron.Event,
+      blurredWindow: BrowserWindow,
+    ): void => {
+      if (blurredWindow === window) {
+        keepControls();
+      }
+    };
+    app.on('browser-window-blur', keepOnBrowserBlur);
+    window.once('closed', () => {
+      app.off('browser-window-blur', keepOnBrowserBlur);
+    });
+  }
 
   mainWindow = window;
   guardNavigation(window);

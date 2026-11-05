@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface ModalProps {
@@ -70,7 +71,7 @@ const Modal = ({ open, title, onClose, children }: ModalProps) => {
     return null;
   }
 
-  return (
+  return createPortal(
     /*
      * The overlay is the dialog's scrollport. The window itself does not scroll
      * (`Layout`), and settings — the tallest dialog there is — can be taller
@@ -100,7 +101,8 @@ const Modal = ({ open, title, onClose, children }: ModalProps) => {
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

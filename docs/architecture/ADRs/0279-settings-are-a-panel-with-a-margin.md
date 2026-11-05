@@ -29,10 +29,9 @@ page.
 
 ### 1. The page is a panel and a margin
 
-Above `xl` the body is `grid-cols-[180px_minmax(0,1fr)]` with a 44px gap
-(`xl:gap-11`) and a hairline above both. The panel is capped at 820px, because a
-settings control that spans a 1440px window is a line nobody can follow from
-label to value.
+The body is one panel capped at 820px, because a settings control that spans a
+1440px window is a line nobody can follow from label to value. The hairline
+above it separates the panel from the page title.
 
 The page takes the card's full width rather than a centred measure: the margin's
 first name shares a left edge with the page's title, as a printed manual's
@@ -47,10 +46,12 @@ the strip. The prototype stacks both lines in a 92px head inside the card; at
 the card's content frame the result is the same, with the hairline and the panel
 starting 98px below the card's top edge against the prototype's 105px.
 
-Below `xl` the margin becomes a single row of names above the panel: it scrolls
-horizontally, keeps each name at its natural width, and the window itself does
-not scroll sideways. A 180px column with no room is a second column of nothing,
-and the panel's own head already says where the reader is.
+When the settings rail is visible, its contextual map is the margin; the page
+does not draw a second 200px list beside the panel or reserve an empty grid
+column for it (`ADR-0313`). When the rail folds, the page's own margin returns
+as a single row of names above the panel: it wraps, keeps each name at its
+natural width, and the window itself does not scroll sideways. The panel's own
+head still says where the reader is.
 
 ### 2. The margin selects one section; it does not list eight
 

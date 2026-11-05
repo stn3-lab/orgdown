@@ -159,9 +159,7 @@ const PluginConfigEditor = ({ plugin }: { readonly plugin: PluginInfo }) => {
   return (
     <div className="mt-2">
       <p className="text-label text-text-secondary">
-        配置 · 写在工作区的{' '}
-        <code className="rounded-[3px] bg-bg-subtle px-1">{plugin.configFile}</code>
-        ，随工作区走、可以手改；键是什么意思由插件自己解释。
+        配置：<code className="rounded-[3px] bg-bg-subtle px-1">{plugin.configFile}</code>
       </p>
 
       {plugin.configError !== undefined && (
@@ -241,9 +239,6 @@ const PluginConfigEditor = ({ plugin }: { readonly plugin: PluginInfo }) => {
         >
           保存配置
         </button>
-        <span className="text-label text-text-disabled">
-          空着的行不写进去；纯数字与 true/false 会存成数字与布尔
-        </span>
       </div>
     </div>
   );
@@ -459,13 +454,6 @@ const PluginsSection = () => {
 
   return (
     <section aria-label="插件" data-settings-surface="plugins" className="mt-4">
-      <p className="mt-2 px-1 text-label text-text-disabled">
-        插件放在工作区的{' '}
-        <code className="rounded-[3px] bg-bg-ui px-1">.orgdown/plugins/&lt;id&gt;/</code>{' '}
-        里；能直接抄的是 {' '}
-        <code className="rounded-[3px] bg-bg-ui px-1">examples/word-count</code>。
-      </p>
-
       {trouble !== null && (
         <p className={`${PAGE_NOTICE_CLASS} mt-2 text-functional-error`}>
           {trouble}
@@ -473,13 +461,21 @@ const PluginsSection = () => {
       )}
 
       {plugins.length === 0 ? (
-        <p className="mt-3 px-1 text-small text-text-secondary">
-          {status === 'unknown'
-            ? '正在读取…'
-            : status === 'unavailable'
-              ? '插件服务没有回答（浏览器里没有它，桌面客户端里它一直在）。'
-              : '还没有安装插件。'}
-        </p>
+        <div className="mt-3 px-1">
+          <p className="text-small text-text-secondary">
+            {status === 'unknown'
+              ? '正在读取…'
+              : status === 'unavailable'
+                ? '插件服务没有回答（浏览器里没有它，桌面客户端里它一直在）。'
+                : '还没有安装插件。'}
+          </p>
+          {status !== 'unknown' && status !== 'unavailable' && (
+            <p className="mt-1 text-label text-text-disabled">
+              插件目录 <code>.orgdown/plugins/&lt;id&gt;/</code> · 示例{' '}
+              <code>examples/word-count</code>
+            </p>
+          )}
+        </div>
       ) : (
         <ul className={`mt-3 flex flex-col ${PAGE_LEDGER_CLASS}`}>
           {plugins.map((plugin) => {
@@ -654,10 +650,6 @@ const PluginsSection = () => {
                         );
                       })}
                     </ul>
-                    <p className="mt-0.5 text-label text-text-disabled">
-                      再运行一次，它写回这些文件时应用会直接刷新——那是它自己的产出物；
-                      它想改别的文件时只能提出请求。
-                    </p>
                   </div>
                 )}
 
@@ -692,9 +684,6 @@ const PluginsSection = () => {
               <span className="truncate text-small text-text-primary">{entry.folder}</span>
               <p className="mt-0.5 text-label text-functional-warning">
                 这个文件夹没有读成插件：{entry.error}
-              </p>
-              <p className="mt-0.5 text-label text-text-disabled">
-                修好之后回到这里，它就会出现在上面。
               </p>
             </li>
           ))}

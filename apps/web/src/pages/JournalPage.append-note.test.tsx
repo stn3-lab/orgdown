@@ -73,7 +73,7 @@ const seed = (): StoragePort => {
 const renderPage = () =>
   render(
     <CommandProvider>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={['/?search=1']}>
           <JournalPage />
         </MemoryRouter>
     </CommandProvider>,
@@ -90,8 +90,7 @@ describe('filing an answer into an existing note', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: '搜索' }));
-    await user.type(screen.getByLabelText('搜索工作区'), '排期');
+    await user.type(await screen.findByLabelText('搜索工作区'), '排期');
     await waitFor(() => expect(screen.getByText('找到 1 条')).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: '问一问' }));
     await screen.findByText('排期是周一和产品确认的 [1]。');

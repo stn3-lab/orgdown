@@ -1,7 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PanelRightOpen } from 'lucide-react';
 import { tickMagnification } from '@/shared/lib/ruler/dock-scale';
-import { PAGE_PANEL_CLASS } from '@/shared/components/layouts/PageFrame';
 import type { OutlineEntry } from '../model/outline';
 import {
   BLOCK_WIDTH,
@@ -23,8 +22,8 @@ interface OutlineRailProps {
   readonly current: string | null;
   /** Follows a section, the same way the pane's rows do. */
   readonly onOpen: (anchor: string) => void;
-  /** Brings the pane back. */
-  readonly onUnfold: () => void;
+  /** Opens the full directory over the page. */
+  readonly onExpand: () => void;
 }
 
 /**
@@ -53,7 +52,7 @@ const ASSUMED_BAND = 320;
  * is the one x on the rail that is not decoration: a mark's left end, a block's
  * corner and the axis itself all read from here.
  */
-const SPINE_X = 6;
+const SPINE_X = 4;
 
 /**
  * How tall the preview card is assumed to be, before the browser measures it.
@@ -66,17 +65,17 @@ const SPINE_X = 6;
 const PREVIEW_HEIGHT = 62;
 
 /**
- * The folded outline: a place to click, not a panel (`ADR-0078`, `ADR-0092`,
- * `ADR-0108`).
+ * The outline at rest: a map in the page gutter, not a column (`ADR-0092`,
+ * `ADR-0108`, `ADR-0306`).
  *
  * Apple's guidance for a sidebar is to let people hide it and to give them a
  * button for it, and to keep it from being hidden by default (R62); VS Code
  * keeps the same promise by leaving the Activity Bar on screen when the side bar
  * is hidden (R61), and Obsidian's ribbon "remains visible even when the left
- * Sidebar is closed" (R65). What stays here is the pane's own column, drawn
- * narrow: the same surface, the same height, a hairline in the same place, and
- * the control that brings the pane back at the head of it — so folding the pane
- * reads as the pane closing rather than as a second widget arriving.
+ * Sidebar is closed" (R65). What stays here is a narrow, unbacked rail and one
+ * control to open the tree. It lives in the gutter left by the page frame, so
+ * the title and writing never move when a note becomes long enough to earn
+ * navigation.
  *
  * What fills it is a **map of the document** in two layers (R63). One layer is
  * the writing: a run of consecutive written lines is drawn as a block whose
@@ -93,7 +92,7 @@ const PREVIEW_HEIGHT = 62;
  * @param props - Component props.
  * @returns The rendered rail.
  */
-const OutlineRail = ({ entries, text, current, onOpen, onUnfold }: OutlineRailProps) => {
+const OutlineRail = ({ entries, text, current, onOpen, onExpand }: OutlineRailProps) => {
   const rulerRef = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState(0);
   const [hovered, setHovered] = useState<number | null>(null);
@@ -136,32 +135,19 @@ const OutlineRail = ({ entries, text, current, onOpen, onUnfold }: OutlineRailPr
   );
 
   return (
-    /*
-     * The rail keeps the pane's material and its place: a folded outline is the
-     * same object drawn narrower, so it is a surface in the same corner rather
-     * than a second kind of thing.
-     */
-    <div className={`${PAGE_PANEL_CLASS} flex h-[calc(100vh-3rem)] w-12 flex-col`}>
-      {/*
-        The pane's own header row, drawn for a column this narrow: the same
-        height, the same hairline in the same place, and the same two ends — the
-        count at the head of the row and the control at its foot, which is where
-        the pane's fold control is. The row is the pane's height because it is
-        the pane's row: the control the pointer just pressed is the control it
-        lands on again, at the same height.
-      */}
-      <div className="flex shrink-0 items-center justify-between border-b border-border-toolbar bg-toolbar-surface py-2 pl-3 pr-2">
-        <span className="text-label tabular-nums text-text-disabled">{entries.length}</span>
-        <button
-          type="button"
-          onClick={onUnfold}
-          aria-expanded={false}
-          aria-label="展开大纲"
-          className="rounded-control p-0.5 text-text-disabled transition-colors hover:bg-panel-strong hover:text-text-primary"
-        >
-          <PanelRightOpen size={14} />
-        </button>
-      </div>
+    <div
+      data-outline-rail
+      className="flex h-[min(38rem,calc(100vh-9rem))] min-h-48 w-7 flex-col"
+    >
+      <button
+        type="button"
+        onClick={onExpand}
+        aria-expanded={false}
+        aria-label="展开大纲"
+        className="grid size-7 shrink-0 place-items-center rounded-control text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+      >
+        <PanelRightOpen size={14} aria-hidden="true" />
+      </button>
       {/*
         The marks are a list because they are a list: one per section, in the
         order the document writes them, and a screen reader hears the same
@@ -279,7 +265,7 @@ const OutlineRail = ({ entries, text, current, onOpen, onUnfold }: OutlineRailPr
                         previewShift(mark.at, band, PREVIEW_HEIGHT),
                       )}px))`,
                     }}
-                    className="pointer-events-none absolute right-full top-1/2 z-40 mr-3 flex w-56 items-center gap-2.5 rounded-[var(--app-panel-radius)] border border-border-panel bg-panel-strong px-3 py-2 shadow-overlay backdrop-blur-xl"
+                    className="pointer-events-none absolute left-full top-1/2 z-40 ml-2 flex w-56 items-center gap-2.5 rounded-[var(--app-panel-radius)] border border-border-panel bg-panel-strong px-3 py-2 shadow-overlay backdrop-blur-xl"
                   >
                     {/*
                       The card repeats the rail's own vocabulary: the same mark,
@@ -307,7 +293,7 @@ const OutlineRail = ({ entries, text, current, onOpen, onUnfold }: OutlineRailPr
                     {/* The card points at the rail it belongs to. */}
                     <span
                       aria-hidden="true"
-                      className="absolute -right-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-r border-t border-border-panel bg-panel-strong"
+                      className="absolute -left-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-b border-l border-border-panel bg-panel-strong"
                     />
                   </div>
                 )}

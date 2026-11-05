@@ -128,9 +128,6 @@ const ExportPreviewDialog = ({
         </pre>
       )}
 
-      <p className="mt-2 text-label text-text-disabled">
-        这就是导出会写出来的文件本身。Word 与 EPUB 带的是同一份内容，排版由它们自己决定。
-      </p>
     </Modal>
   );
 };

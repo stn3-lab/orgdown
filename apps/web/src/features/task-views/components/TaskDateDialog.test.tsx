@@ -30,14 +30,14 @@ describe('TaskDateDialog', () => {
     const user = userEvent.setup();
     const onChange = renderDialog();
 
-    await user.click(screen.getByRole('button', { name: '计划：今天' }));
+    await user.click(screen.getByRole('button', { name: '计划日：今天' }));
     expect(onChange).toHaveBeenCalledWith('scheduled', '2026-09-16');
 
-    await user.click(screen.getByRole('button', { name: '截止：明天' }));
+    await user.click(screen.getByRole('button', { name: '截止日：明天' }));
     expect(onChange).toHaveBeenCalledWith('deadline', '2026-09-17');
 
     // "Next Monday" is the Monday of the coming week, not today's.
-    await user.click(screen.getByRole('button', { name: '计划：下周一' }));
+    await user.click(screen.getByRole('button', { name: '计划日：下周一' }));
     expect(onChange).toHaveBeenCalledWith('scheduled', '2026-09-21');
   });
 
@@ -47,18 +47,18 @@ describe('TaskDateDialog', () => {
       dates: { scheduled: '2026-09-16', deadline: null },
     });
 
-    await user.click(screen.getByRole('button', { name: '清除计划' }));
+    await user.click(screen.getByRole('button', { name: '清除计划日' }));
     expect(onChange).toHaveBeenCalledWith('scheduled', null);
 
     // One date is set, so one clear control exists — for that date.
-    expect(screen.queryByRole('button', { name: '清除截止' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '清除截止日' })).not.toBeInTheDocument();
   });
 
   it('writes a day typed into the picker', async () => {
     const user = userEvent.setup();
     const onChange = renderDialog();
 
-    await user.type(screen.getByLabelText('截止', { selector: 'input' }), '2026-10-02');
+    await user.type(screen.getByLabelText('截止日', { selector: 'input' }), '2026-10-02');
 
     expect(onChange).toHaveBeenCalledWith('deadline', '2026-10-02');
   });
@@ -74,12 +74,13 @@ describe('TaskDateDialog', () => {
       ownership: 'block',
     });
 
-    expect(screen.getByText(/日期写在它所在的那一块/)).toBeInTheDocument();
+    expect(screen.getByText('作用范围')).toBeInTheDocument();
+    expect(screen.getByText('整块标题')).toBeInTheDocument();
   });
 
   it('does not warn about a headline, which owns its own dates', () => {
     renderDialog({ ownership: 'own' });
 
-    expect(screen.queryByText(/日期写在它所在的那一块/)).not.toBeInTheDocument();
+    expect(screen.queryByText('作用范围')).not.toBeInTheDocument();
   });
 });

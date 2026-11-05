@@ -23,23 +23,16 @@ describe('PromoteDialog', () => {
     const user = userEvent.setup();
     const onPromote = renderDialog();
 
-    // One word for one act: 变成待办 / 加进今天 / 整理成文稿 all live here rather
-    // than being three verbs in three corners of the interface.
-    await user.click(screen.getByRole('button', { name: /变成待办/ }));
+    // One word for one act: the destination names the result, and the dialog
+    // does not need a second line explaining it.
+    await user.click(screen.getByRole('button', { name: '加一条待办' }));
     expect(onPromote).toHaveBeenCalledWith('task');
 
-    await user.click(screen.getByRole('button', { name: /加进今天/ }));
+    await user.click(screen.getByRole('button', { name: '加进今天' }));
     expect(onPromote).toHaveBeenCalledWith('today');
 
-    await user.click(screen.getByRole('button', { name: /整理成文稿/ }));
+    await user.click(screen.getByRole('button', { name: '另存为文稿' }));
     expect(onPromote).toHaveBeenCalledWith('note');
-  });
-
-  it('says that the record is not consumed', () => {
-    renderDialog();
-
-    // The reason promotion is safe to try while thinking (`F-CI-001` US4).
-    expect(screen.getByText(/提升不改动你写下的字/)).toBeInTheDocument();
   });
 
   it('says which text it is about', () => {
@@ -54,7 +47,7 @@ describe('PromoteDialog', () => {
 
     expect(screen.getByText('（这条记录是空的）')).toBeInTheDocument();
     for (const button of screen.getAllByRole('button')) {
-      if (button.textContent?.includes('变成待办')) {
+      if (button.textContent?.includes('加一条待办')) {
         expect(button).toBeDisabled();
       }
     }
