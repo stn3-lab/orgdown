@@ -15,6 +15,53 @@ export type CaretAction =
   | { readonly kind: 'block'; readonly name: string };
 
 /**
+ * Finds the link or block reference at an offset inside one line.
+ *
+ * This is the caret path's entry point: CodeMirror already knows the line and
+ * the offset, so moving the caret does not need to slice or scan the complete
+ * document. A caller that can answer whether a name belongs to a named block
+ * passes that question in; it is asked only after the line really contains a
+ * bare name link.
+ *
+ * @param line - One line of Org source, without its line ending.
+ * @param offset - Caret offset within `line`.
+ * @param isNamedBlock - Whether a name belongs to this document's named blocks.
+ * @returns What is there, or `null` for plain text.
+ */
+export const caretActionOnLine = (
+  line: string,
+  offset: number,
+  isNamedBlock: (name: string) => boolean = () => false,
+): CaretAction | null => {
+  if (offset < 0 || offset > line.length) {
+    return null;
+  }
+
+  const link = linkAtOffset(line, offset);
+  if (link !== null) {
+    const action = classifyLink(link.target);
+    if (action === null) {
+      return null;
+    }
+    if (action.kind === 'name' && isNamedBlock(action.name)) {
+      return null;
+    }
+    return { kind: 'link', action };
+  }
+
+  const token = tokenizeOrgLine(line).find(
+    (candidate) =>
+      candidate.kind === 'block-reference' &&
+      candidate.start <= offset &&
+      offset <= candidate.end,
+  );
+  if (token === undefined) {
+    return null;
+  }
+  return { kind: 'block', name: line.slice(token.start + 2, token.end - 2) };
+};
+
+/**
  * Finds the link or block reference under the caret.
  *
  * Edges count, the same way `linkAtOffset` counts them for a click: a caret
@@ -35,27 +82,5 @@ export const caretActionAt = (text: string, caret: number): CaretAction | null =
   const lineBreak = text.indexOf('\n', caret);
   const line = text.slice(lineStart, lineBreak === -1 ? text.length : lineBreak);
   const offset = caret - lineStart;
-
-  const link = linkAtOffset(line, offset);
-  if (link !== null) {
-    const action = classifyLink(link.target);
-    if (action === null) {
-      return null;
-    }
-    if (action.kind === 'name' && namedBlockNames(text).has(action.name)) {
-      return null;
-    }
-    return { kind: 'link', action };
-  }
-
-  const token = tokenizeOrgLine(line).find(
-    (candidate) =>
-      candidate.kind === 'block-reference' &&
-      candidate.start <= offset &&
-      offset <= candidate.end,
-  );
-  if (token === undefined) {
-    return null;
-  }
-  return { kind: 'block', name: line.slice(token.start + 2, token.end - 2) };
+  return caretActionOnLine(line, offset, (name) => namedBlockNames(text).has(name));
 };

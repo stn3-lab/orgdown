@@ -50,7 +50,6 @@ const ROUTES = [
   '/timeline',
   '/notes',
   noteRoute,
-  `${noteRoute}?view=canvas`,
   '/tasks',
   '/insight',
   '/settings',

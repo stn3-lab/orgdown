@@ -4,8 +4,8 @@
  *
  * The shell can be correct while every page inside it is still a dashboard of
  * rounded cards. This probe separates the two: ordinary page content must be a
- * continuous sheet, while canvas nodes, calendar events, dialogs and floating
- * notices are allowed to remain independent objects.
+ * continuous sheet, while calendar events, dialogs and floating notices are
+ * allowed to remain independent objects.
  *
  * Run with the realistic workspace:
  *
@@ -180,18 +180,7 @@ try {
   await page.locator('[data-note-surface]').first().waitFor();
   assertContinuous(await readSurfaces('[data-note-surface]'), 'notes');
   await page.screenshot({ path: `${screens}/content-notes-dark.png` });
-
-  await page.goto(`${base}/notes/${encodeURIComponent('技术调研')}?view=canvas`, {
-    waitUntil: 'networkidle',
-  });
-  await page.locator('[data-cluster-canvas]').waitFor();
-  assertContinuous(
-    await readSurfaces('[data-cluster-canvas], [data-workbench-band]'),
-    'note canvas',
-    { allowTransparentRadius: true },
-  );
-  await page.screenshot({ path: `${screens}/content-note-canvas-dark.png` });
-  console.log('✓ notes: ledgers and canvas bands are flat; canvas nodes remain objects');
+  console.log('✓ notes: the ledger is a continuous sheet');
 
   /*
    * Settings are a page now (`ADR-0266`), so they are reached by address:

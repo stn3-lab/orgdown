@@ -5,6 +5,21 @@
 
 html {
   min-height: 100%;
+  --app-chrome-traffic-reserve: 0px;
+  /*
+   * One horizontal cell for Org structure. It follows the reader's body size,
+   * never a heading's larger font size, so stars and section steps keep the
+   * same geometry at every heading level.
+   */
+  --org-heading-prefix-cell: calc(var(--text-content) * 0.5);
+  --org-section-indent-step: var(--org-heading-prefix-cell);
+  /*
+   * A level-one section starts after its authored `* ` prefix. Deeper
+   * sections add one cell per level on top of that fixed base.
+   */
+  --org-section-body-base: calc(
+    var(--org-section-indent-step) + var(--org-section-indent-step)
+  );
 }
 
 /*
@@ -59,6 +74,17 @@ body {
   transition:
     background-color 0.2s,
     color 0.2s;
+}
+
+/*
+ * A pressable control says so before it is pressed. Tailwind v4's Preflight
+ * leaves native buttons with the platform's default arrow, so restate the
+ * pointer in the base layer where component cursor utilities can override it.
+ */
+@layer base {
+  :where(button, summary, [role='button']):not(:disabled, [aria-disabled='true']) {
+    cursor: pointer;
+  }
 }
 
 /*
@@ -204,12 +230,8 @@ html[data-host='electron'][data-platform='darwin'] [data-app-chrome] {
   padding-left: 84px;
 }
 
-/*
- * The chrome's left controls finish on the rail's right edge. Subtracting the
- * traffic-light reserve keeps that edge at x=188 on macOS as well.
- */
 html[data-host='electron'][data-platform='darwin'] {
-  --app-chrome-controls-width: calc(var(--app-rail-width) - 72px);
+  --app-chrome-traffic-reserve: 72px;
 }
 
 /*
@@ -250,33 +272,29 @@ svg.lucide {
 }
 
 /*
- * Text fields state focus through their surface, not through an outer ring.
+ * Text fields state focus through the caret alone.
  *
- * The editor, search rows and chat composers are often bare inputs inside a
- * rounded surface. An outline on either element draws a box around content that
- * already has a shape, and after the first click that box becomes visual noise.
- * A quiet accent wash follows the surface instead: the wrapper when the field
- * has one (`data-field`), the input itself otherwise. The caret is tinted too.
+ * An input already has its own surface. Painting that surface purple and
+ * strengthening its border turns every first click into a second highlighted
+ * box, which makes the writing area compete with the text. The caret is the
+ * location and the only state a focused field needs; forced-colors mode keeps
+ * the system outline because a caret is not guaranteed to be visible there.
  *
  * These rules sit outside `@layer` so component `outline-none` utilities do not
- * accidentally leave a field with no focus state at all. Forced-colors mode
- * restores a system outline because background tints are discarded there.
+ * accidentally remove the forced-colors fallback.
  */
 :where(input, textarea, select):focus-visible {
   outline: none;
   caret-color: var(--color-brand-primary);
-  background-color: color-mix(in srgb, var(--color-brand-primary) 7%, transparent);
 }
 
 [data-field] :is(input, textarea, select):focus-visible {
   outline: none;
-  background-color: transparent;
 }
 
 [data-field]:has(input:focus-visible, textarea:focus-visible, select:focus-visible),
 [data-field]:focus-visible {
   outline: none;
-  background-color: color-mix(in srgb, var(--color-brand-primary) 7%, transparent);
 }
 
 /*
@@ -290,7 +308,6 @@ svg.lucide {
 [data-field][data-field-focus='caret']:has(input:focus-visible, textarea:focus-visible),
 [data-field][data-field-focus='caret']:focus-visible {
   outline: none;
-  background-color: transparent;
 }
 
 @media (forced-colors: active) {
@@ -358,13 +375,124 @@ svg.lucide {
 }
 
 /*
- * A phone has no room for the editor's control gutters. The writing already
- * starts on the page rail there, which is the prototype's phone composition.
+ * Evidence pairs stay quiet until one half is pointed at. A source point and
+ * its margin card then breathe in the same rhythm, which says which two things
+ * belong together without drawing a connector across the reading column.
  */
-@media (max-width: 760px) {
-  [data-org-editor] .cm-gutters {
-    display: none;
+@property --evidence-flow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes evidence-point-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px var(--app-bg-content);
+    opacity: 0.82;
+    transform: scale(1);
   }
+  50% {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--evidence-point-color) 20%, transparent),
+      0 0 10px color-mix(in srgb, var(--evidence-point-color) 34%, transparent);
+    opacity: 1;
+    transform: scale(1.28);
+  }
+}
+
+@keyframes evidence-border-flow {
+  to {
+    --evidence-flow-angle: 360deg;
+  }
+}
+
+[data-evidence-key] .cm-org-reference-point,
+.cm-org-reference-point {
+  --evidence-point-color: var(--app-margin-reference);
+}
+
+[data-evidence-key] .cm-org-information-point,
+.cm-org-information-point {
+  --evidence-point-color: var(--app-margin-information);
+}
+
+.cm-org-media-evidence-point,
+.cm-org-component-evidence-point {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 2;
+  margin: 0;
+  pointer-events: none;
+}
+
+[data-evidence-hovered='true'] .cm-org-reference-point,
+.cm-org-reference-point[data-evidence-hovered='true'] {
+  animation: evidence-point-breathe 900ms ease-in-out infinite;
+}
+
+[data-evidence-hovered='true'] .cm-org-information-point,
+.cm-org-information-point[data-evidence-hovered='true'] {
+  animation: evidence-point-breathe 900ms ease-in-out infinite;
+}
+
+[data-preamble-rule],
+[data-preamble-dot] {
+  transition:
+    background-color 160ms ease,
+    opacity 160ms ease,
+    box-shadow 160ms ease;
+}
+
+[data-evidence-hovered='true'] [data-preamble-rule] {
+  opacity: 1;
+  filter: saturate(1.2);
+}
+
+[data-evidence-hovered='true'] [data-preamble-dot] {
+  animation: evidence-point-breathe 900ms ease-in-out infinite;
+}
+
+:is([data-evidence-hovered='true'] [data-margin-card], [data-margin-card][data-evidence-hovered='true']) {
+  --evidence-flow-color: var(--app-margin-reference);
+  border-color: color-mix(in srgb, var(--evidence-flow-color) 34%, transparent);
+}
+
+:is(
+  [data-evidence-hovered='true'] [data-margin-card][data-margin-kind='information'],
+  [data-margin-card][data-margin-kind='information'][data-evidence-hovered='true']
+) {
+  --evidence-flow-color: var(--app-margin-information);
+}
+
+:is(
+  [data-evidence-hovered='true'] [data-margin-card][data-margin-kind='comment'],
+  [data-margin-card][data-margin-kind='comment'][data-evidence-hovered='true']
+) {
+  --evidence-flow-color: var(--app-margin-comment);
+}
+
+:is([data-evidence-hovered='true'] [data-margin-card], [data-margin-card][data-evidence-hovered='true'])::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--evidence-flow-angle),
+    transparent 0deg 292deg,
+    color-mix(in srgb, var(--evidence-flow-color) 28%, transparent) 312deg,
+    var(--evidence-flow-color) 336deg,
+    transparent 352deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: evidence-border-flow 1.8s linear infinite;
 }
 
 /* Someone who asked the system for less motion means it. */

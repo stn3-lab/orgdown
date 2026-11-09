@@ -237,7 +237,7 @@ describe('JournalPage', () => {
      * (`ADR-0291`).
      */
     act(() => {
-      scroller.dispatchEvent(new Event('wheel'));
+      scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
       scroller.dispatchEvent(new Event('scroll'));
     });
 
@@ -262,6 +262,72 @@ describe('JournalPage', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: '回到最新' })).not.toBeInTheDocument(),
     );
+  });
+
+  it('does not pull an upward scroll back to the live end', async () => {
+    const resizeObservers: Array<{
+      readonly callback: ResizeObserverCallback;
+      readonly observer: ResizeObserver;
+    }> = [];
+    class ResizeObserverStub implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resizeObservers.push({ callback, observer: this });
+      }
+
+      observe(): void {}
+
+      unobserve(): void {}
+
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+
+    render(
+      <WorkspaceProvider>
+        <CommandProvider>
+          <MemoryRouter>
+            <div data-main-scroll>
+              <Routes>
+                <Route path="*" element={<JournalPage />} />
+              </Routes>
+            </div>
+          </MemoryRouter>
+        </CommandProvider>
+      </WorkspaceProvider>,
+    );
+
+    await screen.findByLabelText('写点什么');
+    const scroller = document.querySelector('[data-main-scroll]') as HTMLElement;
+    Object.defineProperties(scroller, {
+      scrollHeight: { configurable: true, value: 2000 },
+      clientHeight: { configurable: true, value: 800 },
+      scrollTop: { configurable: true, writable: true, value: 1200 },
+    });
+
+    act(() => {
+      scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
+      scroller.scrollTop = 1100;
+      scroller.dispatchEvent(new Event('scroll'));
+      /*
+       * Trackpads can emit another scroll after the wheel event has already
+       * classified the gesture. That residual event must not re-pin the page.
+       */
+      scroller.scrollTop = 1080;
+      scroller.dispatchEvent(new Event('scroll'));
+    });
+
+    /*
+     * The stream's resize observer used to read the first 100px as "still close
+     * enough" and pin the page back to 2000. The wheel's direction must win over
+     * that distance tolerance.
+     */
+    act(() => {
+      for (const { callback, observer } of resizeObservers) {
+        callback([], observer);
+      }
+    });
+
+    expect(scroller.scrollTop).toBe(1080);
   });
 
   it('names only the rows that are more than a capture', async () => {
@@ -1181,4 +1247,5 @@ describe('JournalPage', () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });

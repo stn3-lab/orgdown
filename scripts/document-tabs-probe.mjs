@@ -3,9 +3,11 @@
  * Checks open-document tabs in the window chrome (`ADR-0319`).
  *
  * Destinations belong to the rail. Only open notes become tabs, and those tabs
- * share the single 46px chrome row with the rail fold, history, Home and window
- * tools. The work card begins directly below that row. This probe verifies the
- * relation in real Chromium, then checks the compact-width overflow contract.
+ * share the single 46px chrome row with the rail fold, history and window
+ * tools. The application mark lives at the rail's top. The work card begins
+ * directly below that row. This
+ * probe verifies the relation in real Chromium, then checks the compact-width
+ * overflow contract.
  *
  * ```bash
  * node scripts/ui-probe.mjs scripts/document-tabs-probe.mjs --seed demo
@@ -119,6 +121,7 @@ const readStrip = () =>
       mainTop: mainRect.top,
       stripLeft: stripRect.left,
       stripRight: stripRect.right,
+      mainLeft: mainRect.left,
       scrollerLeft: scroller?.getBoundingClientRect().left ?? null,
       scrollerRight: scroller?.getBoundingClientRect().right ?? null,
       activeLeft: activeRect?.left ?? null,
@@ -128,8 +131,7 @@ const readStrip = () =>
         (row.textContent ?? '').replace(/\s+/gu, ' ').trim(),
       ),
       activeLabel: (active?.textContent ?? '').replace(/\s+/gu, ' ').trim(),
-      homeActive:
-        strip.querySelector('[data-home-tab]')?.getAttribute('aria-current') === 'page',
+      homeTabs: strip.querySelectorAll('[data-home-tab]').length,
       activeRowFill: activeRow === null ? null : getComputedStyle(activeRow).backgroundColor,
       activeFill,
       smallestControl: controls.reduce(
@@ -144,7 +146,7 @@ const readStrip = () =>
           ? null
           /*
            * A phone can leave less room than one tab needs after the history,
-           * Home and window tools take their share. The row can still keep the
+           * application mark and window tools take their share. The row can still keep the
            * tab's leading edge in view; demanding the whole tab would make the
            * assertion contradict the width available to it.
            */
@@ -179,10 +181,16 @@ try {
   const desktop = await readStrip();
   assert.ok(desktop !== null, 'opening two notes did not create document tabs');
   assert.equal(desktop.documentLabels.length, 2, 'the strip does not hold both open notes');
+  assert.equal(desktop.homeTabs, 0, 'a fixed Home tab is still in the document strip');
   assert.equal(desktop.inChrome, true, 'open-document tabs left the window chrome');
   assert.equal(desktop.insideChrome, true, 'open-document tabs overflow the 46px chrome row');
   assert.equal(desktop.belowChrome, true, 'the work card did not start below the chrome');
   assert.equal(desktop.inMain, false, 'open notes pull the strip back into the card');
+  assert.ok(
+    desktop.scrollerLeft !== null &&
+      Math.abs(desktop.scrollerLeft - desktop.mainLeft) <= 0.5,
+    `the document tab lane is not aligned with the work card: ${String(desktop.scrollerLeft)} vs ${String(desktop.mainLeft)}`,
+  );
   assert.ok(
     desktop.rowHeight !== null && Math.abs(desktop.rowHeight - 32) < 0.5,
     `a document-tab row is not 32px high (measured ${String(desktop.rowHeight)}px)`,
@@ -230,6 +238,7 @@ try {
   const closed = await readStrip();
   assert.ok(closed !== null, 'closing one note removed the remaining document tab');
   assert.equal(closed.documentLabels.length, 1, 'closing a note left the wrong open set');
+  assert.equal(closed.homeTabs, 0, 'a fixed Home tab returned after closing a note');
   console.log('✓ closing a note lands on its neighbour while the remaining tab stays');
 
   await page
@@ -241,7 +250,7 @@ try {
   const elsewhere = await readStrip();
   assert.ok(elsewhere !== null, 'leaving the note route removed the open-document inventory');
   assert.equal(elsewhere.activeLabel, '', 'a note tab stayed selected on the journal');
-  assert.equal(elsewhere.homeActive, true, 'the Home tab did not name the active destination');
+  assert.equal(elsewhere.homeTabs, 0, 'a fixed Home tab is still in the document strip');
   assert.equal(
     elsewhere.documentLabels.length,
     1,
@@ -254,6 +263,7 @@ try {
   await page.waitForTimeout(300);
   const mobile = await readStrip();
   assert.ok(mobile !== null, 'the phone lost its open-document tabs');
+  assert.equal(mobile.homeTabs, 0, 'the phone still renders a fixed Home tab');
   assert.equal(mobile.inChrome, true, 'the phone moved the tabs out of the chrome');
   assert.equal(mobile.insideChrome, true, 'the phone tabs overflow the chrome');
   assert.equal(mobile.inMain, false, 'the phone moved the strip into the card');

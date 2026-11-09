@@ -1,5 +1,6 @@
 import {
   NOTE_DIRECTORY,
+  NOTE_EXTENSION,
   appendBlock,
   createUndoStack,
   cutRange,
@@ -9,8 +10,6 @@ import {
   replaceNoteBody,
   rescheduleNoteTask,
   serializeNote,
-  setNoteAudience,
-  setNoteAliases,
   setNoteOutput,
   setNoteOutputBy,
   setNoteMetadata,
@@ -114,10 +113,11 @@ export interface NoteRepository {
   /**
    * Writes complete note source.
    *
-   * Body saves deliberately leave the title header alone. The information
-   * margin edits individual metadata lines by exact source position, including
-   * lines in that header, so it needs one write path that can carry the full
-   * document while still recording history and touching workspace readers.
+   * Body saves deliberately leave the title header alone. Inline information
+   * editors replace individual metadata ranges by exact source position,
+   * including lines in that header, so they need one write path that can carry
+   * the full document while still recording history and touching workspace
+   * readers.
    *
    * @param slug - Note slug.
    * @param source - Complete validated note source.
@@ -157,26 +157,6 @@ export interface NoteRepository {
    * @returns `true` when the file changed.
    */
   setStatus(slug: string, status: NoteStatus | null): Promise<boolean>;
-  /**
-   * Writes who a note is for, or clears it (`ADR-0027`).
-   * @param slug - Note slug.
-   * @param audience - Audience to write, or `null` to say nothing.
-   * @returns `true` when the file changed.
-   */
-  setAudience(slug: string, audience: string | null): Promise<boolean>;
-  /**
-   * Writes the other names a note answers to (`#+ALIASES:`, `ADR-0196`).
-   *
-   * An empty list removes the keyword. The names are the user's, so nothing is
-   * checked here beyond the shape a link can carry: whether a name is
-   * *ambiguous* is the resolver's question, and it answers "nobody" rather than
-   * picking (`ADR-0153`).
-   *
-   * @param slug - Note to write to.
-   * @param aliases - Names, in order; `[]` removes the keyword.
-   * @returns Whether the file changed.
-   */
-  setAliases(slug: string, aliases: readonly string[]): Promise<boolean>;
   /**
    * Writes the output a board is for, or clears it (`ADR-0132`).
    *
@@ -354,10 +334,34 @@ export const createNoteRepository = (
     readonly times: ReadonlyMap<string, number>;
   } | null = null;
 
+  /**
+   * A note file as it exists, and the address it was found at.
+   *
+   * Bundle ids are also valid legacy file names: a note written before bundles
+   * existed can be `notes/20261102-143015-1.org` while the same id now names
+   * `notes/2026-11-02/<id>/<id>.org`. The canonical path is tried first; the
+   * flat one is the compatibility address and is never migrated implicitly.
+   */
+  const siteOf = async (
+    slug: string,
+  ): Promise<{ readonly path: string; readonly text: string } | null> => {
+    const bundled = notePath(slug);
+    const bundledText = await storage.readText(bundled);
+    if (bundledText !== null) {
+      return { path: bundled, text: bundledText };
+    }
+
+    const flat = `${NOTE_DIRECTORY}/${slug}${NOTE_EXTENSION}`;
+    if (flat === bundled) {
+      return null;
+    }
+    const flatText = await storage.readText(flat);
+    return flatText === null ? null : { path: flat, text: flatText };
+  };
+
   const readNote = async (slug: string): Promise<Note | null> => {
-    const path = notePath(slug);
-    const text = await storage.readText(path);
-    return text === null ? null : parseNoteFile(path, text);
+    const site = await siteOf(slug);
+    return site === null ? null : parseNoteFile(site.path, site.text);
   };
 
   return {
@@ -485,11 +489,11 @@ export const createNoteRepository = (
     },
 
     setStatus: async (slug, status) => {
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
+      const site = await siteOf(slug);
+      if (site === null) {
         return false;
       }
+      const { path, text } = site;
 
       const next = setNoteStatus(text, path, status);
       if (next === null || next === text) {
@@ -502,48 +506,12 @@ export const createNoteRepository = (
       return true;
     },
 
-    setAudience: async (slug, audience) => {
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
-        return false;
-      }
-
-      const next = setNoteAudience(text, path, audience);
-      if (next === null || next === text) {
-        return false;
-      }
-
-      await storage.writeText(path, next);
-      history.record({ path, before: text, after: next });
-      signals.touched();
-      return true;
-    },
-
-    setAliases: async (slug, aliases) => {
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
-        return false;
-      }
-
-      const next = setNoteAliases(text, path, aliases);
-      if (next === null || next === text) {
-        return false;
-      }
-
-      await storage.writeText(path, next);
-      history.record({ path, before: text, after: next });
-      signals.touched();
-      return true;
-    },
-
     setOutput: async (slug, output) => {
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
+      const site = await siteOf(slug);
+      if (site === null) {
         return false;
       }
+      const { path, text } = site;
 
       const next = setNoteOutput(text, path, output);
       if (next === null || next === text) {
@@ -557,11 +525,11 @@ export const createNoteRepository = (
     },
 
     setOutputBy: async (slug, producer) => {
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
+      const site = await siteOf(slug);
+      if (site === null) {
         return false;
       }
+      const { path, text } = site;
 
       const next = setNoteOutputBy(text, path, producer);
       if (next === null || next === text) {
@@ -578,13 +546,13 @@ export const createNoteRepository = (
       if (from === to) {
         return false;
       }
-      const fromPath = notePath(from);
-      const toPath = notePath(to);
-      const fromFile = await storage.readText(fromPath);
-      const toFile = await storage.readText(toPath);
-      if (fromFile === null || toFile === null) {
+      const fromSite = await siteOf(from);
+      const toSite = await siteOf(to);
+      if (fromSite === null || toSite === null) {
         return false;
       }
+      const { path: fromPath, text: fromFile } = fromSite;
+      const { path: toPath, text: toFile } = toSite;
 
       /*
        * The range is in **body** coordinates, because that is what a caller
@@ -619,11 +587,11 @@ export const createNoteRepository = (
     },
 
     save: async (slug, body) => {
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
+      const site = await siteOf(slug);
+      if (site === null) {
         return false;
       }
+      const { path, text } = site;
 
       const next = replaceNoteBody(text, path, body);
       if (next === null) {
@@ -640,11 +608,12 @@ export const createNoteRepository = (
     },
 
     saveSource: async (slug, source) => {
-      const path = notePath(slug);
-      const before = await storage.readText(path);
-      if (before === null || parseNoteFile(path, source) === null) {
+      const site = await siteOf(slug);
+      if (site === null || parseNoteFile(site.path, source) === null) {
         return false;
       }
+      const { path } = site;
+      const before = site.text;
       if (before !== source) {
         await storage.writeText(path, source);
         history.record({ path, before, after: source });
@@ -659,11 +628,11 @@ export const createNoteRepository = (
         return false;
       }
 
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
+      const site = await siteOf(slug);
+      if (site === null) {
         return false;
       }
+      const { path, text } = site;
       const note = parseNoteFile(path, text);
       if (note === null) {
         return false;
@@ -684,11 +653,11 @@ export const createNoteRepository = (
     },
 
     remove: async (slug) => {
-      const path = notePath(slug);
-      const before = await storage.readText(path);
-      if (before === null) {
+      const site = await siteOf(slug);
+      if (site === null) {
         return;
       }
+      const { path, text: before } = site;
 
       await storage.remove(path);
       history.record({ path, before, after: null });
@@ -696,11 +665,11 @@ export const createNoteRepository = (
     },
 
     toggleTask: async (slug, bodyLineIndex) => {
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
+      const site = await siteOf(slug);
+      if (site === null) {
         return false;
       }
+      const { path, text } = site;
 
       const next = toggleNoteCheckboxOnLine(text, path, bodyLineIndex);
       if (next === null || next === text) {
@@ -714,11 +683,11 @@ export const createNoteRepository = (
     },
 
     toggleTaskKeyword: async (slug, bodyLineIndex) => {
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
+      const site = await siteOf(slug);
+      if (site === null) {
         return false;
       }
+      const { path, text } = site;
 
       // The same write path as a checkbox: one word changes, everything else
       // in the file is left as it was.
@@ -734,11 +703,11 @@ export const createNoteRepository = (
     },
 
     setTaskState: async (slug, bodyLineIndex, state) => {
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
+      const site = await siteOf(slug);
+      if (site === null) {
         return false;
       }
+      const { path, text } = site;
 
       const next = setNoteTaskState(text, path, bodyLineIndex, state);
       // `null` is "not a note"; unchanged text is "this document cannot say
@@ -754,11 +723,11 @@ export const createNoteRepository = (
     },
 
     rescheduleTask: async (slug, bodyLineIndex, today) => {
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
+      const site = await siteOf(slug);
+      if (site === null) {
         return false;
       }
+      const { path, text } = site;
 
       const next = rescheduleNoteTask(text, path, bodyLineIndex, today);
       // No repeater, no change: a task that happens once keeps its date.
@@ -778,11 +747,11 @@ export const createNoteRepository = (
         return null;
       }
 
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
+      const site = await siteOf(slug);
+      if (site === null) {
         return null;
       }
+      const { path, text } = site;
 
       const current = parseNoteFile(path, text);
       if (current === null) {
@@ -810,11 +779,11 @@ export const createNoteRepository = (
         return null;
       }
 
-      const path = notePath(slug);
-      const text = await storage.readText(path);
-      if (text === null) {
+      const site = await siteOf(slug);
+      if (site === null) {
         return null;
       }
+      const { path, text } = site;
 
       const next = setNoteMetadata(text, path, {
         title,

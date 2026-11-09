@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * Checks titles, page columns and the document's switchable sidebar.
+ * Checks titles, page columns and the document's evidence margin.
  *
  * A working destination is named by the rail, so its `h1` is accessibility-only
  * (`ADR-0316`). A welcome surface keeps a visible title, and an open document
  * keeps its content title. A document has exactly one
- * right-hand sidebar: it opens on 大纲, switches to 引用 without moving the
- * writing column, and disappears below the wide layout (`ADR-0315`).
+ * right-hand evidence margin, while its outline travels in the left rail
+ * (`ADR-0325`). The evidence margin disappears when its own available content
+ * width can no longer hold the reading measure and the margin together.
  *
  * ```bash
  * node scripts/ui-probe.mjs scripts/page-alignment-probe.mjs --seed demo
@@ -27,12 +28,6 @@ const ROUTES = [
   { name: 'journal', route: '/timeline', primary: '[data-journal-entry] .cm-line' },
   { name: 'notes', route: '/notes', primary: '@column' },
   { name: 'note', route: noteRoute, primary: '.cm-line', document: true, sidebar: true },
-  {
-    name: 'canvas',
-    route: `${noteRoute}?view=canvas`,
-    primary: '[data-cluster-canvas]',
-    document: true,
-  },
   { name: 'tasks', route: '/tasks', primary: '[data-task-title]' },
   { name: 'insight', route: '/insight', primary: '@column' },
   { name: 'settings', route: '/settings', primary: '@column' },
@@ -86,6 +81,7 @@ const measure = (primarySelector) =>
     const headings = [...document.querySelectorAll('h1')];
     const heading = headings[0] ?? null;
     const main = document.querySelector('main');
+    const scrollport = document.querySelector('[data-main-scroll]');
     const body =
       document.querySelector('[data-page-body]') ??
       document.querySelector(
@@ -97,6 +93,7 @@ const measure = (primarySelector) =>
     const sidebar = document.querySelector('[data-document-sidebar]');
     const outline = sidebar?.querySelector('[data-document-outline]') ?? null;
     const material = sidebar?.querySelector('[data-material-margin]') ?? null;
+    const railOutline = document.querySelector('[data-note-outline-rail]');
     const primary =
       selector === '@column'
         ? reading ??
@@ -110,6 +107,26 @@ const measure = (primarySelector) =>
     const expectedMeasure = measureValue.endsWith('rem')
       ? Number.parseFloat(measureValue) * Number.parseFloat(getComputedStyle(style).fontSize)
       : Number.parseFloat(measureValue);
+    const length = (name, fallback) => {
+      const raw = getComputedStyle(style).getPropertyValue(name).trim();
+      const parsed = Number.parseFloat(raw);
+      if (!Number.isFinite(parsed)) {
+        return fallback;
+      }
+      if (raw.endsWith('rem')) {
+        return parsed * Number.parseFloat(getComputedStyle(style).fontSize);
+      }
+      if (raw.endsWith('em')) {
+        return parsed * Number.parseFloat(getComputedStyle(document.body).fontSize);
+      }
+      return parsed;
+    };
+    const requiredMargin =
+      expectedMeasure +
+      length('--app-context-width', 288) +
+      length('--app-document-margin-gap', 32) +
+      length('--app-page-gutter', 24) * 2;
+    const mainScroll = box(scrollport);
 
     return {
       path: location.pathname + location.search,
@@ -134,6 +151,8 @@ const measure = (primarySelector) =>
             ? box(primary)?.left ?? null
             : textLeft(primary),
       main: mainBox,
+      mainScroll,
+      requiredMargin,
       column: columnBox,
       reading: box(reading),
       toolbar: box(toolbar),
@@ -143,33 +162,21 @@ const measure = (primarySelector) =>
       sidebarMode: sidebar?.getAttribute('data-document-sidebar-mode') ?? null,
       outlineVisible: visible(outline),
       materialVisible: visible(material),
+      railOutlineVisible: visible(railOutline),
       sidebarCount: document.querySelectorAll('[data-document-sidebar]').length,
       documentMarginCount: document.querySelectorAll('[data-document-margin]').length,
+      documentTabCount: document.querySelectorAll('[role="tab"]').length,
       hasPageToolbar: document.querySelector('[data-page-toolbar]') !== null,
+      materialButtonVisible: [...document.querySelectorAll('button')].some(
+        (button) =>
+          button.textContent?.trim() === '材料' &&
+          button.getBoundingClientRect().width > 1 &&
+          button.getBoundingClientRect().height > 1,
+      ),
       horizontalOverflow:
         document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
     };
   }, primarySelector);
-
-/** Reads the document reading column and sidebar width. */
-const readDocumentGeometry = () =>
-  page.evaluate(() => {
-    const box = (selector) => {
-      const element = document.querySelector(selector);
-      if (element === null) {
-        return null;
-      }
-      const rect = element.getBoundingClientRect();
-      return { x: rect.x, left: rect.left, right: rect.right, width: rect.width };
-    };
-    return {
-      reading: box('[data-page-reading-column]'),
-      sidebar: box('[data-document-sidebar]'),
-      mode: document
-        .querySelector('[data-document-sidebar]')
-        ?.getAttribute('data-document-sidebar-mode'),
-    };
-  });
 
 const { browser, page } = await openPage({
   viewport: { width: VIEWPORTS[0].width, height: VIEWPORTS[0].height },
@@ -264,51 +271,61 @@ try {
       }
 
       if (route.sidebar === true) {
-        assert.equal(result.sidebarCount, 1, `${viewport.name} note: expected one document sidebar`);
-        assert.equal(result.documentMarginCount, 1, `${viewport.name} note: margin host is missing`);
+        assert.ok(
+          result.mainScroll !== null,
+          `${viewport.name} note: the content scrollport is missing`,
+        );
+        const marginFits = result.mainScroll.width >= result.requiredMargin;
         assert.equal(
-          result.sidebarMode,
-          'outline',
-          `${viewport.name} note: a document did not open on its outline`,
+          result.sidebarCount,
+          marginFits ? 1 : 0,
+          `${viewport.name} note: the evidence margin presence does not follow content width`,
         );
         assert.equal(
+          result.documentMarginCount,
+          marginFits ? 1 : 0,
+          `${viewport.name} note: the margin host does not follow content width`,
+        );
+        if (marginFits) {
+          assert.equal(
+            result.sidebarMode,
+            'evidence',
+            `${viewport.name} note: the document margin is not the evidence stream`,
+          );
+        }
+        assert.equal(
           result.outlineVisible,
-          viewport.width >= 1180,
-          `${viewport.name} note: outline visibility does not follow the wide layout`,
+          false,
+          `${viewport.name} note: the outline still takes a second margin`,
         );
         assert.equal(
           result.materialVisible,
-          false,
-          `${viewport.name} note: references are shown beside the default outline`,
+          marginFits,
+          `${viewport.name} note: evidence visibility does not follow content width`,
         );
-
-        if (result.sidebarVisible) {
-          const before = await readDocumentGeometry();
-          assert.ok(before.reading !== null && before.sidebar !== null);
-          await page.getByRole('tab', { name: /^引用/u }).click();
-          await page.waitForFunction(
-            () =>
-              document
-                .querySelector('[data-document-sidebar]')
-                ?.getAttribute('data-document-sidebar-mode') === 'references',
-          );
-          const after = await readDocumentGeometry();
-          assert.equal(after.mode, 'references', `${viewport.name} note: 引用 did not become active`);
-          assert.ok(after.reading !== null && after.sidebar !== null);
-          for (const field of ['left', 'width']) {
-            assert.ok(
-              Math.abs(after.reading[field] - before.reading[field]) <= TOLERANCE,
-              `${viewport.name} note: switching readings moved the reading ${field}`,
-            );
-            assert.ok(
-              Math.abs(after.sidebar[field] - before.sidebar[field]) <= TOLERANCE,
-              `${viewport.name} note: switching readings changed the sidebar ${field}`,
-            );
-          }
-        }
+        assert.equal(
+          result.railOutlineVisible,
+          viewport.width >= 1024,
+          `${viewport.name} note: the rail outline visibility does not follow the desktop rail`,
+        );
+        assert.equal(
+          result.documentTabCount,
+          0,
+          `${viewport.name} note: the retired document sidebar tabs are still present`,
+        );
+        assert.equal(
+          result.sidebarVisible,
+          marginFits,
+          `${viewport.name} note: the evidence margin visibility does not follow content width`,
+        );
+        assert.equal(
+          result.materialButtonVisible,
+          !marginFits,
+          `${viewport.name} note: the material sheet entrance does not mirror the margin`,
+        );
       }
 
-      if (route.name === 'note' && viewport.width >= 1180) {
+      if (route.name === 'note') {
         assert.ok(
           result.reading !== null &&
             result.reading.width <= result.expectedMeasure + TOLERANCE,

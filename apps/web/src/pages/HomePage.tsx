@@ -5,6 +5,7 @@ import ChatHome from '@/features/universal-chat/components/ChatHome';
 import { PageShell } from '@/shared/components/layouts/PageFrame';
 import { DEFAULT_WORKSPACE_SETTINGS } from '@/shared/lib/settings/workspace-settings';
 import { hasSeenWelcome } from '@/shared/lib/settings/welcome';
+import { requestsAppHome } from '@/shared/lib/navigation/app-home';
 
 /**
  * What the application opens on (`F-IA-009`, `ADR-0026`, `ADR-0280`).
@@ -76,7 +77,9 @@ const HomePage = () => {
    * home does with it.
    */
   const resume =
-    location.search === '' ? resumePath(location.pathname, documents?.active ?? null) : null;
+    !requestsAppHome(location.state) && location.search === ''
+      ? resumePath(location.pathname, documents?.active ?? null)
+      : null;
   if (resume !== null) {
     return <Navigate to={resume} replace />;
   }

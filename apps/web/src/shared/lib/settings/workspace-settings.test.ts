@@ -52,6 +52,10 @@ describe('parseWorkspaceSettings', () => {
       pinnedNotes: [],
       recentlyClosed: [],
       editorMode: 'live',
+      alwaysShowFoldGutter: false,
+      showEditorGutter: true,
+      headingIndent: 'by-level',
+      sourceFrameStyle: 'dashed',
       renderValues: false,
       metadataDisplay: 'structured',
       readingWidth: 'comfortable',
@@ -109,6 +113,10 @@ describe('parseWorkspaceSettings', () => {
       pinnedNotes: [],
       recentlyClosed: [],
       editorMode: 'live',
+      alwaysShowFoldGutter: false,
+      showEditorGutter: true,
+      headingIndent: 'by-level',
+      sourceFrameStyle: 'dashed',
       renderValues: false,
       metadataDisplay: 'structured',
       readingWidth: 'comfortable',
@@ -133,6 +141,52 @@ describe('parseWorkspaceSettings', () => {
     expect(parseWorkspaceSettings('{"editorMode":"live"}').editorMode).toBe('live');
     expect(parseWorkspaceSettings('{"editorMode":"source"}').editorMode).toBe('source');
     expect(parseWorkspaceSettings('{"editorMode":"typora"}').editorMode).toBe('live');
+  });
+
+  it('keeps the optional persistent fold gutter, and refuses a non-boolean answer', () => {
+    expect(
+      parseWorkspaceSettings('{"alwaysShowFoldGutter":true}').alwaysShowFoldGutter,
+    ).toBe(true);
+    expect(
+      parseWorkspaceSettings('{"alwaysShowFoldGutter":"yes"}').alwaysShowFoldGutter,
+    ).toBe(false);
+  });
+
+  it('keeps the chosen source frame treatment and starts dashed', () => {
+    expect(parseWorkspaceSettings('{"sourceFrameStyle":"solid"}').sourceFrameStyle).toBe(
+      'solid',
+    );
+    expect(parseWorkspaceSettings('{"sourceFrameStyle":"dashed"}').sourceFrameStyle).toBe(
+      'dashed',
+    );
+    expect(parseWorkspaceSettings('{"sourceFrameStyle":"dotted"}').sourceFrameStyle).toBe(
+      'dashed',
+    );
+    expect(parseWorkspaceSettings('{}').sourceFrameStyle).toBe('dashed');
+  });
+
+  it('keeps the optional editor gutter visible and refuses a non-boolean answer', () => {
+    expect(parseWorkspaceSettings('{"showEditorGutter":false}').showEditorGutter).toBe(
+      false,
+    );
+    expect(parseWorkspaceSettings('{"showEditorGutter":true}').showEditorGutter).toBe(
+      true,
+    );
+    expect(parseWorkspaceSettings('{"showEditorGutter":"yes"}').showEditorGutter).toBe(
+      true,
+    );
+    expect(parseWorkspaceSettings('{}').showEditorGutter).toBe(true);
+  });
+
+  it('keeps the chosen heading indentation and starts by level', () => {
+    expect(parseWorkspaceSettings('{"headingIndent":"flat"}').headingIndent).toBe('flat');
+    expect(parseWorkspaceSettings('{"headingIndent":"by-level"}').headingIndent).toBe(
+      'by-level',
+    );
+    expect(parseWorkspaceSettings('{"headingIndent":"compact"}').headingIndent).toBe(
+      'by-level',
+    );
+    expect(parseWorkspaceSettings('{}').headingIndent).toBe('by-level');
   });
 
   it('keeps the address of a subscribed calendar, trimmed', () => {
@@ -421,6 +475,10 @@ describe('read/writeWorkspaceSettings', () => {
       pinnedNotes: ['writing'],
       recentlyClosed: ['reading'],
       editorMode: 'live',
+      alwaysShowFoldGutter: false,
+      showEditorGutter: true,
+      headingIndent: 'by-level',
+      sourceFrameStyle: 'dashed',
       renderValues: false,
       metadataDisplay: 'structured',
       readingWidth: 'comfortable',
@@ -468,6 +526,10 @@ describe('read/writeWorkspaceSettings', () => {
       pinnedNotes: ['writing'],
       recentlyClosed: ['reading'],
       editorMode: 'live',
+      alwaysShowFoldGutter: false,
+      showEditorGutter: true,
+      headingIndent: 'by-level',
+      sourceFrameStyle: 'dashed',
       renderValues: false,
       metadataDisplay: 'structured',
       readingWidth: 'comfortable',

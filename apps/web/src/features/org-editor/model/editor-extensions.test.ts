@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cursorPageDown } from '@codemirror/commands';
+import { EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import type { LinkAction } from '@/shared/lib/org/classify-link';
 import {
   ORG_EDITOR_THEME,
+  inlineSourceExpansion,
   orgDecorations,
   orgEditorExtensions,
   type OrgEditorCallbacks,
 } from './editor-extensions';
+import { orgStructure } from './org-structure';
 import { WidgetHost } from './widget-host';
 
 /**
@@ -26,6 +29,28 @@ const viewWith = (doc: string, callbacks: Partial<OrgEditorCallbacks>): EditorVi
         // text, and a view that hides characters would only be in the way.
         orgDecorations('source', { host: new WidgetHost(), canDrawAttachments: false }),
       ),
+    ],
+  });
+
+/**
+ * Builds editor state without a view.
+ *
+ * State fields are computed when the state is created, so this exercises block
+ * decoration construction even when jsdom has no layout.
+ *
+ * @param doc - Initial text.
+ * @returns The initialized editor state.
+ */
+const stateWith = (doc: string): EditorState =>
+  EditorState.create({
+    doc,
+    extensions: [
+      orgStructure,
+      orgDecorations('live', {
+        host: new WidgetHost(),
+        canDrawAttachments: false,
+        drawMetadata: true,
+      }),
     ],
   });
 
@@ -152,6 +177,238 @@ describe('the editor’s own theme', () => {
     expect(content?.fontSize).toBe('var(--text-content)');
     // The document's own leading, not the interface's: reading is looser.
     expect(content?.lineHeight).toBe('var(--text-content--line-height)');
+  });
+
+  it('lets authored blank lines own heading rhythm', () => {
+    const theme = ORG_EDITOR_THEME as Record<string, Record<string, string>>;
+
+    expect(theme['.cm-line']?.padding).toBe('0.08em 0');
+    /*
+     * CodeMirror's height map measures a line's border box, not its margins.
+     * Vertical margins make pointer placement drift after scrolling because the
+     * painted line and the measured line no longer share a coordinate.
+     */
+    expect(theme['.cm-org-heading']?.paddingTop).toBe('0');
+    expect(theme['.cm-org-heading']?.paddingBottom).toBe('0');
+    expect(theme['.cm-org-heading']?.marginTop).toBeUndefined();
+    expect(theme['.cm-org-heading']?.marginBottom).toBeUndefined();
+    expect(theme['.cm-org-heading-gap-before']?.paddingTop).toBe('0.62em');
+    expect(theme['.cm-org-heading-gap-after']?.paddingBottom).toBe('0.28em');
+  });
+
+  it('keeps heading stars in a width-preserving slot', () => {
+    const theme = ORG_EDITOR_THEME as Record<string, Record<string, string>>;
+
+    expect(theme['.cm-org-heading-prefix']?.display).toBe('inline-block');
+    expect(theme['.cm-org-heading-prefix']?.fontFamily).toBe(
+      'var(--font-content-mono)',
+    );
+    expect(theme['.cm-org-heading-prefix']?.fontSize).toBe(
+      'var(--text-content)',
+    );
+    expect(theme['.cm-org-heading-prefix']?.tabSize).toBe('4');
+    expect(theme['.cm-org-heading-prefix']?.width).toBe(
+      'calc(var(--org-heading-prefix-cells) * var(--org-heading-prefix-cell))',
+    );
+    expect(theme['.cm-org-heading-prefix']?.marginLeft).toBeUndefined();
+  });
+
+  it('gives every section one fixed body-sized step', () => {
+    const theme = ORG_EDITOR_THEME as Record<string, Record<string, string>>;
+
+    expect(
+      Object.keys(theme).filter((selector) => selector.includes('cm-org-section-level')),
+    ).toEqual([
+      '.cm-org-section-level-1',
+      '.cm-org-section-level-2',
+      '.cm-org-section-level-3',
+      '.cm-org-section-level-4',
+      '.cm-org-section-level-5',
+      '.cm-org-section-level-6',
+    ]);
+    expect(theme['.cm-org-section-level-2']?.paddingLeft).toBe(
+      'calc(var(--org-section-body-base, 0px) + var(--org-section-indent-step, 0px))',
+    );
+    expect(theme['.cm-org-section-level-2']?.['--org-section-indent']).toBe(
+      'calc(var(--org-section-body-base, 0px) + var(--org-section-indent-step, 0px))',
+    );
+    expect(theme['.cm-org-section-level-1']?.paddingLeft).toBe(
+      'var(--org-section-body-base, 0px)',
+    );
+    expect(theme['.cm-org-fold']?.opacity).toBe('0');
+    expect(theme['.cm-org-grip']?.opacity).toBe('0');
+    expect(
+      theme['.cm-foldGutter .cm-gutterElement, .cm-org-blockGutter .cm-gutterElement']
+        ?.alignItems,
+    ).toBe('flex-start');
+    expect(theme['.cm-org-fold']?.marginTop).toContain(
+      'var(--org-gutter-line-height',
+    );
+    expect(theme['.cm-org-grip']?.marginTop).toContain(
+      'var(--org-gutter-line-height',
+    );
+    expect(theme['.cm-org-gutter-line']?.['--org-gutter-line-height']).toBe(
+      'var(--text-content--line-height)',
+    );
+    expect(
+      theme['.cm-org-gutter-line-heading-2']?.['--org-gutter-line-height'],
+    ).toBe('calc(var(--text-content) * 1.62 * 1.529)');
+    expect(
+      theme['.cm-org-gutter-line-heading-2']?.['--org-gutter-padding-top'],
+    ).toBe('0px');
+    expect(
+      theme['.cm-org-gutter-gap-before']?.['--org-gutter-padding-top'],
+    ).toBe('calc(var(--org-gutter-heading-size, var(--text-content)) * 0.62)');
+    expect(theme['&[data-org-gutters="false"] .cm-gutters']?.display).toBe('none');
+  });
+
+  it('gives metadata and block source their own reading scales', () => {
+    const theme = ORG_EDITOR_THEME as Record<string, Record<string, string>>;
+
+    expect(theme['.cm-org-inline-source-preamble']?.fontSize).toBe(
+      'var(--text-caption)',
+    );
+    expect(theme['.cm-org-inline-source-drawer']?.fontSize).toBe(
+      'var(--text-caption)',
+    );
+    expect(theme['.cm-org-inline-source-block']?.fontSize).toBe('var(--text-small)');
+    expect(theme['.cm-org-inline-source-block']?.paddingLeft).toBeUndefined();
+    expect(theme['.cm-org-inline-source-body']?.backgroundColor).toBe('transparent');
+    expect(theme['.cm-org-inline-source-first']?.borderTop).toBeUndefined();
+    expect(theme['.cm-org-inline-source-last']?.paddingBottom).toBe('0.36rem');
+    expect(
+      theme['.cm-org-inline-source-drawer.cm-org-inline-source-last']?.paddingBottom,
+    ).toBeUndefined();
+    expect(
+      theme['.cm-org-source-region.cm-org-inline-source-last::before']?.borderBottom,
+    ).toBe('1px var(--app-source-frame-border-style) var(--app-border-default)');
+    expect(theme['.cm-org-source-region::before']?.borderLeft).toBe(
+      '1px var(--app-source-frame-border-style) var(--app-border-default)',
+    );
+    expect(theme['.cm-org-source-region::before']?.borderRight).toBe(
+      '1px var(--app-source-frame-border-style) var(--app-border-default)',
+    );
+    expect(
+      theme['.cm-org-source-region.cm-org-inline-source-first::before']?.borderTop,
+    ).toBe('1px var(--app-source-frame-border-style) var(--app-border-default)');
+    expect(
+      theme['.cm-org-source-region.cm-org-inline-source-drawer.cm-org-inline-source-last::before']
+        ?.bottom,
+    ).toBe('50%');
+    expect(theme['.cm-scroller']?.marginRight).toBe('-0.75rem');
+    expect(theme['.cm-content']?.marginRight).toBe('0.75rem');
+    expect(theme['.cm-org-source-region::before']?.right).toBe('-0.75rem');
+    expect(theme['.cm-org-source-region::before']?.left).toBe(
+      'calc(var(--org-section-indent, 0px) - 0.75rem)',
+    );
+    expect(theme['.cm-org-source-chip']?.height).toBe(
+      'var(--app-source-chip-height)',
+    );
+    expect(theme['.cm-org-source-region-marker']?.backgroundColor).toBe(
+      'var(--app-bg-content)',
+    );
+    expect(theme['.cm-org-source-region-marker']?.backgroundImage).toBe('none');
+    expect(theme['.cm-org-source-region-marker']?.boxShadow).toBe(
+      '2rem 0 0 var(--app-bg-content)',
+    );
+    expect(theme['.cm-org-source-region-marker']?.marginLeft).toBe('-0.4rem');
+    expect(theme['.cm-org-source-region-marker']?.padding).toBe('0 0.4rem');
+    expect(theme['.cm-org-source-region-end-marker']?.backgroundColor).toBe(
+      'var(--app-bg-content)',
+    );
+    expect(theme['.cm-org-source-region-end-marker']?.backgroundImage).toBe('none');
+    expect(theme['.cm-org-source-region-end-marker']?.boxShadow).toBe(
+      '2rem 0 0 var(--app-bg-content)',
+    );
+    expect(theme['.cm-org-source-toggle-anchor']?.position).toBe('relative');
+    expect(theme['.cm-org-source-toggle-anchor']?.zIndex).toBe('2');
+    expect(theme['.cm-org-collapsed-source-header']?.marginLeft).toBe('-0.4rem');
+    expect(theme['.cm-org-collapsed-source-header']?.lineHeight).toBe('0');
+    expect(theme['.cm-org-information-keyword']?.marginLeft).toBe('-0.4rem');
+    expect(
+      theme['.cm-org-inline-information-preamble-collapsed']?.position,
+    ).toBe('relative');
+    expect(
+      theme['.cm-org-inline-information-preamble-collapsed']?.paddingTop,
+    ).toBe('0.75rem');
+    expect(theme['.cm-org-inline-information-preamble-handle']?.top).toBe(
+      '0.75rem',
+    );
+    expect(
+      theme[
+        '.cm-org-inline-information-preamble-handle [data-source-range-summary]'
+      ]?.backgroundColor,
+    ).toBe('var(--app-bg-content)');
+    expect(
+      theme[
+        '.cm-org-inline-information-preamble-handle [data-source-range-summary]'
+      ]?.boxShadow,
+    ).toBe('0 0 0 0.5rem var(--app-bg-content)');
+    expect(
+      theme[
+        '.cm-org-inline-information-preamble-collapsed [data-source-range-header]'
+      ]?.transform,
+    ).toBe('translate(-50%, -50%)');
+    expect(
+      theme[
+        '.cm-org-inline-information-preamble-collapsed [data-source-range-header]'
+      ]?.top,
+    ).toBe('0.75rem');
+    expect(
+      theme[
+        '.cm-org-source-region.cm-org-inline-source-preamble.cm-org-inline-source-first::before'
+      ]?.top,
+    ).toBe('0.75rem');
+  });
+});
+
+describe('inline source disclosure state', () => {
+  it('keeps its identity when a transaction only moves the caret', () => {
+    /*
+     * Block decorations compare this field by identity. Rebuilding its Map on
+     * every selection transaction made ordinary arrow-key motion look like an
+     * expanded drawer and forced the complete block projection to be rebuilt
+     * on a large note.
+     */
+    const state = EditorState.create({
+      doc: ['* Heading', ':PROPERTIES:', ':ID: one', ':END:', 'Body'].join('\n'),
+      extensions: [inlineSourceExpansion],
+    });
+    const before = state.field(inlineSourceExpansion);
+    const after = state.update({ selection: { anchor: state.doc.line(5).from } }).state;
+
+    expect(after.field(inlineSourceExpansion)).toBe(before);
+  });
+});
+
+describe('block decorations', () => {
+  it('builds a large note whose last block is unclosed', () => {
+    /*
+     * The source of an unclosed block and a metadata locator can overlap at the
+     * end of a file. Their addressable positions are not emitted in document
+     * order, so block decorations must be sorted before RangeSetBuilder sees
+     * them. At this size the failure was an empty editor, not a partial draw.
+     */
+    const section = [
+      '* Section',
+      ':PROPERTIES:',
+      ':DESCRIPTION: generated',
+      ':END:',
+      '#+cindex: generated',
+      '',
+      'A paragraph with *emphasis* and [[https://example.com][a link]].',
+      '',
+      '#+begin_quote',
+      'A quotation.',
+      '#+end_quote',
+      '',
+    ].join('\n');
+    const doc = `${Array.from({ length: 5000 }, (_, index) =>
+      section.replace('* Section', `* Section ${String(index)}`),
+    ).join('\n')}\n#+begin_example\n:DRAWERNAME:`;
+
+    expect(doc.length).toBeGreaterThan(800_000);
+    expect(() => stateWith(doc)).not.toThrow();
   });
 });
 

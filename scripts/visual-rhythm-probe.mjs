@@ -34,7 +34,6 @@ const ROUTES = [
   ['timeline', '/timeline'],
   ['notes', '/notes'],
   ['note', noteRoute],
-  ['canvas', `${noteRoute}?view=canvas`],
   ['tasks', '/tasks'],
   ['insight', '/insight'],
   ['settings', '/settings'],
@@ -215,18 +214,6 @@ try {
         assert.ok(
           directiveSize <= 14 && directiveSize < headingSize,
           `${viewport.name} /note: directive is ${directiveSize}px beside a ${headingSize}px heading`,
-        );
-      }
-
-      if (name === 'canvas' && viewport.width >= 1024) {
-        const [canvasBox, inspectorBox] = await Promise.all([
-          page.locator('[data-cluster-canvas]').boundingBox(),
-          page.locator('[data-material-inspector]').boundingBox(),
-        ]);
-        assert.ok(canvasBox !== null && inspectorBox !== null, `${viewport.name} /canvas: no canvas/inspector boxes`);
-        assert.ok(
-          canvasBox.x + canvasBox.width <= inspectorBox.x + 1,
-          `${viewport.name} /canvas: the inspector covers the pannable canvas`,
         );
       }
 

@@ -37,6 +37,8 @@ import {
 } from '@/shared/theme/interface-theme';
 import { applyReadingWidth } from '@/shared/lib/settings/reading-width';
 import { applyTextSize } from '@/shared/lib/settings/text-size';
+import { applySourceFrameStyle } from '@/shared/lib/settings/source-frame-style';
+import { applyHeadingIndent } from '@/shared/lib/settings/heading-indent';
 import { clientEnv } from '@/shared/config/env';
 import { seedWorkspace } from '@/dev/workspace-seed/seed';
 import { markWorkspaceChanged } from './use-workspace-repositories';
@@ -204,6 +206,29 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
     );
     applyTextSize(document.documentElement, settings.textSize ?? DEFAULT_WORKSPACE_SETTINGS.textSize);
   }, [settings.readingWidth, settings.textSize]);
+
+  /*
+   * The source frame belongs to the writing surface, not to one editor mount.
+   * A document dataset reaches every CodeMirror instance, including journal
+   * entries and editors opened while the preference changes.
+   */
+  useEffect(() => {
+    applySourceFrameStyle(
+      document.documentElement,
+      settings.sourceFrameStyle ?? DEFAULT_WORKSPACE_SETTINGS.sourceFrameStyle,
+    );
+  }, [settings.sourceFrameStyle]);
+
+  /*
+   * The indentation step is inherited by every CodeMirror line, so a preference
+   * change reaches the note, journal entries and template editors in place.
+   */
+  useEffect(() => {
+    applyHeadingIndent(
+      document.documentElement,
+      settings.headingIndent ?? DEFAULT_WORKSPACE_SETTINGS.headingIndent,
+    );
+  }, [settings.headingIndent]);
 
   useEffect(() => {
     let cancelled = false;

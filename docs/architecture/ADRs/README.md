@@ -55,21 +55,21 @@ supersedes the old one.
 | [0045](0045-a-widget-is-a-view-of-the-file.md) | A Widget Is a View of the File | Accepted |
 | [0046](0046-the-document-is-grouped-in-core.md) | The Document Is Grouped in Core | Accepted |
 | [0047](0047-a-table-is-drawn-until-you-are-in-it.md) | A Table Is Drawn Until You Are In It | Accepted |
-| [0048](0048-a-block-folds-into-its-name.md) | A Block Folds Into Its Name | Accepted |
+| [0048](0048-a-block-folds-into-its-name.md) | A Block Folds Into Its Name | Accepted, revised by ADR-0331, ADR-0335 and ADR-0337 |
 | [0049](0049-a-documents-path-is-where-its-file-is.md) | A Document's Path Is Where Its File Is | Accepted |
 | [0050](0050-one-switch-for-what-the-network-may-read.md) | One Switch for What the Network May Read | Accepted |
 | [0051](0051-the-review-asks-for-a-time.md) | The Review Asks for a Time | Accepted, suspended by ADR-0305 |
 | [0052](0052-code-is-drawn-as-the-language-it-names.md) | Code Is Drawn As The Language It Names | Accepted |
 | [0053](0053-a-list-item-is-an-item-while-you-write.md) | A List Item Is an Item While You Write | Accepted |
-| [0054](0054-the-fold-marker-is-a-chevron-not-a-strip.md) | The Fold Marker Is a Chevron, Not a Strip | Accepted |
+| [0054](0054-the-fold-marker-is-a-chevron-not-a-strip.md) | The Fold Marker Is a Chevron, Not a Strip | Accepted, revised in part by ADR-0337 |
 | [0055](0055-the-writing-is-the-same-text-as-the-reading.md) | The Writing Is the Same Text as the Reading | Accepted |
 | [0056](0056-a-link-can-be-looked-at-before-it-is-followed.md) | A Link Can Be Looked at Before It Is Followed | Accepted |
-| [0057](0057-the-reading-surface-draws-the-document.md) | The Reading Surface Draws the Document, Not the Syntax | Accepted |
+| [0057](0057-the-reading-surface-draws-the-document.md) | The Reading Surface Draws the Document, Not the Syntax | Accepted, revised by ADR-0338 |
 | [0058](0058-a-value-is-drawn-as-a-value.md) | A Value Is Drawn as a Value, in the Application's Own Words | Accepted |
 | [0059](0059-a-document-has-a-size-and-a-measure.md) | A Document Has a Size and a Measure | Accepted |
 | [0060](0060-the-outline-is-beside-the-writing.md) | The Outline Is Beside the Writing | Accepted, revised by ADR-0306 |
 | [0061](0061-a-backlink-says-where-it-comes-from.md) | A Backlink Says Where It Comes From | Accepted |
-| [0062](0062-the-whole-document-folds-from-the-palette.md) | The Whole Document Folds, From the Palette | Accepted |
+| [0062](0062-the-whole-document-folds-from-the-palette.md) | The Whole Document Folds, From the Palette | Accepted, revised by ADR-0337 |
 | [0063](0063-the-export-reads-the-same-grouping.md) | The Export Reads the Same Grouping | Accepted |
 | [0064](0064-one-engine-for-code-everywhere.md) | One Engine for Code, Wherever It Is Drawn | Accepted |
 | [0065](0065-enabling-a-plugin-is-the-users-answer.md) | Enabling a Plugin Is the User's Answer | Accepted |
@@ -320,18 +320,34 @@ supersedes the old one.
 | [0310](0310-open-documents-live-in-the-window-strip.md) | Open Documents Live in the Window Strip | Superseded by ADR-0313, ADR-0314 and ADR-0319 |
 | [0311](0311-a-second-column-never-takes-the-reading-measure.md) | A Second Column Never Takes the Reading Measure | Superseded by ADR-0312 |
 | [0312](0312-the-window-owns-the-inspector.md) | The Window Owns the Inspector | Superseded by ADR-0313 |
-| [0313](0313-the-rail-changes-its-subject-not-its-frame.md) | The Rail Changes Its Subject, Not Its Frame | Accepted, revised by ADR-0314, ADR-0315 and ADR-0317 |
+| [0313](0313-the-rail-changes-its-subject-not-its-frame.md) | The Rail Changes Its Subject, Not Its Frame | Accepted, revised by ADR-0314, ADR-0315, ADR-0317 and ADR-0340 |
 | [0314](0314-workspace-tabs-name-destinations-and-hold-open-notes.md) | Workspace Tabs Name Destinations and Hold Open Notes | Superseded by ADR-0319 |
-| [0315](0315-a-document-has-one-switchable-outline-and-reference-margin.md) | A Document Has One Switchable Outline and Reference Margin | Accepted |
+| [0315](0315-a-document-has-one-switchable-outline-and-reference-margin.md) | A Document Has One Switchable Outline and Reference Margin | Superseded by ADR-0325 |
 | [0316](0316-the-work-strip-names-the-destination.md) | The Work Strip Names the Destination | Accepted, revised by ADR-0319 |
 | [0317](0317-the-window-uses-a-lifted-stage-and-a-shared-chat-plane.md) | The Window Uses a Lifted Stage and a Shared Chat Plane | Accepted, revised by ADR-0319 |
 | [0318](0318-a-chat-shell-does-not-own-the-runtime.md) | A Chat Shell Does Not Own OrgDown's Runtime | Accepted |
-| [0319](0319-the-window-chrome-holds-controls-home-and-open-documents.md) | The Window Chrome Holds Controls, Home and Open Documents | Accepted, revised by ADR-0321 |
+| [0319](0319-the-window-chrome-holds-controls-home-and-open-documents.md) | The Window Chrome Holds Controls, Home and Open Documents | Accepted, revised by ADR-0321 and ADR-0340 |
 | [0320](0320-a-note-has-a-stable-bundle-identity.md) | A Note Has a Stable Bundle Identity and a Display Title | Accepted, revised by ADR-0322 |
-| [0321](0321-home-is-the-last-first-level-destination.md) | Home Is the Last First-Level Destination | Accepted |
+| [0321](0321-home-is-the-last-first-level-destination.md) | Home Is the Last First-Level Destination | Superseded by ADR-0340 |
 | [0322](0322-metadata-does-not-cut-the-document.md) | Metadata Does Not Cut the Document | Accepted |
-| [0323](0323-document-information-is-an-editable-margin.md) | Document Information Is an Editable Margin | Accepted |
-
+| [0323](0323-document-information-is-an-editable-margin.md) | Document Information Is an Editable Margin | Superseded in part by ADR-0330 |
+| [0324](0324-evidence-cards-share-one-compact-shell.md) | Evidence Cards Share One Compact Shell | Accepted, revised by ADR-0327 and superseded in part by ADR-0330 |
+| [0325](0325-document-outline-lives-in-the-rail-and-evidence-has-one-margin.md) | A Document's Outline Lives in the Rail, and Evidence Has One Margin | Accepted, revised by ADR-0326 and superseded in part by ADR-0330 |
+| [0326](0326-canvas-is-deleted-and-evidence-uses-point-or-segment-anchors.md) | Canvas Is Deleted, and Evidence Uses Point or Segment Anchors | Accepted, revised by ADR-0327 and superseded in part by ADR-0330 |
+| [0327](0327-evidence-uses-shared-identity-without-connectors.md) | Evidence Uses Shared Identity, Not Drawn Connectors | Accepted, superseded in part by ADR-0330 |
+| [0328](0328-notes-and-adopted-org-files-share-one-catalog.md) | Notes and Adopted Org Files Share One Catalog | Accepted |
+| [0329](0329-live-preview-projects-two-stable-faces.md) | Live Preview Projects Two Stable Faces | Superseded by ADR-0331 |
+| [0330](0330-document-information-stays-inline-org-source.md) | Document Information Stays Inline as Editable Org Source | Accepted, revised by ADR-0331, ADR-0335 and ADR-0337 |
+| [0331](0331-the-editor-has-one-projection-over-an-incremental-structure.md) | The Editor Has One Projection Over an Incremental Structure | Accepted, revised by ADR-0334 and ADR-0337 |
+| [0332](0332-unseen-lines-keep-the-body-rhythm.md) | Unseen Lines Keep the Body Rhythm | Accepted |
+| [0333](0333-slow-documents-show-their-shape.md) | Slow Documents Show Their Shape | Accepted |
+| [0334](0334-authored-blank-lines-own-heading-rhythm.md) | Authored Blank Lines Own Heading Rhythm | Accepted |
+| [0335](0335-all-org-source-ranges-share-one-disclosure.md) | All Org Source Ranges Share One Disclosure | Accepted, revised by ADR-0337 |
+| [0336](0336-the-fold-gutter-can-stay-visible.md) | The Fold Gutter Can Stay Visible | Accepted, revised by ADR-0337 |
+| [0337](0337-source-blocks-fold-at-their-opener.md) | Source Blocks Have One Rounded Frame and One Disclosure | Accepted |
+| [0338](0338-heading-hierarchy-uses-scale-and-prefix-width.md) | Heading Hierarchy Uses Type Scale and Prefix Width | Accepted |
+| [0339](0339-the-rail-outline-uses-one-spine.md) | The Rail Outline Uses One Spine | Accepted |
+| [0340](0340-the-application-mark-is-the-configurable-home.md) | The Application Mark Is the Configurable Home | Accepted |
 ## Pending
 
 **This file is the index of decisions, not of work.** A record that has not been

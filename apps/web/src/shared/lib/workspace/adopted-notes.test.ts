@@ -77,7 +77,7 @@ describe('withAdoptedNotes', () => {
     expect(await storage.readText('photo.png')).toBe('not text');
   });
 
-  it('passes a workspace with notes of its own straight through', async () => {
+  it('keeps a workspace’s own notes and also carries its other Org files', async () => {
     const raw = createMemoryStorage({
       'notes/reading.org': '#+TITLE: Reading\n',
       'notes/dropped.md': 'text',
@@ -85,8 +85,13 @@ describe('withAdoptedNotes', () => {
     });
     const storage = withAdoptedNotes(raw);
 
-    expect(await storage.list('notes')).toEqual(['notes/dropped.md', 'notes/reading.org']);
+    expect(await storage.list('notes')).toEqual([
+      'notes/dropped.md',
+      'notes/reading.org',
+      'notes/stray.org',
+    ]);
     expect(await storage.readText('notes/reading.org')).toBe('#+TITLE: Reading\n');
+    expect(await storage.readText('notes/stray.org')).toBe('#+TITLE: Stray\n');
 
     // A note created here goes into `notes/`, the layout this application writes.
     await storage.writeText('notes/fresh.org', '#+TITLE: Fresh\n');

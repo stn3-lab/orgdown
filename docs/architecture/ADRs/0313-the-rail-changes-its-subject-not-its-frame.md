@@ -1,6 +1,6 @@
 # ADR-0313: The Rail Changes Its Subject, Not Its Frame
 
-* **Status**: Accepted, revised by `ADR-0314`, `ADR-0315` and `ADR-0317`
+* **Status**: Accepted, revised by `ADR-0314`, `ADR-0315`, `ADR-0317` and `ADR-0340`
 * **Date**: 2026-11-02
 * **Deciders**: OrgDown product owner and maintainers
 * **Supersedes**: The Craft visual adoption in `ADR-0309`, `ADR-0310` and
@@ -33,6 +33,10 @@ keeps Craft's navigation behaviour while restoring the prototype's frame.
 
 ## Decision
 
+> `ADR-0340` later moved the application identity out of the rail and into the
+> window chrome. The rail begins directly with its destinations; the identity
+> line below belongs to this record's earlier frame.
+
 ### 1. The prototype defines the visual frame
 
 The shell follows `docs/design/prototype/styles.css`:
@@ -41,8 +45,8 @@ The shell follows `docs/design/prototype/styles.css`:
 * a 46px window chrome row, owned by the host rather than simulated by the
   renderer;
 * a 176px transparent rail with no divider or material;
-* the `OrgDown / 本地 · 纯文本` identity, three destinations, a 回看 card and
-  settings at the rail's foot;
+* the `OrgDown / 本地 · 纯文本` identity (later moved to the chrome by
+  `ADR-0340`), three destinations, a 回看 card and settings at the rail's foot;
 * one white work card with an 18px radius and the card's single ambient shadow;
 * open-document tabs on the card's top edge, outside its scrollport;
 * document material inside the card's second column, not in a window inspector;

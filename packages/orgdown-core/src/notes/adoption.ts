@@ -7,11 +7,12 @@
  * folder used to show an empty application and say nothing, because the
  * repositories looked in `notes/` and an absent directory is an empty list.
  *
- * So a workspace whose `notes/` holds no note of its own is read from the
- * folder itself: every `.org` file that is not this application's own writing
- * (`notes/`, `journal/`) and not inside a dot-folder. The files are read where
- * they are and **never moved** — the workspace is the user's, and adopting it
- * is a way of looking, not a migration.
+ * So the files outside `notes/` are read from the folder itself: every `.org`
+ * file that is not this application's own writing (`notes/`, `journal/`) and
+ * not inside a dot-folder. They are listed alongside any notes the workspace
+ * already has in `notes/`. The files are read where they are and **never
+ * moved** — the workspace is the user's, and adopting it is a way of looking,
+ * not a migration.
  *
  * The answer is one value rather than three functions, because the callers who
  * need it (the carrier wrapper, the export, the notes repository) must all agree
@@ -100,11 +101,11 @@ const withSuffix = (candidate: string, attempt: number): string => `${candidate}
 /**
  * Reads what a workspace's files say about its notes.
  *
- * A workspace with even one note in `notes/` is read exactly as it always was:
- * that directory is the layout this application writes and the one every path
- * in the product is built from. Only a workspace with no notes of that kind is
- * adopted, so creating the first note in an empty folder still lands in
- * `notes/`, and a folder that has never held an Org file is never guessed at.
+ * Notes in `notes/` keep the address this application writes. Org files kept
+ * elsewhere are adopted into the same catalog, so a folder that contains both
+ * the application's notes and an older Org tree does not hide either half.
+ * When `notes/` already has a note, newly created notes continue to go there;
+ * an adopted folder with no such note still creates at its root.
  *
  * @param listing - Every file in the workspace, workspace-relative.
  * @returns The notes, and where they were found.
@@ -119,26 +120,13 @@ export const noteCatalog = (listing: readonly string[]): NoteCatalog => {
     }
   }
 
-  /*
-   * A workspace that already has a note in `notes/` is not adopted. Mixing
-   * root-level Org files into that catalog made unrelated files appear as
-   * notes and made a new workspace look as if it had moved them.
-   */
-  if (kept.size > 0) {
-    return {
-      root: 'notes',
-      listing: inNotes,
-      bySlug: kept,
-      paths: [...kept.values()],
-    };
-  }
-
   const adopted = listing.filter(isAdoptable).sort(byDepth);
   if (kept.size === 0 && adopted.length === 0) {
     return { ...EMPTY, listing: inNotes };
   }
 
   const bySlug = new Map<string, string>(kept);
+  const adoptedSlugs: string[] = [];
   for (const path of adopted) {
     const name = nameOf(path);
     /*
@@ -156,25 +144,19 @@ export const noteCatalog = (listing: readonly string[]): NoteCatalog => {
       slug = withSuffix(path.slice(0, -NOTE_EXTENSION.length).split('/').join('-'), attempt);
     }
     bySlug.set(slug, path);
+    adoptedSlugs.push(slug);
   }
 
   return {
-    root: 'workspace',
+    // A native notes directory keeps uncatalogued flat paths under `notes/`;
+    // an adopted-only workspace falls back to the file's workspace-root name.
+    root: kept.size > 0 ? 'notes' : 'workspace',
     /*
-     * What a notes directory would say if the adopted notes were in it — plus
-     * anything the workspace does have in `notes/` that is not a note. An empty
-     * or half-filled `notes/` does not stop a folder being adopted, and a file
-     * left in it must not become invisible just because the notes moved out of
-     * it: it is reported as unreadable, which is what it was before too.
+     * Keep the directory exactly as it is (including files no reader can show),
+     * then append the logical notes-path of every adopted Org file. The wrapper
+     * maps those logical paths back to the files' real locations.
      */
-    listing: [
-      ...[...bySlug.keys()].map((slug) => notePath(slug)),
-      ...inNotes.filter(
-        (path) =>
-          parseNotePath(path) === null &&
-          !/^notes\/\d{4}-\d{2}-\d{2}\//u.test(path),
-      ),
-    ],
+    listing: [...inNotes, ...adoptedSlugs.map((slug) => notePath(slug))],
     bySlug,
     paths: [...bySlug.values()],
   };

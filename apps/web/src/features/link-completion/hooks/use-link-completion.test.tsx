@@ -39,7 +39,8 @@ const seed = (): void => {
 
 /** A caret report for a document, with no layout measured. */
 const report = (text: string, caret: number): CaretReport => ({
-  text,
+  lineText: text,
+  lineFrom: 0,
   caret,
   bottom: null,
   left: null,

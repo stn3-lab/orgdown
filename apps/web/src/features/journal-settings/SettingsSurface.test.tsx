@@ -89,6 +89,68 @@ describe('taking the workspace with you', () => {
     expect(screen.queryByRole('button', { name: '最新在上' })).not.toBeInTheDocument();
   });
 
+  it('can keep the fold gutter visible between caret moves', async () => {
+    const user = userEvent.setup();
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderSettings('settings-editing');
+
+    const toggle = await screen.findByRole('switch', { name: '常驻显示折叠条' });
+    expect(toggle).not.toBeChecked();
+
+    await user.click(toggle);
+
+    await waitFor(async () => {
+      const written = JSON.parse((await carrier.storage?.readText(SETTINGS_FILE)) ?? '{}') as {
+        readonly alwaysShowFoldGutter?: boolean;
+      };
+      expect(written.alwaysShowFoldGutter).toBe(true);
+    });
+  });
+
+  it('previews and stores whether sections follow their heading level', async () => {
+    const user = userEvent.setup();
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderSettings('settings-editing');
+
+    const choice = await screen.findByRole('group', { name: '标题与正文缩进' });
+    const byLevel = within(choice).getByRole('button', { name: '按层级' });
+    const flat = within(choice).getByRole('button', { name: '不缩进' });
+    expect(byLevel).toHaveAttribute('aria-pressed', 'true');
+    expect(byLevel).toHaveClass('border-border-default', 'bg-bg-nav-selected');
+    expect(byLevel.querySelector('svg')).not.toBeNull();
+    expect(flat).toHaveClass('hover:bg-bg-ui-hover');
+    expect(flat.querySelector('svg')).toBeNull();
+    expect(document.querySelectorAll('[data-heading-indent-preview]')).toHaveLength(2);
+
+    await user.click(flat);
+
+    await waitFor(() => expect(flat).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() =>
+      expect(document.documentElement.dataset.headingIndent).toBe('flat'),
+    );
+    await waitFor(async () => {
+      const written = JSON.parse((await carrier.storage?.readText(SETTINGS_FILE)) ?? '{}') as {
+        readonly headingIndent?: string;
+      };
+      expect(written.headingIndent).toBe('flat');
+    });
+  });
+
+  it('marks the selected frame style with more than the preview colour', async () => {
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderSettings('settings-editing');
+
+    const choice = await screen.findByRole('group', { name: '展开块边框' });
+    const dashed = within(choice).getByRole('button', { name: '虚线' });
+    const solid = within(choice).getByRole('button', { name: '实线' });
+
+    expect(dashed).toHaveAttribute('aria-pressed', 'true');
+    expect(dashed).toHaveClass('border-border-default', 'bg-bg-nav-selected');
+    expect(dashed.querySelector('svg')).not.toBeNull();
+    expect(solid).toHaveClass('hover:bg-bg-ui-hover');
+    expect(solid.querySelector('svg')).toBeNull();
+  });
+
   it('states what this workspace holds before asking how to change it', async () => {
     /*
      * The studied settings screens put three real usage numbers on the page.
@@ -311,7 +373,7 @@ describe('agent settings', () => {
   it('offers the Typora-style line preview beside element and source modes', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings('settings-appearance');
+    renderSettings('settings-editing');
 
     const mode = await screen.findByRole('group', { name: '编辑模式' });
     expect(within(mode).getByRole('button', { name: '实时预览' })).toHaveAttribute(
@@ -335,25 +397,97 @@ describe('agent settings', () => {
     });
   });
 
-  it('chooses whether document information opens as fields or source', async () => {
+  it('previews and stores the expanded block frame treatment', async () => {
     const user = userEvent.setup();
     stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings('settings-appearance');
+    renderSettings('settings-editing');
 
-    const display = await screen.findByRole('group', { name: '文档信息' });
-    expect(within(display).getByRole('button', { name: '结构化' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    const frame = await screen.findByRole('group', { name: '展开块边框' });
+    const dashed = within(frame).getByRole('button', { name: '虚线' });
+    const solid = within(frame).getByRole('button', { name: '实线' });
+
+    expect(dashed).toHaveAttribute('aria-pressed', 'true');
+    expect(document.querySelectorAll('[data-source-frame-preview]')).toHaveLength(2);
+
+    await user.click(solid);
+
+    await waitFor(() => expect(solid).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() =>
+      expect(document.documentElement.dataset.sourceFrameStyle).toBe('solid'),
     );
-
-    await user.click(within(display).getByRole('button', { name: '源码' }));
-
     await waitFor(async () => {
       const written = JSON.parse((await carrier.storage?.readText(SETTINGS_FILE)) ?? '{}') as {
-        readonly metadataDisplay?: string;
+        readonly sourceFrameStyle?: string;
       };
-      expect(written.metadataDisplay).toBe('source');
+      expect(written.sourceFrameStyle).toBe('solid');
     });
+  });
+
+  it('turns the editor gutter on and off and stores the choice', async () => {
+    const user = userEvent.setup();
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderSettings('settings-editing');
+
+    const gutter = await screen.findByRole('switch', {
+      name: '显示折叠与拖拽边栏',
+    });
+    expect(gutter).toBeChecked();
+    expect(
+      screen.getByRole('switch', { name: '常驻显示折叠条' }),
+    ).toBeInTheDocument();
+
+    await user.click(gutter);
+
+    await waitFor(() => expect(gutter).not.toBeChecked());
+    expect(
+      screen.queryByRole('switch', { name: '常驻显示折叠条' }),
+    ).not.toBeInTheDocument();
+    await waitFor(async () => {
+      const written = JSON.parse((await carrier.storage?.readText(SETTINGS_FILE)) ?? '{}') as {
+        readonly showEditorGutter?: boolean;
+      };
+      expect(written.showEditorGutter).toBe(false);
+    });
+  });
+
+  it('keeps the fold-strip preference when the gutter is shown again', async () => {
+    const user = userEvent.setup();
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderSettings('settings-editing');
+
+    const gutter = await screen.findByRole('switch', {
+      name: '显示折叠与拖拽边栏',
+    });
+    const foldStrip = await screen.findByRole('switch', { name: '常驻显示折叠条' });
+    await user.click(foldStrip);
+    await waitFor(() => expect(foldStrip).toBeChecked());
+
+    await user.click(gutter);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('switch', { name: '常驻显示折叠条' }),
+      ).not.toBeInTheDocument(),
+    );
+    await user.click(gutter);
+
+    expect(
+      await screen.findByRole('switch', { name: '常驻显示折叠条' }),
+    ).toBeChecked();
+  });
+
+  it('hides the frame choice when source mode has no drawn frames', async () => {
+    const user = userEvent.setup();
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderSettings('settings-editing');
+
+    const mode = await screen.findByRole('group', { name: '编辑模式' });
+    expect(screen.getByRole('group', { name: '展开块边框' })).toBeInTheDocument();
+
+    await user.click(within(mode).getByRole('button', { name: '源码' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: '展开块边框' })).not.toBeInTheDocument(),
+    );
   });
 
   it('lets the workspace choose how an export looks and prints', async () => {

@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
+import { EditorState } from '@codemirror/state';
 import { namedBlockNames } from '@orgdown/orgdown-core';
-import { headingLevelOf, hiddenSpans, previewBlocks, previewSpans } from './live-preview';
+import { headingLevelOf, hiddenSpans, previewSpans } from './live-preview';
+import { orgStructure, previewBlocksFromStructure, structureOf } from './org-structure';
 
 /** A caret at one offset. */
 const caret = (offset: number) => [{ from: offset, to: offset }];
+
+/** Reads preview blocks through the same structural field the editor uses. */
+const previewBlocks = (content: string, drawValues = false, drawMetadata = false) => {
+  const state = EditorState.create({ doc: content, extensions: [orgStructure] });
+  return previewBlocksFromStructure(
+    state,
+    structureOf(state),
+    drawValues,
+    drawMetadata,
+  );
+};
 
 describe('previewSpans', () => {
   it('offers the markers of an emphasis, and the span they belong to', () => {
@@ -22,7 +35,13 @@ describe('previewSpans', () => {
      * requires it, and a heading drawn without it would look indented.
      */
     expect(previewSpans('* TODO 写东西')).toEqual([
-      { kind: 'hide', from: 0, to: 2, element: { from: 0, to: 10 } },
+      {
+        kind: 'hide',
+        from: 0,
+        to: 2,
+        element: { from: 0, to: 10 },
+        headingLevel: 1,
+      },
     ]);
   });
 
@@ -93,6 +112,18 @@ describe('previewSpans', () => {
     ).toMatchObject({ kind: 'label', reference: 'orgdown://note/notes-about-reading' });
   });
 
+  it('offers a footnote citation as a point after its marker', () => {
+    expect(previewSpans('A claim[fn:source].')).toContainEqual({
+      kind: 'reference-point',
+      from: 18,
+      to: 18,
+      element: { from: 18, to: 18 },
+    });
+
+    // A line-start definition describes a note; it does not cite one.
+    expect(previewSpans('[fn:source] The definition.')).toEqual([]);
+  });
+
   it('offers the delimiters of a code span, keeping its contents', () => {
     // A code span keeps the chip and loses the `=`: the background says "this is
     // literal", and the delimiters are punctuation, exactly as for emphasis.
@@ -138,7 +169,13 @@ describe('previewSpans', () => {
     expect(previewSpans('3. 第三步')).toEqual([]);
     // A heading is not a list item, however much `*` looks like one.
     expect(previewSpans('* 标题')).toEqual([
-      { kind: 'hide', from: 0, to: 2, element: { from: 0, to: 4 } },
+      {
+        kind: 'hide',
+        from: 0,
+        to: 2,
+        element: { from: 0, to: 4 },
+        headingLevel: 1,
+      },
     ]);
   });
 
@@ -203,7 +240,13 @@ describe('previewSpans with values drawn as shapes', () => {
     // The default is the file's own spelling (`ADR-0044` §3): a priority keeps
     // its brackets and a stamp keeps its characters.
     expect(previewSpans('* TODO [#A] 写东西')).toEqual([
-      { kind: 'hide', from: 0, to: 2, element: { from: 0, to: 15 } },
+      {
+        kind: 'hide',
+        from: 0,
+        to: 2,
+        element: { from: 0, to: 15 },
+        headingLevel: 1,
+      },
     ]);
     expect(previewSpans('开会 <2026-09-21 Mon> 别忘了', undefined, undefined, undefined, false)).toEqual([]);
   });
@@ -219,7 +262,13 @@ describe('previewSpans with values drawn as shapes', () => {
     // The stars of the heading, then the two brackets — both belonging to the
     // priority, so putting the caret on the cookie brings `[#A]` back whole.
     expect(spans.filter((span) => span.kind === 'hide')).toEqual([
-      { kind: 'hide', from: 0, to: 2, element: { from: 0, to: 15 } },
+      {
+        kind: 'hide',
+        from: 0,
+        to: 2,
+        element: { from: 0, to: 15 },
+        headingLevel: 1,
+      },
       { kind: 'hide', from: 7, to: 8, element: { from: 7, to: 11 } },
       { kind: 'hide', from: 10, to: 11, element: { from: 7, to: 11 } },
     ]);
@@ -278,29 +327,43 @@ describe('previewSpans with values drawn as shapes', () => {
 });
 
 describe('previewBlocks with values drawn as shapes', () => {
-  it('offers a property drawer as the metadata it is', () => {
+  it('offers a property drawer as one source region', () => {
     const content = ['* 一篇文稿', ':PROPERTIES:', ':ID: 42', ':SOURCE_URL: https://a.example', ':END:'].join(
       '\n',
     );
 
-    expect(previewBlocks(content, false).filter((block) => block.kind === 'properties')).toEqual([]);
-    expect(previewBlocks(content, true)).toEqual([
+    expect(previewBlocks(content, false)).toEqual([
       {
-        kind: 'properties',
+        kind: 'information',
         from: content.indexOf(':PROPERTIES:'),
         to: content.length,
         startLine: 1,
         endLine: 4,
-        rows: [
-          { key: 'ID', value: '42' },
-          { key: 'SOURCE_URL', value: 'https://a.example' },
-        ],
+        label: 'PROPERTIES',
+        closed: true,
+        shape: 'drawer',
+        defaultExpanded: false,
       },
     ]);
+    expect(previewBlocks(content, true)).toEqual(previewBlocks(content, false));
   });
 
-  it('offers nothing for a drawer with no pairs in it', () => {
-    expect(previewBlocks(['* 文稿', ':PROPERTIES:', ':END:'].join('\n'), true)).toEqual([]);
+  it('keeps an empty drawer as a folded source line', () => {
+    const content = ['* 文稿', ':PROPERTIES:', ':END:'].join('\n');
+
+    expect(previewBlocks(content, true)).toEqual([
+      {
+        kind: 'information',
+        from: content.indexOf(':PROPERTIES:'),
+        to: content.length,
+        startLine: 1,
+        endLine: 2,
+        label: 'PROPERTIES',
+        closed: true,
+        shape: 'drawer',
+        defaultExpanded: false,
+      },
+    ]);
   });
 });
 
@@ -423,6 +486,8 @@ describe('previewBlocks with document information', () => {
         endLine: 5,
         label: '文档信息 · 3 项 · 6 行',
         closed: true,
+        shape: 'preamble',
+        defaultExpanded: false,
       },
     ]);
   });
@@ -446,7 +511,7 @@ describe('previewBlocks with document information', () => {
     ]);
   });
 
-  it('folds adjacent body metadata into one compact locator', () => {
+  it('keeps adjacent body metadata as independently editable sources', () => {
     const content = [
       '* Notes',
       ':PROPERTIES:',
@@ -461,9 +526,84 @@ describe('previewBlocks with document information', () => {
 
     expect(information).toEqual([
       expect.objectContaining({
-        label: '信息 · 2 项 · 4 行',
+        label: '属性 · 1',
         startLine: 1,
+        endLine: 3,
+        shape: 'drawer',
+        defaultExpanded: false,
+      }),
+      expect.objectContaining({
+        label: '信息 · CUSTOM',
+        startLine: 4,
         endLine: 4,
+        shape: 'keyword',
+        defaultExpanded: false,
+      }),
+    ]);
+  });
+
+  it('folds component keywords without creating a locator on the line above', () => {
+    const content = [
+      '* Figures',
+      '#+DOWNLOAD: screenshot',
+      '[[file:images/shot.png]]',
+    ].join('\n');
+
+    expect(
+      previewBlocks(content, false, true).filter((block) => block.kind === 'information'),
+    ).toEqual([
+      expect.objectContaining({
+        kind: 'information',
+        startLine: 1,
+        endLine: 1,
+        shape: 'keyword',
+        defaultExpanded: false,
+      }),
+    ]);
+  });
+
+  it('keeps a table keyword as its own inline source above the table', () => {
+    const content = [
+      '* Results',
+      '#+TABLE: quarterly',
+      '| Quarter | Revenue |',
+      '|---------+---------|',
+      '| Q1      | 10      |',
+    ].join('\n');
+
+    expect(
+      previewBlocks(content, false, true).filter((block) => block.kind === 'information'),
+    ).toEqual([
+      expect.objectContaining({
+        kind: 'information',
+        startLine: 1,
+        endLine: 1,
+        label: '信息 · TABLE',
+        shape: 'keyword',
+        defaultExpanded: false,
+      }),
+    ]);
+  });
+
+  it('represents a delimited block as its complete source, expanded by default', () => {
+    const content = [
+      '* Code',
+      '#+BEGIN_SRC python :results output',
+      'print(1)',
+      '#+END_SRC',
+    ].join('\n');
+
+    expect(
+      previewBlocks(content, false, true).filter((block) => block.kind === 'information'),
+    ).toEqual([
+      expect.objectContaining({
+        kind: 'information',
+        startLine: 1,
+        endLine: 3,
+        label: '块 · SRC · python :results output',
+        shape: 'block',
+        defaultExpanded: true,
+        closed: true,
       }),
     ]);
   });

@@ -15,7 +15,9 @@ export class PropertiesWidget extends WidgetType {
   private readonly rows: readonly PropertyRow[];
   private readonly host: WidgetHost;
   /** Identity for `eq`: two widgets drawing the same pairs are the same. */
-  private readonly signature: string;
+  private readonly contentSignature: string;
+  /** Approximate height before React has drawn the property list. */
+  private readonly heightEstimate: number;
 
   /**
    * @param rows - The pairs, in document order.
@@ -25,7 +27,19 @@ export class PropertiesWidget extends WidgetType {
     super();
     this.rows = rows;
     this.host = host;
-    this.signature = JSON.stringify(rows.map((row) => [row.key, row.value]));
+    this.contentSignature = JSON.stringify(
+      rows.map((row) => [row.key, row.value]),
+    );
+    this.heightEstimate = 16 + rows.length * 21;
+  }
+
+  /**
+   * Approximate property-list height while it is outside the viewport.
+   *
+   * @returns Estimated pixels occupied by the drawn pairs.
+   */
+  override get estimatedHeight(): number {
+    return this.heightEstimate;
   }
 
   /**
@@ -33,7 +47,7 @@ export class PropertiesWidget extends WidgetType {
    * @returns Whether the two draw the same pairs.
    */
   override eq(other: PropertiesWidget): boolean {
-    return other.signature === this.signature;
+    return other.contentSignature === this.contentSignature;
   }
 
   /**

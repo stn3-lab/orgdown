@@ -20,6 +20,8 @@ export interface RailPosition<T> {
 export interface GroupRailPosition<T> extends RailPosition<T> {
   /** Height of the whole paragraph card. */
   readonly height: number;
+  /** How far this item may be pushed before it is counted as crowded. */
+  readonly maxDrift?: number;
 }
 
 /** The numbers a rail is drawn with. */
@@ -167,7 +169,7 @@ export const layoutMaterialGroups = <T>(
     }
     const top: number =
       previousBottom === null ? position.top : Math.max(position.top, previousBottom + gap);
-    if (top - position.top > maxDrift) {
+    if (top - position.top > (position.maxDrift ?? maxDrift)) {
       crowded.push(position.item);
       continue;
     }

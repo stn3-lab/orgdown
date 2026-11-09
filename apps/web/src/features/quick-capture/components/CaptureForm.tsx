@@ -229,7 +229,7 @@ const CaptureForm = ({
         rows={6}
         aria-label="捕捉内容"
         placeholder="现在想到什么？"
-        className="mt-4 w-full resize-y rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2.5 font-content-serif text-body text-text-primary outline-none focus:border-brand-primary"
+        className="mt-4 w-full resize-y rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2.5 font-content-serif text-body text-text-primary outline-none"
       />
 
       <div className="mt-4 flex items-center gap-2">

@@ -1,6 +1,6 @@
 # ADR-0315: A Document Has One Switchable Outline and Reference Margin
 
-* **Status**: Accepted
+* **Status**: Superseded by `ADR-0325`
 * **Date**: 2026-11-02
 * **Deciders**: OrgDown product owner and maintainers
 * **Revises**: `ADR-0060`, `ADR-0078`, `ADR-0092`, `ADR-0108`, `ADR-0304`,

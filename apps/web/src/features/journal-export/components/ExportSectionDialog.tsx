@@ -52,7 +52,10 @@ const ExportSectionDialog = ({ open, onClose, body, onExport }: ExportSectionDia
    * Parsed once per body rather than on every render: this is the app's own
    * structure reader (ADR-0013), and a note is small but not free.
    */
-  const headings = useMemo(() => parseOrgDocument(body).headings, [body]);
+  const headings = useMemo(
+    () => (open ? parseOrgDocument(body).headings : []),
+    [body, open],
+  );
 
   return (
     <Modal open={open} title="导出某一节" onClose={onClose}>

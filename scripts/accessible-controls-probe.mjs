@@ -13,15 +13,16 @@
  *   a reader can be told, which for an icon button can only come from an
  *   attribute.
  *
- * So the probe walks the six screens and asks three questions of each:
+ * So the probe walks the six screens and asks four questions of each:
  *
  * 1. **every visible control has an accessible name** — `aria-label`,
  *    `aria-labelledby`, `title`, its own text, `alt` or a placeholder;
- * 2. **the tab sequence follows the document** — Tab is pressed down the screen
+ * 2. **enabled button-like controls use the hand cursor**;
+ * 3. **the tab sequence follows the document** — Tab is pressed down the screen
  *    (until the browser begins a second cycle) and the order the stops arrive
  *    in is compared with the elements' order in the DOM, which is what "reading
  *    order" means to a keyboard;
- * 3. **the rail says where you are** — the destination for this route carries
+ * 4. **the rail says where you are** — the destination for this route carries
  *    `aria-current="page"`, and on a note the outline carries
  *    `aria-current="location"`.
  *
@@ -95,7 +96,46 @@ try {
       throw new Error(`${route}：有 ${nameless.length} 个控件没有可访问名字：${nameless.join('、')}`);
     }
 
-    /* 2. The tab order follows the document. */
+    /* 2. Enabled controls that behave like buttons show the hand cursor. */
+    const missingPointer = await page.evaluate(() => {
+      const out = [];
+      for (const element of document.querySelectorAll('button, [role="button"], summary')) {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        const hasExplicitCursor =
+          element.hasAttribute('style') &&
+          element.style.cursor !== '';
+        const hasCursorUtility = [...element.classList].some((name) => name.startsWith('cursor-'));
+        const disabled =
+          element.hasAttribute('disabled') ||
+          element.getAttribute('aria-disabled') === 'true' ||
+          element.closest('[aria-disabled="true"]') !== null;
+        if (
+          disabled ||
+          hasExplicitCursor ||
+          hasCursorUtility ||
+          rect.width === 0 ||
+          rect.height === 0 ||
+          style.display === 'none' ||
+          style.visibility === 'hidden'
+        ) {
+          continue;
+        }
+        if (style.cursor !== 'pointer') {
+          out.push(
+            `${element.tagName.toLowerCase()}.${(element.className ?? '').toString().slice(0, 40)}`,
+          );
+        }
+      }
+      return out;
+    });
+    if (missingPointer.length > 0) {
+      throw new Error(
+        `${route}：有 ${missingPointer.length} 个可点击控件没有手形光标：${missingPointer.join('、')}`,
+      );
+    }
+
+    /* 3. The tab order follows the document. */
     const documentOrder = await page.evaluate(() => {
       const rows = [];
       const all = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')];
@@ -151,7 +191,7 @@ try {
       throw new Error(`${route}：Tab 顺序与文档顺序有 ${inversions.length} 处逆序（读屏与键盘的"读的顺序"不一致）。`);
     }
 
-    /* 3. The rail says where the reader is. */
+    /* 4. The rail says where the reader is. */
     const current = await page
       .locator(`a[aria-current="page"]`)
       .allTextContents()
@@ -161,7 +201,7 @@ try {
       throw new Error(`${route}：轨道里没有一项写着 aria-current="page" 且名字是「${destination}」（现在读到 ${JSON.stringify(current)}）。`);
     }
 
-    console.log(`${route.padEnd(11)} ✓ 控件都有名字 · Tab 与文档同序（${stops.length} 步）· 轨道标着「${destination}」`);
+    console.log(`${route.padEnd(11)} ✓ 控件都有名字与手形光标 · Tab 与文档同序（${stops.length} 步）· 轨道标着「${destination}」`);
   }
 
   /* 4. A note's outline states the current location. */

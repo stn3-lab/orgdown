@@ -8,7 +8,7 @@ import {
 
 describe('the heading scale', () => {
   it('steps down from the first level toward the body text', () => {
-    expect(ORG_HEADING_EM[0]).toBe('1.5em');
+    expect(ORG_HEADING_EM[0]).toBe('1.9em');
     expect(ORG_HEADING_EM.at(-1)).toBe('1em');
     // Six levels Org draws differently; deeper headings read as the sixth.
     expect(ORG_HEADING_EM).toHaveLength(6);

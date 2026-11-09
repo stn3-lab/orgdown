@@ -25,6 +25,15 @@ export class EmbedWidget extends WidgetType {
   }
 
   /**
+   * The summary card is a fixed, compact shape before it is played.
+   *
+   * @returns Approximate card and caption height.
+   */
+  override get estimatedHeight(): number {
+    return 112;
+  }
+
+  /**
    * @param other - The widget to compare with.
    * @returns Whether the two stand for the same video.
    */

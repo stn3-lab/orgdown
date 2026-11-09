@@ -4,10 +4,11 @@
  *
  * The visual authority is `docs/design/prototype/`. The browser is not the
  * prototype's simulated desktop, so the probe measures the shell inside the
- * host viewport: one 46px chrome holding the rail fold, history, Home and open
- * document tabs, a 176px transparent rail from 1024px, one 18px work card
- * beginning directly below the chrome, and a page-local context map only when
- * the desktop rail folds away or the window itself is narrow.
+ * host viewport: one 46px chrome holding the application mark, fold and history
+ * controls, open document tabs after them, a 176px transparent rail from
+ * 1024px, one 18px work card beginning
+ * directly below the chrome, and a page-local context map only when the desktop
+ * rail folds away or the window itself is narrow.
  *
  * ```bash
  * node scripts/ui-probe.mjs scripts/shell-geometry-probe.mjs --seed demo
@@ -67,17 +68,26 @@ const measureShell = () =>
     const rail = read('aside[aria-label="工作区"]');
     const slot = read('[data-sidebar-slot]');
     const tabs = read('[data-document-tabs]');
+    const tabScroller = read('[data-document-tab-scroll]');
     const chrome = read('[data-app-chrome]');
+    const appHome = read('[data-app-home]');
+    const sidebarFold = read(
+      'button[aria-label="收起侧栏"], button[aria-label="展开侧栏"]',
+    );
     const leftControls = read('[data-chrome-left-controls]');
     const main = read('main');
     const pageNav = read('[data-page-context-nav]');
     return {
       viewport: { width: innerWidth, height: innerHeight },
       chrome,
+      appHome,
+      appHomeText: document.querySelector('[data-app-home]')?.textContent?.trim() ?? null,
+      sidebarFold,
       leftControls,
       rail,
       slot,
       tabs,
+      tabScroller,
       documentTabs: document.querySelectorAll('[data-document-tab]').length,
       railVisible: visible(slot) && visible(rail),
       pageNav,
@@ -192,6 +202,9 @@ try {
     assert.equal(shell.horizontalOverflow, false, `${width}px: the window scrolls sideways`);
     near(shell.chrome?.height, 46, `${width}px chrome height`);
     near(shell.main?.y, 46, `${width}px work-card y`);
+    assert.notEqual(shell.appHome, null, `${width}px: the application mark is missing`);
+    assert.equal(shell.appHomeText, '', `${width}px: the application mark repeats the name`);
+    near(shell.appHome?.width, 24, `${width}px application mark width`);
     assert.equal(
       shell.documentTabs,
       0,
@@ -199,6 +212,11 @@ try {
     );
 
     if (width >= 1024) {
+      assert.ok(
+        (shell.appHome?.right ?? Number.POSITIVE_INFINITY) <=
+          (shell.sidebarFold?.x ?? Number.NEGATIVE_INFINITY) + 0.5,
+        `${width}px: the application mark is not left of the sidebar control`,
+      );
       assert.equal(shell.railVisible, true, `${width}px: the rail is missing`);
       near(shell.slot?.width, 176, `${width}px sidebar slot`);
       near(shell.rail?.x, 12, `${width}px rail x`);
@@ -251,6 +269,7 @@ try {
   assert.equal(folded.railVisible, false, 'the folded desktop rail still occupies the window');
   near(folded.slot?.width, 0, 'folded sidebar width');
   near(folded.main?.x, 12, 'work-card x after folding');
+  assert.notEqual(folded.appHome, null, 'the application mark disappeared when the rail folded');
   assert.equal(
     folded.pageNavVisible,
     true,
@@ -263,12 +282,39 @@ try {
   assert.equal(unfolded.railVisible, true, 'the rail did not return');
   near(unfolded.slot?.width, 176, 'restored sidebar width');
   near(unfolded.main?.x, 198, 'work-card x after restoring');
+  near(
+    unfolded.leftControls?.right,
+    unfolded.rail?.right,
+    'history controls do not follow the restored rail edge',
+  );
   assert.equal(
     unfolded.pageNavVisible,
     false,
     'the page-local navigation duplicates the restored rail',
   );
   console.log('✓ sidebar: folds to zero, exposes page navigation, and restores at 176px');
+
+  const resize = page.locator('[data-resize-edge="rail"]');
+  const resizeBox = await resize.boundingBox();
+  assert.notEqual(resizeBox, null, 'the rail has no resize handle');
+  await page.mouse.move(resizeBox.x + resizeBox.width / 2, resizeBox.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(resizeBox.x + resizeBox.width / 2 + 64, resizeBox.y + 80, {
+    steps: 6,
+  });
+  await page.mouse.up();
+  await settle();
+  const resized = await measureShell();
+  assert.ok((resized.slot?.width ?? 0) > (unfolded.slot?.width ?? 0) + 40, 'the rail did not grow');
+  near(
+    resized.leftControls?.right,
+    resized.rail?.right,
+    'history controls do not follow the resized rail edge',
+  );
+  await resize.dblclick();
+  await settle();
+  near((await measureShell()).slot?.width, 176, 'double-click did not restore the rail width');
+  console.log('✓ resizable rail: the application mark remains in the chrome and history follows the rail edge');
 
   const routes = [
     ['/timeline', null],
@@ -299,6 +345,17 @@ try {
     .getByRole('button', { name: '浅色' })
     .click();
   await settle();
+
+  await openRoute(`/notes/${encodeURIComponent('间隔重复')}`);
+  const documentShell = await measureShell();
+  assert.notEqual(documentShell.appHome, null, 'the application mark is missing on a note');
+  assert.ok(
+    documentShell.tabScroller !== null &&
+      documentShell.leftControls !== null &&
+      documentShell.tabScroller.x >= documentShell.leftControls.right - 0.5,
+    `open-document tabs begin before the leading controls end: ${String(documentShell.tabScroller?.x)} < ${String(documentShell.leftControls?.right)}`,
+  );
+  console.log('✓ note chrome: the application mark stays in the leading controls');
 
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });

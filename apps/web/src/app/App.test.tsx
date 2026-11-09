@@ -68,6 +68,7 @@ describe('App Component', () => {
 
     const mainElement = await screen.findByRole('main');
     expect(mainElement).toBeInTheDocument();
+    expect(mainElement).toHaveAttribute('data-work-surface', 'card');
     /*
      * The surface introduces itself as the timeline (`ADR-0025`) and says which
      * day the reader is standing in. A date as the title made the page read as
@@ -75,6 +76,17 @@ describe('App Component', () => {
      */
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('随记');
     expect(screen.getByText(/\d{4}年\d{1,2}月\d{1,2}日 周./)).toBeInTheDocument();
+  });
+
+  it('lays the notes index directly on the window stage', async () => {
+    window.history.replaceState({}, '', '/notes');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: '文稿' })).toBeInTheDocument();
+    const main = screen.getByRole('main');
+    expect(main).toHaveAttribute('data-work-surface', 'stage');
+    expect(main).toHaveClass('bg-transparent');
+    expect(main).not.toHaveClass('rounded-content-card', 'shadow-content');
   });
 
   it('lands the old reading addresses on 光阴', async () => {
@@ -125,7 +137,7 @@ describe('App Component', () => {
     // The card and the page behind it read the same workspace snapshot, so the
     // count refreshes when the file does.
     const insight = await within(rail).findByRole('link', { name: '回看' });
-    await waitFor(() => expect(insight).toHaveTextContent(/回看\s*1\s*条记录\s*本周/));
+    await waitFor(() => expect(insight).toHaveTextContent(/^1条$/));
   });
 
   it('takes a rail capture to the composer and consumes the request', async () => {
@@ -304,7 +316,7 @@ describe('App Component', () => {
     expect(slot).not.toHaveAttribute('inert');
   });
 
-  it('redirects a legacy cluster address into the same note reading', async () => {
+  it('redirects a legacy cluster address into the withdrawn document reading', async () => {
     window.history.replaceState(
       {},
       '',
@@ -315,7 +327,7 @@ describe('App Component', () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe(`/notes/${encodeURIComponent('技术调研')}`);
     });
-    expect(window.location.search).toBe('?view=canvas&entry=card-1');
+    expect(window.location.search).toBe('?entry=card-1');
     expect(window.location.hash).toBe('#inspector');
   });
 
@@ -343,12 +355,16 @@ describe('App Component', () => {
 
     await create('窗格');
     const strip = await screen.findByRole('navigation', { name: '窗口标签' });
+    const chrome = screen.getByRole('banner');
     const main = screen.getByRole('main');
-    expect(strip.querySelectorAll('[data-home-tab]')).toHaveLength(1);
-    const homeTab = strip.querySelector('[data-home-tab]') as HTMLAnchorElement;
-    expect(homeTab).toHaveAttribute('aria-label', '主页');
-    expect(homeTab).not.toHaveAttribute('aria-current');
-    expect(homeTab.textContent).toBe('');
+    expect(strip.querySelectorAll('[data-home-tab]')).toHaveLength(0);
+    expect(chrome.querySelectorAll('[data-home-tab]')).toHaveLength(0);
+    expect(chrome.querySelector('[data-app-home]')).toBeNull();
+    expect(
+      within(screen.getByRole('complementary', { name: '工作区' })).getByRole('link', {
+        name: '回到应用主页',
+      }),
+    ).toHaveAttribute('href', '/');
     expect(
       Array.from(strip.querySelectorAll('[data-document-tab] a')).map(
         (link) => link.textContent,
@@ -375,6 +391,48 @@ describe('App Component', () => {
       'aria-current',
       'page',
     );
+  });
+
+  it('keeps the tab, page heading and frontmatter on the same title', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { level: 1 });
+
+    await user.click(
+      within(screen.getByRole('complementary', { name: '工作区' })).getByRole('link', {
+        name: /^文稿/,
+      }),
+    );
+    const field = await screen.findByLabelText('新文稿标题');
+    await user.type(field, '旧标题{Enter}');
+
+    const heading = await screen.findByRole('heading', { level: 1, name: '旧标题' });
+    await user.click(within(heading).getByRole('button'));
+    const title = await screen.findByLabelText('文稿标题');
+    await user.click(screen.getByRole('button', { name: '添加副标题' }));
+    const subtitle = await screen.findByLabelText('文稿副标题');
+    await user.clear(title);
+    await user.type(title, '新标题');
+    await user.type(subtitle, '新副标题');
+
+    // Leaving the inline title block is a commit. The chrome and the document
+    // must then read the same metadata the file now contains.
+    await user.tab();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '新标题' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '新副标题' })).toBeInTheDocument();
+    expect(
+      await within(screen.getByRole('navigation', { name: '窗口标签' })).findByRole('link', {
+        name: '新标题',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: '窗口标签' })).queryByRole('link', {
+        name: '旧标题',
+      }),
+    ).not.toBeInTheDocument();
   });
 
   it('keeps the pinned notes when the other tabs are closed', async () => {

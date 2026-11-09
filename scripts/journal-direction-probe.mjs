@@ -268,6 +268,28 @@ try {
   console.log('✓ return: offered away from the end, gone once the reader is back');
 
   /*
+   * A wheel at the live end is a reader moving, not a resize to follow. The
+   * first upward notch is under the live-end tolerance, so this is the exact
+   * point where older builds used to pin the column back and produce a
+   * -100/+93 oscillation.
+   */
+  const port = await page.locator('[data-main-scroll]').boundingBox();
+  assert.ok(port !== null, 'the journal has no scrollport to wheel over');
+  await page.mouse.move(port.x + port.width / 2, port.y + port.height / 2);
+  let previousTop = returned.scrollTop;
+  for (let index = 0; index < 10; index += 1) {
+    await page.mouse.wheel(0, -100);
+    await page.waitForTimeout(80);
+    const moving = await read();
+    assert.ok(
+      moving.scrollTop <= previousTop + 1,
+      `upward wheel step ${String(index)} moved back toward the live end: ${String(previousTop)} → ${String(moving.scrollTop)}`,
+    );
+    previousTop = moving.scrollTop;
+  }
+  console.log('✓ wheel: ten upward notches from the live end never reverse');
+
+  /*
    * The other reading — newest first, a feed — is gone (`ADR-0272`): no control
    * offers it, and the stream keeps the one order.
    */

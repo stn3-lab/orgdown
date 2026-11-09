@@ -36,6 +36,25 @@ export interface HeadingAnchor {
 }
 
 /**
+ * The facts needed to name a heading without re-reading its document.
+ *
+ * The editor already keeps heading line ranges in one structural field. Asking
+ * it for a second parse just to turn those headings into anchors would make the
+ * outline a second reader of the same file. This shape is intentionally the
+ * smallest one that can answer the naming question.
+ */
+export interface HeadingIdentity {
+  /** Heading title, without Org's task, priority and tag syntax. */
+  readonly title: string;
+  /** Heading depth, as the number of asterisks. */
+  readonly level: number;
+  /** Zero-based source line. */
+  readonly line: number;
+  /** A `CUSTOM_ID` written in the heading's property drawer, if any. */
+  readonly customId?: string | null;
+}
+
+/**
  * Somewhere inside a document that a reference can land on.
  *
  * Headings and named blocks share one list because they share one namespace
@@ -94,21 +113,23 @@ const customIdOf = (heading: OrgHeading): string | null => {
 };
 
 /**
- * Lists the sections of a document, in order.
+ * Names already-read headings.
  *
- * Two headings with the same title would otherwise share one anchor, and the
- * second would be unreachable; the later ones are numbered instead. The result
- * is stable for a given document, which is what makes it testable.
+ * This is the one implementation of anchor numbering. `headingAnchors` parses
+ * a string and delegates here; the editor supplies the headings it already
+ * has, so both surfaces cannot disagree about which duplicate gets `-2`.
  *
- * @param content - Whole document or note body.
- * @returns The sections, in document order.
+ * @param headings - Heading identities in document order.
+ * @returns The sections with their anchors, in document order.
  */
-export const headingAnchors = (content: string): readonly HeadingAnchor[] => {
+export const headingAnchorsFromIdentities = (
+  headings: readonly HeadingIdentity[],
+): readonly HeadingAnchor[] => {
   const used = new Map<string, number>();
 
-  return parseOrgDocument(content).headings.map((heading) => {
-    const authored = customIdOf(heading);
-    if (authored !== null) {
+  return headings.map((heading) => {
+    const authored = heading.customId?.trim() ?? '';
+    if (authored !== '') {
       return {
         anchor: authored,
         title: heading.title,
@@ -132,6 +153,27 @@ export const headingAnchors = (content: string): readonly HeadingAnchor[] => {
       explicit: false,
     };
   });
+};
+
+/**
+ * Lists the sections of a document, in order.
+ *
+ * Two headings with the same title would otherwise share one anchor, and the
+ * second would be unreachable; the later ones are numbered instead. The result
+ * is stable for a given document, which is what makes it testable.
+ *
+ * @param content - Whole document or note body.
+ * @returns The sections, in document order.
+ */
+export const headingAnchors = (content: string): readonly HeadingAnchor[] => {
+  return headingAnchorsFromIdentities(
+    parseOrgDocument(content).headings.map((heading) => ({
+      title: heading.title,
+      level: heading.level,
+      line: heading.line,
+      customId: customIdOf(heading),
+    })),
+  );
 };
 
 /**

@@ -10,6 +10,8 @@ interface MaterialGroupProps {
   readonly line: number;
   /** Materials written in this paragraph. */
   readonly items: readonly NoteMaterial[];
+  /** Stable evidence identities, one per material. */
+  readonly evidenceKeys?: readonly string[];
   /** Ordinal of the first material in the document-wide material list. */
   readonly firstOrdinal: number;
   /** Whether the material index describes the last saved version. */
@@ -46,6 +48,7 @@ const MaterialGroup = ({
   paragraph,
   line,
   items,
+  evidenceKeys = [],
   firstOrdinal,
   stale = false,
   active = false,
@@ -64,9 +67,7 @@ const MaterialGroup = ({
         ? `rounded-[var(--app-panel-radius)] border bg-bg-content p-2 ${
             active ? 'border-border-default' : 'border-border-panel'
           }`
-        : `border-l-2 pl-2 ${
-            active ? 'border-brand-primary' : 'border-border-subtle'
-          }`
+        : ''
     } ${className}`}
     style={{
       ...style,
@@ -87,11 +88,12 @@ const MaterialGroup = ({
         </span>
       </div>
     )}
-    <ul className="flex flex-col gap-1.5">
+    <ul className="flex flex-col gap-1">
       {items.map((item, index) => (
         <li key={`${item.kind}:${item.id}:${String(index)}`}>
           <MaterialCard
             item={item}
+            evidenceKey={evidenceKeys[index]}
             ordinal={firstOrdinal + index}
             surface={showParagraphLabel ? 'panel' : 'annotation'}
             stale={stale}

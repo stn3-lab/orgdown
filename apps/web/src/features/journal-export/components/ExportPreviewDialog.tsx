@@ -60,7 +60,13 @@ const ExportPreviewDialog = ({
   const [resolved, setResolved] = useState<ExportDocument | null>(doc);
 
   useEffect(() => {
-    if (doc === null) {
+    /*
+     * A closed dialog is not a preview. Resolving includes and rendering the
+     * export body while it is closed made every unrelated page render of a
+     * large document parse the whole document, which showed up as blank frames
+     * while scrolling.
+     */
+    if (!open || doc === null) {
       setResolved(null);
       return undefined;
     }
@@ -81,11 +87,14 @@ const ExportPreviewDialog = ({
     return () => {
       cancelled = true;
     };
-  }, [doc, storage]);
+  }, [doc, open, storage]);
 
   const text = useMemo(
-    () => (resolved === null ? '' : previewExportText(resolved, format, layout, themes)),
-    [resolved, format, layout, themes],
+    () =>
+      !open || resolved === null
+        ? ''
+        : previewExportText(resolved, format, layout, themes),
+    [format, layout, open, resolved, themes],
   );
 
   return (

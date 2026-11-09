@@ -222,7 +222,16 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
     const flush = useMemoizedFn(async (): Promise<void> => {
       window.clearTimeout(timer.current);
       timer.current = undefined;
-      const text = draftRef.current;
+      /*
+       * Read the authoritative editor text when it is mounted. React may hold
+       * the previous settled snapshot for a few milliseconds, while a flush
+       * can be requested synchronously by paste, blur or a card action.
+       */
+      const text = editorRef.current?.text() ?? draftRef.current;
+      if (text !== draftRef.current) {
+        draftRef.current = text;
+        setDraft(text);
+      }
       if (text === savedRef.current) {
         dirtyRef.current = false;
         return;

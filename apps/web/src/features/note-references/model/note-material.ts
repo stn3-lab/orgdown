@@ -1,5 +1,10 @@
 import type { FootnoteReference } from '@orgdown/orgdown-core';
+import { journalReference, noteReference } from '@orgdown/orgdown-core';
 import type { BacklinkSource } from '@/entities/journal-entry/api/journal-repository';
+import {
+  footnoteEvidenceKey,
+  linkEvidenceKey,
+} from '@/shared/lib/dom/evidence-hover';
 
 /** A footnote shown beside the line that cites it. */
 export interface FootnoteMaterial {
@@ -31,6 +36,33 @@ export type NoteMaterial = BacklinkSource | FootnoteMaterial;
  */
 export const isFootnoteMaterial = (item: NoteMaterial): item is FootnoteMaterial =>
   item.kind === 'footnote';
+
+/**
+ * Stable identity shared by one material card and its visible source mark.
+ *
+ * A repeated link to the same target and a repeated footnote label need the
+ * occurrence on their line to tell the two marks apart.
+ *
+ * @param item - Material whose mark is wanted.
+ * @param occurrence - Zero-based occurrence among marks of the same identity.
+ * @returns An evidence key independent of render order.
+ */
+export const materialEvidenceKey = (
+  item: NoteMaterial,
+  occurrence: number,
+): string => {
+  if (isFootnoteMaterial(item)) {
+    return item.line === null
+      ? `evidence:footnote:unplaced:${item.id}:${String(occurrence)}`
+      : footnoteEvidenceKey(item.line, occurrence);
+  }
+  if (item.line === null) {
+    return `evidence:link:unplaced:${item.kind}:${item.id}:${String(occurrence)}`;
+  }
+  const target =
+    item.kind === 'note' ? noteReference(item.id) : journalReference(item.id);
+  return linkEvidenceKey(item.line, target, occurrence);
+};
 
 /**
  * Turns core's footnote occurrences into margin materials.

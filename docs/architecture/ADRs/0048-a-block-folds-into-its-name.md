@@ -1,10 +1,10 @@
 # ADR-0048: A Block Folds Into Its Name
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by `ADR-0331`, `ADR-0335` and `ADR-0337`
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`features/org-editor/model/{live-preview,editor-extensions}.ts`,
-  `features/org-editor/ui/block-label-widget.ts`, `shared/components/{OrgText,org-block-classes}.ts`);
+  `shared/components/{OrgText,org-block-classes}.ts`);
   `F-OE-003`; `ADR-0002`, `ADR-0044`, `ADR-0046`, `ADR-0047`;
   proposal: `docs/design/obsidian-alignment.md` (L2 item 4)
 

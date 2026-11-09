@@ -25,7 +25,7 @@ const EditorCommands = () => {
       const view = focusedEditor();
       if (view !== null) {
         // CodeMirror's own: it walks the document asking our `foldService` what
-        // folds, so "everything" means every heading and drawer Org has.
+        // folds, so "everything" means every foldable heading (`ADR-0337`).
         foldAll(view);
       }
     },

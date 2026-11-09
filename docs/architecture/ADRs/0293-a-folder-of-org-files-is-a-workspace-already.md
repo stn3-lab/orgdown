@@ -1,6 +1,6 @@
 # ADR-0293: A Folder of Org Files Is a Workspace Already
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by ADR-0328
 * **Date**: 2026-10-31
 * **Deciders**: OrgDown product owner and maintainers (raised in use: choosing a
   folder kept in Emacs as the workspace showed an empty application and said

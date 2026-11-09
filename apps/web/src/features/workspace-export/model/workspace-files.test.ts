@@ -102,4 +102,22 @@ describe('an adopted Org folder', () => {
     const note = files.find((file) => file.path === 'linux.org');
     expect(new TextDecoder().decode(note?.bytes)).toBe('#+TITLE: Linux\n');
   });
+
+  it('exports native notes and adopted files together', async () => {
+    const storage = withAdoptedNotes(
+      createMemoryStorage({
+        'notes/reading.org': '#+TITLE: Reading\n',
+        'articles/history.org': '#+TITLE: History\n',
+        'journal/2026/2026-10-31.org': '#+TITLE: 2026-10-31\n',
+      }),
+    );
+
+    const { files } = await readWorkspaceFiles(storage);
+
+    expect(files.map((file) => file.path)).toEqual([
+      'articles/history.org',
+      'journal/2026/2026-10-31.org',
+      'notes/reading.org',
+    ]);
+  });
 });

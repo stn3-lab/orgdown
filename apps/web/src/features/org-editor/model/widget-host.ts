@@ -3,6 +3,37 @@ import type { IncludeDirective } from '@orgdown/orgdown-core';
 import type { VideoEmbed } from '@orgdown/orgdown-core';
 import type { PropertyRow } from '@/shared/components/PropertyList';
 
+/** The source shapes document information can take in the reading flow. */
+export type DocumentInformationShape = 'preamble' | 'keyword' | 'drawer' | 'block';
+
+/** One editable piece of Org source shown in the document itself. */
+export interface DocumentInformationSource {
+  /** The exact source represented by this disclosure. */
+  readonly source: string;
+  /** A compact name shown while a drawer or block is folded. */
+  readonly label: string;
+  /** Whether this is a file preamble, keyword, drawer, or delimited block. */
+  readonly shape: DocumentInformationShape;
+  /** Whether a non-keyword source starts open. */
+  readonly defaultExpanded: boolean;
+  /** Whether its source body currently occupies the document. */
+  readonly expanded: boolean;
+  /** Whether the folded header shares the preceding line instead of owning one. */
+  readonly inline?: boolean;
+  /** Whether the native caret is resting on a folded source header. */
+  readonly selected: boolean;
+  /** Whether the source reached its closing marker. */
+  readonly closed: boolean;
+  /** Absolute start of the source in the editor document. */
+  readonly from: number;
+  /** Absolute end of the source in the editor document. */
+  readonly to: number;
+  /** Opens or closes the native source body. */
+  readonly onToggle?: ((expanded: boolean) => void) | undefined;
+  /** Leaves a folded source header with a vertical caret move. */
+  readonly onNavigateOut?: ((direction: -1 | 1) => void) | undefined;
+}
+
 /** What a widget asks the editor to draw for it. */
 export type WidgetRequest =
   /** A video address, drawn by the application's own card (`F-OE-006`). */
@@ -53,16 +84,22 @@ export type WidgetRequest =
       readonly rows: readonly PropertyRow[];
     }
   /**
-   * A metadata locator. The information margin owns the content; the editor
-   * only keeps a way back to it.
+   * The disclosure control attached to an expanded drawer or delimited block.
+   *
+   * It is separate from document information because this control belongs to
+   * the native source line itself, not to a renderer-supplied information card.
    */
   | {
-      readonly kind: 'metadata';
-      readonly label: string;
-      readonly closed: boolean;
-      readonly startLine: number;
-      readonly endLine: number;
-    };
+      readonly kind: 'source-toggle';
+      /** Opening source line used in the accessible name. */
+      readonly sourceName: string;
+      /** Closes the source range while keeping the opener in place. */
+      readonly onToggle: () => void;
+      /** Leaves the source range through the native editor. */
+      readonly onNavigateOut?: ((direction: -1 | 1) => void) | undefined;
+    }
+  /** One piece of document information, editable where it was written. */
+  | ({ readonly kind: 'information' } & Omit<DocumentInformationSource, 'kind'>);
 
 /** A request, in the element the widget left for it. */
 export type WidgetDrawing = WidgetRequest & {
@@ -125,15 +162,32 @@ const drawingOf = (id: number, node: HTMLElement, request: WidgetRequest): Widge
       };
     case 'properties':
       return { kind: 'properties', id, node, rows: request.rows };
-    case 'metadata':
+    case 'source-toggle':
       return {
-        kind: 'metadata',
+        kind: 'source-toggle',
         id,
         node,
+        sourceName: request.sourceName,
+        onToggle: request.onToggle,
+        onNavigateOut: request.onNavigateOut,
+      };
+    case 'information':
+      return {
+        kind: 'information',
+        id,
+        node,
+        source: request.source,
         label: request.label,
+        shape: request.shape,
+        defaultExpanded: request.defaultExpanded,
+        expanded: request.expanded,
+        ...(request.inline === undefined ? {} : { inline: request.inline }),
+        selected: request.selected,
         closed: request.closed,
-        startLine: request.startLine,
-        endLine: request.endLine,
+        from: request.from,
+        to: request.to,
+        onToggle: request.onToggle,
+        onNavigateOut: request.onNavigateOut,
       };
   }
 };

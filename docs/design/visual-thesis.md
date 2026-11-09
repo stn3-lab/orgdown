@@ -36,12 +36,13 @@ remain visible:
 * a 46px window chrome row owned by the host;
 * a 176px transparent rail that can fold from the chrome;
 * one work card with an 18px radius and one restrained shadow;
-* open-document tabs in the same window row as the fold, history, Home and
-  window tools;
+* open-document tabs in the same window row as the fold, application mark,
+  history and window tools;
 * no simulated desktop, window edge or traffic lights.
 
-The rail opens with `OrgDown / 本地 · 纯文本`, three destinations, a 回看 card
-when there is activity, and settings at the foot.
+The rail opens directly with three destinations, a compact 回看 row when there
+is activity, and settings at the foot. The `OrgDown` mark alone lives in the
+window chrome, where it is also the application's Home control (`ADR-0340`).
 
 The active function may extend the rail with its own contextual map. This is
 one interaction adopted from Craft (`ADR-0313`): the frame stays fixed while the

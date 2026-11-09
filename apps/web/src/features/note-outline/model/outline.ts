@@ -99,14 +99,51 @@ export const sectionAt = (
   entries: readonly OutlineEntry[],
   line: number,
 ): OutlineEntry | null => {
+  let low = 0;
+  let high = entries.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if ((entries[middle]?.line ?? Number.POSITIVE_INFINITY) <= line) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low === 0 ? null : (entries[low - 1] ?? null);
+};
+
+/**
+ * The section visually owning the centre of a scrollport.
+ *
+ * Caret tracking answers "where am I writing"; this answers "what am I
+ * looking at". The last heading at or above the viewport centre is the section
+ * the reader is inside, even while the caret stays somewhere else.
+ *
+ * @param entries - The outline, in document order.
+ * @param lineTop - Viewport-space top of a line, or `null` when it is not laid out.
+ * @param viewportTop - Top edge of the scrollport.
+ * @param viewportHeight - Height of the scrollport.
+ * @returns The visually active section, or `null` above the first heading.
+ */
+export const sectionAtViewport = (
+  entries: readonly OutlineEntry[],
+  lineTop: (line: number) => number | null,
+  viewportTop: number,
+  viewportHeight: number,
+): OutlineEntry | null => {
+  const centre = viewportTop + viewportHeight / 2;
   let found: OutlineEntry | null = null;
   for (const entry of entries) {
-    if (entry.line > line) {
+    const top = lineTop(entry.line);
+    if (top === null) {
+      continue;
+    }
+    if (top >= centre) {
       break;
     }
     found = entry;
   }
-  return found;
+  return found === null ? null : sectionAt(entries, found.line);
 };
 
 /**

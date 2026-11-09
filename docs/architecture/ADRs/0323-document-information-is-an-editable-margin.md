@@ -1,6 +1,6 @@
 # ADR-0323: Document Information Is an Editable Margin
 
-* **Status**: Accepted
+* **Status**: Superseded in part by `ADR-0330`
 * **Date**: 2026-11-04
 * **Deciders**: OrgDown product owner and maintainers
 * **Revises**: `ADR-0322`
@@ -9,6 +9,11 @@
   `apps/web/src/widgets/document-margin-panel`,
   `apps/web/src/pages/NotePage.tsx`,
   `docs/design-system.md`
+
+> **Superseded in part:** `ADR-0330` keeps document information in the writing
+> surface as editable Org source. The right evidence margin and its structured
+> information cards no longer exist. The preamble boundary, source-preserving
+> reader and exact-range write rules remain the authority.
 
 ## Context
 
@@ -29,8 +34,10 @@ column or a second editor.
 
 ## Decision
 
-1. The document margin has three readings: **大纲 / 引用 / 信息**. Opening a
-   document starts on the outline; information is never the default page state.
+1. A document's outline belongs to the left navigation rail (`ADR-0325`).
+   References and information share the right evidence margin without tabs.
+   They are distinguished by marker colour and card content, not by switching
+   the column to another mode.
 2. The information reader preserves source order, document and heading scope,
    every occurrence of a repeated key, drawer names, source line numbers and
    whether a drawer closed. Repeated keys remain repeated key/value rows; they
@@ -45,9 +52,10 @@ column or a second editor.
 5. `设置 → 外观 → 文档信息` chooses whether the margin opens as structured fields
    or source. The default is **结构化**. Unknown material remains available as
    source in either reading.
-6. In the writing surface metadata becomes a quiet locator rather than prose.
-   Activating the locator opens the information reading and brings that entry
-   into view.
+6. In the writing surface metadata becomes a quiet point or segment mark rather
+   than prose. Activating it expands the corresponding information card; the
+   source mark and card share one evidence identity and flash together on
+   hover.
 7. An information edit writes the complete current source. When the editor has
    an unsaved body draft, the metadata change and the draft land as one write
    and one undo step.
@@ -57,6 +65,10 @@ column or a second editor.
    material, the entire run is removed from the editor's body projection and
    represented once at the top of the note as `文档信息 · N 项 · M 行` (or
    `文档信息 · M 行` when it contains comments but no metadata entries).
+   Expanding that segment reveals an ordinary editable source field. Expansion
+   is the only mode: there is no read/edit switch, Cancel or Save button. The
+   field saves on blur and when the segment is collapsed, and stays expanded
+   after a successful save.
 9. The preamble boundary is computed once by core and shared by the metadata
    reader and `parseNoteFile()`. Source lines remain the edit authority; the body
    projection only translates its own indexes back to those lines. Metadata and
@@ -66,7 +78,9 @@ column or a second editor.
     heading scope. Its labels use the exact source tokens (`#+KEY:` and
     `:KEY:`), every row keeps its source line visible, and there are no
     additional semantic categories. A local 字段 / 源码 switch exposes the exact
-    source without changing the workspace default.
+    source without changing the workspace default. Each scope is one compact
+    information card; all cards start folded and opening one folds the previous
+    card. The collapsed summary uses the exact source vocabulary.
 11. The information margin can add a field without asking the user to learn
     where Org puts it. A document field is inserted as `#+KEY: value` at the end
     of the file header. A heading field is inserted in that heading's existing
@@ -76,6 +90,9 @@ column or a second editor.
 12. Adjacent metadata entries in the writing surface fold into one information
     locator. A single drawer still needs one locator, but a run of keywords,
     property drawers and other metadata no longer occupies one block per entry.
+13. Affiliated keywords written above an image or table belong to that
+    component. Arguments written on a `#+BEGIN_…` marker belong to that block.
+    Neither is grouped under the preceding heading or paragraph.
 
 ## Consequences
 
@@ -97,6 +114,9 @@ column or a second editor.
   editor must not change how a task is classified.
 * Key/value rows answer both “what is this value” and “where is it written”
   without a separate category or provenance badge on every row.
+* A long file header does not expand into a wall of controls when the margin
+  opens. Scope summaries make the header scannable, and the source locator still
+  opens the exact card that owns the requested line.
 * Adding a field has one visible destination per scope. The reader does not
   have to infer whether the new information becomes a keyword or a property.
 
@@ -122,6 +142,9 @@ column or a second editor.
 
 ## Compliance
 
+The following records the implementation at the time of this ADR. The note at
+the top identifies the information-margin pieces replaced by `ADR-0330`.
+
 * `readDocumentMetadata()` returns scopes, entries, duplicate properties and
   source locations, and identifies the preamble's start, exclusive end, item
   count and comment count.
@@ -134,15 +157,16 @@ column or a second editor.
 * `insertDocumentMetadata()` owns the destination rule for new document keywords
   and heading properties. It inserts lines without rewriting surrounding bytes
   and refuses unclosed drawers.
-* `DocumentMetadataPanel` groups entries only by scope, edits known fields as
-  flat source-shaped key/value rows and keeps unknown drawers in source form.
-  Repeated keys remain separate rows and every original source line stays
-  addressable.
-* `DocumentMarginPanel` resets to the outline for each document and switches all
-  three readings without replacing its instance or changing width.
-* `NotePage` renders the single preamble locator from complete source, rebuilds
-  complete current source from a body draft, opens the information reading from
-  the locator, and commits metadata edits through
+* `DocumentMetadataPanel` was removed by `ADR-0330`; document information is
+  now edited as inline Org source through `InformationWidget` and
+  `InlineDocumentSource`.
+* `AppSidebar` reads the registered outline from the open document and renders
+  it as the rail's contextual section.
+* `ReferenceRail` now renders references only.
+* `InformationWidget` draws keyword, preamble, drawer and block source in place;
+  `InlineDocumentSource` supplies the shared disclosure header while the source
+  itself remains native CodeMirror text.
+* `NotePage` keeps the complete source in its draft and commits edits through
   `NoteRepository.saveSource()`.
 * Core, panel, repository, settings and page tests cover source order,
   duplicates, unknown and unclosed drawers, structured/source display, direct

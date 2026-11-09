@@ -147,7 +147,7 @@ describe('AI polish', () => {
     const notice = await screen.findByRole('status');
     expect(notice).toHaveTextContent('No local agent configured');
     // And the entry is untouched.
-    expect(screen.getByText('原始内容')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('原始内容')).toBeInTheDocument());
   });
 });
 

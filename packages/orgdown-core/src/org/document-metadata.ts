@@ -2,14 +2,15 @@
  * A document's metadata, with the place each item came from.
  *
  * Org writes document information in two shapes: standalone `#+KEY:` lines and
- * drawers. A flat key/value map is enough for a query, but not for an inspector
- * that has to edit the file: it loses the heading a drawer belongs to, repeated
- * keys, the order the user wrote things in, and the source line to return to.
- * This reader keeps those facts.
+ * drawers. A flat key/value map is enough for a query, but not for an inline
+ * source editor: it loses the heading a drawer belongs to, repeated keys, the
+ * order the user wrote things in, and the source line to replace. This reader
+ * keeps those facts.
  */
 
 import { drawerProperties, findDrawers, type DrawerProperty } from './drawers.ts';
 import { parseOrgDocument, type OrgHeading } from './document.ts';
+import { picturesInText } from './pictures.ts';
 import { documentBlocks } from './structure.ts';
 
 /** The part of a document that owns a metadata item. */
@@ -50,6 +51,26 @@ export interface DocumentKeywordMetadata {
   readonly value: string;
   /** The complete line as written. */
   readonly raw: string;
+  /**
+   * Whether the value can be edited in place.
+   *
+   * Closing block markers have no value to replace, but still belong to the
+   * block's complete inline source.
+   */
+  readonly editable?: boolean;
+  /**
+   * The following component this keyword describes, when it is an affiliated
+   * property rather than document information.
+   */
+  readonly owner?: DocumentMetadataOwner;
+}
+
+/** A body component that owns the keyword lines written above it. */
+export interface DocumentMetadataOwner {
+  /** Zero-based source line of the image, table or block. */
+  readonly line: number;
+  /** What kind of component owns the keyword. */
+  readonly kind: 'image' | 'table' | 'block';
 }
 
 /** One drawer, including drawers this application does not interpret. */
@@ -88,7 +109,7 @@ export interface DocumentCommentMetadata {
   readonly raw: string;
 }
 
-/** One item the information margin can show. */
+/** One item the writing surface can render as inline source. */
 export type DocumentMetadataEntry =
   | DocumentKeywordMetadata
   | DocumentDrawerMetadata
@@ -139,6 +160,9 @@ const COMMENT = /^(\s*)#(?:[ \t]+(.*))?$/u;
 /** The immutable prefix of a keyword line, before its editable value. */
 const KEYWORD_PREFIX = /^(\s*#\+[A-Za-z0-9_-]+:[ \t]*).*$/u;
 
+/** The immutable prefix of a block opener, before its editable arguments. */
+const BLOCK_BEGIN_PREFIX = /^(\s*#\+BEGIN_[A-Za-z0-9_-]+\b[ \t]*).*$/iu;
+
 /** The immutable prefix of a drawer property line, before its editable value. */
 const PROPERTY_PREFIX = /^(\s*:[A-Za-z0-9_]+:[ \t]*).*$/u;
 
@@ -183,6 +207,8 @@ const NOT_DOCUMENT_METADATA: ReadonlySet<string> = new Set([
  */
 const NOT_PREAMBLE_KEYWORDS: ReadonlySet<string> = new Set([
   'INCLUDE',
+  'DOWNLOAD',
+  'TABLE',
   'NAME',
   'CAPTION',
   'RESULTS',
@@ -190,6 +216,17 @@ const NOT_PREAMBLE_KEYWORDS: ReadonlySet<string> = new Set([
   'HEADER',
   'TBLFM',
 ]);
+
+/**
+ * Keywords that may sit between an affiliated property and its component.
+ *
+ * A component property describes the next image or table. Blank lines and
+ * other affiliated keywords are allowed in that small run; prose, a heading or
+ * another component ends it, so a stale `#+DOWNLOAD` cannot claim a picture
+ * several paragraphs later.
+ */
+const COMPONENT_AFFILIATED_KEYWORD =
+  /^\s*#\+(?:CAPTION|NAME|DOWNLOAD|TABLE|HEADER|RESULTS|PLOT|TBLFM|ATTR_[A-Za-z0-9_-]+|BEGIN_[A-Za-z0-9_-]+|END_[A-Za-z0-9_-]+):/iu;
 
 /**
  * Whether a keyword describes the document rather than a following construct.
@@ -370,6 +407,34 @@ export const readDocumentMetadata = (text: string): DocumentMetadata => {
   ];
 
   const drawings = documentBlocks(normalized);
+  const pictureLines = picturesInText(normalized).map((picture) => picture.line);
+  const tableLines = drawings
+    .filter((block) => block.kind === 'table')
+    .map((block) => block.start);
+  const ownerOf = (key: string, line: number): DocumentMetadataOwner | undefined => {
+    const upper = key.toUpperCase();
+    const candidates =
+      upper === 'DOWNLOAD' ? pictureLines : upper === 'TABLE' ? tableLines : [];
+    const ownerLine = candidates.find((candidate) => candidate > line);
+    if (ownerLine === undefined) {
+      return undefined;
+    }
+    for (let between = line + 1; between < ownerLine; between += 1) {
+      const raw = lines[between] ?? '';
+      if (
+        /^[ \t]*$/u.test(raw) ||
+        COMMENT.test(raw) ||
+        COMPONENT_AFFILIATED_KEYWORD.test(raw)
+      ) {
+        continue;
+      }
+      return undefined;
+    }
+    return {
+      line: ownerLine,
+      kind: upper === 'DOWNLOAD' ? 'image' : 'table',
+    };
+  };
   const covered = new Set<number>();
   for (const block of drawings) {
     if (block.kind !== 'block' && block.kind !== 'drawer') {
@@ -409,6 +474,7 @@ export const readDocumentMetadata = (text: string): DocumentMetadata => {
     if (!isDocumentKeyword(key)) {
       continue;
     }
+    const owner = ownerOf(key, line);
     entries.push({
       kind: 'keyword',
       scope: scopeAt(line, parsed.headings, lineCount),
@@ -416,7 +482,42 @@ export const readDocumentMetadata = (text: string): DocumentMetadata => {
       key,
       value: (match[2] as string).trim(),
       raw,
+      ...(owner === undefined ? {} : { owner }),
     });
+  }
+
+  /*
+   * A delimited block's arguments describe that block, not the paragraph above
+   * it. Reading them explicitly keeps the block reader authoritative while
+   * giving the information rail an editable, source-owned field.
+   */
+  for (const block of drawings) {
+    if (block.kind !== 'block') {
+      continue;
+    }
+    const raw = lines[block.start] ?? '';
+    entries.push({
+      kind: 'keyword',
+      scope: scopeAt(block.start, parsed.headings, lineCount),
+      line: block.start,
+      key: `BEGIN_${block.name}`,
+      value: block.argument.trim(),
+      raw,
+      owner: { line: block.start, kind: 'block' },
+    });
+    if (block.closed && block.end !== block.start) {
+      const endRaw = lines[block.end] ?? '';
+      entries.push({
+        kind: 'keyword',
+        scope: scopeAt(block.end, parsed.headings, lineCount),
+        line: block.end,
+        key: `END_${block.name}`,
+        value: '',
+        raw: endRaw,
+        editable: false,
+        owner: { line: block.start, kind: 'block' },
+      });
+    }
   }
 
   for (const drawer of drawers) {
@@ -462,7 +563,7 @@ export const readDocumentMetadata = (text: string): DocumentMetadata => {
 /**
  * Replaces the value of one known metadata line without touching anything else.
  *
- * The information margin edits fields in place rather than serializing the
+ * An inline source editor edits one field in place rather than serializing the
  * document back from a model. That keeps repeated keys, unknown lines, source
  * order, line endings and every other byte where the user left them. Only a
  * keyword read by {@link readDocumentMetadata} or a property inside one of its
@@ -480,7 +581,10 @@ export const setDocumentMetadataValue = (
 ): string | null => {
   const metadata = readDocumentMetadata(text);
   const isKeyword = metadata.entries.some(
-    (entry) => entry.kind === 'keyword' && entry.line === line,
+    (entry) =>
+      entry.kind === 'keyword' &&
+      entry.line === line &&
+      entry.editable !== false,
   );
   const isProperty = metadata.entries.some(
     (entry) =>
@@ -498,7 +602,9 @@ export const setDocumentMetadataValue = (
   if (raw === undefined) {
     return null;
   }
-  const match = (isKeyword ? KEYWORD_PREFIX : PROPERTY_PREFIX).exec(raw);
+  const match = isKeyword
+    ? (BLOCK_BEGIN_PREFIX.exec(raw) ?? KEYWORD_PREFIX.exec(raw))
+    : PROPERTY_PREFIX.exec(raw);
   if (match === null) {
     return null;
   }

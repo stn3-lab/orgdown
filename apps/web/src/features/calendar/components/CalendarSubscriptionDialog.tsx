@@ -114,7 +114,7 @@ const CalendarSubscriptionDialog = ({
               commit();
             }
           }}
-          className="mt-1 w-full rounded-control border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
+          className="mt-1 w-full rounded-control border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none"
         />
       </label>
 

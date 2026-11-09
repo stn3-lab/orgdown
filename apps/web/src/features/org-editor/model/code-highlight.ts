@@ -13,7 +13,13 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { cachedHighlights, ensureHighlights } from '@orgdown/orgdown-code';
-import { previewBlocks, type PreviewBlock } from './live-preview';
+import type { PreviewBlock } from './live-preview';
+import { changeTouchesRanges } from './change-ranges';
+import {
+  orgStructure,
+  previewBlocksFromStructure,
+  structureOf,
+} from './org-structure';
 
 /** A delimited block, which is the only kind that can carry a language. */
 type DelimitedBlock = Extract<PreviewBlock, { readonly kind: 'delimited' }>;
@@ -61,6 +67,24 @@ const contentLines = (
 });
 
 /**
+ * The complete line ranges occupied by source blocks.
+ *
+ * Used as a dirty check, not as a decoration source: a change outside every
+ * block can map the existing marks, while a code edit has to ask the grammar
+ * again.
+ *
+ * @param state - State before a transaction.
+ * @returns Source-block ranges in document coordinates.
+ */
+const sourceBlockRangesOf = (state: EditorState): readonly { from: number; to: number }[] =>
+  structureOf(state)
+    .blocks.filter((block) => block.kind === 'block' && block.name === 'SRC')
+    .map((block) => ({
+      from: state.doc.line(block.start + 1).from,
+      to: state.doc.line(block.end + 1).to,
+    }));
+
+/**
  * The marks that colour every source block in the document.
  *
  * Read from the whole document rather than the viewport, because a state field
@@ -73,12 +97,16 @@ const contentLines = (
  * @returns The decorations and the languages still missing.
  */
 const codeDecorations = (state: EditorState): CodeDecorationState => {
-  const text = state.doc.toString();
   const builder = new RangeSetBuilder<Decoration>();
   const missing: CodeRequest[] = [];
   const asked = new Set<string>();
 
-  for (const block of previewBlocks(text)) {
+  for (const block of previewBlocksFromStructure(
+    state,
+    structureOf(state),
+    false,
+    false,
+  )) {
     if (block.kind !== 'delimited' || block.name !== 'SRC') {
       continue;
     }
@@ -130,11 +158,27 @@ const codeDecorations = (state: EditorState): CodeDecorationState => {
 export const orgCodeHighlighting = (): Extension => {
   const field = StateField.define<CodeDecorationState>({
     create: (state) => codeDecorations(state),
-    update: (value, transaction) =>
-      transaction.docChanged ||
-      transaction.effects.some((effect) => effect.is(codeLanguageLoaded))
-        ? codeDecorations(transaction.state)
-        : value,
+    update: (value, transaction) => {
+      if (transaction.effects.some((effect) => effect.is(codeLanguageLoaded))) {
+        return codeDecorations(transaction.state);
+      }
+      if (!transaction.docChanged) {
+        return value;
+      }
+      const structureRebuilt =
+        transaction.startState.field(orgStructure).blocks !==
+        transaction.state.field(orgStructure).blocks;
+      if (
+        structureRebuilt ||
+        changeTouchesRanges(transaction, sourceBlockRangesOf(transaction.startState))
+      ) {
+        return codeDecorations(transaction.state);
+      }
+      return {
+        decorations: value.decorations.map(transaction.changes),
+        missing: value.missing,
+      };
+    },
   });
 
   /*

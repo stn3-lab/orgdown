@@ -11,9 +11,9 @@
  * lives at `books/linux.org`, and writes it back where it was. Everything that
  * already speaks `notes/` keeps working, and no file is moved.
  *
- * The decision of *whether* to adopt is core's (`noteCatalog`); this module only
- * carries it. A workspace with notes of its own in `notes/` is passed through
- * untouched.
+ * The decision of which files form the catalog is core's (`noteCatalog`); this
+ * module only carries it. A workspace with notes of its own in `notes/` keeps
+ * those addresses and may also carry adopted Org files from elsewhere.
  */
 
 import {

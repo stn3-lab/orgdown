@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { narrowestChange } from './block-drag';
+import { blockStartsInLineRanges, narrowestChange } from './block-drag';
 
 /** Applies a change the way CodeMirror would. */
 const apply = (text: string, change: { from: number; to: number; insert: string }): string =>
@@ -50,5 +50,23 @@ describe('narrowestChange', () => {
     for (const [before, after] of pairs) {
       expect(apply(before, narrowestChange(before, after))).toBe(after);
     }
+  });
+});
+
+describe('blockStartsInLineRanges', () => {
+  const starts = [0, 5, 10, 15, 20, 25, 30];
+
+  it('returns only the handles inside the visible lines', () => {
+    expect(
+      blockStartsInLineRanges(starts, [
+        { from: 4, to: 16 },
+        { from: 21, to: 31 },
+      ]),
+    ).toEqual([5, 10, 15, 25, 30]);
+  });
+
+  it('does not scan or return distant blocks', () => {
+    expect(blockStartsInLineRanges(starts, [{ from: 9, to: 11 }])).toEqual([10]);
+    expect(blockStartsInLineRanges(starts, [{ from: 40, to: 60 }])).toEqual([]);
   });
 });

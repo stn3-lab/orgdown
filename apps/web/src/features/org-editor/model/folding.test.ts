@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { foldable } from '@codemirror/language';
 import { orgFolding } from './folding';
+import { orgStructure } from './org-structure';
 
 /**
  * Builds an editor state over the given text.
@@ -9,7 +10,7 @@ import { orgFolding } from './folding';
  * @returns The state, with folding configured.
  */
 const stateOver = (text: string): EditorState =>
-  EditorState.create({ doc: text, extensions: [...orgFolding()] });
+  EditorState.create({ doc: text, extensions: [orgStructure, ...orgFolding()] });
 
 /**
  * Asks what folds at a line.
@@ -73,42 +74,13 @@ describe('folding by heading', () => {
   });
 });
 
-describe('folding by drawer', () => {
-  it('hides a drawer\u2019s body and leaves its markers in place', () => {
-    const note = [
-      '* TODO Ship it',
-      '  :LOGBOOK:',
-      '  - State "DONE" from "TODO"',
-      '  - and back again',
-      '  :END:',
-      'prose',
-    ].join('\n');
-    const state = stateOver(note);
-
-    // Where it starts and where it stops stay on screen: a folded drawer that
-    // hid `:END:` would look like it swallowed the rest of the note.
-    expect(foldAt(note, 2)).toEqual({
-      from: state.doc.line(2).to,
-      to: state.doc.line(5).from,
-    });
-  });
-
-  it('folds a properties drawer too', () => {
+describe('the outline gutter', () => {
+  it('does not offer a second fold control for drawers', () => {
     const note = ['* Heading', ':PROPERTIES:', ':ID: x', ':END:', 'body'].join('\n');
-    const state = stateOver(note);
 
-    expect(foldAt(note, 2)).toEqual({
-      from: state.doc.line(2).to,
-      to: state.doc.line(4).from,
-    });
-  });
-
-  it('does not offer to fold a drawer nobody closed', () => {
-    // Folding to the end of the file would hide text nobody meant to hide.
-    expect(foldAt([':LOGBOOK:', 'no end in sight'].join('\n'), 1)).toBeNull();
-  });
-
-  it('does not offer to fold an empty drawer', () => {
-    expect(foldAt([':LOGBOOK:', ':END:'].join('\n'), 1)).toBeNull();
+    // A drawer owns its disclosure where its source opener is written. The
+    // gutter is reserved for the document outline, so the two affordances do
+    // not look like the same operation when they sit beside each other.
+    expect(foldAt(note, 2)).toBeNull();
   });
 });

@@ -11,6 +11,7 @@ import {
   OpenDocumentsContext,
   type OpenDocumentsHost,
 } from '@/features/open-documents';
+import { APP_HOME_STATE } from '@/shared/lib/navigation/app-home';
 import JournalPage from './JournalPage';
 import HomePage from './HomePage';
 
@@ -71,12 +72,15 @@ const useWorkspaceWith = (
  *
  * @param path - The address the window was loaded with.
  * @param host - What the window holds; nothing by default.
+ * @param state - The router state carried by the initial address.
  * @returns The host the page was given.
  */
 const renderStart = (
   path = '/',
   host: Partial<OpenDocumentsHost> = {},
+  state: unknown = null,
 ): OpenDocumentsHost => {
+  const url = new URL(path, 'http://localhost');
   const value: OpenDocumentsHost = {
     tabs: [],
     active: null,
@@ -97,7 +101,16 @@ const renderStart = (
     <CommandProvider>
         <ChatPanelProvider>
           <OpenDocumentsContext.Provider value={value}>
-            <MemoryRouter initialEntries={[path]}>
+            <MemoryRouter
+              initialEntries={[
+                {
+                  pathname: url.pathname,
+                  search: url.search,
+                  hash: url.hash,
+                  state,
+                },
+              ]}
+            >
               <LocationProbe />
               <Routes>
                 <Route path="/" element={<HomePage />} />
@@ -166,6 +179,24 @@ describe('HomePage', () => {
     expect(screen.getByLabelText('对工作区说话')).toHaveFocus();
     expect(screen.getByRole('link', { name: '打开随记' })).toHaveAttribute('href', '/timeline');
     expect(locationRef.path).toBe('/');
+  });
+
+  it('lets the application mark bypass resume and follow the home settings', async () => {
+    useWorkspaceWith('home');
+    renderStart('/', { tabs: ['周回顾'], active: '周回顾' }, APP_HOME_STATE);
+
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(
+      '有什么想法？丢给我就好。',
+    );
+    expect(locationRef.path).toBe('/');
+  });
+
+  it('lets the application mark open the timeline instead of the last document', async () => {
+    useWorkspaceWith('dock');
+    renderStart('/', { tabs: ['周回顾'], active: '周回顾' }, APP_HOME_STATE);
+
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('随记');
+    await waitFor(() => expect(locationRef.path).toBe('/timeline'));
   });
 
   it('hands a specific request to the timeline even when the chat is home', async () => {

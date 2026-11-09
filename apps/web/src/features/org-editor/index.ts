@@ -5,3 +5,8 @@ export {
   type OrgCaretContext,
   type OrgEditorHandle,
 } from './ui/OrgEditor';
+export type {
+  OrgEditorSnapshot,
+  OrgSnapshotHeading,
+} from './model/org-snapshot';
+export type { DocumentInformationSource } from './model/widget-host';

@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import { documentHref } from '@/shared/lib/org/document-href';
 import Modal from '@/shared/components/Modal';
 import SheetHeader from '@/shared/components/SheetHeader';
-import { groupMaterialsByParagraph, paragraphAtLine } from '../model/material-groups';
+import { groupMaterialsByParagraph, paragraphIndex } from '../model/material-groups';
 import {
   isFootnoteMaterial,
   type NoteMaterial,
 } from '../model/note-material';
 import MaterialGroup from './MaterialGroup';
+
+const EMPTY_PARAGRAPHS = paragraphIndex('');
 
 interface MaterialSheetProps {
   /** Whether the sheet is open. */
@@ -50,12 +52,15 @@ const MaterialSheet = ({
   onReveal,
 }: MaterialSheetProps) => {
   const grouped = useMemo(
-    () => groupMaterialsByParagraph(references, text, lineCount),
-    [lineCount, references, text],
+    () =>
+      open
+        ? groupMaterialsByParagraph(references, text, lineCount)
+        : { groups: [], unanchored: [], paragraphs: EMPTY_PARAGRAPHS },
+    [lineCount, open, references, text],
   );
   const activeParagraph = useMemo(
-    () => paragraphAtLine(text, activeLine)?.number ?? null,
-    [activeLine, text],
+    () => (open ? (grouped.paragraphs.at(activeLine)?.number ?? null) : null),
+    [activeLine, grouped.paragraphs, open],
   );
 
   if (references.length === 0) {

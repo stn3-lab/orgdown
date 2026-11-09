@@ -14,7 +14,9 @@ export class TableWidget extends WidgetType {
   private readonly table: TableContent;
   private readonly host: WidgetHost;
   /** Identity for `eq`: two widgets drawing the same table are the same. */
-  private readonly signature: string;
+  private readonly contentSignature: string;
+  /** Approximate height before React has drawn the table. */
+  private readonly heightEstimate: number;
 
   /**
    * @param table - Rows, header and alignments, from `tableContent`.
@@ -24,7 +26,27 @@ export class TableWidget extends WidgetType {
     super();
     this.table = table;
     this.host = host;
-    this.signature = JSON.stringify([table.rows, table.headCount, table.alignments]);
+    this.contentSignature = JSON.stringify([
+      table.rows,
+      table.headCount,
+      table.alignments,
+    ]);
+    /*
+     * The copy row and table margins use about one text line, while every row
+     * uses roughly one compact text row plus cell padding. This only has to be
+     * close: CodeMirror replaces it with the measured height once the table is
+     * in view, and a close estimate prevents a large scroll-anchor correction.
+     */
+    this.heightEstimate = 56 + table.rows.length * 31;
+  }
+
+  /**
+   * Approximate table height while the widget is outside the viewport.
+   *
+   * @returns Estimated pixels occupied by the drawn table.
+   */
+  override get estimatedHeight(): number {
+    return this.heightEstimate;
   }
 
   /**
@@ -32,29 +54,35 @@ export class TableWidget extends WidgetType {
    * @returns Whether the two draw the same table.
    */
   override eq(other: TableWidget): boolean {
-    return other.signature === this.signature;
+    return other.contentSignature === this.contentSignature;
   }
 
   /**
    * @returns The element the editor draws into.
    */
   override toDOM(): HTMLElement {
-    const node = document.createElement('div');
-    node.className = 'cm-org-table cm-org-portal-block';
-    this.host.attach(node, {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'cm-org-table cm-org-portal-block relative';
+    const content = document.createElement('div');
+    content.dataset.tableWidgetContent = 'true';
+    this.host.attach(content, {
       kind: 'table',
       rows: this.table.rows,
       headCount: this.table.headCount,
       alignments: this.table.alignments,
     });
-    return node;
+    wrapper.append(content);
+    return wrapper;
   }
 
   /**
    * @param node - The element handed over in {@link toDOM}.
    */
   override destroy(node: HTMLElement): void {
-    this.host.detach(node);
+    const content = node.querySelector<HTMLElement>('[data-table-widget-content]');
+    if (content !== null) {
+      this.host.detach(content);
+    }
   }
 
   /**

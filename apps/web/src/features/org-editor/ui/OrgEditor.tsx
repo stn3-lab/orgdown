@@ -9,9 +9,17 @@ import {
   type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Info } from 'lucide-react';
-import { Compartment, EditorState, StateEffect, StateField } from '@codemirror/state';
-import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
+import {
+  Compartment,
+  EditorState,
+  StateEffect,
+  StateField,
+} from '@codemirror/state';
+import {
+  Decoration,
+  EditorView,
+  type DecorationSet,
+} from '@codemirror/view';
 import { tokenizeOrgLine, type LineRange } from '@orgdown/orgdown-core';
 import type { LinkAction } from '@/shared/lib/org/classify-link';
 import { slugOfName, type ResolveNoteName } from '@/shared/lib/org/note-names';
@@ -21,9 +29,20 @@ import OrgText from '@/shared/components/OrgText';
 import IncludedText from '@/shared/components/IncludedText';
 import PropertyList from '@/shared/components/PropertyList';
 import VideoEmbed from '@/shared/components/VideoEmbed';
-import { WidgetHost } from '../model/widget-host';
+import InlineDocumentSource, {
+  SourceRangeToggle,
+} from '@/features/document-metadata/components/InlineDocumentSource';
+import { WidgetHost, type DocumentInformationSource } from '../model/widget-host';
 import { forgetFocusedEditor, rememberFocusedEditor } from '../model/focused-editor';
-import { orgDecorations, orgEditorExtensions, type OrgEditorCallbacks } from '../model/editor-extensions';
+import { snapshotOf, type OrgEditorSnapshot } from '../model/org-snapshot';
+import { orgStructure } from '../model/org-structure';
+import {
+  dispatchInlineSourceExpansion,
+  dispatchInlineSourceLeave,
+  orgDecorations,
+  orgEditorExtensions,
+  type OrgEditorCallbacks,
+} from '../model/editor-extensions';
 import { checkboxToggle } from './checkbox-widget';
 
 /**
@@ -76,10 +95,22 @@ const editabilityOf = (editable: boolean) => [
 
 /** Where the caret is, in coordinates relative to the editor's container. */
 export interface OrgCaretContext {
-  /** The whole document, so a caller can look at what surrounds the caret. */
-  readonly text: string;
+  /** The line containing the caret, without its line ending. */
+  readonly lineText: string;
+  /** Absolute document offset where {@link lineText} begins. */
+  readonly lineFrom: number;
   /** Caret offset. */
   readonly caret: number;
+  /** Zero-based source line containing the caret. */
+  readonly line: number;
+  /**
+   * Names this document's own blocks claim.
+   *
+   * Names are part of the editor's one structural reading. Reporting the set
+   * with the caret lets a page answer "is this a block or another note?"
+   * without rescanning the complete document on every cursor move.
+   */
+  readonly namedBlocks: ReadonlySet<string>;
   /** Bottom edge of the caret, or `null` when the page has no layout. */
   readonly bottom: number | null;
   /** Left edge of the caret, or `null` when the page has no layout. */
@@ -95,6 +126,26 @@ export interface OrgCaretContext {
 
 /** What a caller can ask the editor to do (`F-OE-009`). */
 export interface OrgEditorHandle {
+  /**
+   * Reads the complete source only when a caller actually needs it.
+   *
+   * Caret reports stay line-sized, so moving through a long document does not
+   * copy it once per arrow key. Actions that really need the file ask here at
+   * the moment they run.
+   *
+   * @returns The editor's current complete source.
+   */
+  readonly text: () => string;
+  /**
+   * Reads the editor's current settled facts.
+   *
+   * This is the same value `onChange` receives. A caller that needs title,
+   * outline and metadata together asks once instead of parsing the source
+   * again.
+   *
+   * @returns The current snapshot.
+   */
+  readonly snapshot: () => OrgEditorSnapshot;
   /**
    * Brings a line into view, optionally marking it and putting the caret there.
    *
@@ -126,6 +177,16 @@ export interface OrgEditorHandle {
    */
   readonly lineTop: (line: number) => number | null;
   /**
+   * Finds the document line under a viewport-space vertical coordinate.
+   *
+   * The outline uses this to answer "which section is in the middle of the
+   * window" without asking for every heading's layout in turn.
+   *
+   * @param clientY - Viewport-space y coordinate.
+   * @returns The zero-based line, or `null` when the point is outside the text.
+   */
+  readonly lineAtScreenY: (clientY: number) => number | null;
+  /**
    * Replaces a range and puts the caret after what was written.
    *
    * The editor holds the only copy of the text, so a caller that wants to write
@@ -139,7 +200,16 @@ export interface OrgEditorHandle {
    *   default. An insertion with a marker (`/quote`) needs to be able to put the
    *   caret inside the block it just wrote.
    */
-  readonly replaceRange: (from: number, to: number, insert: string, caret?: number) => void;
+  readonly replaceRange: (
+    from: number,
+    to: number,
+    insert: string,
+    caret?: number,
+    options?: {
+      /** Keep the current selection and leave focus with the caller. */
+      readonly preserveSelection?: boolean;
+    },
+  ) => void;
   /**
    * Puts the caret where the pointer landed.
    *
@@ -186,8 +256,14 @@ interface OrgEditorProps {
    * once even when it has the keyboard (`ADR-0289`).
    */
   readonly externalRevision?: number | undefined;
-  /** Called on every edit. */
-  readonly onChange: (value: string) => void;
+  /**
+   * Called when edits settle.
+   *
+   * The source is the first argument for callers that only need text. The
+   * second is the one structural reading title, outline and metadata consumers
+   * should share.
+   */
+  readonly onChange: (value: string, snapshot: OrgEditorSnapshot) => void;
   /**
    * Called when the user asks to keep the text.
    *
@@ -235,6 +311,13 @@ interface OrgEditorProps {
    */
   readonly noteSlug?: string | undefined;
   /**
+   * Workspace path when this editor is a note.
+   *
+   * The snapshot projects note identity once for the whole React tree, instead
+   * of every consumer parsing the same source for title and body ranges.
+   */
+  readonly notePath?: string | undefined;
+  /**
    * Which note a name written in a link points at (`ADR-0153`).
    *
    * The editor draws links and follows one on Cmd/Ctrl-click, and both want the
@@ -281,13 +364,15 @@ interface OrgEditorProps {
    */
   readonly renderValues?: boolean | undefined;
   /**
-   * Opens the document information margin for a metadata block.
+   * Draws one document-information group in the document's own flow.
    *
-   * Its presence also asks live preview to fold metadata and drawers into
-   * locators. A journal entry or another embedded editor leaves it out and
-   * keeps the previous rendering.
+   * Its presence asks live preview to fold metadata and drawers into inline
+   * information blocks. A journal entry or another embedded editor leaves it
+   * out and keeps the previous rendering.
    */
-  readonly onOpenMetadata?: ((line: number) => void) | undefined;
+  readonly renderDocumentInformation?:
+    | ((information: DocumentInformationSource) => ReactNode)
+    | undefined;
   /**
    * Draws an attachment (`F-CI-002`).
    *
@@ -309,6 +394,22 @@ interface OrgEditorProps {
    * Folding stays available from the keyboard either way.
    */
   readonly gutters?: boolean | undefined;
+  /**
+   * Whether the editor's existing margin is visible.
+   *
+   * Unlike {@link gutters}, this can be changed after mount: the gutter keeps
+   * its extensions and simply stops painting, so keyboard folding and source
+   * disclosure controls continue to work without rebuilding the editor.
+   */
+  readonly showGutter?: boolean | undefined;
+  /**
+   * Keeps fold chevrons visible instead of revealing them only on gutter hover.
+   *
+   * This is a view preference, not a folding capability: the keyboard commands
+   * and the gutter itself work either way. It lives in a compartment so changing
+   * the setting keeps the caret and undo history.
+   */
+  readonly alwaysShowFoldGutter?: boolean | undefined;
 }
 
 /**
@@ -337,14 +438,17 @@ const OrgEditor = ({
   onCaretContext,
   onMenuKey,
   noteSlug,
+  notePath,
   resolveName,
   onMoveBlockToNote,
   ref,
   mode = 'live',
   renderValues = false,
-  onOpenMetadata,
+  renderDocumentInformation,
   renderAttachment,
   gutters,
+  showGutter = true,
+  alwaysShowFoldGutter = false,
 }: OrgEditorProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -354,6 +458,7 @@ const OrgEditor = ({
    * selection and the undo history all survive it.
    */
   const modeCompartment = useRef(new Compartment()).current;
+  const gutterCompartment = useRef(new Compartment()).current;
   /*
    * Whether the text may change, in its own compartment for the same reason:
    * a stream that enters selection mode turns the writing off without losing
@@ -369,6 +474,12 @@ const OrgEditor = ({
    */
   const initialFocusOnMount = useRef(focusOnMount);
   const initialMode = useRef(mode);
+  /** Mount-time attachment renderer; later changes reconfigure instead of remounting. */
+  const initialRenderAttachment = useRef(renderAttachment);
+  /** Mount-time gutter choice; whether gutters exist is not a live setting. */
+  const initialGutters = useRef(gutters);
+  const initialAlwaysShowFoldGutter = useRef(alwaysShowFoldGutter);
+  const initialShowGutter = useRef(showGutter);
   /**
    * The value setting as the view was *built* with.
    *
@@ -378,7 +489,7 @@ const OrgEditor = ({
    * than it recorded would reconfigure itself for nothing.
    */
   const initialDrawValues = useRef(renderValues);
-  const initialDrawMetadata = useRef(onOpenMetadata !== undefined);
+  const initialDrawMetadata = useRef(renderDocumentInformation !== undefined);
   /**
    * What the live view was built with, so a redundant rebuild is skipped.
    *
@@ -390,7 +501,7 @@ const OrgEditor = ({
     mode,
     canDrawMedia: renderAttachment !== undefined,
     renderValues,
-    drawMetadata: onOpenMetadata !== undefined,
+    drawMetadata: renderDocumentInformation !== undefined,
   });
   /*
    * Where live preview's widgets ask for the application's own media component
@@ -398,6 +509,20 @@ const OrgEditor = ({
    * component needs the providers it was written against.
    */
   const mediaHost = useRef(new WidgetHost()).current;
+  const informationDrawing = useRef({
+    setInformationExpanded: (from: number, expanded: boolean) => {
+      const view = viewRef.current;
+      if (view !== null) {
+        dispatchInlineSourceExpansion(view, from, expanded);
+      }
+    },
+    leaveInformation: (from: number, to: number, direction: -1 | 1) => {
+      const view = viewRef.current;
+      if (view !== null) {
+        dispatchInlineSourceLeave(view, from, to, direction);
+      }
+    },
+  }).current;
   /**
    * Whether the editor is in the middle of taking a value from its parent.
    *
@@ -438,6 +563,7 @@ const OrgEditor = ({
     onCaretContext,
     onMenuKey,
     noteSlug,
+    notePath,
     resolveName,
     onMoveBlockToNote,
   });
@@ -453,6 +579,7 @@ const OrgEditor = ({
       onCaretContext,
       onMenuKey,
       noteSlug,
+      notePath,
       resolveName,
       onMoveBlockToNote,
     };
@@ -461,6 +588,17 @@ const OrgEditor = ({
   useImperativeHandle(
     ref,
     () => ({
+      text: () => viewRef.current?.state.doc.toString() ?? initialValue.current,
+      snapshot: () =>
+        viewRef.current === null
+          ? snapshotOf(
+              EditorState.create({
+                doc: initialValue.current,
+                extensions: [orgStructure],
+              }),
+              callbacks.current.notePath,
+            )
+          : snapshotOf(viewRef.current.state, callbacks.current.notePath),
       revealLine: (line, options) => {
         const view = viewRef.current;
         if (view === null) {
@@ -516,9 +654,59 @@ const OrgEditor = ({
         const block = view.lineBlockAt(doc.line(line + 1).from);
         return view.documentTop + block.top - container.getBoundingClientRect().top;
       },
-      replaceRange: (from, to, insert, caret) => {
+      lineAtScreenY: (clientY) => {
         const view = viewRef.current;
         if (view === null) {
+          return null;
+        }
+        /*
+         * A vertical line lookup does not need a point inside the text column.
+         * Read the blocks CodeMirror has already placed in the viewport. The
+         * public `lineBlockAtHeight` accessor first calls `readMeasured()`,
+         * which can run a full measurement and correct the page's scrollTop
+         * while a wheel gesture is still in flight. That correction is what a
+         * reader experiences as the document jumping to another place.
+         */
+        const content = view.contentDOM.getBoundingClientRect();
+        if (
+          content.width <= 0 ||
+          content.height <= 0 ||
+          clientY < content.top ||
+          clientY > content.bottom
+        ) {
+          return null;
+        }
+        const fromDocumentTop = Math.max(0, clientY - view.documentTop);
+        const blocks = view.viewportLineBlocks;
+        if (blocks.length === 0) {
+          return null;
+        }
+        let nearest = blocks[0];
+        let nearestDistance = Number.POSITIVE_INFINITY;
+        for (const block of blocks) {
+          if (block.top <= fromDocumentTop && block.bottom >= fromDocumentTop) {
+            return view.state.doc.lineAt(block.from).number - 1;
+          }
+          const distance =
+            fromDocumentTop < block.top
+              ? block.top - fromDocumentTop
+              : fromDocumentTop - block.bottom;
+          if (distance < nearestDistance) {
+            nearest = block;
+            nearestDistance = distance;
+          }
+        }
+        return nearest === undefined
+          ? null
+          : view.state.doc.lineAt(nearest.from).number - 1;
+      },
+      replaceRange: (from, to, insert, caret, options) => {
+        const view = viewRef.current;
+        if (view === null) {
+          return;
+        }
+        if (options?.preserveSelection === true) {
+          view.dispatch({ changes: { from, to, insert } });
           return;
         }
         view.dispatch({
@@ -571,12 +759,27 @@ const OrgEditor = ({
     }
 
     const caret = view.state.selection.main.head;
-    const coords = view.coordsAtPos(caret);
-    const container = containerRef.current?.getBoundingClientRect();
+    const line = view.state.doc.lineAt(caret);
+    /*
+     * Arrow-key motion through ordinary prose needs no menu coordinates.
+     * `coordsAtPos` flushes layout, so asking on every key made typing compete
+     * with the browser's own measurement pass. Only the three line shapes that
+     * can open an anchored control pay for it.
+     */
+    const needsCoordinates =
+      line.text.includes('[[') ||
+      line.text.includes('((') ||
+      /^\s*\//u.test(line.text);
+    const coords = needsCoordinates ? view.coordsAtPos(caret) : null;
+    const container =
+      coords === null ? undefined : containerRef.current?.getBoundingClientRect();
 
     report({
-      text: view.state.doc.toString(),
+      lineText: line.text,
+      lineFrom: line.from,
       caret,
+      line: line.number - 1,
+      namedBlocks: view.state.field(orgStructure).namedBlocks,
       bottom: coords === null || container === undefined ? null : coords.bottom - container.top,
       left: coords === null || container === undefined ? null : coords.left - container.left,
       selection: view.state.selection.main.empty
@@ -593,6 +796,73 @@ const OrgEditor = ({
     if (parent === null) {
       return;
     }
+    /*
+     * Caret reporting feeds menus, the outline, and coordinate overlays. None
+     * of them needs an answer more than once per painted frame, and running all
+     * of them synchronously inside CodeMirror's update listener makes every
+     * arrow key compete with React rendering. Coalesce a burst of update
+     * notifications into one report after the editor has settled.
+     */
+    let caretFrame: number | null = null;
+    const scheduleCaretReport = (target: EditorView): void => {
+      if (callbacks.current.onCaretContext === undefined || caretFrame !== null) {
+        return;
+      }
+      caretFrame = requestAnimationFrame(() => {
+        caretFrame = null;
+        if (viewRef.current === target) {
+          reportCaret(target);
+        }
+      });
+    };
+    /*
+     * React receives a settled snapshot rather than a copy of the complete
+     * document for every keystroke. The delay is short enough for title and
+     * outline consumers to feel live, while typing stays inside CodeMirror's
+     * transaction loop. Saving never waits for this timer.
+     */
+    let snapshotTimer: ReturnType<typeof setTimeout> | null = null;
+    let snapshotPending = false;
+    let lastSnapshotRevision = -1;
+    const emitSnapshot = (target: EditorView): void => {
+      snapshotPending = false;
+      const revision = target.state.field(orgStructure).revision;
+      if (revision === lastSnapshotRevision) {
+        return;
+      }
+      lastSnapshotRevision = revision;
+      const snapshot = snapshotOf(target.state, callbacks.current.notePath);
+      callbacks.current.onChange(snapshot.source, snapshot);
+    };
+    const flushSnapshot = (): void => {
+      if (snapshotTimer !== null) {
+        clearTimeout(snapshotTimer);
+        snapshotTimer = null;
+      }
+      const view = viewRef.current;
+      if (view !== null && snapshotPending) {
+        emitSnapshot(view);
+      }
+    };
+    const scheduleSnapshot = (target: EditorView): void => {
+      snapshotPending = true;
+      /*
+       * Publish the leading edit now, then coalesce the rest of the burst.
+       * A flush triggered synchronously after a paste must not read the
+       * paragraph that was on screen before it.
+       */
+      if (
+        snapshotTimer === null &&
+        target.state.field(orgStructure).revision !== lastSnapshotRevision
+      ) {
+        emitSnapshot(target);
+        return;
+      }
+      if (snapshotTimer !== null) {
+        clearTimeout(snapshotTimer);
+      }
+      snapshotTimer = setTimeout(flushSnapshot, 100);
+    };
 
     const view = new EditorView({
       doc: initialValue.current,
@@ -615,7 +885,7 @@ const OrgEditor = ({
           modeCompartment.of(
             orgDecorations(initialMode.current, {
               host: mediaHost,
-              canDrawAttachments: renderAttachment !== undefined,
+              canDrawAttachments: initialRenderAttachment.current !== undefined,
               /*
                * Read through the ref at draw time, not captured here: the notes
                * arrive after the view is built, and a resolution frozen at that
@@ -625,13 +895,22 @@ const OrgEditor = ({
               resolveName: (name) => (callbacks.current.resolveName ?? slugOfName)(name),
               drawValues: initialDrawValues.current,
               drawMetadata: initialDrawMetadata.current,
+              ...informationDrawing,
             }),
           ),
-          { gutters },
+          { gutters: initialGutters.current },
         ),
-        EditorView.editorAttributes.of({
-          'data-org-gutters': gutters === false ? 'false' : 'true',
-        }),
+        gutterCompartment.of(
+          EditorView.editorAttributes.of({
+            'data-org-gutters':
+              initialGutters.current === false || initialShowGutter.current === false
+                ? 'false'
+                : 'true',
+            'data-org-fold-gutter-always': initialAlwaysShowFoldGutter.current
+              ? 'true'
+              : 'false',
+          }),
+        ),
         highlightedLine,
         editCompartment.of(editabilityOf(builtEditable.current)),
         EditorView.updateListener.of((update) => {
@@ -645,7 +924,7 @@ const OrgEditor = ({
           }
           if (update.docChanged) {
             if (!adopting.current) {
-              callbacks.current.onChange(update.state.doc.toString());
+              scheduleSnapshot(update.view);
             }
           }
           /*
@@ -664,7 +943,7 @@ const OrgEditor = ({
              * (`ADR-0062`).
              */
             rememberFocusedEditor(update.view);
-            reportCaret(update.view);
+            scheduleCaretReport(update.view);
           }
         }),
         /*
@@ -689,7 +968,7 @@ const OrgEditor = ({
     }
     builtWith.current = {
       mode: initialMode.current,
-      canDrawMedia: renderAttachment !== undefined,
+      canDrawMedia: initialRenderAttachment.current !== undefined,
       renderValues: initialDrawValues.current,
       drawMetadata: initialDrawMetadata.current,
     };
@@ -714,13 +993,38 @@ const OrgEditor = ({
           view.focus();
         })
       : null;
-    reportCaret(view);
+    scheduleCaretReport(view);
+
+    /*
+     * Pointer coordinates are translated through CodeMirror's measured layout.
+     * A web font can settle after the first frame and change every line's width,
+     * which leaves that map stale until something asks for a new measurement.
+     * Resize alone is not enough: the host size may be unchanged while the text
+     * metrics inside it are not.
+     */
+    const measureFrame = requestAnimationFrame(() => {
+      view.requestMeasure();
+    });
+    const measureObserver =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            view.requestMeasure();
+          });
+    measureObserver?.observe(view.contentDOM, { box: 'border-box' });
+    const measureAfterFonts = (): void => {
+      if (viewRef.current === view) {
+        view.requestMeasure();
+      }
+    };
+    void document.fonts?.ready.then(measureAfterFonts);
 
     /*
      * Leaving the editor is the moment a replacement that waited can land: the
      * caret is gone, so nothing about it can be taken away (`ADR-0289`).
      */
     const leave = (): void => {
+      flushSnapshot();
       const waiting = deferredValue.current;
       if (waiting === null) {
         return;
@@ -772,13 +1076,28 @@ const OrgEditor = ({
       if (focusFrame !== null) {
         cancelAnimationFrame(focusFrame);
       }
+      if (caretFrame !== null) {
+        cancelAnimationFrame(caretFrame);
+      }
+      if (snapshotTimer !== null) {
+        clearTimeout(snapshotTimer);
+      }
+      cancelAnimationFrame(measureFrame);
+      measureObserver?.disconnect();
       view.contentDOM.removeEventListener('blur', leave);
       view.contentDOM.removeEventListener('click', activateTag);
       forgetFocusedEditor(view);
       view.destroy();
       viewRef.current = null;
     };
-  }, [ariaLabel]);
+  }, [
+    ariaLabel,
+    editCompartment,
+    gutterCompartment,
+    informationDrawing,
+    mediaHost,
+    modeCompartment,
+  ]);
 
   /*
    * Adopt a replacement the parent made, such as reverting a cancelled edit —
@@ -856,7 +1175,7 @@ const OrgEditor = ({
       builtWith.current.mode === mode &&
       builtWith.current.canDrawMedia === canDrawMedia &&
       builtWith.current.renderValues === renderValues &&
-      builtWith.current.drawMetadata === (onOpenMetadata !== undefined)
+      builtWith.current.drawMetadata === (renderDocumentInformation !== undefined)
     ) {
       return;
     }
@@ -864,7 +1183,7 @@ const OrgEditor = ({
       mode,
       canDrawMedia,
       renderValues,
-      drawMetadata: onOpenMetadata !== undefined,
+      drawMetadata: renderDocumentInformation !== undefined,
     };
     viewRef.current?.dispatch({
       effects: modeCompartment.reconfigure(
@@ -872,12 +1191,33 @@ const OrgEditor = ({
           host: mediaHost,
           canDrawAttachments: canDrawMedia,
           drawValues: renderValues,
-          drawMetadata: onOpenMetadata !== undefined,
+          drawMetadata: renderDocumentInformation !== undefined,
           resolveName: (name) => (callbacks.current.resolveName ?? slugOfName)(name),
+          ...informationDrawing,
         }),
       ),
     });
-  }, [mode, canDrawMedia, renderValues, onOpenMetadata, mediaHost, modeCompartment]);
+  }, [
+    mode,
+    canDrawMedia,
+    renderValues,
+    renderDocumentInformation,
+    mediaHost,
+    informationDrawing,
+    modeCompartment,
+  ]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: gutterCompartment.reconfigure(
+        EditorView.editorAttributes.of({
+          'data-org-gutters':
+            initialGutters.current === false || !showGutter ? 'false' : 'true',
+          'data-org-fold-gutter-always': alwaysShowFoldGutter ? 'true' : 'false',
+        }),
+      ),
+    });
+  }, [alwaysShowFoldGutter, showGutter, gutterCompartment]);
 
   const subscribeMedia = useCallback(
     (listener: () => void) => mediaHost.subscribe(listener),
@@ -962,19 +1302,19 @@ const OrgEditor = ({
             )
           : request.kind === 'properties'
           ? createPortal(<PropertyList rows={request.rows} />, request.node, request.id)
-          : request.kind === 'metadata'
+          : request.kind === 'source-toggle'
           ? createPortal(
-              <button
-                type="button"
-                onClick={() => onOpenMetadata?.(request.startLine)}
-                className={`cm-org-metadata-anchor inline-flex h-6 max-w-full items-center gap-1 rounded-[6px] px-2 text-label transition-colors hover:bg-bg-ui ${
-                  request.closed ? 'text-text-disabled' : 'text-functional-error'
-                }`}
-              >
-                <Info size={11} strokeWidth={1.6} aria-hidden="true" />
-                <span className="truncate">{request.label}</span>
-                {!request.closed && <span>未闭合</span>}
-              </button>,
+              <SourceRangeToggle
+                sourceName={request.sourceName}
+                onToggle={request.onToggle}
+                onNavigateOut={request.onNavigateOut}
+              />,
+              request.node,
+              request.id,
+            )
+          : request.kind === 'information'
+          ? createPortal(
+              renderDocumentInformation?.(request) ?? <InlineDocumentSource {...request} />,
               request.node,
               request.id,
             )

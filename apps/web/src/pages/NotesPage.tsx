@@ -99,12 +99,12 @@ interface NoteLedgerRowProps {
  * @returns The rendered row.
  */
 const NoteLedgerRow = ({ card, modifiedAt, pinned = false, onTogglePin }: NoteLedgerRowProps) => (
-  <li className="flex items-center gap-2 border-b border-border-toolbar transition-colors hover:bg-bg-ui/25">
+  <li className="group relative">
     <Link
       to={`/notes/${card.slug}`}
       aria-label={card.title}
       data-note-surface="list"
-      className="flex min-w-0 flex-1 items-center gap-3 py-4"
+      className="flex min-w-0 items-center gap-3 rounded-[12px] border border-border-content/65 bg-bg-content/90 px-4 py-3 shadow-card backdrop-blur-sm transition-[background-color,border-color,transform,box-shadow] hover:-translate-y-px hover:border-border-default hover:bg-bg-content hover:shadow-content"
     >
       <div className="min-w-0 flex-1">
         <h2 className="line-clamp-1 font-content-serif text-h2-d font-medium text-text-primary">
@@ -141,7 +141,7 @@ const NoteLedgerRow = ({ card, modifiedAt, pinned = false, onTogglePin }: NoteLe
         aria-label={`取消固定：${card.title}`}
         title="取消固定"
         onClick={onTogglePin}
-        className="shrink-0 rounded-full p-2 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+        className="absolute right-10 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
       >
         <PinOff size={16} />
       </button>
@@ -667,8 +667,8 @@ const NotesPage = () => {
       */}
       <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_288px]">
         <div className="min-w-0">
-          <PageIdentity title="文稿" width={layout === 'grid' ? 'wide' : 'measure'} />
-          <PageToolbar width={layout === 'grid' ? 'wide' : 'measure'}>
+          <PageIdentity title="文稿" width="wide" />
+          <PageToolbar width="wide" surface="stage">
             <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
               {/*
                 A count, not prose (`§9`): `tabular-nums`, so the number does not
@@ -723,7 +723,7 @@ const NotesPage = () => {
             />
           </PageToolbar>
 
-          <PageBody width={layout === 'grid' ? 'wide' : 'measure'} className="pb-24">
+          <PageBody width="wide" className="pb-24">
             {/*
             A title and nothing else: creating a document is typing the thing you
             already have in mind (`F-OE-005`). The row is drawn as the first line
@@ -735,8 +735,11 @@ const NotesPage = () => {
               element as the hairline would curve the hairline's ends, which is
               the separator changing shape because a caret arrived.
             */}
-            <div className="border-b border-border-toolbar pb-2 pt-2 sm:pb-3">
-              <div data-field className="flex items-center gap-2.5 rounded-control">
+            <div className="pb-2 pt-2 sm:pb-3">
+              <div
+                data-field
+                className="flex items-center gap-2.5 rounded-[12px] border border-border-content/60 bg-bg-content/75 px-3 py-2 shadow-card backdrop-blur-sm"
+              >
                 <Plus
                   size={16}
                   strokeWidth={1.6}
@@ -925,7 +928,7 @@ const NotesPage = () => {
                       固定
                       <span className="tabular-nums text-text-disabled">{favourites.length}</span>
                     </h2>
-                    <ul className="mt-2 border-t border-border-toolbar">
+                    <ul className="mt-2 flex flex-col gap-2">
                       {favouriteCards.map((note) => (
                         <NoteLedgerRow
                           key={note.slug}
@@ -940,7 +943,7 @@ const NotesPage = () => {
                     </ul>
                   </section>
                 )}
-                <ul className="mt-3 border-t border-border-toolbar sm:mt-8">
+                <ul className="mt-3 flex flex-col gap-2 sm:mt-8">
                   {cards.map((note) => (
                     <NoteLedgerRow key={note.slug} card={note} modifiedAt={times?.get(note.slug)} />
                   ))}
@@ -961,7 +964,7 @@ const NotesPage = () => {
                       固定
                       <span className="tabular-nums text-text-disabled">{favourites.length}</span>
                     </h2>
-                    <div className="mt-2 columns-2 gap-3 sm:columns-3">
+                    <div className="mt-2 columns-1 gap-3 sm:columns-2 xl:columns-3">
                       {favouriteCards.map((card) => (
                         <div key={card.slug} className="relative">
                           <NoteCard card={card} />
@@ -986,7 +989,7 @@ const NotesPage = () => {
                 masonry feed is what "like a feed" means. Columns keep the order
                 down each column instead of across, which is also how a feed reads.
               */}
-                <div className="mt-4 columns-2 gap-3 sm:mt-6 sm:columns-3">
+                <div className="mt-4 columns-1 gap-3 sm:mt-6 sm:columns-2 xl:columns-3">
                   {cards.map((card) => (
                     <NoteCard key={card.slug} card={card} />
                   ))}

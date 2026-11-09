@@ -41,6 +41,19 @@ export class IncludeWidget extends WidgetType {
   }
 
   /**
+   * The frame is unknown until its file is read, so reserve its empty card.
+   *
+   * A measured height replaces this estimate after the include resolves. The
+   * point of the estimate is to keep the surrounding document from moving by a
+   * whole card when the viewport reaches the directive.
+   *
+   * @returns A conservative collapsed-frame height.
+   */
+  override get estimatedHeight(): number {
+    return 72;
+  }
+
+  /**
    * @param other - The widget to compare with.
    * @returns Whether the two stand for the same line.
    */

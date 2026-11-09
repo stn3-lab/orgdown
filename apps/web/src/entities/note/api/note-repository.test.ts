@@ -53,6 +53,28 @@ describe('createNoteRepository', () => {
     expect((await repository.read(noteId(2)))?.body).toBe('second');
   });
 
+  it('still reads and writes a flat note whose name looks like a bundle id', async () => {
+    /*
+     * Notes created before bundles used the same timestamp shape as a file
+     * name. The canonical bundle path must not hide the file that is already
+     * there, and a save must not create a second copy under the new layout.
+     */
+    const flat = `notes/${noteId(1)}.org`;
+    const storage = createMemoryStorage({
+      [flat]: '#+TITLE: Written before bundles\n\nkept\n',
+    });
+    const repository = repositoryAt(storage);
+
+    await expect(repository.read(noteId(1))).resolves.toMatchObject({
+      slug: noteId(1),
+      title: 'Written before bundles',
+      body: 'kept',
+    });
+    await expect(repository.save(noteId(1), 'edited')).resolves.toBe(true);
+    await expect(storage.readText(flat)).resolves.toContain('edited');
+    await expect(storage.readText(bundlePath(1))).resolves.toBeNull();
+  });
+
   it('creates a batch as one action, and does not let one title overwrite another', async () => {
     const history = createUndoStack();
     const storage = createMemoryStorage();
@@ -591,6 +613,24 @@ describe('a workspace adopted from an Org folder', () => {
     expect(notes.map((note) => [note.slug, note.title])).toEqual([
       ['linux', 'Linux'],
       ['thinking', 'Thinking'],
+    ]);
+  });
+
+  it('lists notes in the notes directory together with the older Org files', async () => {
+    const storage = withAdoptedNotes(
+      createMemoryStorage({
+        [bundlePath(1)]: '#+TITLE: Application note\n\nnew layout',
+        'articles/kernel.org': '#+TITLE: Kernel\n\nold layout',
+        'journal/2026/2026-10-31.org': '#+TITLE: day\n',
+      }),
+    );
+    const repository = createNoteRepository(storage);
+
+    const notes = await repository.list();
+
+    expect(notes.map((note) => [note.slug, note.title])).toEqual([
+      [noteId(1), 'Application note'],
+      ['kernel', 'Kernel'],
     ]);
   });
 

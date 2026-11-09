@@ -3,10 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EditorView } from '@codemirror/view';
+import { EditorSelection } from '@codemirror/state';
 import { CommandProvider, useCommandHost, type CommandHost } from '@/features/commands';
 import EditorCommands from './EditorCommands';
 import { ORG_TOKEN_CLASSES } from '@/shared/components/org-token-classes';
 import { CHECKBOX_BOX_CLASS, CHECKBOX_TARGET_CLASS } from '@/shared/components/checkbox-geometry';
+import InlineDocumentSource from '@/features/document-metadata/components/InlineDocumentSource';
 import { focusedEditor, rememberFocusedEditor } from '../model/focused-editor';
 import type { EditorMode } from '@/shared/lib/settings/editor-mode';
 import OrgEditor, { type OrgEditorHandle } from './OrgEditor';
@@ -33,6 +35,17 @@ const selectorFor = (kind: keyof typeof ORG_TOKEN_CLASSES): string =>
 /** The text the editor is actually holding. */
 const documentTextOf = (editor: HTMLElement): string =>
   EditorView.findFromDOM(editor)?.state.doc.toString() ?? '';
+
+/** Reads the one projection CodeMirror currently has in the document. */
+const visibleText = (node: Node): string => node.textContent ?? '';
+
+/** Finds the one element the current projection draws for a selector. */
+const visibleElement = (root: ParentNode, selector: string): Element | null =>
+  root.querySelector(selector);
+
+/** Reads the source from the latest change callback. */
+const changedSource = (onChange: ReturnType<typeof vi.fn>): string | undefined =>
+  onChange.mock.lastCall?.[0] as string | undefined;
 
 describe('OrgEditor', () => {
   it('draws the margin a document is arranged in, unless the caller says otherwise', async () => {
@@ -72,16 +85,235 @@ describe('OrgEditor', () => {
      * which is why what is dropped is the gutter and not the fold service.
      */
     expect(entryEditor.closest('.cm-editor')?.querySelector('.cm-gutters')).toBeNull();
-    expect(entryEditor.textContent).toContain('正文');
+    expect(visibleText(entryEditor)).toContain('正文');
+  });
+
+  it('keeps the fold gutter visible when the workspace asks for it', async () => {
+    const { rerender } = render(
+      <OrgEditor
+        value={'* 一节\n  正文'}
+        onChange={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        ariaLabel="编辑条目"
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+    const root = editor.closest('.cm-editor');
+
+    expect(root).toHaveAttribute('data-org-fold-gutter-always', 'false');
+
+    rerender(
+      <OrgEditor
+        value={'* 一节\n  正文'}
+        onChange={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        alwaysShowFoldGutter
+        ariaLabel="编辑条目"
+      />,
+    );
+
+    await waitFor(() =>
+      expect(root).toHaveAttribute('data-org-fold-gutter-always', 'true'),
+    );
+    expect(root?.querySelector('.cm-org-grip svg')).toHaveAttribute('width', '14');
+  });
+
+  it('hides the mounted gutter without rebuilding the editor', async () => {
+    const props = {
+      value: '* 一节\n  正文',
+      onChange: () => undefined,
+      onSave: () => undefined,
+      onCancel: () => undefined,
+      ariaLabel: '编辑条目',
+    } as const;
+    const { rerender } = render(<OrgEditor {...props} />);
+    const editor = await screen.findByLabelText('编辑条目');
+    const root = editor.closest('.cm-editor');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+
+    expect(root).toHaveAttribute('data-org-gutters', 'true');
+    expect(root?.querySelector('.cm-gutters')).not.toBeNull();
+
+    rerender(<OrgEditor {...props} showGutter={false} />);
+
+    await waitFor(() => expect(root).toHaveAttribute('data-org-gutters', 'false'));
+    expect(root?.querySelector('.cm-gutters')).not.toBeNull();
+    expect(EditorView.findFromDOM(editor as HTMLElement)).toBe(view);
+
+    rerender(<OrgEditor {...props} showGutter />);
+
+    await waitFor(() => expect(root).toHaveAttribute('data-org-gutters', 'true'));
   });
 
   it('draws a drawer marker quietly', async () => {
     renderEditor(['* Heading', ':PROPERTIES:', ':ID: x', ':END:'].join('\n'));
     const editor = await screen.findByLabelText('编辑条目');
 
-    // Org's punctuation, not the writing: highlighted so it is easy to skip.
+    // Org's punctuation, not the writing: one folded source line, like a block.
     await waitFor(() => {
-      expect(editor.querySelector(selectorFor('drawer'))).not.toBeNull();
+      expect(
+        editor.querySelector('[data-inline-document-source="drawer"]'),
+      ).toHaveTextContent(':PROPERTIES:');
+      expect(
+        screen.getByRole('button', { name: '展开 :PROPERTIES:' }),
+      ).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
+  it('does not add heading spacing when the source already has blank lines', async () => {
+    renderEditor(['Before.', '', '* Heading', '', 'After.'].join('\n'));
+    const editor = await screen.findByLabelText('编辑条目');
+
+    await waitFor(() => {
+      const heading = [...editor.querySelectorAll('.cm-line')].find((line) =>
+        line.textContent?.includes('Heading'),
+      );
+      expect(heading).toHaveClass('cm-org-heading');
+      expect(heading).not.toHaveClass('cm-org-heading-gap-before');
+      expect(heading).not.toHaveClass('cm-org-heading-gap-after');
+    });
+  });
+
+  it('keeps a bounded fallback when the source writes a heading tightly', async () => {
+    renderEditor(['Before.', '* Heading', 'After.'].join('\n'));
+    const editor = await screen.findByLabelText('编辑条目');
+
+    await waitFor(() => {
+      const heading = [...editor.querySelectorAll('.cm-line')].find((line) =>
+        line.textContent?.includes('Heading'),
+      );
+      expect(heading).toHaveClass(
+        'cm-org-heading',
+        'cm-org-heading-gap-before',
+        'cm-org-heading-gap-after',
+      );
+    });
+  });
+
+  it('keeps a heading title in place when its stars return', async () => {
+    renderEditor(['** Child', 'Body'].join('\n'));
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    expect(view).not.toBeNull();
+
+    act(() => {
+      view?.dispatch({ selection: { anchor: view.state.doc.length } });
+    });
+    await waitFor(() => {
+      expect(editor.querySelector('[data-org-heading-prefix-face="blank"]')).toHaveAttribute(
+        'data-org-heading-prefix',
+        '2',
+      );
+      expect(editor.querySelector('[data-org-heading-prefix-face="blank"]')).toHaveAttribute(
+        'data-org-heading-prefix-cells',
+        '3',
+      );
+      const heading = [...editor.querySelectorAll('.cm-line')].find(
+        (line) => line.textContent?.includes('Child'),
+      );
+      expect(heading).toHaveClass('cm-org-heading');
+      expect(heading).not.toHaveClass('cm-org-section-level-2');
+      const body = [...editor.querySelectorAll('.cm-line')].find(
+        (line) => line.textContent === 'Body',
+      );
+      expect(body).toHaveClass('cm-org-section-level-2');
+    });
+
+    act(() => {
+      view?.dispatch({ selection: { anchor: 1 } });
+    });
+    await waitFor(() => {
+      const prefix = editor.querySelector('[data-org-heading-prefix-face="source"]');
+      expect(prefix).toHaveClass('cm-org-heading-prefix', 'cm-org-heading-prefix-2');
+      // `toHaveTextContent` normalises trailing whitespace. The source prefix
+      // owns the required space after the stars, so assert the raw text node.
+      expect(prefix?.textContent).toBe('** ');
+      expect(prefix).toHaveAttribute('data-org-heading-prefix-cells', '3');
+      expect((prefix as HTMLElement).style.getPropertyValue('--org-heading-prefix-cells')).toBe(
+        '3',
+      );
+      expect(editor.querySelector('[data-org-heading-prefix-face="blank"]')).toBeNull();
+    });
+  });
+
+  it('keeps a property drawer attached to its heading', async () => {
+    renderEditor(
+      ['* Heading', ':PROPERTIES:', ':ID: x', ':END:', 'Body'].join('\n'),
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+
+    await waitFor(() => {
+      const heading = [...editor.querySelectorAll('.cm-line')].find((line) =>
+        line.textContent?.includes('Heading'),
+      );
+      expect(heading).toHaveClass('cm-org-heading');
+      expect(heading).not.toHaveClass('cm-org-heading-gap-after');
+    });
+  });
+
+  it('keeps a property drawer on its section axis', async () => {
+    renderEditor(
+      ['* Root', '** Child', '  :PROPERTIES:', '  :ID: x', '  :END:', 'Body'].join('\n'),
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    expect(view).not.toBeNull();
+    act(() => {
+      view?.dispatch({ selection: { anchor: view.state.doc.length } });
+    });
+
+    await waitFor(() => {
+      const drawer = editor.querySelector('[data-inline-document-source="drawer"]');
+      expect(drawer?.closest('.cm-line')).toHaveClass('cm-org-section-level-2');
+    });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: '展开 :PROPERTIES:' }),
+    );
+    await waitFor(() => {
+      const opener = [...editor.querySelectorAll('.cm-line')].find((line) =>
+        line.textContent?.includes(':PROPERTIES:'),
+      );
+      expect(opener).toHaveClass('cm-org-section-level-2');
+    });
+  });
+
+  it('gives a folded property drawer its own source line', async () => {
+    render(
+      <OrgEditor
+        value={['* Heading', ':PROPERTIES:', ':ID: x', ':END:', 'Body'].join('\n')}
+        onChange={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        renderDocumentInformation={(information) => (
+          <span
+            data-information-shape={information.shape}
+            data-information-inline={String(information.inline)}
+          >
+            {information.source.split('\n')[0]}
+          </span>
+        )}
+        ariaLabel="编辑条目"
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    expect(view).not.toBeNull();
+    act(() => {
+      view?.dispatch({ selection: { anchor: view.state.doc.length } });
+    });
+
+    await waitFor(() => {
+      const heading = [...editor.querySelectorAll('.cm-line')].find((line) =>
+        line.textContent?.includes('Heading'),
+      );
+      expect(heading).toHaveClass('cm-org-heading');
+      expect(visibleText(heading as HTMLElement)).not.toContain(':PROPERTIES:');
+      const drawer = editor.querySelector('[data-information-shape="drawer"]');
+      expect(drawer).toHaveTextContent(':PROPERTIES:');
+      expect(drawer).toHaveAttribute('data-information-inline', 'false');
     });
   });
 
@@ -94,6 +326,200 @@ describe('OrgEditor', () => {
         line.textContent?.includes('#+TODO:'),
       );
       expect(directive?.classList.contains('cm-org-directive')).toBe(true);
+    });
+  });
+
+  it('marks footnote and note-link citations with point anchors', async () => {
+    renderEditor('A claim[fn:source] links to [[reading][the reading]].');
+    const editor = await screen.findByLabelText('编辑条目');
+
+    await waitFor(() => {
+      expect(editor.querySelectorAll('.cm-org-reference-point')).toHaveLength(2);
+    });
+  });
+
+  it('keeps live preview on a line that carries a footnote point', async () => {
+    renderEditor('A *bold* claim[fn:source] links to [[reading][the reading]].');
+    const editor = await screen.findByLabelText('编辑条目');
+
+    await waitFor(() => {
+      expect(visibleText(editor)).toBe('A bold claim[fn:source] links to the reading.');
+      expect(editor.querySelector(selectorFor('emphasis-bold'))).not.toBeNull();
+      expect(editor.querySelector(selectorFor('link'))?.textContent).toBe('the reading');
+      expect(
+        editor.querySelector('[data-evidence-key^="evidence:footnote:0:"]'),
+      ).not.toBeNull();
+      expect(
+        editor.querySelector('[data-evidence-key^="evidence:link:0:"]'),
+      ).not.toBeNull();
+    });
+    expect(visibleText(editor)).not.toContain('*bold*');
+    expect(visibleText(editor)).not.toContain('[[reading][the reading]]');
+  });
+
+  it('keeps a heading drawn when inline information follows it', async () => {
+    render(
+      <OrgEditor
+        value={['* Heading', '#+CUSTOM: value', 'Body'].join('\n')}
+        onChange={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        renderDocumentInformation={(information) => (
+          <span data-information-shape={information.shape}>{information.source}</span>
+        )}
+        ariaLabel="编辑条目"
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    expect(view).not.toBeNull();
+    act(() => {
+      view?.dispatch({ selection: { anchor: view.state.doc.length } });
+    });
+
+    await waitFor(() => {
+      const heading = [...editor.querySelectorAll('.cm-line')].find((line) =>
+        line.textContent?.includes('Heading'),
+      );
+      expect(heading).toHaveClass('cm-org-heading', 'cm-org-heading-1');
+      expect(heading === null || heading === undefined ? '' : visibleText(heading)).toBe(
+        'Heading',
+      );
+      expect(editor.querySelector('.cm-org-information-keyword')).not.toBeNull();
+    });
+    expect(visibleText(editor)).not.toContain('* Heading');
+    expect(visibleText(editor)).toContain('#+CUSTOM: value');
+  });
+
+  it('passes the complete file preamble to the inline information renderer', async () => {
+    render(
+      <OrgEditor
+        value={['#+AUTHOR: San', '#+LANGUAGE: en', '', 'Body'].join('\n')}
+        onChange={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        renderDocumentInformation={(information) => (
+          <span
+            data-information-shape={information.shape}
+            data-information-source={information.source}
+          >
+            {information.label}
+          </span>
+        )}
+        ariaLabel="编辑条目"
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    expect(view).not.toBeNull();
+    act(() => {
+      view?.dispatch({ selection: { anchor: view.state.doc.length } });
+    });
+
+    await waitFor(() => {
+      const information = editor.querySelector('[data-information-shape="preamble"]');
+      expect(information).not.toBeNull();
+      expect(information).toHaveAttribute(
+        'data-information-source',
+        '#+AUTHOR: San\n#+LANGUAGE: en',
+      );
+    });
+    expect(visibleText(editor)).toContain('Body');
+  });
+
+  it('does not draw begin/end markers around an expanded file preamble', async () => {
+    const user = userEvent.setup();
+    render(
+      <OrgEditor
+        value={['#+TITLE: Reading', '#+AUTHOR: San', '', 'Body'].join('\n')}
+        onChange={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        renderDocumentInformation={(information) => (
+          <InlineDocumentSource {...information} />
+        )}
+        ariaLabel="编辑条目"
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+
+    await user.click(await screen.findByRole('button', { name: /^展开文档信息/ }));
+
+    await waitFor(() => {
+      expect(editor.querySelector('.cm-org-inline-source-preamble')).not.toBeNull();
+      expect(
+        editor.querySelector('.cm-org-inline-information-preamble-handle'),
+      ).not.toBeNull();
+      expect(
+        editor.querySelector('.cm-org-source-region.cm-org-inline-source-preamble'),
+      ).not.toBeNull();
+      expect(visibleText(editor)).toContain('#+TITLE: Reading');
+      expect(editor.querySelector('.cm-org-source-region-marker')).toBeNull();
+      expect(editor.querySelector('.cm-org-source-region-end-marker')).toBeNull();
+    });
+  });
+
+  it('keeps a component keyword as an inline bubble instead of a point on the picture', async () => {
+    render(
+      <OrgEditor
+        value={[
+          '* Figures',
+          '#+DOWNLOAD: screenshot',
+          '[[file:images/shot.png]]',
+        ].join('\n')}
+        onChange={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        renderDocumentInformation={(information) => (
+          <span data-information-shape={information.shape}>{information.source}</span>
+        )}
+        renderAttachment={() => <span>截图</span>}
+        ariaLabel="编辑条目"
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+
+    await waitFor(() => {
+      expect(visibleText(editor)).toContain('截图');
+      expect(visibleText(editor)).toContain('#+DOWNLOAD: screenshot');
+      expect(editor.querySelector('.cm-org-information-keyword')).not.toBeNull();
+    });
+  });
+
+  it('shows a delimited block as its complete source and lets it start expanded', async () => {
+    render(
+      <OrgEditor
+        value={[
+          '* Root',
+          '** Code',
+          '#+BEGIN_SRC python :results output',
+          'print(1)',
+          '#+END_SRC',
+        ].join('\n')}
+        onChange={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        ariaLabel="编辑条目"
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+
+    await waitFor(() => {
+      expect(visibleText(editor)).toContain('#+BEGIN_SRC python :results output');
+      expect(visibleText(editor)).toContain('#+END_SRC');
+      const sourceLines = [...editor.querySelectorAll('.cm-org-source-region')];
+      expect(sourceLines).toHaveLength(3);
+      for (const line of sourceLines) {
+        // The dashed frame follows the section axis on every source row.
+        expect(line).toHaveClass('cm-org-section-level-2');
+      }
+      expect(editor.querySelectorAll('.cm-org-source-region-marker')).toHaveLength(1);
+      expect(editor.querySelectorAll('.cm-org-source-region-end-marker')).toHaveLength(1);
+      expect(editor.querySelector('.cm-org-inline-source-block')).not.toBeNull();
+      expect(editor.querySelector('[data-source-range-toggle]')).toBeInTheDocument();
+      expect(
+        editor.querySelector('.cm-org-inline-source-first [data-source-range-toggle]'),
+      ).not.toBeNull();
     });
   });
 
@@ -110,7 +536,7 @@ describe('OrgEditor', () => {
     await waitFor(() => {
       expect(editor.querySelector(selectorFor('emphasis-bold'))).not.toBeNull();
     });
-    expect(editor.textContent).toBe('say bold here');
+    expect(visibleText(editor)).toBe('say bold here');
 
     const view = EditorView.findFromDOM(editor as HTMLElement);
     expect(view).not.toBeNull();
@@ -118,8 +544,56 @@ describe('OrgEditor', () => {
       view?.dispatch({ selection: { anchor: 6 } });
     });
 
-    await waitFor(() => expect(editor.textContent).toBe('say *bold* here'));
+    await waitFor(() => expect(visibleText(editor)).toBe('say *bold* here'));
     expect(editor.querySelector(selectorFor('emphasis-marker'))).not.toBeNull();
+  });
+
+  it('switches an inline link from one projection to the source it replaces', async () => {
+    const value = 'read [[https://example.com][docs]] today';
+    renderEditor(value);
+
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement)!;
+    expect(visibleText(editor)).toBe('read docs today');
+    expect(editor.querySelector('.inline-flex.items-center.gap-1')).not.toBeNull();
+    expect(editor.querySelector('[data-org-source-from]')).toBeNull();
+
+    act(() => {
+      view.dispatch({ selection: { anchor: value.indexOf('docs') + 2 } });
+    });
+
+    await waitFor(() => expect(visibleText(editor)).toBe(value));
+    expect(editor.querySelector('.inline-flex.items-center.gap-1')).toBeNull();
+  });
+
+  it('replaces a drawn table with its source only while the caret is inside it', async () => {
+    const value = '| 名字 | 数 |\n|------+---:|\n| 甲 | 1 |\n\n下面一行';
+    renderEditor(value);
+
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement)!;
+    act(() => {
+      view.dispatch({ selection: { anchor: value.length } });
+    });
+
+    await waitFor(() => expect(editor.querySelector('table')).not.toBeNull());
+    const drawn = editor.querySelector('.cm-org-table');
+    const sourceLine = [...editor.querySelectorAll('.cm-line')].find(
+      (line) => line.textContent?.includes('| 名字 | 数 |'),
+    );
+    expect(drawn).not.toBeNull();
+    expect(sourceLine).toBeUndefined();
+
+    act(() => {
+      view.dispatch({ selection: { anchor: 3 } });
+    });
+
+    await waitFor(() => expect(editor.querySelector('table')).toBeNull());
+    expect(
+      [...editor.querySelectorAll('.cm-line')].some((line) =>
+        line.textContent?.includes('| 名字 | 数 |'),
+      ),
+    ).toBe(true);
   });
 
   it('reports where the caret is, and what surrounds it', async () => {
@@ -146,9 +620,74 @@ describe('OrgEditor', () => {
      */
     await waitFor(() => {
       expect(onCaretContext).toHaveBeenCalledWith(
-        expect.objectContaining({ text: 'see [[Read', caret: 10 }),
+        expect.objectContaining({
+          lineText: 'see [[Read',
+          lineFrom: 0,
+          caret: 10,
+        }),
       );
     });
+  });
+
+  it('does not measure layout while the caret moves through ordinary prose', async () => {
+    const onCaretContext = vi.fn();
+    const coordsAtPos = vi.spyOn(EditorView.prototype, 'coordsAtPos');
+    render(
+      <OrgEditor
+        value={'first line\nsecond line'}
+        onChange={vi.fn()}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+        onCaretContext={onCaretContext}
+        ariaLabel="编辑条目"
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The editor did not mount.');
+    }
+    coordsAtPos.mockClear();
+
+    act(() => {
+      view.dispatch({ selection: { anchor: view.state.doc.line(2).to } });
+    });
+
+    await waitFor(() => {
+      expect(onCaretContext).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lineText: 'second line',
+          caret: view.state.doc.length,
+          bottom: null,
+          left: null,
+        }),
+      );
+    });
+    expect(coordsAtPos).not.toHaveBeenCalled();
+    coordsAtPos.mockRestore();
+  });
+
+  it('leaves pointer placement to CodeMirror instead of consulting the DOM caret', async () => {
+    renderEditor('alpha beta');
+    const editor = await screen.findByLabelText('编辑条目');
+    const caretPositionFromPoint = vi.fn();
+    Object.defineProperty(document, 'caretPositionFromPoint', {
+      configurable: true,
+      value: caretPositionFromPoint,
+    });
+    try {
+      editor.dispatchEvent(
+        new MouseEvent('mousedown', {
+          bubbles: true,
+          button: 0,
+          clientX: 120,
+          clientY: 80,
+        }),
+      );
+      expect(caretPositionFromPoint).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(document, 'caretPositionFromPoint');
+    }
   });
 
   it('writes a range when the caller asks it to', async () => {
@@ -171,7 +710,7 @@ describe('OrgEditor', () => {
     ref.current?.replaceRange(4, 10, '[[orgdown://note/reading][Reading notes]]');
 
     await waitFor(() => {
-      expect(onChange).toHaveBeenLastCalledWith('see [[orgdown://note/reading][Reading notes]]');
+      expect(changedSource(onChange)).toBe('see [[orgdown://note/reading][Reading notes]]');
     });
     /*
      * The document is the truth, and the caret is left inside the link — so the
@@ -219,15 +758,17 @@ describe('OrgEditor', () => {
      * drawn: the element is the marker, not the line (`ADR-0289`), and a line
      * somebody is writing keeps the shape it reads with.
      */
-    expect(editor.querySelector('input[type="checkbox"]')).not.toBeNull();
+    expect(visibleElement(editor, 'input[type="checkbox"]')).not.toBeNull();
 
     // A caret inside the marker is what brings `[ ]` back.
     const boxView = EditorView.findFromDOM(editor as HTMLElement);
     act(() => {
       boxView?.dispatch({ selection: { anchor: 3 } });
     });
-    await waitFor(() => expect(editor.querySelector('input[type="checkbox"]')).toBeNull());
-    expect(editor.textContent).toContain('[ ]');
+    await waitFor(() =>
+      expect(visibleElement(editor, 'input[type="checkbox"]')).toBeNull(),
+    );
+    expect(visibleText(editor)).toContain('[ ]');
   });
 
   it('marks a reference to a named block while it is being typed', async () => {
@@ -240,7 +781,7 @@ describe('OrgEditor', () => {
     await waitFor(() => {
       expect(editor.querySelector(selectorFor('block-reference'))).not.toBeNull();
     });
-    expect(editor.textContent).toContain('((间隔的那句话))');
+    expect(visibleText(editor)).toContain('((间隔的那句话))');
   });
 
   it('shows every character in source mode', async () => {
@@ -254,7 +795,7 @@ describe('OrgEditor', () => {
     await waitFor(() => {
       expect(editor.querySelector(selectorFor('heading'))).not.toBeNull();
     });
-    expect(editor.textContent).toBe(value);
+    expect(visibleText(editor)).toBe(value);
   });
 
   it('draws a link as its label without rewriting it', async () => {
@@ -268,7 +809,7 @@ describe('OrgEditor', () => {
      * user wrote (`ADR-0002`). A view that rewrote the text would be an editor
      * that edits while it renders.
      */
-    await waitFor(() => expect(editor.textContent).toBe('read docs today'));
+    await waitFor(() => expect(visibleText(editor)).toBe('read docs today'));
     const view = EditorView.findFromDOM(editor as HTMLElement);
     expect(view?.state.doc.toString()).toBe(value);
   });
@@ -279,15 +820,15 @@ describe('OrgEditor', () => {
 
     const editor = await screen.findByLabelText('编辑条目');
     /*
-     * Read the lines, not `textContent`: CodeMirror draws one line per element,
-     * and the newlines between them live in the DOM rather than in the text.
+     * Read the visible text of each line: CodeMirror draws one line per
+     * element, and the projection keeps the hidden face mounted beside it.
      * The second line is what caught a real bug: spans are measured from the
      * start of their line and the caret is measured from the start of the
      * document, and comparing the two spaces directly revealed every element
      * on every line after the first.
      */
     const lines = () =>
-      [...editor.querySelectorAll('.cm-line')].map((line) => line.textContent ?? '');
+      [...editor.querySelectorAll('.cm-line')].map(visibleText);
     await waitFor(() => expect(lines()).toEqual(['a bold b', 'c docs d']));
 
     const view = EditorView.findFromDOM(editor as HTMLElement);
@@ -306,7 +847,7 @@ describe('OrgEditor', () => {
 
     const editor = await screen.findByLabelText('编辑条目');
     const lines = () =>
-      [...editor.querySelectorAll('.cm-line')].map((line) => line.textContent ?? '');
+      [...editor.querySelectorAll('.cm-line')].map(visibleText);
 
     /*
      * The caret starts at offset zero, so the first line is the one being
@@ -335,7 +876,7 @@ describe('OrgEditor', () => {
     const editor = await screen.findByLabelText('编辑条目');
     const view = EditorView.findFromDOM(editor as HTMLElement);
 
-    expect(editor.querySelector('table')).toBeNull();
+    expect(visibleElement(editor, 'table')).toBeNull();
     act(() => {
       view?.dispatch({ selection: { anchor: value.length } });
     });
@@ -343,7 +884,7 @@ describe('OrgEditor', () => {
     // A line is the reveal unit for prose, but a block remains one thing:
     // showing only one row of a table as source would be neither reading nor
     // editing (`ADR-0047`, `ADR-0295`).
-    await waitFor(() => expect(editor.querySelector('table')).not.toBeNull());
+    await waitFor(() => expect(visibleElement(editor, 'table')).not.toBeNull());
     expect(view?.state.doc.toString()).toBe(value);
   });
 
@@ -359,8 +900,8 @@ describe('OrgEditor', () => {
      * first row. Half a table as source would make the structure harder to read
      * at exactly the moment somebody is changing it.
      */
-    await waitFor(() => expect(editor.textContent).toContain('| *甲* | 1 |'));
-    expect(editor.querySelector('table')).toBeNull();
+    await waitFor(() => expect(visibleText(editor)).toContain('| *甲* | 1 |'));
+    expect(visibleElement(editor, 'table')).toBeNull();
   });
 
   it('ticks a task through the checkbox it draws', async () => {
@@ -377,7 +918,7 @@ describe('OrgEditor', () => {
     const editor = await screen.findByLabelText('编辑条目');
 
     const box = await waitFor(() => {
-      const found = editor.querySelector('input[type="checkbox"]');
+      const found = visibleElement(editor, 'input[type="checkbox"]');
       expect(found).not.toBeNull();
       return found as HTMLInputElement;
     });
@@ -552,7 +1093,7 @@ describe('OrgEditor', () => {
       'src',
       'blob:journal/attachments/a.png',
     );
-    expect(editor.textContent).not.toContain('file:');
+    expect(visibleText(editor)).not.toContain('file:');
   });
 
   it('names an attachment when the host cannot draw it', async () => {
@@ -560,7 +1101,7 @@ describe('OrgEditor', () => {
     renderEditor('看这个：\n[[file:journal/attachments/a.png][截图]]');
 
     const editor = await screen.findByLabelText('编辑条目');
-    await waitFor(() => expect(editor.textContent).toContain('截图'));
+    await waitFor(() => expect(visibleText(editor)).toContain('截图'));
   });
 
   it('draws a table while the caret is elsewhere, and its source while it is in it', async () => {
@@ -572,12 +1113,12 @@ describe('OrgEditor', () => {
 
     // The caret starts at the table's first line, so that line is the one being
     // edited and the table is still source.
-    expect(editor.querySelector('table')).toBeNull();
+    expect(visibleElement(editor, 'table')).toBeNull();
 
     act(() => {
       view?.dispatch({ selection: { anchor: value.length } });
     });
-    await waitFor(() => expect(editor.querySelector('table')).not.toBeNull());
+    await waitFor(() => expect(visibleElement(editor, 'table')).not.toBeNull());
     expect(screen.getByRole('columnheader', { name: '名字' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: '甲' })).toBeInTheDocument();
 
@@ -586,38 +1127,97 @@ describe('OrgEditor', () => {
     act(() => {
       view?.dispatch({ selection: { anchor: 3 } });
     });
-    await waitFor(() => expect(editor.querySelector('table')).toBeNull());
+    await waitFor(() => expect(visibleElement(editor, 'table')).toBeNull());
     expect(documentTextOf(editor)).toBe(value);
   });
 
-  it('folds a block\'s markers away and keeps its contents', async () => {
+  it('uses one source disclosure for a delimited block', async () => {
+    const user = userEvent.setup();
     const value = '#+BEGIN_SRC python\nprint(1)\n#+END_SRC\n\n之后';
     renderEditor(value);
 
     const editor = await screen.findByLabelText('编辑条目');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
 
-    // The caret starts on the opening marker, so the block is source.
-    expect(editor.textContent).toContain('#+BEGIN_SRC python');
-
     act(() => {
       view.dispatch({ selection: { anchor: value.length } });
     });
 
     /*
-     * Away from the block the markers fold into a label and the code stays where
-     * it was: a block is not replaced like a table, because its contents are the
-     * thing the reader came for (`ADR-0048`).
+     * A delimited block starts expanded, with its close control attached to
+     * the native opener rather than occupying the outline gutter.
      */
-    await waitFor(() => expect(editor.textContent).toContain('SRC · python'));
-    expect(editor.textContent).toContain('print(1)');
-    expect(editor.textContent).not.toContain('#+BEGIN_SRC');
-    expect(editor.textContent).not.toContain('#+END_SRC');
-
-    act(() => {
-      view.dispatch({ selection: { anchor: 3 } });
+    await waitFor(() => {
+      expect(editor.querySelector('[data-source-range-toggle]')).toBeInTheDocument();
+      expect(editor.querySelector('.cm-org-source-region-marker')).toHaveTextContent(
+        '#+BEGIN_SRC python',
+      );
+      expect(visibleText(editor)).toContain('#+BEGIN_SRC python');
+      expect(visibleText(editor)).toContain('#+END_SRC');
     });
-    await waitFor(() => expect(editor.textContent).toContain('#+BEGIN_SRC python'));
+
+    await user.click(screen.getByRole('button', { name: '收起 #+BEGIN_SRC python' }));
+
+    await waitFor(() => {
+      expect(
+        editor.querySelector('[data-inline-document-source="block"]'),
+      ).toHaveAttribute('data-inline-document-expanded', 'false');
+      const collapsedHeader = editor.querySelector('.cm-org-collapsed-source-header');
+      expect(collapsedHeader).not.toBeNull();
+      expect(collapsedHeader).toHaveClass('cm-org-collapsed-source-header');
+      expect(collapsedHeader?.closest('.cm-line')).toHaveClass(
+        'cm-org-collapsed-source-line',
+        'cm-org-inline-source-block',
+        'cm-org-inline-source-first',
+      );
+      expect(visibleText(editor)).toContain('#+BEGIN_SRC python');
+      expect(visibleText(editor)).not.toContain('print(1)');
+    });
+
+    await user.click(screen.getByRole('button', { name: '展开 #+BEGIN_SRC python' }));
+
+    await waitFor(() => {
+      expect(editor.querySelector('[data-source-range-toggle]')).toBeInTheDocument();
+      expect(visibleText(editor)).toContain('print(1)');
+    });
+    expect(documentTextOf(editor)).toBe(value);
+  });
+
+  it('folds a block from the left gutter, the same way as its opener arrow', async () => {
+    const value = '#+BEGIN_SRC python\nprint(1)\n#+END_SRC\n\n之后';
+    renderEditor(value);
+
+    const editor = await screen.findByLabelText('编辑条目');
+    const shell = EditorView.findFromDOM(editor as HTMLElement)!.dom;
+    const marker = await waitFor(() => {
+      const found = shell.querySelector(
+        '.cm-org-fold[data-org-fold-kind="block"][aria-label="折叠 #+BEGIN_SRC python"]',
+      );
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+
+    fireEvent.click(marker);
+
+    await waitFor(() => {
+      expect(
+        editor.querySelector('[data-inline-document-source="block"]'),
+      ).toHaveAttribute('data-inline-document-expanded', 'false');
+      expect(visibleText(editor)).not.toContain('print(1)');
+    });
+
+    const closedMarker = await waitFor(() => {
+      const found = shell.querySelector(
+        '.cm-org-fold[data-org-fold-kind="block"][aria-label="展开 #+BEGIN_SRC python"]',
+      );
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    fireEvent.click(closedMarker);
+
+    await waitFor(() => {
+      expect(visibleText(editor)).toContain('print(1)');
+    });
     expect(documentTextOf(editor)).toBe(value);
   });
 
@@ -633,7 +1233,7 @@ describe('OrgEditor', () => {
     act(() => {
       view.dispatch({ selection: { anchor: value.length } });
     });
-    await waitFor(() => expect(editor.querySelector('table')).not.toBeNull());
+    await waitFor(() => expect(visibleElement(editor, 'table')).not.toBeNull());
 
     /*
      * CodeMirror's own vertical motion steps over a block replacement, so
@@ -645,8 +1245,28 @@ describe('OrgEditor', () => {
     });
     fireEvent.keyDown(editor, { key: 'ArrowUp' });
 
-    await waitFor(() => expect(editor.querySelector('table')).toBeNull());
+    await waitFor(() => expect(visibleElement(editor, 'table')).toBeNull());
     expect(documentTextOf(editor)).toBe(value);
+  });
+
+  it('keeps the vertical goal column when the caret enters a drawn block', async () => {
+    const value = '| 名字 | 数 |\n|------+---:|\n| 甲 | 1 |\n下面一行';
+    renderEditor(value);
+
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement)!;
+    act(() => {
+      view.dispatch({
+        selection: EditorSelection.create([
+          EditorSelection.cursor(value.length, undefined, undefined, 6),
+        ]),
+      });
+    });
+    expect(view.state.selection.main.goalColumn).toBe(6);
+    fireEvent.keyDown(editor, { key: 'ArrowUp' });
+
+    await waitFor(() => expect(visibleElement(editor, 'table')).toBeNull());
+    expect(view.state.selection.main.goalColumn).toBe(6);
   });
 
   it('walks into a drawn table across the blank lines around it', async () => {
@@ -663,18 +1283,18 @@ describe('OrgEditor', () => {
     act(() => {
       view.dispatch({ selection: { anchor: value.length } });
     });
-    await waitFor(() => expect(editor.querySelector('table')).not.toBeNull());
+    await waitFor(() => expect(visibleElement(editor, 'table')).not.toBeNull());
     fireEvent.keyDown(editor, { key: 'ArrowUp' });
-    await waitFor(() => expect(editor.querySelector('table')).toBeNull());
+    await waitFor(() => expect(visibleElement(editor, 'table')).toBeNull());
 
     // The same rule holds when moving down from above. A blank line is a gap,
     // not content that may be skipped together with the block.
     act(() => {
       view.dispatch({ selection: { anchor: 0 } });
     });
-    await waitFor(() => expect(editor.querySelector('table')).not.toBeNull());
+    await waitFor(() => expect(visibleElement(editor, 'table')).not.toBeNull());
     fireEvent.keyDown(editor, { key: 'ArrowDown' });
-    await waitFor(() => expect(editor.querySelector('table')).toBeNull());
+    await waitFor(() => expect(visibleElement(editor, 'table')).toBeNull());
     expect(documentTextOf(editor)).toBe(value);
   });
 
@@ -704,7 +1324,7 @@ describe('OrgEditor', () => {
         selection: { anchor: value.length },
       });
     });
-    await waitFor(() => expect(shell.querySelector('table')).not.toBeNull());
+    await waitFor(() => expect(visibleElement(shell, 'table')).not.toBeNull());
     expect(monoLines()).toHaveLength(0);
   });
 
@@ -817,7 +1437,7 @@ describe('OrgEditor', () => {
     const editor = await screen.findByLabelText('编辑条目');
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     const lines = () =>
-      [...editor.querySelectorAll('.cm-line')].map((line) => line.textContent ?? '');
+      [...editor.querySelectorAll('.cm-line')].map(visibleText);
 
     act(() => {
       view.dispatch({ selection: { anchor: value.length } });
@@ -873,11 +1493,13 @@ describe('OrgEditor', () => {
       'const x = "hi";',
     );
 
-    // Folding the markers away leaves the code where it was, still coloured.
+    // The source disclosure leaves the code native, so it stays coloured.
     act(() => {
       view.dispatch({ selection: { anchor: value.length } });
     });
-    await waitFor(() => expect(editor.textContent).toContain('SRC · js'));
+    await waitFor(() =>
+      expect(editor.querySelector('[data-source-range-toggle]')).toBeInTheDocument(),
+    );
     expect(editor.querySelector('.text-syntax-keyword')?.textContent).toBe('const');
     expect(documentTextOf(editor)).toBe(value);
   });
@@ -885,7 +1507,7 @@ describe('OrgEditor', () => {
   it('adopts a document the parent replaces', async () => {
     const { rerender } = renderEditor('before');
     const editor = await screen.findByLabelText('编辑条目');
-    expect(editor.textContent).toBe('before');
+    expect(visibleText(editor)).toBe('before');
 
     rerender(
       <OrgEditor
@@ -898,14 +1520,14 @@ describe('OrgEditor', () => {
     );
 
     // Reverting a cancelled edit goes through this path.
-    await waitFor(() => expect(editor.textContent).toBe('after'));
+    await waitFor(() => expect(visibleText(editor)).toBe('after'));
   });
 
   it('leaves plain prose untouched', async () => {
     renderEditor('just a sentence');
 
     const editor = await screen.findByLabelText('编辑条目');
-    await waitFor(() => expect(editor.textContent).toBe('just a sentence'));
+    await waitFor(() => expect(visibleText(editor)).toBe('just a sentence'));
     expect(editor.querySelector(selectorFor('heading'))).toBeNull();
   });
 
@@ -940,9 +1562,7 @@ describe('OrgEditor', () => {
     fireEvent.keyDown(editor, { key: 'Enter' });
 
     // Writing a list should not mean typing the marker again for every line.
-    await waitFor(() =>
-      expect(onChange).toHaveBeenLastCalledWith('- [ ] buy milk\n- [ ] '),
-    );
+    await waitFor(() => expect(changedSource(onChange)).toBe('- [ ] buy milk\n- [ ] '));
   });
 
   it('numbers an ordered list on', async () => {
@@ -952,7 +1572,7 @@ describe('OrgEditor', () => {
 
     fireEvent.keyDown(editor, { key: 'Enter' });
 
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('1. first\n2. '));
+    await waitFor(() => expect(changedSource(onChange)).toBe('1. first\n2. '));
   });
 
   it('ends a list when Enter is pressed on an empty item', async () => {
@@ -963,7 +1583,7 @@ describe('OrgEditor', () => {
     fireEvent.keyDown(editor, { key: 'Enter' });
 
     // The way out of a continuation, without reaching for the mouse.
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(''));
+    await waitFor(() => expect(changedSource(onChange)).toBe(''));
   });
 
   it('has its own undo, which the journal deliberately does not provide', async () => {
@@ -974,11 +1594,11 @@ describe('OrgEditor', () => {
     await user.click(editor);
     await user.keyboard('{Control>}a{/Control}');
     await user.paste('after');
-    await waitFor(() => expect(editor.textContent).toBe('after'));
+    await waitFor(() => expect(visibleText(editor)).toBe('after'));
 
     await user.keyboard('{Control>}z{/Control}');
 
-    await waitFor(() => expect(editor.textContent).toBe('before'));
+    await waitFor(() => expect(visibleText(editor)).toBe('before'));
   });
 
   it('draws a video address as the card, and gives the address back for editing', async () => {
@@ -999,10 +1619,15 @@ describe('OrgEditor', () => {
      * The card stands for the address: the widget is what the line holds, and the
      * address is not also written beside it as source text.
      */
-    const card = editor.querySelector('figure');
+    const card = visibleElement(editor, 'figure');
     const line = card?.closest('.cm-line');
-    expect(card?.textContent).toContain(address);
-    expect((line?.textContent ?? '').replace(card?.textContent ?? '', '')).not.toContain(address);
+    expect(card === null ? '' : visibleText(card)).toContain(address);
+    expect(
+      (line === null || line === undefined ? '' : visibleText(line)).replace(
+        card === null ? '' : visibleText(card),
+        '',
+      ),
+    ).not.toContain(address);
 
     // Putting the caret in the line brings the source back, which is what makes
     // the card editable rather than merely pretty (`ADR-0044`).
@@ -1011,9 +1636,9 @@ describe('OrgEditor', () => {
       view?.dispatch({ selection: { anchor: view.state.doc.line(3).from } });
     });
 
-    await waitFor(() => expect(editor.textContent).toContain(address));
+    await waitFor(() => expect(visibleText(editor)).toContain(address));
     // The source is back, so the card is gone.
-    await waitFor(() => expect(editor.querySelector('figure')).toBeNull());
+    await waitFor(() => expect(visibleElement(editor, 'figure')).toBeNull());
   });
 
   it('shows the address itself in source mode', async () => {
@@ -1021,7 +1646,7 @@ describe('OrgEditor', () => {
     renderEditor(address, 'source');
     const editor = await screen.findByLabelText('编辑条目');
 
-    await waitFor(() => expect(editor.textContent).toContain(address));
+    await waitFor(() => expect(visibleText(editor)).toContain(address));
     expect(screen.queryByText('YouTube 视频')).not.toBeInTheDocument();
   });
 
@@ -1035,6 +1660,31 @@ describe('OrgEditor', () => {
      * block with nothing to pick up.
      */
     const shell = EditorView.findFromDOM(editor as HTMLElement)?.dom;
+    await waitFor(() => {
+      expect(shell?.querySelectorAll('.cm-org-grip').length).toBe(3);
+    });
+  });
+
+  it('does not offer block handles on metadata, drawers, or blank lines', async () => {
+    renderEditor(
+      [
+        '#+TITLE: 测试',
+        ':PROPERTIES:',
+        ':ID: document',
+        ':END:',
+        '',
+        '第一段。',
+        '',
+        '* 一节',
+        ':PROPERTIES:',
+        ':ID: heading',
+        ':END:',
+        '正文。',
+      ].join('\n'),
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+    const shell = EditorView.findFromDOM(editor as HTMLElement)?.dom;
+
     await waitFor(() => {
       expect(shell?.querySelectorAll('.cm-org-grip').length).toBe(3);
     });
@@ -1343,7 +1993,7 @@ describe('OrgEditor', () => {
   describe('values drawn as shapes', () => {
     /** The editor's own lines, which is the screen rather than the document. */
     const linesOf = (editor: HTMLElement): string[] =>
-      [...editor.querySelectorAll('.cm-line')].map((line) => line.textContent ?? '');
+      [...editor.querySelectorAll('.cm-line')].map(visibleText);
 
     const renderWithValues = (value: string, renderValues: boolean) => {
       const calls = { onChange: vi.fn(), onSave: vi.fn(), onCancel: vi.fn() };

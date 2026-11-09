@@ -90,7 +90,7 @@ const ConversationMenu = ({ conversations }: ConversationMenuProps) => {
               setIsNaming(false);
             }
           }}
-          className="min-w-0 flex-1 rounded-control border border-border-default bg-bg-subtle px-2 py-0.5 text-label text-text-primary outline-none focus:border-brand-primary"
+          className="min-w-0 flex-1 rounded-control border border-border-default bg-bg-subtle px-2 py-0.5 text-label text-text-primary outline-none"
         />
         <button
           type="submit"

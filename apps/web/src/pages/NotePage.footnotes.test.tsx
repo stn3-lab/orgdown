@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
@@ -60,16 +59,15 @@ const renderNote = (): void => {
 
 describe('footnotes in the reference view', () => {
   it('counts named and inline footnotes as document material', async () => {
-    const user = userEvent.setup();
     seed();
     renderNote();
 
-    const references = await screen.findByRole('tab', { name: /引用/ });
-    expect(references).toHaveTextContent('2');
+    const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
+    expect(margin.querySelector('[data-evidence-stream]')).not.toBeNull();
 
-    await user.click(references);
-
-    expect(await screen.findByRole('button', { name: '脚注 source' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '脚注' })).toBeInTheDocument();
+    expect(
+      await within(margin).findByRole('button', { name: '脚注 source' }),
+    ).toBeInTheDocument();
+    expect(within(margin).getByRole('button', { name: '脚注' })).toBeInTheDocument();
   });
 });

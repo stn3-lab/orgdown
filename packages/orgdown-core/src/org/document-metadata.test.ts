@@ -102,6 +102,21 @@ describe('readDocumentMetadata', () => {
     );
 
     expect(metadata.entries).toEqual([
+      expect.objectContaining({
+        kind: 'keyword',
+        key: 'BEGIN_SRC',
+        line: 3,
+        value: 'org',
+        owner: { line: 3, kind: 'block' },
+      }),
+      expect.objectContaining({
+        kind: 'keyword',
+        key: 'END_SRC',
+        line: 5,
+        value: '',
+        editable: false,
+        owner: { line: 3, kind: 'block' },
+      }),
       expect.objectContaining({ kind: 'keyword', key: 'CUSTOM', value: 'document' }),
     ]);
   });
@@ -182,7 +197,98 @@ describe('readDocumentMetadata', () => {
     );
 
     expect(metadata.entries).toEqual([
+      expect.objectContaining({
+        kind: 'keyword',
+        key: 'BEGIN_SRC',
+        line: 0,
+        value: 'org',
+        owner: { line: 0, kind: 'block' },
+      }),
+      expect.objectContaining({
+        kind: 'keyword',
+        key: 'END_SRC',
+        line: 2,
+        editable: false,
+      }),
       expect.objectContaining({ kind: 'comment', line: 3, text: 'visible' }),
+    ]);
+  });
+
+  it('assigns affiliated keywords to the next image or table', () => {
+    const metadata = readDocumentMetadata(
+      [
+        '* Figures',
+        '#+DOWNLOAD: screenshot',
+        '[[file:images/shot.png]]',
+        '',
+        '#+TABLE: results',
+        '| a | b |',
+        '|---+---|',
+        '| 1 | 2 |',
+      ].join('\n'),
+    );
+
+    expect(metadata.entries).toEqual([
+      expect.objectContaining({
+        kind: 'keyword',
+        key: 'DOWNLOAD',
+        line: 1,
+        owner: { line: 2, kind: 'image' },
+      }),
+      expect.objectContaining({
+        kind: 'keyword',
+        key: 'TABLE',
+        line: 4,
+        owner: { line: 5, kind: 'table' },
+      }),
+    ]);
+  });
+
+  it('does not assign a component property across prose or a heading', () => {
+    const metadata = readDocumentMetadata(
+      [
+        '#+DOWNLOAD: stale',
+        'This paragraph ends the affiliated run.',
+        '[[file:images/later.png]]',
+        '* Another section',
+        '#+TABLE: stale table',
+        'prose before the table',
+        '| a | b |',
+      ].join('\n'),
+    );
+
+    expect(metadata.entries).toEqual([
+      expect.objectContaining({ kind: 'keyword', key: 'DOWNLOAD' }),
+      expect.objectContaining({ kind: 'keyword', key: 'TABLE' }),
+    ]);
+    expect(
+      metadata.entries.map((entry) =>
+        entry.kind === 'keyword' ? entry.owner : undefined,
+      ),
+    ).toEqual([undefined, undefined]);
+  });
+
+  it('assigns a block argument to the block that carries it', () => {
+    const metadata = readDocumentMetadata(
+      ['* Code', '#+BEGIN_SRC python :results output', 'print(1)', '#+END_SRC'].join('\n'),
+    );
+
+    expect(metadata.entries).toEqual([
+      expect.objectContaining({
+        kind: 'keyword',
+        key: 'BEGIN_SRC',
+        line: 1,
+        value: 'python :results output',
+        owner: { line: 1, kind: 'block' },
+      }),
+      expect.objectContaining({
+        kind: 'keyword',
+        key: 'END_SRC',
+        line: 3,
+        value: '',
+        editable: false,
+        owner: { line: 1, kind: 'block' },
+      }),
     ]);
   });
 });
@@ -246,6 +352,20 @@ describe('setDocumentMetadataValue', () => {
     expect(setDocumentMetadataValue('#+AUTHOR: San\r\n\r\nbody', 0, 'Ada')).toBe(
       '#+AUTHOR: Ada\r\n\r\nbody',
     );
+  });
+
+  it('edits a block argument without changing the block name', () => {
+    const text = ['#+BEGIN_SRC python :results output', 'print(1)', '#+END_SRC'].join('\n');
+
+    expect(setDocumentMetadataValue(text, 0, 'typescript :exports both')).toBe(
+      ['#+BEGIN_SRC typescript :exports both', 'print(1)', '#+END_SRC'].join('\n'),
+    );
+  });
+
+  it('refuses to edit a closing block marker that has no value', () => {
+    const text = ['#+BEGIN_SRC python', 'print(1)', '#+END_SRC'].join('\n');
+
+    expect(setDocumentMetadataValue(text, 2, 'ignored')).toBeNull();
   });
 });
 

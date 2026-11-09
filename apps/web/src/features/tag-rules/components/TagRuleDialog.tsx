@@ -104,7 +104,7 @@ const TagRuleDialog = ({
         onChange={(event: ChangeEvent<HTMLInputElement>) => setName(event.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="例如：会议跟进"
-        className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
+        className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none"
       />
 
       <label className="mt-3 block text-label font-medium text-text-secondary" htmlFor="rule-query">
@@ -116,7 +116,7 @@ const TagRuleDialog = ({
         onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="例如：tag:会议"
-        className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 font-mono text-small text-text-primary outline-none focus:border-brand-primary"
+        className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 font-mono text-small text-text-primary outline-none"
       />
       {query.trim() !== '' && (
         <p className="mt-1.5 text-label text-text-disabled" role="status">
@@ -133,7 +133,7 @@ const TagRuleDialog = ({
         onChange={(event: ChangeEvent<HTMLInputElement>) => setTags(event.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="例如：#会议 #待跟进"
-        className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
+        className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none"
       />
       {chosen.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">

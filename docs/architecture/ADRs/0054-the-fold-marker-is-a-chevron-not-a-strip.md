@@ -1,6 +1,6 @@
 # ADR-0054: The Fold Marker Is a Chevron, Not a Strip
 
-* **Status**: Accepted
+* **Status**: Accepted, revised in part by `ADR-0337`
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`features/org-editor/model/{folding,editor-extensions}.ts`,
@@ -9,7 +9,12 @@
 
 ## Context
 
-Folding has worked since `ADR-0013`: `folding.ts` answers *what* a heading or a drawer folds,
+> **Revision note:** `ADR-0337` keeps this chevron for both heading subtrees
+  and source ranges. A source range uses the same visual marker but carries a
+  source-specific accessible label and shares its expansion state with the
+  arrow beside the opener.
+
+Folding has worked since `ADR-0013`: `folding.ts` answers *what* a heading folds,
 and CodeMirror's `foldGutter` draws the marker. What nobody had looked at was the marker.
 
 Measured in the running application (`docs/guides/ui-probes.md`), the default gutter was:

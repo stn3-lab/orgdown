@@ -1,6 +1,6 @@
 # ADR-0044: Live Preview Is How Editing Looks
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by `ADR-0331`
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`features/org-editor`, `shared/lib/settings/editor-mode.ts`,

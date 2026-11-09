@@ -10,8 +10,9 @@
     "dev": "pnpm build && electron .",
     "start": "electron .",
     "build": "tsc -p tsconfig.json && node scripts/build-shell.mjs && node scripts/build-service.mjs",
-    "dist": "pnpm build && electron-builder --config electron-builder.cjs",
-    "dist:dmg": "pnpm build && electron-builder --config electron-builder.cjs --mac dmg",
+    "build:web": "pnpm --filter @orgdown/web build",
+    "dist": "pnpm build:web && pnpm build && electron-builder --config electron-builder.cjs",
+    "dist:dmg": "pnpm build:web && pnpm build && electron-builder --config electron-builder.cjs --mac dmg",
     "test": "vitest run",
     "type-check": "tsc --noEmit -p tsconfig.check.json",
     "make-icons": "node scripts/make-tray-icons.mjs"

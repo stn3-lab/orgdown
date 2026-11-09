@@ -461,11 +461,11 @@ describe('backlinks', () => {
         label: 'Reading notes',
         day: '',
         /*
-         * A note's text is its *body* — `#+TITLE:` is metadata — so the line is
-         * the line the reader sees, which is the same convention the editor and
-         * the outline use (`ADR-0060`).
+         * A note's searchable text is its body, but citation coordinates are
+         * those of the complete file. The editor keeps `#+TITLE:` on line zero,
+         * so the same sentence lives on line two here (`ADR-0060`, `ADR-0330`).
          */
-        line: 0,
+        line: 2,
         context: `see orgdown://journal/${targetId}`,
       },
     ]);
@@ -538,7 +538,7 @@ describe('backlinks', () => {
 
     const [source] = await repository.backlinksFor('journal', targetId);
 
-    expect(source?.line).toBe(2);
+    expect(source?.line).toBe(4);
     expect(source?.context).toBe(`as noted in orgdown://journal/${targetId}`);
   });
 

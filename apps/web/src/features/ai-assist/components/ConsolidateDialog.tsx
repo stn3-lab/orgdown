@@ -99,7 +99,7 @@ const ConsolidateDialog = ({
         rows={2}
         aria-label="整理要求"
         placeholder="想按什么方式整理？"
-        className="font-content mt-1.5 w-full resize-y rounded-[8px] border border-border-default bg-bg-subtle p-3 text-body text-text-primary outline-none focus:border-brand-primary"
+        className="font-content mt-1.5 w-full resize-y rounded-[8px] border border-border-default bg-bg-subtle p-3 text-body text-text-primary outline-none"
       />
 
       {proposal !== null && (

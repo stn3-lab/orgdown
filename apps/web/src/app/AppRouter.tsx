@@ -34,6 +34,7 @@ import SeedBanner from './components/SeedBanner';
  */
 function AppLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const chat = useChatPanel();
   const noteRepository = useNoteRepository();
   const documents = useOpenDocuments();
@@ -321,7 +322,10 @@ function AppLayout() {
   });
 
   return (
-    <Layout footerNotice={<SeedBanner />}>
+    <Layout
+      contentSurface={location.pathname.replace(/\/+$/u, '') === '/notes' ? 'stage' : 'card'}
+      footerNotice={<SeedBanner />}
+    >
       {/* The workspace's saved views are palette entries (`ADR-0266`). */}
       <SavedViewCommands />
       <Outlet />

@@ -63,10 +63,11 @@ export const PAGE_TITLE_CLASS =
  *
  * A document identity names the thing already open; it is not the document's
  * first heading. The prototype sets it in the content serif: 28px on a phone
- * and 34px from `sm` upward.
+ * and 34px from `sm` upward. The phone line height is explicit so the read-only
+ * heading and the inline title field share the same line box.
  */
 export const DOCUMENT_IDENTITY_CLASS =
-  'font-content-serif text-[28px] font-medium tracking-[-0.03em] text-text-primary sm:text-doc-title';
+  'font-content-serif text-[28px] leading-[42px] font-medium tracking-[-0.03em] text-text-primary sm:text-doc-title sm:leading-[37px]';
 
 interface PageShellProps extends HTMLAttributes<HTMLDivElement> {
   /** Page content. */
@@ -136,6 +137,8 @@ interface PageToolbarProps extends HTMLAttributes<HTMLElement> {
   readonly width?: PageWidth;
   /** Classes for the toolbar's inner content column. */
   readonly contentClassName?: string;
+  /** Whether the toolbar stands on the work card or the window stage. */
+  readonly surface?: 'card' | 'stage';
 }
 
 /**
@@ -151,13 +154,18 @@ export const PageToolbar = ({
   className = '',
   contentClassName = '',
   width = 'measure',
+  surface = 'card',
   ...props
 }: PageToolbarProps) => (
   <header
     data-page-toolbar
     data-app-topbar
     data-window-drag
-    className={`sticky top-0 z-30 min-h-[var(--app-toolbar-height)] shrink-0 bg-bg-content ${className}`}
+    className={`sticky top-0 z-30 min-h-[var(--app-toolbar-height)] shrink-0 ${
+      surface === 'stage'
+        ? 'bg-bg-base/55 backdrop-blur-md'
+        : 'bg-bg-content'
+    } ${className}`}
     {...props}
   >
     <PageContentColumn

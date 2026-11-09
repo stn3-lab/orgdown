@@ -6,10 +6,10 @@ import {
 } from './note-material';
 
 /** Height of a material card with a quoted sentence. */
-export const MATERIAL_CARD_WITH_QUOTE_HEIGHT = 112;
+export const MATERIAL_CARD_WITH_QUOTE_HEIGHT = 68;
 
 /** Height of a material card whose label is the whole quotation. */
-export const MATERIAL_CARD_WITHOUT_QUOTE_HEIGHT = 78;
+export const MATERIAL_CARD_WITHOUT_QUOTE_HEIGHT = 50;
 
 /** Border of the paragraph surface that holds one or more material cards. */
 export const MATERIAL_GROUP_BORDER = 1;
@@ -20,8 +20,8 @@ export const MATERIAL_GROUP_PADDING = 8;
 /** Height of the paragraph heading above its material cards. */
 export const MATERIAL_GROUP_HEADER_HEIGHT = 24;
 
-/** Gap between material cards in one paragraph, matching `gap-1.5`. */
-export const MATERIAL_GROUP_CARD_GAP = 6;
+/** Gap between material cards in one paragraph, matching `gap-1`. */
+export const MATERIAL_GROUP_CARD_GAP = 4;
 
 /** Vertical centre of a group's paragraph label, used by its connector. */
 export const MATERIAL_GROUP_ANCHOR_Y =
@@ -95,3 +95,25 @@ export const materialGroupHeight = (
     : 0) +
   items.reduce((sum, item) => sum + materialCardHeight(item), 0) +
   Math.max(0, items.length - 1) * MATERIAL_GROUP_CARD_GAP;
+
+/**
+ * Vertical centre of one card's leading marker inside a label-free rail group.
+ *
+ * The desktop evidence rail omits the paragraph surface, so each card owns one
+ * connector. The connector meets the card at the same twelve-pixel inset the
+ * compact annotation shell uses for its kind dot.
+ *
+ * @param items - Materials in the paragraph group.
+ * @param index - Card whose marker is wanted.
+ * @returns Distance from the group's top edge to the marker centre.
+ */
+export const materialCardAnchorOffset = (
+  items: readonly NoteMaterial[],
+  index: number,
+): number =>
+  items
+    .slice(0, index)
+    .reduce(
+      (sum, item) => sum + materialCardHeight(item) + MATERIAL_GROUP_CARD_GAP,
+      MATERIAL_GROUP_SPINE_ANCHOR_Y,
+    );

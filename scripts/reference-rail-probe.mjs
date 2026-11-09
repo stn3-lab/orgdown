@@ -10,6 +10,7 @@
  * * moving the caret into that paragraph marks its group;
  * * moving the caret into a paragraph with no material marks nothing;
  * * the wide margin, the 800px sheet and the phone sheet all use that same rule;
+ * * pointing at either half of an evidence pair lights both halves;
  * * no viewport scrolls sideways.
  *
  * ```bash
@@ -87,18 +88,26 @@ const readActiveGroup = (scope) =>
       (group) => group.getAttribute('data-active') === 'true',
     );
     const group = active[0] ?? null;
-    const line = Number(group?.getAttribute('data-reference-line'));
+    const cards = group === null
+      ? []
+      : [...group.querySelectorAll('[data-material-card]')];
+    const firstCard = cards[0] ?? null;
+    const referenceLines = cards
+      .map((card) => Number(card.getAttribute('data-reference-line')))
+      .filter((value) => Number.isInteger(value) && value >= 0);
+    const referenceLine = referenceLines.length === 0 ? null : Math.min(...referenceLines);
     const rendered =
-      Number.isInteger(line) && line >= 0
-        ? document.querySelectorAll('[data-org-editor] .cm-line')[line] ?? null
+      referenceLine !== null
+        ? document.querySelectorAll('[data-org-editor] .cm-line')[referenceLine] ?? null
         : null;
     return {
       root: root !== null,
       groupCount: groups.length,
       activeCount: active.length,
       activeText: group?.textContent ?? null,
-      activeLine: Number.isNaN(line) ? null : line,
+      activeReferenceLine: referenceLine,
       activeTop: group?.getBoundingClientRect().top ?? null,
+      activeCardTop: firstCard?.getBoundingClientRect().top ?? null,
       lineTop: rendered?.getBoundingClientRect().top ?? null,
       connectorCount: document.querySelectorAll('[data-material-connector]').length,
       overflow:
@@ -118,13 +127,6 @@ const openMaterialSheet = async (label) => {
 
 try {
   await openNote('1440px');
-  await page.getByRole('tab', { name: /^引用/u }).click();
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector('[data-document-sidebar]')
-        ?.getAttribute('data-document-sidebar-mode') === 'references',
-  );
   await putCaretIn(MATERIAL_LABEL, '1440px');
   const desktop = await readActiveGroup('[data-material-margin]');
 
@@ -136,18 +138,37 @@ try {
     '1440px: a different paragraph owns the active mark',
   );
   assert.ok(
-    desktop.activeTop !== null &&
+    desktop.activeCardTop !== null &&
       desktop.lineTop !== null &&
-      Math.abs(desktop.activeTop - desktop.lineTop) <= 28,
-    `1440px: the material group is not close to its paragraph`,
+      Math.abs(desktop.activeCardTop - desktop.lineTop) <= 28,
+    '1440px: the first material card is not close to its citation line',
   );
-  assert.ok(desktop.connectorCount > 0, '1440px: the margin has no visible connector');
+  assert.equal(desktop.connectorCount, 0, '1440px: a drawn connector has returned');
   assert.equal(desktop.overflow, 0, '1440px: the page scrolls sideways');
   console.log(
-    `✓ 1440px: caret paragraph owns one group · ${Math.round(
-      desktop.activeTop - desktop.lineTop,
-    )}px from its line`,
+    `✓ 1440px: caret paragraph owns one group · first card ${Math.round(
+      desktop.activeCardTop - desktop.lineTop,
+    )}px from its citation`,
   );
+
+  const card = page.locator('[data-material-margin] [data-material-card]').first();
+  const evidenceKey = await card.getAttribute('data-evidence-key');
+  assert.ok(evidenceKey, '1440px: the material card has no evidence identity');
+  await card.hover();
+  const lit = await page.evaluate((key) => {
+    const pairs = [
+      ...document.querySelectorAll(`[data-evidence-key="${key.replaceAll('"', '\\"')}"]`),
+    ];
+    return {
+      count: pairs.length,
+      lit: pairs.filter((element) => element.getAttribute('data-evidence-hovered') === 'true')
+        .length,
+    };
+  }, evidenceKey);
+  assert.ok(lit.count >= 2, '1440px: the evidence card has no source partner');
+  assert.equal(lit.lit, lit.count, '1440px: hovering a card does not light its source');
+  await page.mouse.move(0, 0);
+  console.log('✓ 1440px: one hover lights both halves of the evidence pair');
 
   await putCaretIn(PLAIN_PARAGRAPH, '1440px');
   const desktopPlain = await readActiveGroup('[data-material-margin]');

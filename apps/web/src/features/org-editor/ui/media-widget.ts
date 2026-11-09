@@ -38,17 +38,24 @@ export class MediaWidget extends WidgetType {
    * @returns The element the editor draws into.
    */
   override toDOM(): HTMLElement {
-    const node = document.createElement('span');
-    node.className = 'inline-block max-w-full align-middle';
-    this.host.attach(node, { kind: 'media', path: this.path, label: this.label });
-    return node;
+    const wrapper = document.createElement('span');
+    wrapper.className = 'relative inline-block max-w-full align-middle';
+    const content = document.createElement('span');
+    content.className = 'inline-block max-w-full';
+    content.dataset.mediaWidgetContent = 'true';
+    this.host.attach(content, { kind: 'media', path: this.path, label: this.label });
+    wrapper.append(content);
+    return wrapper;
   }
 
   /**
    * @param node - The element handed over in {@link toDOM}.
    */
   override destroy(node: HTMLElement): void {
-    this.host.detach(node);
+    const content = node.querySelector<HTMLElement>('[data-media-widget-content]');
+    if (content !== null) {
+      this.host.detach(content);
+    }
   }
 
   /**

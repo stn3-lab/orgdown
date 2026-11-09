@@ -43,9 +43,11 @@ import {
   blockRangeAt,
   blockStartLines,
   copyRange,
+  documentPreambleEndLine,
   dropIndex,
   dropSlot,
   moveRange,
+  readDocumentMetadata,
   type LineRange,
 } from '@orgdown/orgdown-core';
 import {
@@ -177,13 +179,36 @@ const dragDecorations = (state: EditorState): DecorationSet => {
   );
 };
 
-/** One marker element, reused: a gutter marker carries no state of its own. */
 class BlockGrip extends GutterMarker {
+  private readonly line: string;
+  private readonly gapBefore: boolean;
+
+  /**
+   * @param line - The source line the handle belongs to.
+   * @param gapBefore - Whether a heading line received its fallback top gap.
+   */
+  constructor(line: string, gapBefore: boolean) {
+    super();
+    this.line = line;
+    this.gapBefore = gapBefore;
+  }
+
+  /**
+   * @param other - Marker to compare with.
+   * @returns Whether both handles draw at the same first-row geometry.
+   */
+  override eq(other: GutterMarker): boolean {
+    return (
+      other instanceof BlockGrip &&
+      other.line === this.line &&
+      other.gapBefore === this.gapBefore
+    );
+  }
+
   override toDOM(): HTMLElement {
-    return blockGrip();
+    return blockGrip(this.line, this.gapBefore);
   }
 }
-const grip = new BlockGrip();
 
 /**
  * Where every block starts, remembered per document.
@@ -199,9 +224,87 @@ const blockStartsOf = (doc: Text): readonly number[] => {
   if (cached !== undefined) {
     return cached;
   }
-  const computed = blockStartLines(doc.toString());
+  const text = doc.toString();
+  const metadata = readDocumentMetadata(text);
+  const preambleEnd = documentPreambleEndLine(text);
+  const nonMovable = new Set<number>();
+  for (const [line, raw] of text.split('\n').entries()) {
+    if (
+      line < preambleEnd ||
+      /^\s*#\+(?:TITLE|SUBTITLE):/iu.test(raw)
+    ) {
+      nonMovable.add(line);
+    }
+  }
+  for (const entry of metadata.entries) {
+    if (entry.kind === 'comment') {
+      nonMovable.add(entry.line);
+      continue;
+    }
+    if (entry.kind === 'drawer') {
+      nonMovable.add(entry.startLine);
+      continue;
+    }
+    /*
+     * A block opener is the handle for the block as a whole. Every other
+     * keyword describes something else and must not become a draggable prose
+     * block of its own.
+     */
+    if (!entry.key.toUpperCase().startsWith('BEGIN_')) {
+      nonMovable.add(entry.line);
+    }
+  }
+  const computed = blockStartLines(text).filter((line) => !nonMovable.has(line));
   startsCache.set(doc, computed);
   return computed;
+};
+
+/** One inclusive range of zero-based source lines. */
+export interface LineRangeBounds {
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * Selects the block starts that fall inside visible line ranges.
+ *
+ * `blockStartsOf` is remembered per document, but filtering all of its entries
+ * on every caret transaction still made a long document pay for blocks far
+ * outside the viewport. Block starts are sorted, so two binary searches find
+ * the visible slice without asking the document to resolve each distant line.
+ *
+ * @param starts - Sorted zero-based block start lines.
+ * @param ranges - Visible line ranges, sorted and non-overlapping.
+ * @returns The block starts in those ranges, in source order.
+ */
+export const blockStartsInLineRanges = (
+  starts: readonly number[],
+  ranges: readonly LineRangeBounds[],
+): readonly number[] => {
+  const visible: number[] = [];
+
+  for (const range of ranges) {
+    let low = 0;
+    let high = starts.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if ((starts[middle] as number) < range.from) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+
+    for (let index = low; index < starts.length; index += 1) {
+      const line = starts[index] as number;
+      if (line > range.to) {
+        break;
+      }
+      visible.push(line);
+    }
+  }
+
+  return visible;
 };
 
 /**
@@ -636,18 +739,24 @@ export const orgBlockDrag = (
     class: 'cm-org-blockGutter',
     markers: (view) => {
       const doc = view.state.doc;
-      const ranges = blockStartsOf(doc)
+      const visibleLineRanges = view.visibleRanges.map(
+        (range): LineRangeBounds => ({
+          from: doc.lineAt(range.from).number - 1,
+          to: doc.lineAt(range.to).number - 1,
+        }),
+      );
+      const ranges = blockStartsInLineRanges(blockStartsOf(doc), visibleLineRanges)
         /*
          * A blank line has no handle: it is a block, and dropping something
          * beside it is how a paragraph gets air around it, but there is nothing
          * to pick up.
          */
         .filter((line) => line + 1 <= doc.lines && doc.line(line + 1).text.trim() !== '')
-        .map((line) => doc.line(line + 1).from)
-        .filter((position) =>
-          view.visibleRanges.some((range) => range.from <= position && position <= range.to),
-        )
-        .map((position) => grip.range(position));
+        .map((line) => {
+          const source = doc.line(line + 1);
+          const gapBefore = source.number > 1 && doc.line(source.number - 1).text.trim() !== '';
+          return new BlockGrip(source.text, gapBefore).range(source.from);
+        });
       return RangeSet.of(ranges, true);
     },
     domEventHandlers: {

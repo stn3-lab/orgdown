@@ -88,7 +88,7 @@ const DocumentEditPanel = ({
         disabled={disabled}
         aria-label="修改要求"
         placeholder="想把哪里改成什么？"
-        className="font-content mt-3 w-full resize-y border-b border-border-toolbar bg-transparent px-1 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
+        className="font-content mt-3 w-full resize-y border-b border-border-toolbar bg-transparent px-1 py-2 text-body text-text-primary outline-none"
       />
 
       <div className="mt-3 flex items-center justify-end gap-2">

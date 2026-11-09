@@ -5,6 +5,7 @@ import { NoteNameProvider } from '@/shared/lib/org/NoteNameProvider';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import OrgText from './OrgText';
+import { headingClassFor } from './org-heading';
 
 describe('OrgText structure', () => {
   it('draws a list as items rather than as dashes', () => {
@@ -87,9 +88,10 @@ describe('OrgText structure', () => {
      * gone and the level is carried by the size of the type — the same six steps
      * the editor draws, from one list.
      */
-    expect(screen.getByText('怎么安排')).toBeInTheDocument();
+    const title = screen.getByText('怎么安排');
+    expect(title).toBeInTheDocument();
     expect(container.textContent).not.toContain('**');
-    expect(container.querySelector('.text-\\[1\\.32em\\]')).not.toBeNull();
+    expect(title.parentElement).toHaveClass(...headingClassFor(2).split(' '));
     // The line is still one element, so a section link still lands on it.
     expect(screen.getByText('正文')).toBeInTheDocument();
   });

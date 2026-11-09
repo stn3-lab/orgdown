@@ -40,7 +40,7 @@ trade (`editorMode`, `previewMode`).
 
 `renderValues` is a workspace setting with two values, `false` (default) and
 `true`. It lives beside `editorMode` in `.orgdown/config.json`, and the settings
-dialog draws it as 「把值画成形状」 under 「编辑模式」. Off by default, on the same
+dialog draws it as 「把值画成形状」 under 「编辑」. Off by default, on the same
 line `ADR-0044` §3 drew: a value is information, and the file's spelling of it
 is something a writer may want in front of them.
 

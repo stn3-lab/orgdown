@@ -82,10 +82,11 @@ the two from being different programs.
   bundled service with the **Node inside Electron** (`ELECTRON_RUN_AS_NODE`)
   rather than a `node` that may not exist on the user's machine, and the packager
   configuration (`electron-builder.cjs`) ships the renderer and the service as
-  resources beside it. `pnpm --filter @orgdown/desktop dist` builds an unsigned
-  application: `dist/mac-arm64/OrgDown.app` and a zip beside it. Built and
-  started here — the app spawned its service from inside its own bundle, the
-  window and the hidden capture window came up, and `/health` answered on 4317.
+  resources beside it. `pnpm --filter @orgdown/desktop dist` rebuilds the web
+  renderer from source before packaging an unsigned application:
+  `dist/mac-arm64/OrgDown.app` and a zip beside it. Built and started here — the
+  app spawned its service from inside its own bundle, the window and the hidden
+  capture window came up, and `/health` answered on 4317.
 * **Not yet**: context on **Windows** (its identity needs a native call; a
   PowerShell round trip costs more than the budget, so the fields are simply
   absent there), window titles on macOS (they need the Accessibility permission,
@@ -99,8 +100,9 @@ the two from being different programs.
 
 `pnpm dist` leaves a `dist/mac-arm64/OrgDown.app` and a zip beside it, which is
 what `pnpm verify` packages and checks on every run — it needs no window server,
-so it works anywhere. The `.dmg` people normally install from is one command
-away (`ADR-0243`):
+so it works anywhere. Packaging rebuilds `apps/web/dist` first, so a running
+`pnpm dev` session cannot leave the application on an older renderer. The `.dmg`
+people normally install from is one command away (`ADR-0243`):
 
 ```bash
 pnpm --filter @orgdown/desktop dist:dmg

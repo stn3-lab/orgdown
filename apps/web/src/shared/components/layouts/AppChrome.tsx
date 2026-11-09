@@ -11,7 +11,6 @@ import { useCommand } from '@/features/commands';
 import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
 import DocumentTabs from '@/features/open-documents/components/DocumentTabs';
 import { useTabLanding } from '@/features/open-documents';
-import { useHomeDestination } from '@/shared/hooks/use-home-destination';
 import { useWindowHistory } from '@/shared/hooks/use-window-history';
 import { describeKeys } from '@/shared/lib/text/key-glyphs';
 
@@ -28,13 +27,16 @@ interface AppChromeProps {
  * The window's own strip, above the rail and the work card.
  *
  * The prototype gives the window a 46px chrome row that belongs to the stage,
- * not to the page (`ADR-0268`). One row now holds the sidebar fold, history,
- * Home, the open documents and the window tools. The work card starts directly
- * below it, so the paper no longer pays for a second tab row (`ADR-0319`).
+ * not to the page (`ADR-0268`). One row holds the sidebar fold, the application
+ * history, the open documents and the window tools. The work card starts
+ * directly below it, so the paper no longer pays for a second tab row
+ * (`ADR-0319`).
  *
- * The left controls are right-aligned to the rail's edge. On macOS the native
- * traffic-light reserve is subtracted from that width, so the same three
- * controls occupy the same place without touching the window buttons.
+ * The application mark belongs to the rail. Open documents therefore begin at
+ * the work card's leading edge instead of behind a second, memory-based Home
+ * tab. Folding removes the rail's width but never reorders the row. On macOS
+ * the native traffic-light reserve is part of the leading padding, so the
+ * controls never touch the window buttons.
  *
  * The row is also the window's drag region. On macOS the native traffic lights
  * sit inside it, and the stylesheet reserves their width only in that host.
@@ -48,7 +50,6 @@ const AppChrome = ({
   const navigate = useNavigate();
   const chat = useChatPanel();
   const history = useWindowHistory();
-  const home = useHomeDestination();
   const land = useTabLanding();
 
   useCommand({
@@ -63,7 +64,7 @@ const AppChrome = ({
     <header
       data-app-chrome
       data-window-drag
-      className="relative z-20 flex h-[var(--app-toolbar-height)] shrink-0 items-center gap-2 overflow-hidden px-3 text-caption text-text-secondary"
+      className="relative z-20 flex h-[var(--app-toolbar-height)] shrink-0 items-center overflow-hidden px-3 text-caption text-text-secondary"
     >
       {/*
         History belongs to the window, not to a page (`ADR-0292`). The journal
@@ -72,59 +73,64 @@ const AppChrome = ({
         stands in the same history, so the two controls stand here.
       */}
       <div
-        data-chrome-left-controls
-        className="flex shrink-0 items-center gap-[2px] lg:w-[var(--app-chrome-controls-width)] lg:justify-end"
+        data-chrome-sidebar-zone
+        data-chrome-left-zone
+        className={`flex shrink-0 items-center justify-end gap-1 ${
+          isSidebarCollapsed
+            ? 'ml-1'
+            : 'lg:ml-0 lg:w-[calc(var(--app-rail-width)-var(--app-chrome-traffic-reserve))]'
+        }`}
       >
-        <button
-          type="button"
-          aria-label={isSidebarCollapsed ? '展开侧栏' : '收起侧栏'}
-          title={isSidebarCollapsed ? '展开侧栏' : '收起侧栏'}
-          aria-pressed={isSidebarCollapsed}
-          onClick={() => onToggleSidebar?.()}
-          className="hidden size-7 place-items-center rounded-[8px] transition-colors hover:bg-bg-ui hover:text-text-primary lg:grid"
-        >
-          {isSidebarCollapsed ? (
-            <PanelLeftOpen size={16} strokeWidth={1.6} aria-hidden="true" />
-          ) : (
-            <PanelLeftClose size={16} strokeWidth={1.6} aria-hidden="true" />
-          )}
-        </button>
-        <button
-          type="button"
-          aria-label="后退"
-          title="后退 · Alt+←"
-          onClick={() => navigate(-1)}
-          disabled={!history.canGoBack}
-          className="grid size-7 place-items-center rounded-[8px] transition-colors hover:bg-bg-ui hover:text-text-primary disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
-        >
-          <ChevronLeft size={16} strokeWidth={1.6} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label="前进"
-          title="前进 · Alt+→"
-          onClick={() => navigate(1)}
-          disabled={!history.canGoForward}
-          className="grid size-7 place-items-center rounded-[8px] transition-colors hover:bg-bg-ui hover:text-text-primary disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
-        >
-          <ChevronRight size={16} strokeWidth={1.6} aria-hidden="true" />
-        </button>
+        <div data-chrome-left-controls className="flex shrink-0 items-center gap-[2px]">
+          <button
+            type="button"
+            aria-label={isSidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+            title={isSidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+            aria-pressed={isSidebarCollapsed}
+            onClick={() => onToggleSidebar?.()}
+            className="hidden size-6 place-items-center rounded-[7px] transition-colors hover:bg-bg-ui hover:text-text-primary lg:grid"
+          >
+            {isSidebarCollapsed ? (
+              <PanelLeftOpen size={16} strokeWidth={1.6} aria-hidden="true" />
+            ) : (
+              <PanelLeftClose size={16} strokeWidth={1.6} aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
+            aria-label="后退"
+            title="后退 · Alt+←"
+            onClick={() => navigate(-1)}
+            disabled={!history.canGoBack}
+            className="grid size-6 place-items-center rounded-[7px] transition-colors hover:bg-bg-ui hover:text-text-primary disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
+          >
+            <ChevronLeft size={16} strokeWidth={1.6} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="前进"
+            title="前进 · Alt+→"
+            onClick={() => navigate(1)}
+            disabled={!history.canGoForward}
+            className="grid size-6 place-items-center rounded-[7px] transition-colors hover:bg-bg-ui hover:text-text-primary disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
+          >
+            <ChevronRight size={16} strokeWidth={1.6} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      <div data-chrome-document-tabs className="min-w-0 flex-1">
-        <DocumentTabs
-          onClosed={land}
-          home={{
-            destination: home.destination.id,
-            label: home.destination.label,
-            to: home.destination.to,
-            current: home.isCurrent,
-            onOpen: home.goHome,
-          }}
-        />
+      {/*
+        The card begins after the rail's `mr-2.5`; matching that gap here puts
+        the first document tab on the card's left axis at every rail width.
+      */}
+      <div
+        data-chrome-document-tabs
+        className={`min-w-0 flex-1 ${isSidebarCollapsed ? 'ml-1' : 'ml-1 lg:ml-2.5'}`}
+      >
+        <DocumentTabs onClosed={land} />
       </div>
 
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="ml-2 flex shrink-0 items-center gap-1">
         <button
           type="button"
           aria-label="搜索"

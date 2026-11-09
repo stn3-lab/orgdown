@@ -62,7 +62,9 @@ describe('linking to a note while writing', () => {
     await user.keyboard('昨天又读了 [[[[');
 
     const menu = await screen.findByRole('list', { name: '链接到文稿' });
-    expect(within(menu).getByRole('button', { name: /Reading notes/ })).toBeInTheDocument();
+    expect(
+      await within(menu).findByRole('button', { name: /Reading notes/ }),
+    ).toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: /家务/ })).toBeInTheDocument();
   });
 
@@ -75,8 +77,8 @@ describe('linking to a note while writing', () => {
     await user.keyboard('see [[[[Reading n');
 
     const menu = await screen.findByRole('list', { name: '链接到文稿' });
+    await within(menu).findByRole('button', { name: /Reading notes/ });
     expect(within(menu).getAllByRole('button')).toHaveLength(1);
-    expect(within(menu).getByRole('button', { name: /Reading notes/ })).toBeInTheDocument();
   });
 
   it('writes the reference for the chosen note, and does not post the entry', async () => {
@@ -86,7 +88,8 @@ describe('linking to a note while writing', () => {
 
     await user.click(composer);
     await user.keyboard('see [[[[Reading n');
-    await screen.findByRole('list', { name: '链接到文稿' });
+    const menu = await screen.findByRole('list', { name: '链接到文稿' });
+    await within(menu).findByRole('button', { name: /Reading notes/ });
     await user.keyboard('{Enter}');
 
     /*

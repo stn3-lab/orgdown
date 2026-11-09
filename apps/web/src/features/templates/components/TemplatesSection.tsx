@@ -146,7 +146,7 @@ const TemplatesSection = () => {
                     aria-label="模板新名字"
                     onChange={(event: ChangeEvent<HTMLInputElement>) => setTyped(event.target.value)}
                     onKeyDown={(event) => keyDown(event, template)}
-                    className="w-full rounded-control border border-border-default bg-bg-subtle px-2 py-1 text-small text-text-primary outline-none focus:border-brand-primary"
+                    className="w-full rounded-control border border-border-default bg-bg-subtle px-2 py-1 text-small text-text-primary outline-none"
                   />
                 ) : (
                   <span className="block truncate text-small text-text-primary">{template.name}</span>

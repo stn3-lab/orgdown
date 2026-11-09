@@ -46,10 +46,10 @@
   --app-bg-base: #eef2f8;
   --app-bg-subtle: #fcfdff;
   --app-bg-ui: rgba(17, 24, 39, 0.045);
-  --app-bg-ui-hover: rgba(17, 24, 39, 0.075);
+  --app-bg-ui-hover: rgba(17, 24, 39, 0.08);
   --app-bg-sidebar: transparent;
   --app-bg-content: #fcfdff;
-  --app-bg-nav-selected: rgba(17, 24, 39, 0.075);
+  --app-bg-nav-selected: rgba(17, 24, 39, 0.095);
   --app-bg-active-pill: rgba(255, 255, 255, 0.94);
   --app-bg-rail-card: rgba(255, 255, 255, 0.42);
   --app-bg-rail-card-hover: rgba(255, 255, 255, 0.66);
@@ -82,6 +82,8 @@
   --app-border-panel: rgba(17, 24, 39, 0.06);
   --app-border-toolbar: rgba(17, 24, 39, 0.06);
   --app-border-active-ring: rgba(255, 255, 255, 0.7);
+  /* The settings layer changes this through `data-source-frame-style`. */
+  --app-source-frame-border-style: dashed;
 
   /*
    * Scroll chrome appears only while a surface is scrolling. 40% ink, not 20%:
@@ -113,6 +115,14 @@
   --app-accents-teal: #2f6f63;
   --app-accents-amber: #8a5a12;
   --app-accents-pink: #b3261e;
+  /*
+   * A margin annotation names what kind of evidence it carries. These are
+   * deliberately quieter than functional colours and are used on the marker,
+   * connector and one narrow edge, never on the whole card.
+   */
+  --app-margin-reference: #4f5bd5;
+  --app-margin-information: #59626f;
+  --app-margin-comment: #8a5a12;
 
 
   /*
@@ -149,84 +159,98 @@
   --app-shadow-overlay: 0 24px 64px rgba(24, 38, 62, 0.18);
 }
 
+:root[data-source-frame-style='solid'] {
+  --app-source-frame-border-style: solid;
+}
+
 .dark {
   color-scheme: dark;
 
   /*
-   * Dark is a slate working environment, not a black hole. The card remains
-   * lighter than the plane, but both stay above the near-black range so text,
-   * controls and the native window material keep a visible separation.
+   * Dark is graphite and paper, not blue-black slate.
+   *
+   * A blue cast that is barely visible on the light plane becomes the dominant
+   * colour when the same channel values are darkened. The dark ramp therefore
+   * stays nearly neutral: a low graphite stage, a lifted warm-grey paper and a
+   * third step for controls. Only the accent keeps a cool cast, so colour still
+   * means brand or state rather than tinting the whole workspace.
    */
-  --app-bg-base: #242d3a;
-  --app-bg-subtle: #353f4e;
-  --app-bg-ui: rgba(255, 255, 255, 0.05);
-  --app-bg-ui-hover: rgba(255, 255, 255, 0.08);
+  --app-bg-base: #242526;
+  --app-bg-subtle: #393a3b;
+  --app-bg-ui: rgba(246, 243, 237, 0.06);
+  --app-bg-ui-hover: rgba(246, 243, 237, 0.095);
   --app-bg-sidebar: transparent;
-  --app-bg-content: #303a48;
-  --app-bg-nav-selected: rgba(255, 255, 255, 0.07);
-  --app-bg-active-pill: rgba(255, 255, 255, 0.1);
-  --app-bg-rail-card: rgba(255, 255, 255, 0.045);
-  --app-bg-rail-card-hover: rgba(255, 255, 255, 0.08);
-  --app-toolbar-surface: rgba(48, 58, 72, 0.72);
-  --app-panel-surface: rgba(255, 255, 255, 0.05);
-  --app-panel-strong: rgba(255, 255, 255, 0.08);
-  --app-quiet-surface: rgba(255, 255, 255, 0.035);
+  --app-bg-content: #2f3031;
+  --app-bg-nav-selected: rgba(246, 243, 237, 0.12);
+  --app-bg-active-pill: rgba(246, 243, 237, 0.11);
+  --app-bg-rail-card: rgba(246, 243, 237, 0.05);
+  --app-bg-rail-card-hover: rgba(246, 243, 237, 0.085);
+  --app-toolbar-surface: rgba(47, 48, 49, 0.82);
+  --app-panel-surface: rgba(246, 243, 237, 0.06);
+  --app-panel-strong: rgba(246, 243, 237, 0.095);
+  --app-quiet-surface: rgba(246, 243, 237, 0.035);
 
-  --app-surface: rgba(36, 45, 58, 0.72);
-  --app-surface-deep: rgba(31, 39, 51, 0.74);
-  --app-stage-glow: rgba(92, 111, 141, 0.2);
-  --app-stage-shade: rgba(16, 21, 29, 0.24);
-  --app-material: rgba(41, 51, 65, 0.84);
+  --app-surface: rgba(36, 37, 38, 0.82);
+  --app-surface-deep: rgba(29, 30, 31, 0.84);
+  --app-stage-glow: rgba(230, 224, 213, 0.075);
+  --app-stage-shade: rgba(5, 5, 5, 0.28);
+  --app-material: rgba(41, 42, 43, 0.92);
 
-  --app-backdrop: rgba(9, 12, 17, 0.42);
+  --app-backdrop: rgba(5, 5, 5, 0.46);
 
-  --app-border-subtle: rgba(255, 255, 255, 0.08);
-  --app-border-default: rgba(255, 255, 255, 0.14);
-  --app-border-content: rgba(255, 255, 255, 0.07);
-  --app-border-panel: rgba(255, 255, 255, 0.06);
-  --app-border-toolbar: rgba(255, 255, 255, 0.06);
-  --app-border-active-ring: rgba(255, 255, 255, 0.12);
+  --app-border-subtle: rgba(246, 243, 237, 0.085);
+  --app-border-default: rgba(246, 243, 237, 0.145);
+  --app-border-content: rgba(246, 243, 237, 0.07);
+  --app-border-panel: rgba(246, 243, 237, 0.07);
+  --app-border-toolbar: rgba(246, 243, 237, 0.08);
+  --app-border-active-ring: rgba(246, 243, 237, 0.13);
 
-  --app-scrollbar-thumb: rgba(255, 255, 255, 0.34);
+  --app-scrollbar-thumb: rgba(246, 243, 237, 0.32);
 
-  --app-text-primary: #f2f4f8;
-  --app-text-soft: #c3cbd8;
-  --app-text-secondary: #a8b1bf;
-  --app-text-disabled: #98a2b1;
+  --app-text-primary: #f2f0eb;
+  --app-text-soft: #d4d0c8;
+  --app-text-secondary: #aca8a0;
+  --app-text-disabled: #8f8b84;
 
-  --app-brand-primary: #8b93ff;
-  --app-brand-text: #a2a9ff;
-  --app-ai-accent: #8fbdb2;
-  --app-functional-success: #8fbdb2;
-  --app-functional-error: #f0a08f;
-  --app-functional-warning: #d8a05a;
-  --app-semantic-todo: #d8a05a;
-  --app-semantic-in-progress: #8b93ff;
-  --app-semantic-done: #98a2b1;
-  --app-semantic-waiting: #d8a05a;
-  --app-semantic-canceled: #98a2b1;
-  --app-semantic-priority-high: #f0a08f;
-  --app-semantic-overdue: #f0a08f;
-  --app-accents-teal: #8fbdb2;
-  --app-accents-amber: #d8a05a;
-  --app-accents-pink: #f0a08f;
+  --app-brand-primary: #aca4d7;
+  --app-brand-text: #c3bbe4;
+  --app-ai-accent: #93c4b7;
+  --app-functional-success: #93c4b7;
+  --app-functional-error: #f3a391;
+  --app-functional-warning: #dfa963;
+  --app-semantic-todo: #dfa963;
+  --app-semantic-in-progress: #aca4d7;
+  --app-semantic-done: #a8a49d;
+  --app-semantic-waiting: #dfa963;
+  --app-semantic-canceled: #a8a49d;
+  --app-semantic-priority-high: #f3a391;
+  --app-semantic-overdue: #f3a391;
+  --app-accents-teal: #93c4b7;
+  --app-accents-amber: #dfa963;
+  --app-accents-pink: #f3a391;
+  --app-margin-reference: #aca4d7;
+  --app-margin-information: #a8a49d;
+  --app-margin-comment: #dfa963;
 
 
   /* The same six roles, lifted for a black page. */
   --app-syntax-keyword: #ff7ab2;
   --app-syntax-string: #ff8170;
-  --app-syntax-comment: #7f8c98;
+  --app-syntax-comment: #8f8b84;
   --app-syntax-number: #d9c97c;
   --app-syntax-function: #b281eb;
   --app-syntax-type: #6bdfff;
 
-  --app-prompt-surface: #394453;
+  --app-prompt-surface: #38393a;
 
 
   --app-shadow-content:
-    0 20px 46px -30px rgba(0, 0, 0, 0.48),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --app-shadow-card: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    0 24px 52px -32px rgba(0, 0, 0, 0.64),
+    0 2px 6px -4px rgba(0, 0, 0, 0.36),
+    inset 0 0 0 1px rgba(246, 243, 237, 0.08);
+  --app-shadow-card:
+    0 1px 2px rgba(0, 0, 0, 0.2),
+    inset 0 0 0 1px rgba(246, 243, 237, 0.065);
   --app-shadow-overlay: 0 30px 90px rgba(0, 0, 0, 0.42);
 }
 
@@ -249,6 +273,8 @@
   --app-panel-radius: 13px;
   --app-card-radius: 13px;
   --app-control-radius: 8px;
+  --app-source-chip-height: 1.25rem;
+  --app-source-chip-radius: 6px;
   --app-overlay-radius: 12px;
   --app-rail-width: 176px;
   --app-context-width: 288px;
@@ -257,8 +283,8 @@
   /* Vertical breathing room is deliberately larger than the side gutter. */
   --app-page-gutter-y: 48px;
   --app-page-measure: 50.75rem;
-  /* Two 0.9rem CodeMirror gutters: fold and block handle. */
-  --app-editor-gutter-width: 1.8rem;
+  /* CodeMirror's heading-fold (1rem) and block-handle (1.2rem) gutters. */
+  --app-editor-gutter-width: 2.2rem;
   /*
    * The visual gap between a document's reading column and its material. The
    * material lives on the same paper; this only locates the connecting line.
@@ -346,6 +372,9 @@
   --color-accents-teal: var(--app-accents-teal);
   --color-accents-amber: var(--app-accents-amber);
   --color-accents-pink: var(--app-accents-pink);
+  --color-margin-reference: var(--app-margin-reference);
+  --color-margin-information: var(--app-margin-information);
+  --color-margin-comment: var(--app-margin-comment);
   --color-syntax-keyword: var(--app-syntax-keyword);
   --color-syntax-string: var(--app-syntax-string);
   --color-syntax-comment: var(--app-syntax-comment);

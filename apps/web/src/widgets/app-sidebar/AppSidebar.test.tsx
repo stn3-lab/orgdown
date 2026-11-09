@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
 import {
   appendJournalEntry,
   createJournalEntry,
@@ -15,6 +16,10 @@ import {
   type OpenDocumentsHost,
 } from '@/features/open-documents/store/open-documents-context';
 import type { Workspace } from '@/app/providers/workspace-context';
+import {
+  useNoteOutlinePublisher,
+} from '@/features/note-outline/model/note-outline-context';
+import NoteOutlineProvider from '@/features/note-outline/model/NoteOutlineProvider';
 import AppSidebar from './AppSidebar';
 
 const workspaceRef = vi.hoisted(() => ({ current: null as Workspace | null }));
@@ -82,6 +87,17 @@ const renderSidebar = (path = '/') =>
     </ChatPanelProvider>,
   );
 
+/** Reports the route so the application mark's explicit Home request is visible. */
+const LocationProbe = () => {
+  const location = useLocation();
+  return (
+    <>
+      <p data-testid="sidebar-location">{location.pathname}</p>
+      <p data-testid="sidebar-location-state">{JSON.stringify(location.state)}</p>
+    </>
+  );
+};
+
 describe('AppSidebar', () => {
   it('names three destinations and marks the current one', async () => {
     seed();
@@ -112,7 +128,7 @@ describe('AppSidebar', () => {
     expect(within(nav).queryByRole('group', { name: '视图' })).not.toBeInTheDocument();
   });
 
-  it('keeps references and the canvas inside a note instead of the rail', async () => {
+  it('keeps document evidence and the withdrawn canvas out of the rail', async () => {
     seed();
     renderSidebar();
 
@@ -130,12 +146,13 @@ describe('AppSidebar', () => {
     expect(card).toHaveAttribute('href', '/insight');
 
     /*
-     * The prototype's rail reports the week in one quiet card: one number, the
-     * seven-day shape, and a short footer. It is not a dashboard and it is not
-     * a fourth destination.
+     * The prototype's rail reports the week in one compact line: one number and
+     * the seven-day shape. It stays above Settings rather than scrolling away
+     * with the destinations.
      */
-    expect(card).toHaveTextContent('回看');
+    expect(card).toHaveAttribute('aria-label', '回看');
     expect(card).toHaveClass('bg-rail-card');
+    expect(card).toHaveClass('h-8');
     expect(card.className).not.toContain('linear-gradient');
 
     expect(card.querySelector('[data-insight-value="week"]')).toHaveTextContent('2');
@@ -144,14 +161,12 @@ describe('AppSidebar', () => {
     /* No heatmap: the seven ticks report a week, not a second statistics page. */
     expect(card.querySelector('[data-activity-heatmap]')).toBeNull();
 
-    /*
-     * The review card follows the three destinations, as it does in the
-     * prototype, and keeps a gap so it does not read as a fourth destination.
-     */
+    const rail = screen.getByRole('complementary', { name: '工作区' });
     const nav = screen.getByRole('navigation', { name: '三个目的地' });
-    expect(card.parentElement).toContainElement(nav);
-    expect(nav.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(card).toHaveClass('mt-4');
+    expect(rail).toContainElement(card);
+    expect(rail).toContainElement(nav);
+    expect(card.parentElement).not.toBe(nav.parentElement);
+    expect(card).not.toHaveClass('mt-4');
   });
 
   it('marks the review card while 光阴 is open', async () => {
@@ -170,15 +185,40 @@ describe('AppSidebar', () => {
     expect(screen.queryByRole('link', { name: '回看' })).not.toBeInTheDocument();
   });
 
-  it('starts with the prototype workspace identity and does not add a creation row', async () => {
+  it('starts with the application mark and product name', async () => {
     setWorkspaceFiles({});
     renderSidebar();
 
     const rail = screen.getByRole('complementary', { name: '工作区' });
     expect(await within(rail).findByRole('navigation', { name: '三个目的地' })).toBeInTheDocument();
     expect(within(rail).getByText('OrgDown')).toBeInTheDocument();
-    expect(within(rail).getByText('本地 · 纯文本')).toBeInTheDocument();
+    expect(within(rail).queryByText('本地 · 纯文本')).not.toBeInTheDocument();
+    const appHome = within(rail).getByRole('link', { name: '回到应用主页' });
+    expect(appHome).toHaveAttribute('href', '/');
+    expect(appHome).toHaveAttribute('data-app-home');
+    expect(appHome).toHaveTextContent('OrgDown');
+    expect(appHome.querySelector('img[src="/logo.svg"]')).not.toBeNull();
     expect(within(rail).queryByRole('link', { name: '新文稿' })).not.toBeInTheDocument();
+  });
+
+  it('uses the brand row as the configured-home request', async () => {
+    const user = userEvent.setup();
+    setWorkspaceFiles({});
+    render(
+      <ChatPanelProvider>
+        <MemoryRouter initialEntries={['/notes/reading']}>
+          <AppSidebar />
+          <LocationProbe />
+        </MemoryRouter>
+      </ChatPanelProvider>,
+    );
+
+    const appHome = await screen.findByRole('link', { name: '回到应用主页' });
+    expect(appHome).toHaveTextContent('OrgDown');
+    await user.click(appHome);
+
+    expect(screen.getByTestId('sidebar-location')).toHaveTextContent('/');
+    expect(screen.getByTestId('sidebar-location-state')).toHaveTextContent('"appHome":true');
   });
 
   it('draws each destination as one small mark beside its word', async () => {
@@ -355,6 +395,83 @@ describe('AppSidebar', () => {
     );
     expect(screen.queryByRole('link', { name: '新文稿' })).not.toBeInTheDocument();
     expect(screen.getByText('固定')).toBeInTheDocument();
+  });
+
+  it('replaces the document shortcuts with the open note outline', async () => {
+    const user = userEvent.setup();
+    const open = vi.fn();
+    setWorkspaceFiles({});
+
+    const PublishOutline = () => {
+      const { publish } = useNoteOutlinePublisher();
+      useEffect(() => {
+        publish({
+          slug: 'reading',
+          entries: [
+            { anchor: 'Summary', title: 'Summary', level: 1, line: 2 },
+            { anchor: 'Detail', title: 'Detail', level: 2, line: 8 },
+          ],
+          current: 'Summary',
+          onOpen: open,
+        });
+      }, [publish]);
+      return null;
+    };
+
+    render(
+      <ChatPanelProvider>
+        <MemoryRouter initialEntries={['/notes/reading']}>
+          <NoteOutlineProvider>
+            <PublishOutline />
+            <AppSidebar />
+          </NoteOutlineProvider>
+        </MemoryRouter>
+      </ChatPanelProvider>,
+    );
+
+    const outlineSection = await screen.findByRole('region', { name: '文稿大纲' });
+    const outline = within(outlineSection).getByRole('navigation', { name: '目录' });
+    expect(outlineSection).toHaveClass('mt-5', 'border-t', 'pt-4');
+    expect(within(outlineSection).getByText('大纲')).toHaveClass(
+      'font-medium',
+      'text-text-disabled',
+      'pb-2.5',
+      'pl-[9px]',
+      'tracking-[0.08em]',
+    );
+    expect(within(outlineSection).getByText('大纲')).not.toHaveClass('text-text-disabled/75');
+    expect(within(outline).getByRole('button', { name: 'Summary' })).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
+    const activeOutlineRow = within(outline).getByRole('button', { name: 'Summary' });
+    expect(activeOutlineRow).toHaveClass(
+      'text-caption',
+      'font-medium',
+      'py-1',
+      'leading-4',
+      'bg-bg-nav-selected',
+      'text-text-primary',
+    );
+    expect(activeOutlineRow).toHaveStyle({ paddingLeft: '32px' });
+    expect(activeOutlineRow.querySelector('[data-outline-current-node]')).toHaveStyle({
+      left: '9.5px',
+    });
+    expect(
+      within(outline).getByRole('button', { name: 'Detail' }).closest('ol'),
+    ).not.toHaveClass('ml-[3px]', 'pl-px');
+    expect(
+      within(outline).getByRole('button', { name: 'Detail' }).closest('ol')?.className,
+    ).not.toContain('before:');
+    expect(outline.firstElementChild).toHaveClass(
+      'before:left-[9px]',
+      'before:opacity-60',
+      'group-hover/tree:before:opacity-100',
+    );
+    expect(screen.queryByRole('navigation', { name: '文稿快捷入口' })).not.toBeInTheDocument();
+
+    await user.click(within(outline).getByRole('button', { name: 'Detail' }));
+    expect(open).toHaveBeenCalledWith('Detail');
   });
 
   it('turns the settings destination into the current settings margin', async () => {

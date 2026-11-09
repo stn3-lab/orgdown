@@ -120,7 +120,7 @@ const SaveQueryDialog = ({
         onChange={(event: ChangeEvent<HTMLInputElement>) => setName(event.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="例如：待整理"
-        className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
+        className="mt-1.5 w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none"
       />
 
       {/*

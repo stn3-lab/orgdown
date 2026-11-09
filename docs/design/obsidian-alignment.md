@@ -77,11 +77,12 @@ syntax with something better than text. Two of them have landed (`ADR-0045`); tw
    same `OrgTable` component draws them here and in the reading surface — a table cannot change
    shape when it is clicked. Up and Down walk *into* a drawn table rather than over it, because
    CodeMirror's own motion steps past a block replacement.
-4. **Blocks — landed.** `#+BEGIN_SRC python` folds into a `SRC · python` label, the closing
-   marker disappears, and the contents carry the panel (`ADR-0048`). A quotation and a code block
-   are drawn in three situations — read, written, and folded behind a label — and two of those
-   cannot share a component, because their contents are still the user's text; the shared part is
-   `org-block-classes.ts`.
+4. **Blocks — landed.** Folded, `#+BEGIN_SRC python` remains on its native opener row as one source
+   chip, with the body hidden and the same range available from the left gutter. Expanded, the
+   opener and closer chips sit on the upper-left and lower-left edges of one rounded source frame
+   while the body remains native text (`ADR-0335`, revised by `ADR-0337`). A quotation and a code
+   block are drawn in three situations — read, written, and folded behind the opener — and two of
+   those cannot share a component because their contents are still the user's text.
 
 A widget is a place where the screen and the file differ, so each one owes a test that the
 document did not change — and each one has to answer what a host sees when it *cannot* draw:

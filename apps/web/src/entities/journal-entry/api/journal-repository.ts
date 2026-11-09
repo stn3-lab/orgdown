@@ -448,8 +448,16 @@ interface IndexedDocument {
    */
   readonly path: string;
   readonly day: string;
-  /** Text scanned for references. */
+  /** Reading text scanned for search, tags and task content. */
   readonly text: string;
+  /**
+   * Complete source text whose offsets the editor and source surfaces use.
+   *
+   * Notes keep their file preamble out of `text` for reading and search, but a
+   * citation point in CodeMirror lives on a line of the complete file. Link
+   * coordinates therefore come from this projection.
+   */
+  readonly sourceText: string;
   /**
    * The TODO vocabulary declared by the document's full source.
    *
@@ -1559,6 +1567,7 @@ export const createJournalRepository = (
         label: firstLineOf(ref.entry.content),
         day: ref.entry.day === '' ? ref.bucket.id : ref.entry.day,
         text: ref.entry.content,
+        sourceText: ref.entry.content,
         taskKeywords: readTodoKeywords(ref.entry.content),
         properties: ref.entry.properties,
         planning: ref.entry.planning === null ? null : parsePlanningLine(ref.entry.planning),
@@ -1578,6 +1587,7 @@ export const createJournalRepository = (
                  * and a search snippet made of metadata explains nothing.
                  */
                 text: parsed.note.body,
+                sourceText: parsed.source,
                 taskKeywords: readTodoKeywords(parsed.source),
                 properties: parsed.properties,
                 aliases: parsed.note.aliases,
@@ -1598,7 +1608,7 @@ export const createJournalRepository = (
     const links = buildBacklinkIndex(
       documents.map((document) => ({
         id: documentId(document.kind, document.id),
-        targets: targetsOf(document.text, noteIdentities),
+        targets: targetsOf(document.sourceText, noteIdentities),
       })),
     );
 
@@ -1644,7 +1654,7 @@ export const createJournalRepository = (
         // The graph, so a query can ask about the ends of it (`F-OE-014`
         // US14.3): what points at this, what does it point at, and does any of
         // it point at nothing.
-        targets: targetsOf(document.text, noteIdentities),
+        targets: targetsOf(document.sourceText, noteIdentities),
         backlinks: links.backlinksFor(id),
         // The drawer facts travel with the document, so a `prop:` query is
         // answered from the same snapshot every other view uses.
@@ -2194,7 +2204,7 @@ export const createJournalRepository = (
                   id: source.id,
                   label: source.label,
                   day: source.day,
-                  ...contextOf(source.text, target, noteIdentities),
+                  ...contextOf(source.sourceText, target, noteIdentities),
                 },
               ];
         });
@@ -2279,7 +2289,7 @@ export const createJournalRepository = (
         return [];
       }
 
-      return referencesInText(source.text, noteIdentities)
+      return referencesInText(source.sourceText, noteIdentities)
         .map((occurrence) => ({ parsed: parseReference(occurrence.reference), at: occurrence.index }))
         .flatMap(({ parsed, at }): BacklinkSource[] => {
           if (parsed === null) {
@@ -2291,8 +2301,8 @@ export const createJournalRepository = (
            * answer `backlinksFor` gives from the other side (`ADR-0061`), so a
            * list of references can point at the sentence either way round.
            */
-          const line = lineOfOffset(source.text, at);
-          const context = lineTextOf(source.text, line).trim();
+          const line = lineOfOffset(source.sourceText, at);
+          const context = lineTextOf(source.sourceText, line).trim();
           /*
            * A dangling reference still gets a row: the user wrote it, and a link
            * that silently disappears is worse than one that says the target is

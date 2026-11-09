@@ -135,7 +135,7 @@ try {
    * pointer somewhere in the middle of a five-thousand-line file before the
    * measurement even starts.
    */
-  await page.locator('.cm-line').first().click();
+  await page.locator('.cm-line:visible').first().click();
   /*
    * The editor owns the keyboard only once it has focus. A click that lands
    * while the page is still settling scrolls the page instead of moving the
@@ -181,9 +181,10 @@ try {
   }
   const typedAt = Date.now();
   await page.keyboard.type(TYPED);
+  await page.keyboard.press('Enter');
   await page.getByText(TYPED, { exact: false }).first().waitFor({ timeout: LIMIT_MS });
   const typed = Date.now() - typedAt;
-  console.log(`在末尾输入 ${TYPED}${' '.repeat(12)} ${String(typed).padStart(6)}ms`);
+  console.log(`在末尾输入一行${' '.repeat(14)} ${String(typed).padStart(6)}ms`);
 
   /* 3. Saving it: the editor's own save, measured to the bytes on disk. */
   const savedAt = Date.now();

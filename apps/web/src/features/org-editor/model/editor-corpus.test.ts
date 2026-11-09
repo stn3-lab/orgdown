@@ -6,6 +6,7 @@ import { readCorpusCases } from '@orgdown/orgdown-fixtures';
 import { orgDecorations, orgEditorExtensions } from './editor-extensions';
 import { WidgetHost } from './widget-host';
 import { orgFolding } from './folding';
+import { orgStructure } from './org-structure';
 
 /*
  * The corpus, opened in the editor itself.
@@ -33,7 +34,10 @@ const callbacks = () => ({
  * @returns Every fold range the service offered, with the line it came from.
  */
 const foldsOf = (text: string): readonly { readonly line: number; readonly to: number }[] => {
-  const state = EditorState.create({ doc: text, extensions: [...orgFolding()] });
+  const state = EditorState.create({
+    doc: text,
+    extensions: [orgStructure, ...orgFolding()],
+  });
   const ranges: { readonly line: number; readonly to: number }[] = [];
 
   for (let line = 1; line <= state.doc.lines; line += 1) {
@@ -70,7 +74,10 @@ describe('folding the corpus', () => {
     const failures: string[] = [];
 
     for (const fixture of CORPUS) {
-      const state = EditorState.create({ doc: fixture.text, extensions: [...orgFolding()] });
+      const state = EditorState.create({
+        doc: fixture.text,
+        extensions: [orgStructure, ...orgFolding()],
+      });
       const length = state.doc.length;
 
       for (const fold of foldsOf(fixture.text)) {
@@ -104,12 +111,11 @@ describe('folding the corpus', () => {
         const line = lines[fold.line - 1] ?? '';
         const body = lines.slice(fold.line).join('\n').trim();
 
-        // Something is being hidden: either the line is a heading with a
-        // subtree, or a drawer with a body. Anything else is a marker over air.
+        // The fold gutter belongs to headings only (`ADR-0337`). A drawer or
+        // delimited block discloses itself at its opener instead.
         const isHeading = /^\*+\s/.test(line);
-        const isDrawer = /^\s*:[A-Za-z0-9_-]+:\s*$/.test(line);
-        if (!isHeading && !isDrawer) {
-          failures.push(`${fixture.path}:${fold.line} folds a line that is neither`);
+        if (!isHeading) {
+          failures.push(`${fixture.path}:${fold.line} folds a line that is not a heading`);
         }
         if (body === '') {
           failures.push(`${fixture.path}:${fold.line} folds an empty body`);
@@ -120,19 +126,19 @@ describe('folding the corpus', () => {
     expect(failures).toEqual([]);
     // The corpus has whole documents in it (S01, IT01, the preview suites), so a
     // meaningful share of it has to fold.
-    expect(foldedCases).toBeGreaterThan(20);
+    expect(foldedCases).toBeGreaterThanOrEqual(18);
   });
 
-  it('keeps a drawer\u2019s :END: on screen when the drawer folds', () => {
+  it('leaves a drawer\u2019s fold control to its in-flow source opener', () => {
     const text = ['* Task', '  :LOGBOOK:', '  CLOCK: [2026-09-14 Mon 09:00]--[10:00] => 1:00', '  :END:', ''].join(
       '\n',
     );
-    const state = EditorState.create({ doc: text, extensions: [...orgFolding()] });
+    const state = EditorState.create({
+      doc: text,
+      extensions: [orgStructure, ...orgFolding()],
+    });
     const drawerLine = state.doc.line(2);
-    const range = foldable(state, drawerLine.from, drawerLine.to);
-
-    expect(range).not.toBeNull();
-    expect(state.doc.sliceString(range?.from ?? 0, range?.to ?? 0)).not.toContain(':END:');
+    expect(foldable(state, drawerLine.from, drawerLine.to)).toBeNull();
   });
 });
 

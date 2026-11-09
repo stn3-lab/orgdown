@@ -1,3 +1,8 @@
+import {
+  ACTIVE_CHOICE_CLASS,
+  QUIET_CHOICE_OPTION_CLASS,
+} from '@/shared/components/ui/surface';
+
 /** One option of a {@link ChoiceGroup}. */
 export interface Choice {
   /** What is written to the workspace. */
@@ -39,12 +44,10 @@ const ChoiceGroup = ({
           aria-pressed={chosen}
           onClick={() => onChange(option.value)}
           className={`rounded-control border px-2.5 py-1.5 text-left text-label transition-colors ${
-            chosen
-              ? 'border-border-default bg-bg-active-pill text-text-primary'
-              : 'border-border-subtle text-text-secondary hover:border-border-default hover:text-text-primary'
+            chosen ? ACTIVE_CHOICE_CLASS : QUIET_CHOICE_OPTION_CLASS
           }`}
         >
-          <span className={chosen ? 'block font-medium' : 'block'}>{option.label}</span>
+          <span className="block">{option.label}</span>
         </button>
       );
     })}

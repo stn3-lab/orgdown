@@ -1,5 +1,7 @@
+import { gutterLineClass } from './gutter-line';
+
 /**
- * The chevron that says a heading — or a drawer — can be folded (`ADR-0054`).
+ * The chevron that says a heading can be folded (`ADR-0054`, `ADR-0337`).
  *
  * CodeMirror's own marker is a `⌄`/`›` pair inside a gutter that draws its own
  * grey bar with a divider down the side of the card. That is a code editor's
@@ -37,14 +39,30 @@ const CHEVRON =
  * fold keymap (`Cmd-Alt-[` and friends) that `folding.ts` already installs.
  *
  * @param open - `true` when the line can be folded, `false` when it is folded.
+ * @param kind - Whether the marker folds a heading or a source range.
+ * @param sourceName - The opening source line, when the marker folds a block.
+ * @param line - The source line, used to align the marker with its first row.
+ * @param gapBefore - Whether the heading line received its fallback top gap.
  * @returns The marker element.
  */
-export const foldMarker = (open: boolean): HTMLElement => {
+export const foldMarker = (
+  open: boolean,
+  kind: 'heading' | 'block' = 'heading',
+  sourceName?: string,
+  line = '',
+  gapBefore = false,
+): HTMLElement => {
   const marker = document.createElement('span');
-  marker.className = open ? 'cm-org-fold cm-org-fold-open' : 'cm-org-fold cm-org-fold-closed';
+  marker.className = [
+    'cm-org-fold',
+    open ? 'cm-org-fold-open' : 'cm-org-fold-closed',
+    gutterLineClass(line, gapBefore),
+  ].join(' ');
+  marker.dataset.orgFoldKind = kind;
   marker.setAttribute('role', 'button');
   marker.tabIndex = -1;
-  const label = open ? '折叠' : '展开';
+  const action = open ? '折叠' : '展开';
+  const label = sourceName === undefined ? action : `${action} ${sourceName}`;
   marker.setAttribute('aria-label', label);
   marker.title = label;
   marker.innerHTML = CHEVRON;

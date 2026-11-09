@@ -31,6 +31,16 @@ import {
 import { DEFAULT_EDITOR_MODE, isEditorMode, type EditorMode } from './editor-mode';
 import { DEFAULT_RENDER_VALUES, isRenderValues } from './render-values';
 import {
+  DEFAULT_SOURCE_FRAME_STYLE,
+  isSourceFrameStyle,
+  type SourceFrameStyle,
+} from './source-frame-style';
+import {
+  DEFAULT_HEADING_INDENT,
+  isHeadingIndent,
+  type HeadingIndent,
+} from './heading-indent';
+import {
   DEFAULT_METADATA_DISPLAY,
   isMetadataDisplay,
   type MetadataDisplay,
@@ -360,6 +370,37 @@ export interface WorkspaceSettings {
    */
   readonly editorMode?: EditorMode;
   /**
+   * Whether the editor's fold chevrons stay visible instead of appearing only
+   * while the pointer is over their gutter.
+   *
+   * Off by default because a permanent icon column competes with the writing.
+   * People who arrange long outlines repeatedly can ask for it to stay visible.
+   */
+  readonly alwaysShowFoldGutter?: boolean;
+  /**
+   * Whether the editor draws its left margin.
+   *
+   * The gutter holds fold chevrons and block drag handles. Turning it off keeps
+   * keyboard folding and in-document disclosure controls available while giving
+   * the writing the full content width.
+   */
+  readonly showEditorGutter?: boolean;
+  /**
+   * Whether headings and their sections move right with their Org level.
+   *
+   * `by-level` gives each nested section one body-content cell of horizontal
+   * space. `flat` keeps every heading and paragraph on one axis while leaving
+   * the stars in editing state, so the file still says what the structure is.
+   */
+  readonly headingIndent?: HeadingIndent;
+  /**
+   * How the frame around expanded frontmatter, drawers and blocks is drawn.
+   *
+   * The default is dashed: it keeps source furniture quieter than the writing
+   * it surrounds. Solid remains available for readers who want a firmer edge.
+   */
+  readonly sourceFrameStyle?: SourceFrameStyle;
+  /**
    * Whether live preview draws Org's values as shapes (`ADR-0257`).
    *
    * `editorMode` decides how much of the *file* is on screen; this decides
@@ -372,11 +413,10 @@ export interface WorkspaceSettings {
    */
   readonly renderValues?: boolean;
   /**
-   * How the document information margin presents metadata.
+   * A retired document-information display preference.
    *
-   * `structured` draws known fields and leaves unknown material in source form;
-   * `source` shows every keyword and drawer as written. The writing surface
-   * never decides visibility from this setting.
+   * @deprecated Document information is always inline Org source (`ADR-0330`).
+   * The field remains so settings files written by older versions still load.
    */
   readonly metadataDisplay?: MetadataDisplay;
   /**
@@ -771,6 +811,10 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   insights: DEFAULT_INSIGHT_BUDGET,
   previewMode: DEFAULT_PREVIEW_MODE,
   editorMode: DEFAULT_EDITOR_MODE,
+  alwaysShowFoldGutter: false,
+  showEditorGutter: true,
+  headingIndent: DEFAULT_HEADING_INDENT,
+  sourceFrameStyle: DEFAULT_SOURCE_FRAME_STYLE,
   renderValues: DEFAULT_RENDER_VALUES,
   metadataDisplay: DEFAULT_METADATA_DISPLAY,
   readingWidth: DEFAULT_READING_WIDTH,
@@ -832,6 +876,10 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly insights?: unknown;
     readonly previewMode?: unknown;
     readonly editorMode?: unknown;
+    readonly alwaysShowFoldGutter?: unknown;
+    readonly showEditorGutter?: unknown;
+    readonly headingIndent?: unknown;
+    readonly sourceFrameStyle?: unknown;
     readonly renderValues?: unknown;
     readonly metadataDisplay?: unknown;
     readonly readingWidth?: unknown;
@@ -927,6 +975,20 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     editorMode: isEditorMode(record.editorMode)
       ? record.editorMode
       : DEFAULT_WORKSPACE_SETTINGS.editorMode,
+    alwaysShowFoldGutter:
+      typeof record.alwaysShowFoldGutter === 'boolean'
+        ? record.alwaysShowFoldGutter
+        : DEFAULT_WORKSPACE_SETTINGS.alwaysShowFoldGutter,
+    showEditorGutter:
+      typeof record.showEditorGutter === 'boolean'
+        ? record.showEditorGutter
+        : DEFAULT_WORKSPACE_SETTINGS.showEditorGutter,
+    headingIndent: isHeadingIndent(record.headingIndent)
+      ? record.headingIndent
+      : DEFAULT_WORKSPACE_SETTINGS.headingIndent,
+    sourceFrameStyle: isSourceFrameStyle(record.sourceFrameStyle)
+      ? record.sourceFrameStyle
+      : DEFAULT_WORKSPACE_SETTINGS.sourceFrameStyle,
     renderValues: isRenderValues(record.renderValues)
       ? record.renderValues
       : DEFAULT_WORKSPACE_SETTINGS.renderValues,

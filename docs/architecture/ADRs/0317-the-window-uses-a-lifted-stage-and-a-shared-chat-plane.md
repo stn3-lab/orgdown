@@ -16,6 +16,12 @@
 > open-document tabs in the same 46px chrome row as the rail fold and history.
 > The stage, dark palette, shared chat plane and capped content measure below
 > remain in force.
+>
+> **Palette amendment (2026-11-07)**: dark values that carried the light
+> palette's blue cast read as blue slate once darkened. The hierarchy below
+> remains in force, but the dark ramp is now neutral graphite: stage `#242526`,
+> work card `#2f3031`, prompt `#38393a`, with only brand and state colours
+> retaining a cool cast.
 
 ## Context
 
@@ -38,12 +44,14 @@ transparent with native vibrancy; other hosts keep their own opaque window
 material. No renderer draws a desktop wallpaper, outer window edge or fake
 traffic lights.
 
-### 2. Dark mode is slate, not black
+### 2. Dark mode is graphite, not blue or black
 
-The dark plane is `#242d3a` and the work card is `#303a48`. Panels, hover states
-and the prompt surface step upward from the same slate family. Near-black is not
-an acceptable default because it erases the difference between the stage, the
-card and a disabled control.
+The dark plane is `#242526` and the work card is `#2f3031`. Panels, hover states
+and the prompt surface step upward from the same graphite family. Near-black is
+not an acceptable default because it erases the difference between the stage,
+the card and a disabled control. A blue cast that is barely visible on the light
+plane is not carried into the dark ramp: colour there means brand or state, not
+the temperature of the workspace.
 
 ### 3. The rail folds
 
@@ -103,8 +111,8 @@ them.
 
 ## Compliance
 
-* `tokens.css` carries the translucent stage, environmental stops and slate dark
-  palette.
+* `tokens.css` carries the translucent stage, environmental stops and graphite
+  dark palette.
 * `index.css` paints the stage radials/linear gradient and the reduced-motion
   guard.
 * `Layout.tsx` owns the fold state, `inert` slot, card placement below the

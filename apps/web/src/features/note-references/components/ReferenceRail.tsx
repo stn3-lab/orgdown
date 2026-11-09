@@ -1,10 +1,17 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { useMemoizedFn } from 'ahooks';
 import { Link } from 'react-router-dom';
 import { documentHref } from '@/shared/lib/org/document-href';
 import {
   groupMaterialsByParagraph,
-  paragraphAtLine,
   type MaterialGroup as MaterialGroupModel,
 } from '../model/material-groups';
 import {
@@ -19,15 +26,27 @@ import {
 } from '../model/material-card';
 import {
   isFootnoteMaterial,
+  materialEvidenceKey,
   type NoteMaterial,
 } from '../model/note-material';
+import { announceEvidenceHover } from '@/shared/lib/dom/evidence-hover';
 import MaterialGroup from './MaterialGroup';
 
 /** A reference with the stable key the rail draws it by. */
 type RailReference = NoteMaterial & { readonly key: string };
 
-/** One paragraph card in the material margin. */
-type RailGroup = MaterialGroupModel<RailReference>;
+/** One paragraph card in the evidence margin. */
+type MaterialsRailGroup = MaterialGroupModel<RailReference> & {
+  readonly kind: 'materials';
+};
+
+/** One measured point in the document, in viewport coordinates. */
+export interface EvidenceAnchorPoint {
+  /** Horizontal centre of the visible source mark. */
+  readonly x: number;
+  /** Vertical centre of the visible source mark. */
+  readonly y: number;
+}
 
 interface ReferenceRailProps {
   /** What this note points at, as the reference index reports it. */
@@ -60,6 +79,15 @@ interface ReferenceRailProps {
    * that says which version it knows. `ADR-0290`.
    */
   readonly stale?: boolean;
+  /**
+   * Finds the exact citation mark for one material.
+   *
+   * `occurrence` distinguishes repeated footnote markers on the same line.
+   * Returning `null` falls back to the right edge of the reading column.
+   */
+  readonly referenceAnchorPoint?:
+    | ((reference: NoteMaterial, occurrence: number) => EvidenceAnchorPoint | null)
+    | undefined;
   readonly className?: string;
 }
 
@@ -89,10 +117,11 @@ const ReferenceRail = ({
   activeLine,
   onReveal,
   stale = false,
+  referenceAnchorPoint,
   className = '',
 }: ReferenceRailProps) => {
   const shellRef = useRef<HTMLDivElement>(null);
-  const [layout, setLayout] = useState<RailLayout<RailGroup> | null>(null);
+  const [layout, setLayout] = useState<RailLayout<MaterialsRailGroup> | null>(null);
   const [scrolling, setScrolling] = useState(false);
   const [unknownOpen, setUnknownOpen] = useState(false);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -109,9 +138,39 @@ const ReferenceRail = ({
     () => groupMaterialsByParagraph(keyed, text, lineCount),
     [keyed, lineCount, text],
   );
+  const evidenceGroups = useMemo<MaterialsRailGroup[]>(
+    () => grouped.groups.map((group) => ({ ...group, kind: 'materials' })),
+    [grouped.groups],
+  );
+  const referenceOccurrences = useMemo(() => {
+    const counts = new Map<string, number>();
+    const occurrences = new Map<string, number>();
+    for (const group of grouped.groups) {
+      for (const item of group.items) {
+        /*
+         * Footnotes are numbered among every footnote on their line. A link is
+         * numbered among repeated links to the same target on its line, so an
+         * unrelated link between two citations cannot shift the second one onto
+         * the wrong mark.
+         */
+        const anchorKey = isFootnoteMaterial(item)
+          ? `footnote:${String(item.line)}`
+          : `link:${item.kind}:${item.id}:${String(item.line)}`;
+        const occurrence = counts.get(anchorKey) ?? 0;
+        occurrences.set(item.key, occurrence);
+        counts.set(anchorKey, occurrence + 1);
+      }
+    }
+    return occurrences;
+  }, [grouped.groups]);
   const activeParagraph = useMemo(
-    () => paragraphAtLine(text, activeLine)?.number ?? null,
-    [activeLine, text],
+    () => grouped.paragraphs.at(activeLine)?.number ?? null,
+    [activeLine, grouped.paragraphs],
+  );
+  const evidenceKeyOf = useCallback(
+    (item: RailReference): string =>
+      materialEvidenceKey(item, referenceOccurrences.get(item.key) ?? 0),
+    [referenceOccurrences],
   );
 
   const measure = useMemoizedFn(() => {
@@ -124,14 +183,38 @@ const ReferenceRail = ({
       setLayout(null);
       return;
     }
-    const positions = grouped.groups.flatMap((group) => {
-      const screen = lineScreenTop(group.line);
-      return screen === null
+    const marginGap =
+      Number.parseFloat(
+        getComputedStyle(shell).getPropertyValue('--app-document-margin-gap'),
+      ) || 32;
+    const fallbackForLine = (line: number): EvidenceAnchorPoint | null => {
+      const lineTop = lineScreenTop(line);
+      return lineTop === null
+        ? null
+        : {
+            x: rect.left - marginGap,
+            y: lineTop + MATERIAL_GROUP_SPINE_ANCHOR_Y,
+          };
+    };
+    const materialAnchor = (item: RailReference): EvidenceAnchorPoint | null =>
+      referenceAnchorPoint?.(item, referenceOccurrences.get(item.key) ?? 0) ??
+      fallbackForLine(item.line ?? groupLineOf(item));
+    const groupLineOf = (item: RailReference): number =>
+      grouped.groups.find((group) => group.items.includes(item))?.line ?? 0;
+
+    const positions = evidenceGroups.flatMap((group) => {
+      const lineTop = lineScreenTop(group.line);
+      const exact =
+        group.items[0] === undefined ? null : materialAnchor(group.items[0]);
+      const anchorTop =
+        exact?.y ??
+        (lineTop === null ? null : lineTop + MATERIAL_GROUP_SPINE_ANCHOR_Y);
+      return anchorTop === null
         ? []
         : [
             {
               item: group,
-              top: screen - rect.top,
+              top: anchorTop - rect.top - MATERIAL_GROUP_SPINE_ANCHOR_Y,
               height: materialGroupHeight(group.items, false),
             },
           ];
@@ -145,6 +228,46 @@ const ReferenceRail = ({
       }),
     );
   });
+
+  useEffect(() => {
+    const anchorOf = (target: EventTarget | null): HTMLElement | null =>
+      target instanceof Element
+        ? target.closest<HTMLElement>('[data-evidence-key]')
+        : null;
+    const onPointerOver = (event: PointerEvent): void => {
+      const anchor = anchorOf(event.target);
+      if (anchor === null) {
+        return;
+      }
+      if (
+        event.relatedTarget instanceof Node &&
+        anchor.contains(event.relatedTarget)
+      ) {
+        return;
+      }
+      announceEvidenceHover(anchor.dataset.evidenceKey ?? null);
+    };
+    const onPointerOut = (event: PointerEvent): void => {
+      const anchor = anchorOf(event.target);
+      if (anchor === null) {
+        return;
+      }
+      if (
+        event.relatedTarget instanceof Node &&
+        anchor.contains(event.relatedTarget)
+      ) {
+        return;
+      }
+      announceEvidenceHover(null);
+    };
+    document.addEventListener('pointerover', onPointerOver, true);
+    document.addEventListener('pointerout', onPointerOut, true);
+    return () => {
+      document.removeEventListener('pointerover', onPointerOver, true);
+      document.removeEventListener('pointerout', onPointerOut, true);
+      announceEvidenceHover(null);
+    };
+  }, []);
 
   useEffect(() => {
     const shell = shellRef.current;
@@ -170,14 +293,20 @@ const ReferenceRail = ({
       contentRef.current?.closest('[data-main-scroll]') ??
       shell.closest('[data-main-scroll]');
     const onScroll = (): void => {
-      setScrolling(true);
       if (scrollTimer.current !== null) {
         clearTimeout(scrollTimer.current);
       }
+      /*
+       * Measure on the next frame rather than synchronously in the scroll
+       * event. A synchronous React render plus hundreds of layout reads made a
+       * fast scroll of a large document a long task; coalescing to one frame
+       * keeps the text moving while cards catch their line on the same paint.
+       */
+      setScrolling(true);
+      schedule();
       scrollTimer.current = setTimeout(() => {
         setScrolling(false);
       }, 140);
-      schedule();
     };
     scroller?.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', schedule);
@@ -204,7 +333,7 @@ const ReferenceRail = ({
 
   useLayoutEffect(() => {
     measure();
-  }, [grouped, lineCount, measure, revision]);
+  }, [evidenceGroups, lineCount, measure, revision]);
 
   if (references.length === 0) {
     return null;
@@ -221,7 +350,6 @@ const ReferenceRail = ({
       ? null
       : layout?.cards.find(({ item: group }) => group.paragraph === activeParagraph)?.item ??
         null;
-  const activeKey = active?.key ?? null;
   const above = layout?.above ?? 0;
   const below = layout?.below ?? 0;
   const crowded = layout?.crowded ?? [];
@@ -229,8 +357,11 @@ const ReferenceRail = ({
   const cardMotion = scrolling
     ? ''
     : 'transition-[top] duration-150 ease-out motion-reduce:transition-none';
+  const materialGroups = evidenceGroups.filter(
+    (group): group is MaterialsRailGroup => group.kind === 'materials',
+  );
   const firstOrdinalOf = (key: string): number =>
-    grouped.groups
+    materialGroups
       .slice(0, grouped.groups.findIndex((candidate) => candidate.key === key))
       .reduce((sum, candidate) => sum + candidate.items.length, 0) + 1;
 
@@ -239,7 +370,6 @@ const ReferenceRail = ({
       onReveal(line);
     }
   };
-
   return (
     <aside
       aria-label="段落旁"
@@ -292,6 +422,7 @@ const ReferenceRail = ({
                     paragraph={group.paragraph}
                     line={group.line}
                     items={group.items}
+                    evidenceKeys={group.items.map(evidenceKeyOf)}
                     firstOrdinal={firstOrdinalOf(group.key)}
                     stale={stale}
                     active={active?.key === group.key}
@@ -373,37 +504,6 @@ const ReferenceRail = ({
             </>
           )}
         </div>
-        {layout !== null && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-[calc(-1*var(--app-document-margin-gap))] w-[var(--app-document-margin-gap)]"
-          >
-            {cards
-              .filter(({ top }) => top >= 0)
-              .map(({ item: group, top }) => {
-                const ownsCaret = group.key === activeKey;
-                return (
-                  <span key={group.key}>
-                    <span
-                      data-material-connector
-                      data-active={ownsCaret ? 'true' : undefined}
-                      className={`absolute inset-x-0 h-px ${
-                        ownsCaret ? 'bg-brand-primary/60' : 'bg-border-subtle'
-                      } ${cardMotion}`}
-                      style={{ top: top + MATERIAL_GROUP_SPINE_ANCHOR_Y }}
-                    />
-                    {ownsCaret && (
-                      <span
-                        data-material-anchor
-                        className={`absolute left-0 size-[5px] -translate-y-1/2 rounded-full bg-brand-primary ${cardMotion}`}
-                        style={{ top: top + MATERIAL_GROUP_SPINE_ANCHOR_Y }}
-                      />
-                    )}
-                  </span>
-                );
-              })}
-          </div>
-        )}
       </div>
     </aside>
   );

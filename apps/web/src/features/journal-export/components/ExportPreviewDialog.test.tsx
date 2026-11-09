@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
+import * as exportPreview from '../model/export-preview';
 import ExportPreviewDialog from './ExportPreviewDialog';
 
 /*
@@ -42,6 +43,24 @@ const seed = (files: Record<string, string>): void => {
 };
 
 describe('the export preview of a document with an include', () => {
+  it('does not render the export while the dialog is closed', () => {
+    seed({});
+    const preview = vi.spyOn(exportPreview, 'previewExportText');
+    render(
+      <ExportPreviewDialog
+        open={false}
+        doc={{ title: '宿主', body: '* 一节\n正文', headingOffset: 0 }}
+        layout={DEFAULT_EXPORT_LAYOUT}
+        onClose={() => undefined}
+      />,
+    );
+
+    // Scrolling the page rerenders this component with the same document.
+    // Parsing and rendering the export there turns reading into background work.
+    expect(preview).not.toHaveBeenCalled();
+    preview.mockRestore();
+  });
+
   it('shows the passage the file would contain, not the directive', async () => {
     seed({ 'notes/a.org': '#+TITLE: 被引的一篇\n\n* 一节\n一节的话。' });
     const user = userEvent.setup();

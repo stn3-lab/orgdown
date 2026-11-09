@@ -41,8 +41,24 @@ export const ACTIVE_PILL_CLASS =
 export const ACTIVE_SURFACE_CLASS =
   'bg-bg-active-pill shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]';
 
+/**
+ * A selected option whose background is already the work card's paper.
+ *
+ * The rail's white selected pill disappears when it is drawn on the settings
+ * card, so a bounded choice uses the same neutral selection material as the
+ * navigation instead. The inset hairline gives the fill an edge without
+ * introducing a focus-ring treatment.
+ */
+export const ACTIVE_CHOICE_CLASS =
+  'border-border-default bg-bg-nav-selected font-medium text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-subtle)]';
+
+/** An unselected bounded choice, with a hover state that is visible on paper. */
+export const QUIET_CHOICE_OPTION_CLASS =
+  'border-border-subtle text-text-secondary hover:border-border-default hover:bg-bg-ui-hover hover:text-text-primary';
+
 /** The unselected half of the same choice, so both are written once. */
-export const QUIET_CHOICE_CLASS = 'text-text-secondary hover:bg-bg-ui hover:text-text-primary';
+export const QUIET_CHOICE_CLASS =
+  'text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary';
 
 /** A control's own shape: 8px corners and the height of a row. */
 export const CONTROL_CLASS = 'rounded-control';

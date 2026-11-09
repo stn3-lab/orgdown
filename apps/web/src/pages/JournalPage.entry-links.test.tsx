@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { EditorView } from '@codemirror/view';
 import { MemoryRouter } from 'react-router-dom';
 import {
   appendJournalEntry,
@@ -90,12 +91,16 @@ describe('linking to a note from an entry', () => {
     await user.paste('读完了 [[Reading n');
 
     const menu = await screen.findByRole('list', { name: '链接到文稿' });
-    expect(within(menu).getByRole('button', { name: /Reading notes/ })).toBeInTheDocument();
+    expect(
+      await within(menu).findByRole('button', { name: /Reading notes/ }),
+    ).toBeInTheDocument();
     await user.keyboard('{Enter}');
 
     // Enter chose a note; it did not split the line.
     await waitFor(() => {
-      expect(editor.textContent).toBe('读完了 [[orgdown://note/reading][Reading notes]]');
+      expect(
+        EditorView.findFromDOM(editor as HTMLElement)?.state.doc.toString(),
+      ).toBe('读完了 [[orgdown://note/reading][Reading notes]]');
     });
 
     await user.keyboard('{Control>}{Enter}{/Control}');

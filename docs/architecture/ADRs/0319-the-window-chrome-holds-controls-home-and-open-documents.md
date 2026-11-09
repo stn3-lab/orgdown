@@ -1,6 +1,6 @@
 # ADR-0319: The Window Chrome Holds Controls, Home and Open Documents
 
-* **Status**: Accepted, revised by `ADR-0321`
+* **Status**: Accepted, revised by `ADR-0321` and `ADR-0340`, amended 2026-11-09
 * **Date**: 2026-11-02
 * **Deciders**: OrgDown product owner and maintainers
 * **Revises**: `ADR-0314`, `ADR-0316`, `ADR-0317`
@@ -8,13 +8,17 @@
   `apps/web/src/shared/components/layouts/Layout.tsx`,
   `apps/web/src/features/open-documents/components/DocumentTabs.tsx`,
   `apps/web/src/shared/hooks/use-window-history.ts`,
-  `apps/web/src/shared/hooks/use-home-destination.ts`,
+  `apps/web/src/shared/lib/navigation/app-home.ts`,
   `apps/desktop/src/main.ts`,
   `scripts/shell-geometry-probe.mjs`, `scripts/shell-boundary-probe.mjs`,
   `scripts/document-tabs-probe.mjs`, `docs/design-system.md`,
   `docs/research/craft-ui-study.md`
 
 ## Context
+
+> This record describes the earlier fixed Home tab. `ADR-0340` replaces the
+> fixed Home tab with the application mark; the rest of this record remains the
+> history of the single-row chrome.
 
 The previous shell used a permanent 40px work strip above the card for
 随记 / 文稿 / 待办 and open notes. That duplicated the rail: the same
@@ -33,23 +37,31 @@ consistent top row rather than another local correction.
 
 `AppChrome` owns one 46px row from left to right:
 
-1. sidebar fold;
-2. back and forward;
-3. the fixed Home tab;
-4. open-document tabs;
-5. workspace search and chat.
+1. sidebar fold and history, ending on the rail's trailing edge;
+2. the fixed Home tab, beginning on the work card's leading edge;
+3. open-document tabs, scrolling only to Home's right;
+4. workspace search and chat.
 
 The work card begins directly below this row. There is no second tab strip and
 no page title bar for a system destination. On macOS the native traffic lights
 stand in the reserved leading area of the same row; the renderer never paints
 window buttons.
 
-### 2. The left controls end on the rail's right edge
+### 2. Home follows the work card; controls follow the rail
 
-The sidebar fold, history and Home form one right-aligned control group. Its
-right edge is the rail's right edge (`x=188` in the prototype geometry), not an
-arbitrary toolbar offset. The macOS traffic-light reserve is subtracted from the
-group width so the controls land on the same edge.
+Home is the fixed origin of the work card. The sidebar fold and history controls
+belong to the rail's trailing edge, while Home sits one shell gap after that
+edge and therefore shares the card's left axis. Both zones use the live
+`--app-rail-width`, so dragging the rail keeps this relationship throughout the
+resize. Open-document tabs begin after Home and never move its edge.
+
+On macOS the chrome reserves the traffic-light strip in its padding, while the
+control zone subtracts the same reserve from its rail-width allotment. The
+controls still end on the rail's right edge and Home still begins on the card's
+left edge; the renderer never paints substitutes for the window buttons. When
+the rail is folded, its width collapses but the fold and history controls retain
+their leading position. Home follows those controls instead of moving ahead of
+them, so folding never changes the row's visual or keyboard order.
 
 ### 3. History is a window capability and reflects real availability
 
@@ -107,8 +119,9 @@ loss of key-window status must not leave the window in a buttonless state.
   query and hash.
 * Back and Forward communicate whether they will do anything.
 * A document's title change cannot orphan its tab or its history entry.
-* A narrow chrome can show part of a wide active tab, but its leading edge stays
-  in view and the rest is reachable through the row's own scrolling controls.
+* A narrow chrome can show part of a wide active tab, but Home stays fixed and
+  the tab row scrolls only in the space to its right.
+* Folding the rail changes its width, not the order of the controls or Home.
 * macOS traffic-light behaviour now depends on lifecycle reassertion rather than
   a single creation-time call.
 
@@ -131,16 +144,19 @@ loss of key-window status must not leave the window in a buttonless state.
 
 ## Compliance
 
-* `AppChrome.tsx` owns the single row, Home and disabled history states.
+* `AppChrome.tsx` owns the single row, the rail-aligned controls, the
+  card-aligned Home origin and disabled history states.
 * `Layout.tsx` places the card directly below the chrome and no longer renders a
   second tab row.
-* `DocumentTabs.tsx` renders only open documents and localizes overflow.
-* `use-window-history.ts` and `use-home-destination.ts` implement history
-  availability and first-level Home restoration.
+* `DocumentTabs.tsx` renders only open documents and localizes overflow. While
+  the row overflows, both scroll controls keep their slots and change only
+  availability, so scrolling cannot resize the row and re-reveal the active tab.
+* `use-window-history.ts` implements history availability. The application
+  mark's configured-home behaviour is owned by `ADR-0340`.
 * `apps/desktop/src/main.ts` reasserts native window-button visibility across
   lifecycle and navigation boundaries.
 * `AppChrome.test.tsx` and `DocumentTabs.test.tsx` cover availability,
   navigation, Home, the fixed Home tab, middle-button close, pinning, closing
-  and overflow.
+  and overflow, including returning from a rightmost active tab.
 * `scripts/shell-geometry-probe.mjs`, `scripts/document-tabs-probe.mjs` and
   `scripts/shell-boundary-probe.mjs` measure the rendered geometry.

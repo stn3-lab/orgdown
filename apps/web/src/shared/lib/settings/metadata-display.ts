@@ -1,23 +1,25 @@
 /**
- * How a document's metadata is shown in its information margin.
+ * A retired setting retained so older workspace files still load.
  *
- * The setting does not decide whether metadata exists or whether the writing
- * surface stays clean. It only chooses the inspector's default reading:
- * structured fields where the application knows their shape, or the exact
- * source lines. The unknown parts always remain available in source form.
+ * @deprecated Document information is always inline Org source (`ADR-0330`).
  */
 
-/** The readings an information margin can open in. */
+/**
+ * @deprecated Kept only for settings-file compatibility.
+ */
 export type MetadataDisplay = 'structured' | 'source';
 
-/** Structured fields are the default; the file remains one switch away. */
+/**
+ * @deprecated Kept only for settings-file compatibility.
+ */
 export const DEFAULT_METADATA_DISPLAY: MetadataDisplay = 'structured';
 
 /**
  * Reads a metadata-display value from a settings file.
  *
  * @param value - Raw JSON value.
- * @returns Whether it is a supported display mode.
+ * @returns Whether it is a supported legacy display mode.
+ * @deprecated Kept only for settings-file compatibility.
  */
 export const isMetadataDisplay = (value: unknown): value is MetadataDisplay =>
   value === 'structured' || value === 'source';

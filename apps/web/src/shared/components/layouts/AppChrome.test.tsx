@@ -38,6 +38,7 @@ const LocationProbe = () => {
   return (
     <>
       <p data-testid="location">{`${location.pathname}${location.search}${location.hash}`}</p>
+      <p data-testid="location-state">{JSON.stringify(location.state)}</p>
       <Link to="/notes">打开文稿列表</Link>
       <Link to="/notes/%E7%A4%BA%E4%BE%8B">打开文稿</Link>
       <Link to="/tasks">打开待办</Link>
@@ -103,11 +104,48 @@ describe('AppChrome', () => {
     expect(screen.queryByRole('button', { name: '首页' })).not.toBeInTheDocument();
     expect(chrome).toContainElement(screen.getByRole('navigation', { name: '窗口标签' }));
 
-    const leftControls = chrome.querySelector('[data-chrome-left-controls]');
-    expect(leftControls).toHaveClass(
-      'lg:w-[var(--app-chrome-controls-width)]',
-      'lg:justify-end',
+    const sidebarZone = chrome.querySelector<HTMLElement>('[data-chrome-sidebar-zone]');
+    const leftControls = chrome.querySelector<HTMLElement>('[data-chrome-left-controls]');
+    if (sidebarZone === null || leftControls === null) {
+      throw new Error('Expected the chrome zones.');
+    }
+    expect(sidebarZone).toHaveClass(
+      'lg:w-[calc(var(--app-rail-width)-var(--app-chrome-traffic-reserve))]',
     );
+    expect(sidebarZone).toContainElement(leftControls);
+    expect(leftControls).not.toHaveClass('lg:w-[var(--app-chrome-controls-width)]');
+    expect(chrome.querySelector('[data-app-home]')).toBeNull();
+
+    const fold = screen.getByRole('button', { name: '收起侧栏' });
+    const back = screen.getByRole('button', { name: '后退' });
+    expect(
+      fold.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const tabs = chrome.querySelector<HTMLElement>('[data-chrome-document-tabs]');
+    expect(tabs).toHaveClass('lg:ml-2.5');
+  });
+
+  it('keeps fold and history together when the rail is folded', () => {
+    render(
+      <BrowserRouter>
+        <OpenDocumentsContext.Provider value={documents()}>
+          <AppChrome isSidebarCollapsed />
+        </OpenDocumentsContext.Provider>
+      </BrowserRouter>,
+    );
+
+    const chrome = screen.getByRole('banner');
+    const sidebarZone = chrome.querySelector<HTMLElement>('[data-chrome-sidebar-zone]');
+    if (sidebarZone === null) {
+      throw new Error('Expected the chrome zones.');
+    }
+    expect(sidebarZone).toHaveClass('ml-1');
+    expect(sidebarZone).not.toHaveClass(
+      'lg:w-[calc(var(--app-rail-width)-var(--app-chrome-traffic-reserve))]',
+    );
+    expect(screen.getByRole('button', { name: '展开侧栏' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '回到应用主页' })).not.toBeInTheDocument();
   });
 
   it('enables back and forward only while the window history can move', async () => {
@@ -147,29 +185,6 @@ describe('AppChrome', () => {
     expect(screen.getByRole('button', { name: '前进' })).toBeDisabled();
   });
 
-  it('returns Home to the most recently used first-level destination', async () => {
-    const user = userEvent.setup();
-    window.history.replaceState({ idx: 0 }, '', '/timeline?compose=1#draft');
-    renderChrome();
-
-    expect(screen.getByRole('link', { name: '随记' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-
-    await user.click(screen.getByRole('link', { name: '打开文稿' }));
-    await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent('/notes/%E7%A4%BA%E4%BE%8B'),
-    );
-
-    const home = await screen.findByRole('link', { name: '主页' });
-    expect(home).not.toHaveAttribute('aria-current');
-    expect(home.textContent).toBe('');
-    await user.click(home);
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/notes'));
-    expect(screen.getByRole('link', { name: '文稿' })).toHaveAttribute('aria-current', 'page');
-  });
-
   it('opens workspace search from the chrome and names its shortcut', async () => {
     const user = userEvent.setup();
     renderChrome();
@@ -193,12 +208,13 @@ describe('AppChrome', () => {
     expect(chatRef.toggle).toHaveBeenCalledTimes(1);
   });
 
-  it('uses one fixed Home tab instead of repeating every system destination', async () => {
+  it('uses open documents as the only tabs', () => {
     renderChrome();
 
     const strip = screen.getByRole('navigation', { name: '窗口标签' });
-    expect(await within(strip).findByRole('link', { name: '文稿' })).toBeInTheDocument();
     expect(within(strip).getByRole('link', { name: '窗格' })).toBeInTheDocument();
     expect(strip.querySelectorAll('[data-document-tab]')).toHaveLength(1);
+    expect(strip.querySelectorAll('[data-home-tab]')).toHaveLength(0);
+    expect(screen.queryByRole('link', { name: '回到应用主页' })).not.toBeInTheDocument();
   });
 });

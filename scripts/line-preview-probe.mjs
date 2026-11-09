@@ -29,8 +29,15 @@ const MODE_LABELS = {
 
 const { browser, page } = await openPage({ viewport: { width: 1280, height: 900 } });
 
-/** The editor's visible lines, without CodeMirror's block-widget markup. */
-const lines = () => page.locator('[data-org-editor] .cm-line').allTextContents();
+/**
+ * The editor's visible lines in its one current projection (`ADR-0331`).
+ * `innerText` and `:visible` ask the browser what is actually on screen, which
+ * also excludes folded source lines that reserve no reading surface.
+ */
+const lines = () => page.locator('[data-org-editor] .cm-line:visible').allInnerTexts();
+
+/** The drawn tables the reader can actually see. */
+const visibleTables = () => page.locator('[data-org-editor] table:visible').count();
 
 /** The DOM line holding the browser selection, for probe diagnostics. */
 const activeLine = () =>
@@ -53,7 +60,7 @@ const openNote = async (name) => {
 
 /** Chooses one editor mode through the workspace settings. */
 const chooseMode = async (mode) => {
-  await page.goto(`${base}/settings?section=settings-appearance`, {
+  await page.goto(`${base}/settings?section=settings-editing`, {
     waitUntil: 'domcontentloaded',
   });
   await waitForWorkspace(page);
@@ -84,12 +91,16 @@ try {
   await openNote('间隔重复');
 
   /*
-   * The first line holds the initial caret, so it is source. Neighbours are
-   * rendered. This is the setting taking effect on an ordinary document, not
-   * merely an aria-pressed flag.
+   * Put the caret on a heading deliberately. The initial caret belongs to the
+   * document's opening line, which is blank in this fixture; the heading beside
+   * it stays drawn until the pointer or the keyboard makes it the edit.
    */
+  await clickLine('为什么有效');
   const initial = await lines();
-  assert.ok(initial.some((line) => line.includes('* 为什么有效')));
+  assert.ok(
+    initial.some((line) => line.includes('* 为什么有效')),
+    `line preview did not keep the initial line as source: ${JSON.stringify(initial)}`,
+  );
   assert.ok(initial.some((line) => line.includes('忘记不是失败')));
   console.log('✓ 按行预览在文稿里生效：光标所在行保留源码，邻行保持阅读形态');
 
@@ -109,28 +120,28 @@ try {
    */
   await clickLine('三个时间尺度就够用了');
   await page.waitForTimeout(200);
-  assert.equal(await page.locator('[data-org-editor] table').count(), 1);
+  assert.equal(await visibleTables(), 1);
   await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(200);
   const afterArrow = await lines();
-  const tableAfterArrow = await page.locator('[data-org-editor] table').count();
+  const tableAfterArrow = await visibleTables();
   assert.ok(
     afterArrow.some((line) => line.includes('| 间隔 |')),
     `ArrowDown did not reveal the table (${tableAfterArrow} tables remain; caret on ${JSON.stringify(await activeLine())}): ${JSON.stringify(afterArrow)}`,
   );
   assert.ok(afterArrow.some((line) => line.includes('| 一天 |')));
   assert.ok(afterArrow.some((line) => line.includes('| 一月 |')));
-  assert.equal(await page.locator('[data-org-editor] table').count(), 0);
+  assert.equal(await visibleTables(), 0);
   console.log('✓ 键盘向下进入表格时，整张表作为一个编辑单元展开');
 
   /* The reverse direction must cross the same blank gap without skipping it. */
   await clickLine('把"一周"那栏接到每周复盘里');
   await page.waitForTimeout(200);
-  assert.equal(await page.locator('[data-org-editor] table').count(), 1);
+  assert.equal(await visibleTables(), 1);
   await page.keyboard.press('ArrowUp');
   await page.waitForTimeout(200);
   assert.equal(
-    await page.locator('[data-org-editor] table').count(),
+    await visibleTables(),
     0,
     `ArrowUp did not reveal the table; caret on ${JSON.stringify(await activeLine())}`,
   );
@@ -143,10 +154,13 @@ try {
    */
   await clickLine('试过一次，确实比临时抱佛脚省力');
   await page.waitForTimeout(200);
-  assert.equal(await page.locator('[data-org-editor] table').count(), 1);
-  await page.locator('[data-org-editor] table').getByText('一天', { exact: true }).click();
+  assert.equal(await visibleTables(), 1);
+  await page
+    .locator('[data-org-editor] table:visible')
+    .getByText('一天', { exact: true })
+    .click();
   await page.waitForTimeout(200);
-  assert.equal(await page.locator('[data-org-editor] table').count(), 0);
+  assert.equal(await visibleTables(), 0);
   assert.ok((await lines()).some((line) => line.includes('| 一天 |')));
   console.log('✓ 点击已渲染的表格会回到整块源码，而不是只展开一个单元格');
 
@@ -191,21 +205,38 @@ try {
   console.log('✓ 输入法开始与结束组字时，当前行不跳动');
 
   /*
-   * A delimited block is visually one block: its opening and closing markers
-   * vanish together and return together. The code itself remains readable in
-   * both forms.
+   * A delimited block opens as editable source by default. Its disclosure line
+   * is the control that folds the whole range and brings it back.
    */
+  /*
+   * CodeMirror only mounts lines near the viewport. Move to the document's end
+   * so the paragraph after the code block exists before asking to click it.
+   */
+  await page.keyboard.press('Meta+ArrowDown');
+  await page.waitForTimeout(300);
   await clickLine('这段代码本身也没什么了不起');
   await page.waitForTimeout(200);
   const codeRendered = await page.locator('[data-org-editor]').innerText();
-  assert.ok(codeRendered.includes('SRC · emacs-lisp'));
-  assert.ok(!codeRendered.includes('#+BEGIN_SRC'));
-  await page.locator('[data-org-editor]').getByText('SRC · emacs-lisp').click();
+  assert.ok(
+    codeRendered.includes('#+BEGIN_SRC'),
+    `the block did not open as editable source: ${JSON.stringify(codeRendered.slice(-1200))}`,
+  );
+  const codeBlock = page.locator('.cm-org-inline-source-block').filter({
+    hasText: '#+BEGIN_SRC emacs-lisp',
+  }).first();
+  await codeBlock.locator('[data-source-range-toggle]').click();
   await page.waitForTimeout(200);
-  const codeSource = await page.locator('[data-org-editor]').innerText();
-  assert.ok(codeSource.includes('#+BEGIN_SRC emacs-lisp'));
-  assert.ok(codeSource.includes('#+END_SRC'));
-  console.log('✓ 代码块整块收起、整块展开');
+  const codeFolded = await page.locator('[data-org-editor]').innerText();
+  assert.ok(
+    !codeFolded.includes('#+END_SRC'),
+    `the disclosure did not fold the block: ${JSON.stringify(codeFolded.slice(-1200))}`,
+  );
+  await page.getByRole('button', { name: '展开 #+BEGIN_SRC emacs-lisp' }).click();
+  await page.waitForTimeout(200);
+  const codeExpanded = await page.locator('[data-org-editor]').innerText();
+  assert.ok(codeExpanded.includes('#+BEGIN_SRC emacs-lisp'));
+  assert.ok(codeExpanded.includes('#+END_SRC'));
+  console.log('✓ begin/end 块默认展开，披露行可整块收起并再次展开');
 } finally {
   /*
    * The demo carrier is shared by later probes. Put the default back even when

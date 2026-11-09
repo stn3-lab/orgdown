@@ -1,23 +1,20 @@
 import {
   analyzeHeading,
   drawnEndOf,
-  documentBlocks,
-  drawerProperties,
+  footnotePattern,
   headingPrefixLength,
   hiddenRangesOf,
   listItemOf,
   loneVideoEmbedOf,
   mediaKindOf,
   noteReference,
+  parseFootnoteDefinition,
   parseInlineLink,
-  readInclude,
-  readDocumentMetadata,
   readValueSpans,
-  tableContent,
   tokenizeOrgLine,
   type IncludeDirective,
-  type DocumentMetadataEntry,
   type OrgCheckbox,
+  type OrgToken,
   type TableContent,
   type TodoKeywordSet,
   type VideoEmbed,
@@ -72,7 +69,19 @@ export type PreviewSpan =
       readonly embed: VideoEmbed;
     }
   /** Punctuation the text does not need: markers, stars, delimiters. */
-  | { readonly kind: 'hide'; readonly from: number; readonly to: number; readonly element: Range }
+  | {
+      readonly kind: 'hide';
+      readonly from: number;
+      readonly to: number;
+      readonly element: Range;
+      /**
+       * The Org level when the hidden range is a heading's complete prefix.
+       *
+       * The editor uses this to keep the same width while the stars are hidden,
+       * so entering the heading does not push its title sideways.
+       */
+      readonly headingLevel?: number;
+    }
   /** A link drawn as what it reads as. */
   | {
       readonly kind: 'label';
@@ -147,6 +156,19 @@ export type PreviewSpan =
       readonly text: string;
       /** The class the drawn text carries. */
       readonly className: string;
+    }
+  /**
+   * A point attached to a footnote citation.
+   *
+   * The citation keeps its source spelling. The point is an additional mark
+   * that says the same thing every other evidence anchor says: this text has a
+   * card in the margin.
+   */
+  | {
+      readonly kind: 'reference-point';
+      readonly from: number;
+      readonly to: number;
+      readonly element: Range;
     };
 
 /**
@@ -218,6 +240,8 @@ export const referenceOf = (
  *   reader's view is something the user asks for.
  * @param today - Local day, `YYYY-MM-DD`, for the planning line that is said in
  *   words. Injectable so a test does not depend on the clock.
+ * @param tokens - Tokens already read for this line. The editor's decoration
+ *   pass reuses one tokenization for both previews and syntax marks.
  * @returns Spans to consider hiding, in ascending order.
  */
 export const previewSpans = (
@@ -227,6 +251,8 @@ export const previewSpans = (
   resolveName: ResolveNoteName = slugOfName,
   drawValues = false,
   today: string = toLocalDay(new Date()),
+  tokens: readonly OrgToken[] =
+    keywords === undefined ? tokenizeOrgLine(line) : tokenizeOrgLine(line, keywords),
 ): readonly PreviewSpan[] => {
   /*
    * A video address is answered before anything else, and it is the whole answer
@@ -246,7 +272,6 @@ export const previewSpans = (
     ];
   }
 
-  const tokens = keywords === undefined ? tokenizeOrgLine(line) : tokenizeOrgLine(line, keywords);
   const spans: PreviewSpan[] = [];
   const wholeLine: Range = { from: 0, to: line.length };
   const hide = (from: number, to: number, element: Range = wholeLine): PreviewSpan => ({
@@ -297,7 +322,13 @@ export const previewSpans = (
   const heading = tokens.find((token) => token.kind === 'heading');
   if (heading !== undefined) {
     const prefix = headingPrefixLength(line) || heading.end;
-    spans.push(hide(heading.start, Math.min(prefix, line.length)));
+    spans.push({
+      kind: 'hide',
+      from: heading.start,
+      to: Math.min(prefix, line.length),
+      element: wholeLine,
+      headingLevel: heading.end,
+    });
   }
 
   /*
@@ -468,6 +499,24 @@ export const previewSpans = (
     });
   }
 
+  /*
+   * Footnote citations are point references: they belong to the exact place in
+   * the sentence where they are written. A definition line describes a note
+   * rather than citing one, so it does not receive a second mark.
+   */
+  if (parseFootnoteDefinition(line) === null) {
+    const pattern = footnotePattern();
+    for (const match of line.matchAll(pattern)) {
+      const at = (match.index ?? 0) + match[0].length;
+      spans.push({
+        kind: 'reference-point',
+        from: at,
+        to: at,
+        element: { from: at, to: at },
+      });
+    }
+  }
+
   return spans.sort((a, b) => a.from - b.from || a.to - b.to);
 };
 
@@ -555,11 +604,10 @@ export type PreviewBlock =
       readonly rows: readonly PropertyRow[];
     }
   /**
-   * Document metadata or a drawer, folded to a quiet locator.
+   * Document metadata or a block rendered as its own inline source.
    *
    * The writing surface keeps the document's prose central. The locator is the
-   * way back to the source and to the information margin, not a second copy of
-   * the metadata itself.
+   * source itself, not a second copy of the metadata in another panel.
    */
   | {
       readonly kind: 'information';
@@ -569,237 +617,11 @@ export type PreviewBlock =
       readonly endLine: number;
       readonly label: string;
       readonly closed: boolean;
+      /** Source shape, which decides the inline presentation. */
+      readonly shape: 'preamble' | 'keyword' | 'drawer' | 'block';
+      /** Whether the inline source starts open. */
+      readonly defaultExpanded: boolean;
     };
-
-/**
- * The blocks a document offers to live preview, with everything needed to draw
- * them.
- *
- * Rows, header and alignments are read here rather than in the widget, so the
- * editor and the reading surface answer "what is in this table" with the same
- * function (`tableContent`).
- *
- * @param content - The whole document.
- * @param drawValues - Whether the workspace draws Org's values as shapes
- *   (`ADR-0257`); a property drawer is one of them.
- * @param drawMetadata - Whether metadata and drawers become quiet locators
- *   instead of entering the writing column.
- * @returns The blocks, in document order.
- */
-export const previewBlocks = (
-  content: string,
-  drawValues = false,
-  drawMetadata = false,
-): readonly PreviewBlock[] => {
-  const lines = content.split('\n');
-
-  /*
-   * Where each line begins, read once. `documentBlocks` covers every line
-   * exactly once and in order, so a block's start is the offset of its first
-   * line and its end is the end of its last.
-   */
-  const offsets: number[] = [];
-  let offset = 0;
-  for (const line of lines) {
-    offsets.push(offset);
-    offset += line.length + 1;
-  }
-
-  const lineEnd = (index: number): number => (offsets[index] ?? 0) + (lines[index] ?? '').length;
-  const blocks: PreviewBlock[] = [];
-
-  /*
-   * An `#+INCLUDE:` line first, because `documentBlocks` knows nothing about it:
-   * it is one line, it replaces nothing, and the widget is placed at its end
-   * (`F-OE-006` US5).
-   */
-  for (const [index, line] of lines.entries()) {
-    const directive = readInclude(line);
-    if (directive === null) {
-      continue;
-    }
-    blocks.push({
-      kind: 'include',
-      from: offsets[index] ?? 0,
-      to: lineEnd(index),
-      startLine: index,
-      endLine: index,
-      directive,
-      written: line,
-    });
-  }
-
-  const metadata = drawMetadata ? readDocumentMetadata(content) : null;
-  if (metadata !== null) {
-    const preamble = metadata.preamble;
-    if (preamble !== null) {
-      const lastLine = preamble.endLine - 1;
-      const hasUnclosedDrawer = metadata.entries.some(
-        (entry) =>
-          entry.kind === 'drawer' &&
-          !entry.closed &&
-          entry.startLine >= preamble.startLine &&
-          entry.startLine < preamble.endLine,
-      );
-      blocks.push({
-        kind: 'information',
-        from: offsets[preamble.startLine] ?? 0,
-        to: lineEnd(lastLine),
-        startLine: preamble.startLine,
-        endLine: lastLine,
-        label:
-          preamble.itemCount === 0
-            ? `文档信息 · ${String(preamble.lineCount)} 行`
-            : `文档信息 · ${String(preamble.itemCount)} 项 · ${String(preamble.lineCount)} 行`,
-        closed: !hasUnclosedDrawer,
-      });
-    }
-
-    type VisibleMetadataEntry = Exclude<DocumentMetadataEntry, { readonly kind: 'comment' }>;
-    const bodyEntries = metadata.entries.filter(
-      (entry): entry is VisibleMetadataEntry => {
-        /*
-         * A body comment belongs where it was written. A preamble comment is
-         * already inside the single document-information locator above.
-         */
-        if (entry.kind === 'comment') {
-          return false;
-        }
-        const startLine = entry.kind === 'keyword' ? entry.line : entry.startLine;
-        return !(
-          preamble !== null &&
-          startLine >= preamble.startLine &&
-          startLine < preamble.endLine
-        );
-      },
-    );
-    const entryGroups: VisibleMetadataEntry[][] = [];
-    for (const entry of bodyEntries) {
-      const startLine = entry.kind === 'keyword' ? entry.line : entry.startLine;
-      const previousGroup = entryGroups[entryGroups.length - 1];
-      const previous = previousGroup?.[previousGroup.length - 1];
-      const previousEnd =
-        previous === undefined
-          ? -1
-          : previous.kind === 'keyword'
-            ? previous.line
-            : previous.lastLine;
-      const sameScope =
-        previous !== undefined &&
-        previous.scope.kind === entry.scope.kind &&
-        (previous.scope.kind === 'document' ||
-          (entry.scope.kind === 'heading' &&
-            previous.scope.headingLine === entry.scope.headingLine));
-      const onlyBlanksBetween =
-        previous === undefined ||
-        lines.slice(previousEnd + 1, startLine).every((line) => /^[ \t]*$/u.test(line));
-      if (previousGroup !== undefined && sameScope && onlyBlanksBetween) {
-        previousGroup.push(entry);
-      } else {
-        entryGroups.push([entry]);
-      }
-    }
-
-    for (const group of entryGroups) {
-      const first = group[0];
-      const last = group[group.length - 1];
-      if (first === undefined || last === undefined) {
-        continue;
-      }
-      const startLine = first.kind === 'keyword' ? first.line : first.startLine;
-      const endLine = last.kind === 'keyword' ? last.line : last.lastLine;
-      if (group.length > 1) {
-        const itemCount = group.reduce(
-          (total, entry) =>
-            total +
-            (entry.kind === 'keyword'
-              ? 1
-              : entry.name.toUpperCase() === 'PROPERTIES'
-                ? Math.max(1, entry.properties.length)
-                : 1),
-          0,
-        );
-        blocks.push({
-          kind: 'information',
-          from: offsets[startLine] ?? 0,
-          to: lineEnd(endLine),
-          startLine,
-          endLine,
-          label: `信息 · ${String(itemCount)} 项 · ${String(endLine - startLine + 1)} 行`,
-          closed: group.every((entry) => entry.kind === 'keyword' || entry.closed),
-        });
-        continue;
-      }
-
-      const name = first.kind === 'drawer' ? first.name.toUpperCase() : '';
-      const count =
-        first.kind === 'keyword'
-          ? 1
-          : name === 'PROPERTIES'
-            ? first.properties.length
-            : Math.max(0, first.lastLine - first.startLine - 1);
-      const label =
-        first.kind === 'keyword'
-          ? `信息 · ${first.key}`
-          : name === 'PROPERTIES'
-            ? `属性 · ${String(count)}`
-            : name === 'LOGBOOK'
-              ? `记录 · ${String(count)}`
-              : `${first.name} · ${String(count)}`;
-      blocks.push({
-        kind: 'information',
-        from: offsets[startLine] ?? 0,
-        to: lineEnd(endLine),
-        startLine,
-        endLine,
-        label,
-        closed: first.kind === 'keyword' || first.closed,
-      });
-    }
-  }
-
-  for (const block of documentBlocks(content)) {
-    const range = {
-      from: offsets[block.start] ?? 0,
-      to: lineEnd(block.end),
-      startLine: block.start,
-      endLine: block.end,
-    };
-
-    if (block.kind === 'table') {
-      blocks.push({ ...range, kind: 'table', table: tableContent(lines, block.start, block.end) });
-      continue;
-    }
-
-    if (block.kind === 'block') {
-      blocks.push({
-        ...range,
-        kind: 'delimited',
-        name: block.name,
-        argument: block.argument,
-        startMarker: { from: range.from, to: lineEnd(block.start) },
-        endMarker: block.closed ? { from: offsets[block.end] ?? 0, to: lineEnd(block.end) } : null,
-      });
-      continue;
-    }
-
-    if (
-      metadata === null &&
-      drawValues &&
-      block.kind === 'drawer' &&
-      block.name.toUpperCase() === 'PROPERTIES'
-    ) {
-      const rows = drawerProperties(lines, { startLine: block.start, endLine: block.end }).map(
-        (property) => ({ key: property.key, value: property.value }),
-      );
-      if (rows.length > 0) {
-        blocks.push({ ...range, kind: 'properties', rows });
-      }
-    }
-  }
-
-  return blocks.sort((left, right) => left.from - right.from || left.to - right.to);
-};
 
 /**
  * The spans the caret is not in, and which can therefore be left out.

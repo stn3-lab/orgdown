@@ -148,6 +148,7 @@ import {
 import { ACTIVE_PILL_CLASS } from '@/shared/components/ui/surface';
 import { startOfWeek } from '@/shared/lib/date/day-arithmetic';
 import { useOpenDocuments } from '@/features/open-documents';
+import { ENTRY_ID_ATTRIBUTE } from '@/features/quick-capture/model/capture-seed';
 import JournalContextRail from '@/widgets/journal-stream/JournalContextRail';
 import {
   countRecordFilters,
@@ -187,6 +188,12 @@ const RECENT_CAPTURE_LIMIT = 3;
  * so that "already placed" is still a fact the effect can check.
  */
 const LIVE_END = 'bottom';
+
+/** How close to the composer still counts as standing at the live end. */
+const LIVE_END_DISTANCE = 120;
+
+/** The direction the reader last asked the stream to move. */
+type ReaderDirection = 'away-from-live-end' | 'toward-live-end';
 
 /**
  * The keys that scroll a page rather than type into it.
@@ -1663,6 +1670,21 @@ const JournalPage = () => {
   /** The page's own box, from which the scrolling column is found. */
   const layoutRef = useRef<HTMLDivElement>(null);
   /**
+   * The row under the reader when older buckets start loading.
+   *
+   * Loading prepends records to the stream. Keeping the same row at the same
+   * screen position makes that read as history arriving above the reader,
+   * rather than the viewport jumping backwards through new content.
+   */
+  const olderLoadAnchorRef = useRef<{
+    readonly entryId: string;
+    readonly scrollTop: number;
+    readonly top: number;
+    readonly scroller: HTMLElement;
+  } | null>(null);
+  /** Prevents one sentinel crossing from asking for several batches at once. */
+  const olderLoadPendingRef = useRef(false);
+  /**
    * Whether the reader stands at the live end.
    *
    * A capture should follow the reader down only when the reader was already
@@ -1683,6 +1705,16 @@ const JournalPage = () => {
    * stopped the page following the record being written (`ADR-0291`).
    */
   const readerMovedRef = useRef(false);
+  /**
+   * The reader's last explicit direction.
+   *
+   * A wheel, key or scrollbar drag says which way the reader intended to go.
+   * Inertial scroll events do not carry that information, so they must retain
+   * the last direction rather than being mistaken for the page placing itself.
+   */
+  const readerDirectionRef = useRef<ReaderDirection | null>(null);
+  /** The last observed offset, used when a pointer drag has no direction hint. */
+  const lastScrollTopRef = useRef<number | null>(null);
 
   /*
    * `useRequest` reports `loading: false` for the very first render, before its
@@ -1691,6 +1723,60 @@ const JournalPage = () => {
    * flash and the false empty state.
    */
   const hasLoadedOnce = journal.data !== undefined;
+
+  /** Loads older buckets while keeping the row under the reader stationary. */
+  const loadOlder = useMemoizedFn(() => {
+    if (olderLoadPendingRef.current) {
+      return;
+    }
+    const scroller = scrollportOf(layoutRef.current);
+    if (scroller !== null) {
+      const portTop = scroller.getBoundingClientRect().top;
+      const anchor = [...scroller.querySelectorAll<HTMLElement>(`[${ENTRY_ID_ATTRIBUTE}]`)].find(
+        (row) => row.getBoundingClientRect().bottom > portTop,
+      );
+      const entryId = anchor?.getAttribute(ENTRY_ID_ATTRIBUTE);
+      if (anchor !== undefined && entryId !== undefined && entryId !== null) {
+        olderLoadAnchorRef.current = {
+          entryId,
+          scrollTop: scroller.scrollTop,
+          top: anchor.getBoundingClientRect().top - portTop,
+          scroller,
+        };
+      }
+    }
+    olderLoadPendingRef.current = true;
+    setVisibleBuckets((count) => count + BUCKET_BATCH);
+  });
+
+  /*
+   * Restore the anchor once React has inserted the older groups. A native
+   * scroll anchor cannot do this job here because the journal deliberately
+   * disables it for the live-end growth path (`ADR-0291`).
+   */
+  useLayoutEffect(() => {
+    const mark = olderLoadAnchorRef.current;
+    if (mark === null) {
+      olderLoadPendingRef.current = false;
+      return;
+    }
+    const next = [
+      ...mark.scroller.querySelectorAll<HTMLElement>(`[${ENTRY_ID_ATTRIBUTE}]`),
+    ].find((row) => row.getAttribute(ENTRY_ID_ATTRIBUTE) === mark.entryId);
+    if (next !== undefined) {
+      const nextTop =
+        next.getBoundingClientRect().top - mark.scroller.getBoundingClientRect().top;
+      /*
+       * The reader may keep scrolling while the batch is reading. Remove that
+       * movement from the measured shift so only the prepended height moves
+       * the column, and the reader keeps the extra distance they travelled.
+       */
+      const readerTravel = mark.scroller.scrollTop - mark.scrollTop;
+      mark.scroller.scrollTop += nextTop - mark.top + readerTravel;
+    }
+    olderLoadAnchorRef.current = null;
+    olderLoadPendingRef.current = false;
+  }, [journal.data]);
 
   // Grow the stream as the user reaches the end, instead of asking them to press
   // a button. Environments without IntersectionObserver fall back to the control
@@ -1709,7 +1795,7 @@ const JournalPage = () => {
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setVisibleBuckets((count) => count + BUCKET_BATCH);
+          loadOlder();
         }
       },
       {
@@ -1719,7 +1805,7 @@ const JournalPage = () => {
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore]);
+  }, [hasMore, loadOlder]);
 
   /**
    * Places the reader at the live end.
@@ -1750,42 +1836,57 @@ const JournalPage = () => {
       return;
     }
     const read = () => {
-      /*
-       * Without a gesture the column has not been moved by the reader: this
-       * event is the page placing them, an entry growing into an editor, or the
-       * browser correcting for content that changed height above the window.
-       * None of those means "look, somebody left the end".
-       */
-      if (!readerMovedRef.current) {
-        atLiveEndRef.current = true;
-        setIsFloating(false);
-        /*
-         * Put the column back at the end. A transient shrink — entries trading
-         * their reading for an editor — makes the browser clamp the offset, and
-         * the growth after it does not always resize the stream an observer can
-         * see. Correcting on the event is cheaper than trusting a report.
-         */
-        pinToLiveEnd(scroller);
-        return;
-      }
       const distance = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-      atLiveEndRef.current = distance < 120;
-      if (distance < 120) {
+      const previousTop = lastScrollTopRef.current;
+      const top = scroller.scrollTop;
+      lastScrollTopRef.current = top;
+
+      if (readerMovedRef.current) {
+        /*
+         * Wheel and page keys state their direction directly. A scrollbar or
+         * touch drag only says "the reader moved", so its direction comes from
+         * the first offset it produced.
+         */
+        const direction =
+          readerDirectionRef.current ??
+          (previousTop === null || top === previousTop
+            ? null
+            : top < previousTop
+              ? 'away-from-live-end'
+              : 'toward-live-end');
+        if (direction === 'away-from-live-end') {
+          atLiveEndRef.current = false;
+        } else if (direction === 'toward-live-end' && distance < LIVE_END_DISTANCE) {
+          atLiveEndRef.current = true;
+        }
         readerMovedRef.current = false;
       }
-      setIsFloating(!search.isOpen && distance > 120);
+
+      setIsFloating(!search.isOpen && distance > LIVE_END_DISTANCE);
     };
     /*
      * What counts as a gesture: a wheel, a finger, a drag on the scrollbar
      * itself, or one of the keys that scroll a page. A click on an entry
      * (which bubbles here) is not one — it is how the reader starts writing.
      */
-    const noteReader = () => {
+    const noteWheel = (event: WheelEvent) => {
       readerMovedRef.current = true;
+      if (event.deltaY < 0) {
+        readerDirectionRef.current = 'away-from-live-end';
+        /*
+         * Stop following before the first scroll event arrives. The tolerance
+         * above still describes whether the composer looks detached, but it
+         * must never turn a deliberate upward gesture into another pin.
+         */
+        atLiveEndRef.current = false;
+      } else if (event.deltaY > 0) {
+        readerDirectionRef.current = 'toward-live-end';
+      }
     };
-    const noteScrollbar = (event: PointerEvent) => {
+    const noteDirectGesture = (event: Event) => {
       if (event.target === scroller) {
         readerMovedRef.current = true;
+        readerDirectionRef.current = null;
       }
     };
     const notePageKey = (event: KeyboardEvent) => {
@@ -1803,18 +1904,26 @@ const JournalPage = () => {
         return;
       }
       readerMovedRef.current = true;
+      const towardLiveEnd =
+        event.key === 'End' ||
+        event.key === 'PageDown' ||
+        (event.key === ' ' && !event.shiftKey) ||
+        event.key === 'Spacebar';
+      readerDirectionRef.current = towardLiveEnd
+        ? 'toward-live-end'
+        : 'away-from-live-end';
     };
     read();
     scroller.addEventListener('scroll', read, { passive: true });
-    scroller.addEventListener('wheel', noteReader, { passive: true });
-    scroller.addEventListener('touchmove', noteReader, { passive: true });
-    scroller.addEventListener('pointerdown', noteScrollbar);
+    scroller.addEventListener('wheel', noteWheel, { passive: true });
+    scroller.addEventListener('touchmove', noteDirectGesture, { passive: true });
+    scroller.addEventListener('pointerdown', noteDirectGesture);
     window.addEventListener('keydown', notePageKey);
     return () => {
       scroller.removeEventListener('scroll', read);
-      scroller.removeEventListener('wheel', noteReader);
-      scroller.removeEventListener('touchmove', noteReader);
-      scroller.removeEventListener('pointerdown', noteScrollbar);
+      scroller.removeEventListener('wheel', noteWheel);
+      scroller.removeEventListener('touchmove', noteDirectGesture);
+      scroller.removeEventListener('pointerdown', noteDirectGesture);
       window.removeEventListener('keydown', notePageKey);
     };
   }, [search.isOpen, hasLoadedOnce, pinToLiveEnd]);
@@ -1832,6 +1941,15 @@ const JournalPage = () => {
     if (scroller === null) {
       return;
     }
+    readerMovedRef.current = true;
+    readerDirectionRef.current = 'toward-live-end';
+    /*
+     * The control names its destination, so following may resume immediately.
+     * Entry surfaces can change height while the smooth scroll is travelling;
+     * without this, their height compensation would cancel the browser's
+     * animation halfway and leave the reader stranded.
+     */
+    atLiveEndRef.current = true;
     const reduce =
       globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
     scroller.scrollTo?.({ top: scroller.scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
@@ -3069,7 +3187,7 @@ const JournalPage = () => {
               {!search.isOpen && hasMore && (
                 <button
                   type="button"
-                  onClick={() => setVisibleBuckets((count) => count + BUCKET_BATCH)}
+                  onClick={loadOlder}
                   className="rounded-full px-4 py-1.5 text-small text-text-disabled hover:bg-bg-ui hover:text-text-primary"
                 >
                   更早的记录

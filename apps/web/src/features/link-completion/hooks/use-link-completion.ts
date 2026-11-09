@@ -20,8 +20,10 @@ import {
  * joins them (`F-OE-009`).
  */
 export interface CaretReport {
-  /** The whole document. */
-  readonly text: string;
+  /** The line containing the caret, without its line ending. */
+  readonly lineText: string;
+  /** Absolute document offset where {@link lineText} begins. */
+  readonly lineFrom: number;
   /** Caret offset. */
   readonly caret: number;
   /** Caret's bottom edge, relative to the editor container. */
@@ -205,7 +207,18 @@ export const useLinkCompletion = ({
   });
 
   const onCaretContext = useMemoizedFn((report: CaretReport) => {
-    const fragment = detectLinkFragment(report.text, report.caret);
+    const local = detectLinkFragment(
+      report.lineText,
+      report.caret - report.lineFrom,
+    );
+    const fragment =
+      local === null
+        ? null
+        : {
+            query: local.query,
+            start: report.lineFrom + local.start,
+            end: report.caret,
+          };
     setMenu(fragment === null ? null : { fragment, top: report.bottom, left: report.left });
     if (fragment === null) {
       // Walking away from the link closes whatever it had opened.

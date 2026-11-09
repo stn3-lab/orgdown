@@ -2,20 +2,27 @@ import { describe, expect, it } from 'vitest';
 import { noteCatalog } from './adoption.ts';
 
 describe('noteCatalog', () => {
-  it('reads a workspace with notes of its own exactly as it always was', () => {
+  it('keeps notes of its own and adopts Org files kept elsewhere', () => {
     const catalog = noteCatalog([
       'notes/reading.org',
       'notes/ideas.org',
       'notes/dropped.md',
+      'articles/history.org',
       'journal/2026/2026-10-31.org',
     ]);
 
     expect(catalog.root).toBe('notes');
     expect(catalog.bySlug.get('reading')).toBe('notes/reading.org');
-    expect(catalog.paths).toEqual(['notes/reading.org', 'notes/ideas.org']);
+    expect(catalog.bySlug.get('history')).toBe('articles/history.org');
+    expect(catalog.paths).toEqual([
+      'notes/reading.org',
+      'notes/ideas.org',
+      'articles/history.org',
+    ]);
     // Everything in the directory is listed, so the `.md` is reported rather
-    // than hidden (`ADR-0188`).
+    // than hidden (`ADR-0188`), and the adopted file gets a logical notes path.
     expect(catalog.listing).toContain('notes/dropped.md');
+    expect(catalog.listing).toContain('notes/history.org');
   });
 
   it('adopts a folder whose Org files stand where they were written', () => {
@@ -41,6 +48,25 @@ describe('noteCatalog', () => {
     const catalog = noteCatalog(['books/thinking.org']);
 
     expect(catalog.listing).toEqual(['notes/thinking.org']);
+  });
+
+  it('keeps the notes directory as the write layout when both layouts exist', () => {
+    const catalog = noteCatalog(['notes/reading.org', 'archive/reading.org']);
+
+    expect(catalog.root).toBe('notes');
+    expect(catalog.bySlug.get('reading')).toBe('notes/reading.org');
+    // The native note keeps its plain name; the older file stays readable
+    // under the next deterministic address rather than disappearing.
+    expect(catalog.bySlug.get('archive-reading')).toBe('archive/reading.org');
+    expect(catalog.listing).toEqual(['notes/reading.org', 'notes/archive-reading.org']);
+  });
+
+  it('suffixes an adopted root file when a native note owns its name', () => {
+    const catalog = noteCatalog(['notes/linux.org', 'linux.org']);
+
+    expect(catalog.root).toBe('notes');
+    expect(catalog.bySlug.get('linux')).toBe('notes/linux.org');
+    expect(catalog.bySlug.get('linux-2')).toBe('linux.org');
   });
 
   it('names a second file of the same name by the folders it sits in', () => {

@@ -1,3 +1,5 @@
+import { gutterLineClass } from './gutter-line';
+
 /**
  * The handle a block is dragged by (`F-CI-003` US3, `ADR-0094`).
  *
@@ -22,7 +24,7 @@
  * readable in a way that twelve `setAttribute` calls are not.
  */
 const GRIP =
-  '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">' +
+  '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">' +
   '<g fill="currentColor">' +
   '<circle cx="6" cy="4.4" r="1.15"/><circle cx="10" cy="4.4" r="1.15"/>' +
   '<circle cx="6" cy="8" r="1.15"/><circle cx="10" cy="8" r="1.15"/>' +
@@ -32,11 +34,13 @@ const GRIP =
 /**
  * The element CodeMirror puts in the block gutter.
  *
+ * @param line - The source line, used to align the marker with its first row.
+ * @param gapBefore - Whether the heading line received its fallback top gap.
  * @returns The marker element.
  */
-export const blockGrip = (): HTMLElement => {
+export const blockGrip = (line = '', gapBefore = false): HTMLElement => {
   const marker = document.createElement('span');
-  marker.className = 'cm-org-grip';
+  marker.className = ['cm-org-grip', gutterLineClass(line, gapBefore)].join(' ');
   marker.setAttribute('aria-hidden', 'true');
   marker.title = '拖动';
   marker.innerHTML = GRIP;

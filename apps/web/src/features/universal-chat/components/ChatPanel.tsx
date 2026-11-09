@@ -117,11 +117,11 @@ const ChatPanel = () => {
        * narrow window it still becomes a full sheet so the page behind it stays
        * usable.
        */
-      className="fixed inset-0 z-40 flex w-full flex-col bg-bg-content lg:static lg:z-auto lg:h-auto lg:w-[var(--app-chat-width)] lg:shrink-0 lg:bg-transparent lg:pl-3"
+      className="fixed inset-0 z-40 flex w-full flex-col bg-bg-content lg:static lg:z-auto lg:h-full lg:w-full lg:bg-transparent"
     >
       <header
         data-chat-header
-        className="flex items-center gap-2 px-4 pb-2 pt-3 lg:pl-1"
+        className="flex items-center gap-2 px-4 pb-2 pt-3"
       >
         <MessageCircle size={16} strokeWidth={1.6} className="shrink-0 text-text-secondary" />
         <h2 className="flex-1 text-h3-d font-semibold tracking-tight text-text-primary">对话</h2>
@@ -272,7 +272,7 @@ const ChatPanel = () => {
       <div
         ref={transcript}
         data-chat-thread
-        className="min-h-0 flex-1 overflow-y-auto px-4 lg:pl-1"
+        className="min-h-0 flex-1 overflow-y-auto px-4"
       >
         {/*
           A draft (`F-IA-009` US-IA-009.4): the one verb that writes something
@@ -369,7 +369,7 @@ const ChatPanel = () => {
         ) : null}
       </div>
 
-      <div data-chat-composer className="px-4 pb-3 pt-2 lg:pl-1">
+      <div data-chat-composer className="px-4 pb-3 pt-2">
         {/*
           One box, three verbs (`ADR-0286`). The tabs write the same prefixes the
           box has always read, so there is no second way to ask for a change —

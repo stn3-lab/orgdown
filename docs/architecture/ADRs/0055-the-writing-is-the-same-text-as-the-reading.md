@@ -84,7 +84,7 @@ which is case-insensitive the way Org is (`#+begin_src` is `#+BEGIN_SRC`), and w
 * `docs/design-system.md` §4 gains the rule, because the next person who wonders why the editor is
   not monospaced should find the answer where the type scale lives.
 * A person who actually wants a monospaced writing surface has lost that by default. That is the
-  deliberate trade: the two surfaces agreeing is worth more than either habit, and `设置 → 编辑模式`
+  deliberate trade: the two surfaces agreeing is worth more than either habit, and `设置 → 编辑 → 编辑模式`
   still offers source mode, which shows the file itself.
 
 ## Alternatives considered

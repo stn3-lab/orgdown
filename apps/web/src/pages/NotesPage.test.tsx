@@ -551,17 +551,20 @@ describe('NotesPage', () => {
     await user.click(await screen.findByRole('link', { name: 'Reading notes' }));
 
     /*
-     * A note has one surface now (`ADR-0289`). The caret starts on the first
-     * line, which is the line holding the attachment, and live preview shows
-     * the line being edited as source (`ADR-0044`) — so the picture appears as
-     * soon as the caret is elsewhere, with no mode to change.
+     * The complete source starts with the folded title, so the caret initially
+     * rests in the preamble and the body's first line is drawn (`ADR-0330`).
+     * Putting the caret on the attachment's line reveals its source instead.
      */
     const editor = await screen.findByLabelText('文稿正文');
-    await user.click(editor);
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'photo.png' })).toBeInTheDocument();
 
     // jsdom cannot measure a caret, so the move is made on the view itself.
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
+    act(() => {
+      view.dispatch({ selection: { anchor: view.state.doc.line(3).from } });
+    });
+    await waitFor(() => expect(screen.queryByRole('img')).not.toBeInTheDocument());
+
     act(() => {
       view.dispatch({ selection: { anchor: view.state.doc.length } });
     });
@@ -629,16 +632,12 @@ describe('NotesPage', () => {
     expect(row).toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     /*
-     * The default list is one continuous sequence of rows. A note's own border
-     * separates it from the next; there is no independent card fill, rounded
-     * container or shadow around each one. The explicit card layout below is
-     * still allowed to be a feed of cards.
+     * The notes index is navigation on the window stage, not content inside a
+     * work card. Each entry is therefore its own compact raised surface.
      */
     expect(row).toHaveAttribute('data-note-surface', 'list');
-    expect(row).not.toHaveClass('rounded-card');
-    expect(row).not.toHaveClass('bg-bg-subtle');
-    expect(row).not.toHaveClass('shadow-card');
-    expect(row.closest('li')).toHaveClass('border-b', 'border-border-toolbar');
+    expect(row).toHaveClass('rounded-[12px]', 'bg-bg-content/90', 'shadow-card');
+    expect(row.closest('li')).not.toHaveClass('border-b');
 
     await openViewMenu();
     await user.click(screen.getByRole('menuitemradio', { name: '网格布局' }));
@@ -727,16 +726,11 @@ describe('NotesPage', () => {
     const card = cover.closest('a') ?? document.body;
     expect(card).toHaveAttribute('data-note-surface', 'card');
     /*
-     * A grid entry is still part of the page's continuous material. It may have
-     * a cover and a top rule, but no independent card fill, radius or shadow.
+     * A grid entry is one of the independent cards that replace the work card
+     * on this route.
      */
-    expect(card).not.toHaveClass('rounded-[var(--app-panel-radius)]');
+    expect(card).toHaveClass('rounded-[14px]', 'bg-bg-content/90', 'shadow-card');
     expect(card).not.toHaveClass('bg-panel-surface');
-    expect(card).not.toHaveClass('shadow-card');
-    expect(card.querySelector('h2')?.parentElement?.parentElement).toHaveClass(
-      'border-t',
-      'border-border-subtle',
-    );
     expect(within(card).getByText('#reading')).toBeInTheDocument();
     expect(screen.getByText(/\d+ 字/)).toBeInTheDocument();
   });
@@ -750,6 +744,7 @@ describe('NotesPage', () => {
     const card = await screen.findByRole('link', { name: /Plain note/ });
     // No image to show, no placeholder block, and no hole where one would be.
     expect(card).toHaveTextContent('P');
+    expect(card).toHaveClass('bg-bg-content/90', 'shadow-card');
     expect(card).not.toHaveClass('bg-panel-surface');
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
@@ -839,19 +834,17 @@ describe('NotesPage', () => {
 
     const input = await screen.findByLabelText('新文稿标题');
     /*
-     * The field belongs to the page sheet rather than a floating card:
-     * `index.css` reads `data-field`, and the ring takes the field's own rounded
-     * shape. The bottom rule that separates the row from the list stays on the
-     * sheet, so focus does not bend the hairline (`ADR-0120`).
+     * The field is a compact stage surface, matching the note cards below it.
+     * `index.css` still paints focus on the field itself rather than as an outer
+     * ring (`ADR-0120`).
      */
-    expect(input.closest('[data-field]')).toHaveClass('items-center', 'rounded-control');
-    expect(input.closest('[data-field]')?.parentElement).toHaveClass(
-      'border-b',
-      'border-border-toolbar',
+    expect(input.closest('[data-field]')).toHaveClass(
+      'items-center',
+      'rounded-[12px]',
+      'bg-bg-content/75',
+      'shadow-card',
     );
-    expect(input.closest('[data-field]')).not.toHaveClass(
-      'rounded-[var(--app-panel-radius)]',
-    );
+    expect(input.closest('[data-field]')?.parentElement).not.toHaveClass('border-b');
     await user.click(input);
     await user.type(input, 'Reading notes{Enter}');
 
@@ -1121,7 +1114,11 @@ describe('NotePage', () => {
      */
     fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
 
-    await waitFor(() => expect(editor.textContent).toBe('before'));
+    await waitFor(() =>
+      expect(
+        EditorView.findFromDOM(editor as HTMLElement)?.state.doc.toString(),
+      ).toBe('#+TITLE: Draft\n\nbefore\n'),
+    );
     await expect(storage.readText('notes/draft.org')).resolves.toBe(
       '#+TITLE: Draft\n\nbefore\n',
     );

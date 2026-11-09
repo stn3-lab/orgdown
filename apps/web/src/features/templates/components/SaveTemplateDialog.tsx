@@ -65,7 +65,7 @@ const SaveTemplateDialog = ({
           onChange={(event: ChangeEvent<HTMLInputElement>) => setName(event.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="每周复盘"
-          className="w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none focus:border-brand-primary"
+          className="w-full rounded-[8px] border border-border-default bg-bg-subtle px-3 py-2 text-body text-text-primary outline-none"
         />
       </label>
 

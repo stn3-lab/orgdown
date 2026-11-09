@@ -49,7 +49,7 @@ describe('material measurement', () => {
 
     expect(
       materialGroupHeight([quoted, quoted, unquoted]),
-    ).toBe(2 + 16 + 24 + MATERIAL_CARD_WITH_QUOTE_HEIGHT * 2 + MATERIAL_CARD_WITHOUT_QUOTE_HEIGHT + 12);
+    ).toBe(2 + 16 + 24 + MATERIAL_CARD_WITH_QUOTE_HEIGHT * 2 + MATERIAL_CARD_WITHOUT_QUOTE_HEIGHT + 8);
   });
 
   it('measures the rail group by its cards alone', () => {
@@ -57,7 +57,7 @@ describe('material measurement', () => {
     const unquoted = material({ id: 'plain', label: 'Same', context: 'Same' });
 
     expect(materialGroupHeight([quoted, unquoted], false)).toBe(
-      MATERIAL_CARD_WITH_QUOTE_HEIGHT + MATERIAL_CARD_WITHOUT_QUOTE_HEIGHT + 6,
+      MATERIAL_CARD_WITH_QUOTE_HEIGHT + MATERIAL_CARD_WITHOUT_QUOTE_HEIGHT + 4,
     );
   });
 });

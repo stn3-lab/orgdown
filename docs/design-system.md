@@ -48,22 +48,22 @@ section. There is one indigo accent, one neutral ramp, and no warm surface.
 
 | Layer | Rule |
 | :--- | :--- |
-| Chrome | The host owns the window; the renderer owns only its viewport. The plane is the translucent `--app-surface` described under Background; the rail is a **176px transparent column with no divider or material**, and the work card is the only large paper object, at an 18px radius with one restrained ambient shadow (`ADR-0266`, `ADR-0268`, `ADR-0317`). The rail opens with the compact `OrgDown / 本地 · 纯文本` identity, then 随记 / 文稿 / 待办 as **14px marks beside 13px words**, a 回看 card when the workspace has activity, and 设置 at its foot. The 回看 card is the prototype's small report — the last seven days as bars, the week's record count and one quiet `本周` label — and the whole card links to 光阴. The active function adds one quieter map beneath the three destinations (`ADR-0313`): task lists under 待办, all documents and pinned documents under 文稿, and settings sections under 设置. It keeps the same 32px rows, 14px marks, 13px words and controlled surfaces; it is never a second panel or card. A parent destination whose child is current keeps only a quiet fill and stronger ink, while the child owns the one raised selected pill. The address's `list` or `section` query remains the source of truth. The page-local task switcher and settings margin are the fallback below `lg`; while the rail is visible they are hidden so the same choices never compete in two columns. The desktop rail can be folded and restored from the first control in the window chrome (`ADR-0317`); folding animates width and opacity, removes the rail from the accessibility tree with `inert`, and leaves the page-local maps available. Above both rail and card stands the window's **46px chrome row** (`data-app-chrome`, `ADR-0317`, `ADR-0319`). It is one drag strip: sidebar fold, 后退 and 前进, one fixed Home tab, open-document tabs, 搜索 and 对话. Chrome and rail copy uses caption-size secondary ink and regular weight so the document remains the visual centre. The left control group ends on the rail's right edge; on macOS its width subtracts the native traffic-light reserve. 后退 and 前进 are disabled when that direction has no entry. Home returns to the most recently used first-level destination, including its query and hash, and is not a fourth destination. The fixed tab follows Craft's two states: on `/timeline`, `/notes`, `/tasks` or `/insight` it wears that destination's icon, name and selected pill; on a document or utility page it collapses to a plain house with no `aria-current`, while still returning to the remembered first-level destination. Only open documents add further tabs: 随记 / 文稿 / 待办 and every future system surface stay in the rail or compact bar. Document tabs use the shared 32px raised-pill grammar, truncate each title to one line, cap a tab at `13rem`, and close with either their close control or a middle-button click. The row scrolls inside the chrome without creating a window scrollbar; overflow controls appear only when hidden tabs exist in that direction, and the remembered document is kept in view by adjusting the row's own `scrollLeft`. A page's own actions stay in its 46px sticky page toolbar (`data-app-topbar`). macOS Electron uses a transparent `hiddenInset` window with native vibrancy; the chrome reserves room for the native traffic lights and the renderer never draws window buttons, a desktop wallpaper, an outer window edge or a second window shadow. Below `lg` the rail becomes the drawer opened by the compact bar (`ADR-0282`). |
+| Chrome | The host owns the window; the renderer owns only its viewport. The plane is the translucent `--app-surface` described under Background; the rail is a **160–320px resizable transparent column (default 176px) with no divider or material**, and the work card is the only large paper object, at an 18px radius with one restrained ambient shadow (`ADR-0266`, `ADR-0268`, `ADR-0317`). The rail opens with a **logo and `OrgDown` wordmark**, then 随记 / 文稿 / 待办 as **14px marks beside 13px words**, a compact 回看 row when the workspace has activity, and 设置 at its foot. The mark is the configured-home control and omits the old tagline (`ADR-0340`). The active function adds one quieter map beneath the destinations (`ADR-0313`): task lists under 待办, all documents and pinned documents under 文稿, and settings sections under 设置. On an open document, the document's outline replaces the 文稿 shortcuts (`ADR-0325`). It keeps the same 32px global-navigation rows, 14px marks, 13px words and controlled surfaces; it is never a second panel or card. A parent destination whose child is current keeps only a quiet fill and stronger ink, while the child owns the one raised selected pill. The address's `list` or `section` query remains the source of truth. The page-local task switcher and settings margin are the fallback below `lg`; while the rail is visible they are hidden so the same choices never compete in two columns. The desktop rail can be folded and restored from the first leading control in the window chrome (`ADR-0317`); folding animates width and opacity, removes the rail from the accessibility tree with `inert`, and leaves the page-local maps available. Its inner edge is a keyboard-accessible separator: drag changes the width between 160px and 320px, arrow keys step it by 8px, and double-click returns to 176px; the work card absorbs the remaining width rather than the reading measure growing without a limit. The open chat dock is the same kind of resizable plane column, **280–560px wide with a 360px default**; its handle sits on the work card's right edge and the rail's handle on the card's left edge, so both read as the card boundary rather than as gaps in the stage. Above both rail and card stands the window's **46px chrome row** (`data-app-chrome`, `ADR-0317`, `ADR-0319`). It is one drag strip: sidebar fold, 后退 and 前进, open-document tabs, 搜索 and 对话. Chrome and rail copy uses caption-size secondary ink and regular weight so the document remains the visual centre. The leading controls keep their order when the rail folds; 后退 and 前进 are disabled when that direction has no entry. The first open-document tab begins on the work card's leading edge, matching the shell's `10px` gap after the rail at every rail width. There is no fixed Home tab. Only open documents add tabs: 随记 / 文稿 / 待办 and every future system surface stay in the rail or compact bar. Document tabs use the shared 32px raised-pill grammar, truncate each title to one line, cap a tab at `13rem`, and close with either their close control or a middle-button click. The row scrolls inside the chrome without creating a window scrollbar; overflow controls appear only when hidden tabs exist in that direction, and the remembered document is kept in view by adjusting the row's own `scrollLeft`. A page's own actions stay in its 46px sticky page toolbar (`data-app-topbar`). macOS Electron uses a transparent `hiddenInset` window with native vibrancy; the chrome reserves room for the native traffic lights and the renderer never draws window buttons, a desktop wallpaper, an outer window edge or a second window shadow. Below `lg` the rail becomes the drawer opened by the compact bar (`ADR-0282`). |
 | Stream | 随记 is one **continuous stream**, not a stack of cards. Each entry is a two-column moment: a dashed time capsule in a narrow rail (`09:12`), then a dashed vertical track with a node and the entry text. The text is `text-record` (14.5 / 24) in the document's serif face — a record is a document, so it is read and written in one face (`ADR-0289`) — with no default card fill, radius, shadow or outline; the rhythm is **0 above the text, 4px below it** — one day reads as one passage rather than as a list of separate events — 20px between days and 12px between a day's heading and its first record (`ADR-0271`, `ADR-0273`). Selection or a followed link may tint the row, but it never restores a card edge. The commands appear on hover or focus. The desktop rail carries the clock; a phone hides that rail and prints the full stamp (`2026年9月14日 周一 09:12`) above the text. `ADR-0034`'s reason survives the change: a permanent toolbar on every row would turn reading into scanning controls. Days are separators, and today has one like every other day (`今天 · N 条随记`); its disclosure chevron is centred on the date rather than baselined, and holds a 16px box of its own, so folding a day never moves the heading (`ADR-0273`). The stream reads **forward only** (`ADR-0269`, `ADR-0272`): a diary, newest at the bottom, with no second reading to choose. The composer is a record row at the live end — `现在`, a dashed track, a hollow node and **two rows of writing** — and sticks to the bottom of the column; once the reader is 120px away it detaches into a **panel of its own**: a 12px radius, `prompt-surface`, one hairline, the overlay shadow and a single word (`现在`). The slot it stands in is the card's own paper — `bg-bg-content`, with its 8px of spacing inside the painted area rather than above it — because the row is sticky while it is still inline: at sixty pixels from the live end it has not detached yet, and a slot that painted nothing let the record it was scrolling over — a checkbox, usually — show through the box being written in (`ADR-0276`). Detached, the panel paints `prompt-surface` over that paper; there is no gradient in the slot, because a fade only lets the row underneath show through. The stream itself is an isolated stacking layer, so the slot's `z-[4]` is above every record: a record's 24px hit target carries `z-10`, and without that isolation it was painted over the panel (`ADR-0276`). The prompt **wears no focus ring**: it holds the caret whenever it is on screen, so a ring around it would be permanent frame. It states focus with the caret and with its axis — the dashed rule under the words, and the dashed capsule around `现在`, go solid while it writes (`ADR-0273`). While it is detached the page offers **`回到最新`** — a 32px pill, one 16px arrow and one word, standing 10px over the composer — which returns the reader to the live end and disappears on arrival (`ADR-0271`, `ADR-0273`): it is the one control that moves the reader somewhere they cannot see, so it says where it goes. A row names itself only when it is **more than a capture**: `读到这里` for an entry captured from another document, `下一步` for a checkbox; a plain record carries no label. Above the stream the page's name is drawn with its counts (`N 条本周 · N 条今天`), and a sticky row of three tags — 全部, 下一步, 读到这里 — narrows what is read (`ADR-0283`): the two marked tags are readings of the marks the rows already carry, each with its count, and nothing about a record is stored to make them possible. A page carries no introductory prose: it arranges, it does not explain. Beside it stands a **pinned** (`fixed`, at the x its column measured) **ruler of days**: evenly spaced graduations, newest at the top, the first of a month drawn longer and the first of a year longer still, a day something was written on drawn in amber and thicker than the one-pixel grey of an empty one, the reader's position solid and a size larger, the graduation under the pointer magnified with a falloff over its neighbours (the dock effect) with a preview of that day's records beside it, and a click that scrolls those records to the middle. Even spacing is the point: a gap in the journal has to look like a gap. Every graduation is drawn inside a **lane of its own** and grows by `transform`, so neither the dock nor the change of position can move the one a pointer is on; the ruler does not move with the text, and the wheel over it is handed to the column explicitly — it is outside the flow, so it is outside the scroll chain. A span longer than the window is re-grained (days sampled, months and years always kept) rather than truncated. **A record is always the editor while it is in reach** (`ADR-0291`): the row mounts its editor within 800px of the window and releases it beyond 1600px, a farther row draws the same text with the reading renderer, and clicking that reading opens the editor under the pointer. Typing rests for half a second and writes, leaving the row writes at once, and an emptying edit is refused — the card says the record is empty and offers the delete rather than writing a blank line. Choosing records writes first and turns the reading into the choice, with no overlay. A reader at the live end is not moved by the rows mounting around them: only a gesture — a wheel, a finger, the scrollbar, a page key — counts as leaving, because the mount swap and the browser's own corrections move the column too, and scroll anchoring is off in the content column for the same reason.
 | Journal margin | The journal's second column (`--app-context-width`) holds 继续工作 — the note the window has open, by title — 选中的记录 when exactly one record is chosen, with that record's own destinations 成待办 / 成文稿 / 加入今天, and 机器建议: the first related entry with the reason it is related. It is drawn only when it has something to say, so a visit with no open note and no selection reads in one column (`ADR-0283`). |
 | 光阴 | One page for the week (`/insight`), reached from the rail's 回看 card (`ADR-0288`). It opens with **the week the header names, counted** — 随记 / 计时 / 到期, three numbers in one rule-bounded band (`StatGrid`, `ADR-0284`) — because the reader's first question about a week is what it held; the cumulative statistics follow, and the calendar that answers the second question, which day, stands under them. Each number is read from a file, the journal read is limited to the buckets that can hold those days, and there is no 深度: nothing says which minutes were deep work. Around that band the calendar keeps **Apple Calendar's structure and gestures** (`ADR-0033`): day/week are an hour grid with an all-day row and a red "now" line, month is a six-week grid whose selected day lists below, year is twelve shaded months, and the surface carries a calendar list on the left. Colours are Apple's own system colours from `packages/design-tokens` — indigo for appointments, teal for plans, red for deadlines and for today/now, grey for recorded time, amber for a subscribed calendar — because the calendar is the one place where colour *is* the information. An imported event is the one thing on the grid that is **not a link**: it is somebody else's calendar passing through (`ADR-0037`), so it is drawn as text, cannot be dragged, and is never written down — but the **day list under the month** gives that row one control, 收到我的日历, which copies it into the user's own files under the feed's identity (`ADR-0148`); once kept, the row says 已经在你的日历里 instead of offering to keep it twice. The subscription's own state — which calendar, how many items this period, or exactly what went wrong — is one line under the toolbar rather than a toast, because a broken address is a thing to fix in place. The 整理 and 发现 readings, and the agent proposals they carried, are gone (`ADR-0288`); what they counted — the totals, the time report, the heatmap and the tag vocabulary — stands above this calendar on the same page. |
 | Review · readings | 整理 opens with a **numbered ledger** of the agent's proposals (`01`, `02`), each row carrying its title, its reason, the records it was given, where accepting would put the result (会新建一篇文稿) and its two actions — 整理成文稿 and 不是一件事 — with the count and the button that asks the agent in its heading; 该重看的文稿 and 还没用过 follow it as reference rather than as the reason to scroll (`ADR-0284`). A proposal is refused with 不是一件事, not deferred: the product has no deferral for one. 发现 opens with **one lead** — the first revisit drawn at reading size in the content serif, the rest staying rows under it — because the list is already ranked and a reader who stops after one row should have stopped at the strongest. Both views keep every number they already had, under the lead. |
 | Menus | An overflow menu is drawn in a **portal on `document.body`**, positioned from its trigger's rectangle (`shared/components/OverflowMenu`). Two things in this interface force it: lists clip their rows (`overflow-hidden`, for the card's rounded corners) and a pressed card scales itself (`active:scale-[0.99]`, which makes it the containing block for a fixed descendant) — either one alone breaks a menu rendered beside its trigger. It follows its trigger on scroll and resize, and flips above it when the window has no room below. |
 | Hand-offs | A capture is stored before it asks anything else. One session row may offer `成文稿`, `成待办`, `加进今天`, and `这次先留着`; it never repeats the record's text, because the stream below already shows it. A review row carries the same destinations directly. `这次先放着` is reversible view state and writes nothing. Machine suggestions remain proposals until a dialog shows the output and the user accepts it. |
-| Outline | A document's sections are drawn as the document's **tree**, not as a list indented by stars (`ADR-0069`): a subsection is a row inside its parent's row, so a step is 13px and the indent guide is the nested list's own hairline. Exactly one row is marked as the reader's place. A document has **one right-hand reading margin** with two modes (`ADR-0315`): 大纲 and 引用. 大纲 is the default whenever a document opens; 引用 takes the same width and shows the paragraph-owned material. Switching modes does not change the panel width, the writing measure or the document title's axis. Below `min-[1180px]`, the margin is not permanently drawn; the existing outline and material sheet controls remain the compact fallback. Existing `OutlinePane` / `OutlineRail` components remain available to other surfaces, but a note does not draw a left gutter outline beside the switchable margin. |
+| Outline | A document's sections are drawn as the document's **tree**, not as a list indented by stars (`ADR-0069`, revised by `ADR-0339`): a subsection is a row inside its parent's row. The default pane uses a 13px step; the narrower window rail uses a **4px step and 24px rows**, keeping outline items visually inside one compact group and preserving horizontal room for the headings themselves. The rail draws **one shared spine** for the complete tree, never a parallel guide for each level: at a 4px step, rules at 9px, 13px, 17px and beyond become a fence rather than a readable hierarchy. The 4px step moves a row's text padding only; every row keeps the same full-width hover/current shape, so the fill's left and right edges do not stair-step with depth. The spine shares the static navigation icon's left edge, and the “大纲” label starts on that same axis. Exactly one row is marked as the reader's place. An open document publishes that tree to the window rail (`ADR-0325`): the rail replaces the 文稿 quick links with 大纲, and the compact drawer carries the same tree. The note page does not add a second outline entrance or reserve a right-hand column for it. The right margin is the **evidence margin**: reference cards occupy it without tabs, and future comments join the same card language. Reference cards are either points (a citation, footnote, image or table attached to a phrase) or segments (a whole-line range); the marker colour distinguishes reference and comment. Document information does not enter this margin: it remains inline as editable Org source (`ADR-0330`). Hover uses one shared evidence key to animate the source mark and card border; no connector line is drawn across the columns (`ADR-0327`). The note's material canvas has been permanently removed (`ADR-0326`), and an old `?view=canvas` address redirects to the body. |
 | Scrollport | The window does not scroll. The rounded work card is the card surface and clipping boundary; inside it, **the `[data-main-scroll]` content viewport is the only page scrollport** (`h-screen` + `overflow-hidden` on the `app-canvas`, `overflow-hidden` on `main`, `overflow-y-auto` on the inner viewport). The journal composer is a row of that document, not an overlay parked above it (`ADR-0269`): it stays on screen by `position: sticky` at the live end. The **open-document tabs are not in this viewport**: they share the 46px window chrome (`ADR-0319`), so they stay where they are when the column scrolls and do not change shape with the page. The transparent rail and the chat dock are columns of the shared plane, not of the document: the rail's feet, such as settings, remain on screen at every scroll position. The chat column draws no divider against the work card (`ADR-0317`). Anything that can be taller than the window and is drawn outside that column — a dialog — carries its own scrollport (`shared/components/Modal`). A sticky rail inside a scrolling document was not enough: the document could be scrolled past the end of its content, which dragged the rail off the window. |
-| Selection | The current destination is a **neutral raised pill with an inset hairline** (`bg-active-pill`, `text-primary`, medium weight) on the bare rail and in open-document tabs. In light appearance it reads as white; in dark appearance it is a lifted slate. A top-level function whose contextual child is current is only strengthened with a quiet fill, so the child remains the one selected object. The rail's 回看 card marks itself current on `/insight` the same way. Everything else stays neutral until hovered; selection is never a saturated fill. |
-| Background | `app-canvas` fills the host viewport with the translucent `--app-surface` plane over two quiet environmental radials and a shallow neutral gradient (`ADR-0317`). The radials are part of the workspace stage, not a simulated desktop: no wallpaper, image, grain or outer window edge is drawn. The chrome row and transparent rail belong to this plane. Pages draw no background of their own; they inherit `bg-content` from the work card. In dark appearance the stage and card use slate (`#242d3a` and `#303a48`) rather than near-black, so the native vibrancy, content edge and raised controls remain distinguishable. |
-| Surfaces | Content follows three material roles, in this order. **Continuous sheet:** ordinary page content uses `PAGE_SECTION_CLASS`, `PAGE_LEDGER_CLASS` and `PAGE_LEDGER_ROW_CLASS` — rules and whitespace on `bg-content`, never a rounded card around every section, row or suggestion. The default journal, note list, task list and board, review views, settings groups and cluster-member ledgers all use this layer. Settings add `PAGE_SETTINGS_SECTION_CLASS`, `PAGE_SETTINGS_GROUP_CLASS` and `PAGE_SETTINGS_ROW_CLASS`; only true overlays are independent objects. **Control group:** `PAGE_QUIET_PANEL_CLASS` belongs to compact tools such as a segmented view switcher or filter cluster; it groups controls without turning them into content. **Independent object:** `PAGE_PANEL_CLASS` is reserved for a form, inspector, floating panel, dialog, material-canvas node or calendar event — something that can be opened, moved or acted on as a unit. `PAGE_PANEL_CLASS` is not a default for page sections or list rows. The work card uses `bg-content`, `border-content`, the 18px content radius and `shadow-content`; the chat dock shares the surrounding plane, paints no card of its own and has no separating rule. In dark mode inner surfaces separate by colour, and the work card keeps an inset hairline rather than a shadow. |
+| Selection | The current destination is a **neutral raised pill with an inset hairline** (`bg-active-pill`, `text-primary`, medium weight) on the bare rail and in open-document tabs. In light appearance it reads as white; in dark appearance it is lifted graphite. A bounded choice drawn on the work card's own paper uses `ACTIVE_CHOICE_CLASS` instead: a neutral `bg-nav-selected` fill, `border-default` edge and inset hairline, because a white pill on white paper has no visible boundary. A top-level function whose contextual child is current is only strengthened with a quiet fill, so the child remains the one selected object. The rail's 回看 card marks itself current on `/insight` the same way. Everything else stays neutral until hovered; selection is never a saturated fill. |
+| Background | `app-canvas` fills the host viewport with the translucent `--app-surface` plane over two quiet environmental radials and a shallow neutral gradient (`ADR-0317`). The radials are part of the workspace stage, not a simulated desktop: no wallpaper, image, grain or outer window edge is drawn. The chrome row and transparent rail belong to this plane. Pages draw no background of their own; they inherit `bg-content` from the work card. In dark appearance the stage and card use graphite and warm-grey paper (`#242526` and `#2f3031`) rather than blue slate or near-black. The dark ramp stays almost neutral so the native vibrancy, content edge and raised controls remain distinguishable without tinting the whole workspace blue. |
+| Surfaces | Content follows three material roles, in this order. **Continuous sheet:** ordinary page content uses `PAGE_SECTION_CLASS`, `PAGE_LEDGER_CLASS` and `PAGE_LEDGER_ROW_CLASS` — rules and whitespace on `bg-content`, never a rounded card around every section, row or suggestion. The default journal, note list, task list and board, review views and settings groups all use this layer. Settings add `PAGE_SETTINGS_SECTION_CLASS`, `PAGE_SETTINGS_GROUP_CLASS` and `PAGE_SETTINGS_ROW_CLASS`; only true overlays are independent objects. **Control group:** `PAGE_QUIET_PANEL_CLASS` belongs to compact tools such as a segmented view switcher or filter cluster; it groups controls without turning them into content. **Independent object:** `PAGE_PANEL_CLASS` is reserved for a form, inspector, floating panel, dialog, evidence card or calendar event — something that can be opened, moved or acted on as a unit. `PAGE_PANEL_CLASS` is not a default for page sections or list rows. The work card uses `bg-content`, `border-content`, the 18px content radius and `shadow-content`; the chat dock shares the surrounding plane, paints no card of its own and has no separating rule. In dark mode inner surfaces separate by colour, and the work card keeps an inset hairline rather than a shadow. |
 | Page frame | Every page starts with `PageShell`, uses `PageToolbar` for its 46px sticky strip and `PageBody` for its one gutter/width rhythm. Pages do not repaint the application surface, invent another toolbar height, or import page-local copies of the panel classes. `PAGE_ACTION_CLASS` and `PAGE_ICON_ACTION_CLASS` keep page controls at the same density. Working pages render `PageIdentity` as a single `sr-only` `h1`: the rail or compact bar already names the destination, so the paper does not repeat it (`ADR-0316`, `ADR-0319`). A document still owns a visible content title, because the tab names the open document while the title is part of the document. `PageWithMargin` composes a reading column with a second column of `--app-context-width`: the reading column keeps its measure, the margin claims width only on windows with room for it, and the page is centred the same way whether the margin is drawn or not (`ADR-0283`). `PageContentColumn` sets the maximum reading width and centres the remainder when the window grows; content never grows without a measure. The vertical page gutter is deliberately larger than the horizontal gutter, so the document has more breathing room above and below than at its sides. |
 | Fills | Secondary areas inside a card — suggestions, related entries, a conversation — use `quiet-surface`, a translucent fill, never another border or shadow. |
 | Text | Four levels only: `text-primary`, `text-soft`, `text-secondary`, `text-disabled`. A fifth grey is a bug. |
-| Tint | `brand-primary` is an indigo (`#4F5BD5` light, `#8B93FF` dark): actions, links, tags, focus and the one filled action in a view. Navigation selection uses the neutral `bg-nav-selected` / `bg-active-pill` tokens rather than a saturated fill. |
+| Tint | `brand-primary` is an indigo (`#4F5BD5` light, `#ACA4D7` dark): actions, links, tags, focus and the one filled action in a view. The dark accent is desaturated toward lilac so it belongs to the graphite ramp instead of turning the surface blue. Navigation selection uses the neutral `bg-nav-selected` / `bg-active-pill` tokens rather than a saturated fill. |
 | Warmth | There is no warm surface. The writing prompt (`bg-prompt-surface`) is a quiet neutral panel; the journal marks where writing starts by its place on the page, not by hue. |
 | Appearance | Light, dark or the system, chosen per workspace in Settings and applied through `.dark` on `<html>`. There is no quick light/dark control in the window chrome; appearance belongs with the other workspace preferences. Every material and colour token carries both values, so no component branches on appearance. |
 
@@ -181,6 +181,18 @@ the same sentence keeps its face and its rhythm when a note is opened for
 writing. Until that rule existed, CodeMirror's base theme drew the editor in
 `monospace` at 16/22.4 while the reading surface used the content face at
 17/26 — the same sentence changed face when a note was opened for writing.
+Headings may add a slightly larger gap before the next paragraph than ordinary
+paragraph-to-paragraph rhythm, but only enough to make the section boundary
+readable; the body remains the visual centre. The Org source owns that gap:
+blank lines around a heading are already a full line, so the editor does not
+add a second heading-sized space when one is present. It adds only a small
+fallback on a side where the author did not write a blank line (`ADR-0334`).
+
+In the CodeMirror surface that gap is **padding**, never a vertical margin on a
+line. CodeMirror measures each line's border box for pointer placement,
+virtualization and scrolling; a margin paints space that its height map does not
+count, and the error accumulates down a long document. The same rule applies to
+any future line-decoration class: add height inside the measured line box.
 
 `font-content-mono` is for **content whose characters line up**, and nothing
 else: inline code spans; a `#+BEGIN_SRC` (or `EXAMPLE`/`EXPORT`) block, whose
@@ -234,11 +246,13 @@ spaces. A drawn table is a grid, and needs no such face.
 * **The backdrop is a token**: `--app-backdrop` (exposed as `bg-backdrop`), one
   value per appearance, so a dialog, the phone drawer and the compact sheet dim
   the window the same amount instead of each carrying a literal.
-* **The selected pill is one class**: `ACTIVE_PILL_CLASS`
-  (`shared/components/ui/surface.ts`) — `bg-active-pill`, an inset hairline and
-  medium weight. A settings section, a task list, a review view and a note view
-  that are current all draw it, so a selected row cannot be three shades of
-  selected on four pages.
+* **Selection has two materials, each written once**:
+  `ACTIVE_PILL_CLASS` (`shared/components/ui/surface.ts`) is the raised
+  `bg-active-pill` pill with an inset hairline and medium weight on the bare
+  rail and tabs. `ACTIVE_CHOICE_CLASS` is the bounded neutral fill used when the
+  choice already sits on the work card's paper, such as a settings option or a
+  preview choice. Unbounded rows use `QUIET_CHOICE_CLASS`; on `hover` it moves
+  to `bg-ui-hover`, not the nearly invisible resting `bg-ui` wash.
 * **Scrollbars** belong to the act of scrolling. The track is transparent; the
   thumb is an eight-pixel rounded capsule with a 12px hit area, using the
   semantic `scrollbar-thumb` colours rather than the platform's high-contrast
@@ -279,6 +293,7 @@ colour of what it sits in; it is never its own colour except for status.
 | :--- | :--- |
 | Hover | A translucent fill (`bg-ui`). Never a colour change of the label. |
 | Press | Cards `active:scale-[0.995]`; circular primary buttons `active:scale-95`. |
+| Pointer | Enabled buttons, button roles and disclosures use the hand cursor. Disabled controls keep the platform cursor; component cursor utilities are free to override this. |
 | Focus | Buttons and links use a 2px `brand-primary` ring at 2px offset from `:focus-visible`. Text fields do **not** draw an outer ring: the focused input, or its `data-field` surface when one exists, receives a quiet 7% `brand-primary` surface wash and a tinted caret. This keeps a rounded field rounded instead of drawing a second box around it. The journal prompt keeps its stronger `data-field-focus="caret"` state: a solid axis plus the caret, with no wash. Forced-colors mode restores a system outline because background tints are discarded there. `scripts/focus-ring-probe.mjs` measures that every field changed its own surface and that no field drew an outer ring (`docs/guides/ui-probes.md`). |
 | Disabled | 50% opacity, and the control keeps its size. |
 | Selected | A filter or segment the user is on is a solid `brand-primary` pill; the rest stay `bg-ui`. One filled shape per row of choices, so the current answer is legible at a glance. |
@@ -324,8 +339,8 @@ during composition already, so a keymap must not add the check. It is measured b
 which dispatches both shapes of composing `Enter` — the flag and the legacy `keyCode: 229`
 — and then an ordinary one.
 
-**The shell has two shapes** (`ADR-0123`). At `lg` and above: a 176px rail on the
-left, the work card and, when it is open, the chat as a dock on the
+**The shell has two shapes** (`ADR-0123`). At `lg` and above: a 176px default rail
+on the left (resizable from 160px to 320px), the work card and, when it is open, the chat as a dock on the
 right of the same plane. Below `lg` — where a rail would leave a 768px document
 two thirds of itself — the rail becomes a drawer, 随记 / 文稿 / 待办 stand at the
 bottom of the window on either side of a raised 记 control, 更多 opens the rail
@@ -481,7 +496,7 @@ contextual map is the margin, so the page does not draw a second list or reserve
 an empty grid column beside the panel (`ADR-0313`). When the rail folds, the
 page's own margin returns as one wrapped row above the panel. The margin **chooses** a section rather than
 listing all of them — the page renders exactly one at a time, the chosen name on
-`bg-bg-active-pill` with an inset ring and `aria-current="true"`. The choice is
+`ACTIVE_PILL_CLASS` with `aria-current="true"`. The choice is
 the address, `/settings?section=settings-export`, written with `replace` so the
 back button does not collect sections; bare `/settings` is 工作区, and an unknown
 id falls back to it. The fallback row and the window do not scroll sideways.
@@ -489,8 +504,11 @@ id falls back to it. The fallback row and the window do not scroll sideways.
 A margin is read by the name of the subject, not of the setting: the journal's
 granularity is filed under **时间线**, the word somebody looking for it uses, and
 记录周期 survives as the wording of a value inside the section. The names are
-工作区 / 外观 / 启动 / 时间线 / 采集 / 智能 / 数据与导出 / 转写 / 插件 — the
+工作区 / 外观 / 编辑 / 启动 / 时间线 / 采集 / 智能 / 数据与导出 / 转写 / 插件 — the
 prototype's, plus the two subjects this product has that it does not.
+The editor's own grammar — editing mode, persistent fold gutter, source-frame
+border and value shapes — has its own **编辑** section rather than sharing
+**外观** with the window and reading page.
 
 Each section opens with its name in `font-content-serif text-section` and one
 line at `text-label` saying what the group decides and, where it matters, what it
@@ -499,9 +517,11 @@ decision is a row — its name at `text-ui` in `text-soft` ink, an optional note
 `text-caption` in `text-secondary`, its control on the right, hairline-separated
 with 18px of air. Above `sm` the row is `minmax(0,1fr) auto` with a 28px gap, the
 control right-aligned and no wider than 320px; below it the control sits under
-the name. Choices are compact pills (`text-caption`, chosen on
-`bg-bg-active-pill` with `aria-pressed`), switches are the 30×17 switch used
-elsewhere, and nothing spans the panel. The list of names and ids is
+the name. Choices are compact pills (`text-caption`, chosen with
+`ACTIVE_CHOICE_CLASS` and `aria-pressed`), switches are the 30×17 switch used
+elsewhere, and nothing spans the panel. A preview choice keeps the same neutral
+selected fill and adds a check beside its name, so the distinction does not
+depend on the narrow strip of fill around the preview. The list of names and ids is
 `SETTINGS_SECTIONS`, and it is the only list: the margin and the panel both read
 it.
 
@@ -680,6 +700,15 @@ entry is a card you click into, and an empty column that pushed the writing
 (`ADR-0121`). The writing is the same text as the reading (`ADR-0055`), and in a
 stream it starts in the same place.
 
+The heading fold margin is quiet by default, but its chevrons can stay visible as
+a workspace preference (`ADR-0336`, revised by `ADR-0337` and `ADR-0338`). Its
+chevrons use the same line geometry as the block grip; both are centred in their
+margin cells, and the grip is one step larger so it remains easy to acquire.
+Neither a drag grip nor a non-persistent chevron rests visibly on the page.
+Heading subtrees and source ranges share this margin without sharing labels or
+semantics. A source-range chevron performs the same action as the arrow beside
+its opener.
+
 Whole-document actions live in the command palette rather than on a key (`ADR-0062`):
 folding every section is the first one, and the palette opens from inside the editor —
 which is where the document being folded is.
@@ -688,75 +717,139 @@ When the file changes under a draft, the page says so above the document and off
 answers (`ADR-0004` §3): take what is on disk, or keep writing. Neither is a mistake, and the
 one that leaves something behind is named.
 
-A note with three sections or more shows its own outline (`ADR-0060`, revised by
-`ADR-0315`). The outline is the default mode of the document's one right-hand
-margin; its sibling mode is the references the note cites. The document column
-keeps the measure chosen for it (`ADR-0059`); the margin never takes width from
-the writing.
+**A slow document arrives in its own shape.** The window, rail and tabs stay
+usable while the file is read. The content card keeps its empty first frame,
+then shows a title bar and a few body rows only if the read is still pending
+after 120 ms; the rows use the same computed line height as the editor, so the
+real document replaces them without changing the leading. After 800 ms the
+placeholder says `正在打开文稿…`. It never shows a spinner, a percentage or a
+progress bar, because none of those would be an honest measure of the work
+(`ADR-0333`). A note that is ready sooner never shows the placeholder at all.
 
-It is drawn as the document's tree, and its rows have the three states every list of
-places has (`ADR-0069`): quiet at rest, a `bg-ui-hover` fill under the pointer, and — for the
-one the caret is in — a `bg-brand-primary/15` fill with `brand-primary` text at
-`font-medium`. That last pair is deliberate, and it is what the reference does too: a
-navigation item has an *active* background and an *active* weight, not just a colour
-(R50). The hairlines that say which section a row is inside belong to the structure
-rather than to a row — they are the nested list's own border — and they appear while
-the pointer is on the tree, which is the default VS Code ships for tree indent guides
-(R49). The pane's list scrolls on its own, and when the caret moves to a section the
-pane is not showing, the pane brings that row into sight by arithmetic over its own
-scrollport — never with `scrollIntoView`, which would scroll the document as well
-(`ADR-0069` §3).
+An open document publishes its outline to the window rail (`ADR-0060`, revised
+by `ADR-0325`). The rail replaces the 文稿 shortcuts with the document's tree
+while that document is open; the compact drawer reads the same published tree
+and uses the same caret-moving operation. The document body keeps the measure
+chosen for it (`ADR-0059`), and no outline is drawn beside the writing or in the
+right margin.
 
-The margin is the second column of the body row, not a sibling of the document
-title. Its top edge therefore begins on the same line as the writing area after
-the title and metadata; it neither starts above the title nor shifts when the
-mode changes. It begins with a three-option tablist, **大纲 / 引用 / 信息**, each
-carrying its glyph and the reference and information modes their counts. The
-selected tab is a raised surface without an outer ring; the unselected one is
-quiet text. The panel's outer width is fixed (`--app-context-width`), and the
-content beneath the tablist is the only thing that changes when the mode changes.
-On a new document the mode resets to 大纲, because opening a document is first an
-act of finding one's place in it.
+It is drawn as the document's tree, and its rows share one quiet state grammar
+(`ADR-0069`, revised by `ADR-0339`): quiet at rest, the same faint neutral wash
+under the pointer, and — for the one the caret is in — that neutral wash,
+`text-primary` at `font-medium`, and one small `brand-primary` node on the
+shared spine. The node is centred on the spine for every level. The spine shares
+the left edge of the icon lane used by the static navigation, and “大纲” starts
+on the same axis, so the outline reads as the same rail rather than as a marker
+beside the words. A single faint spine runs through the complete list; nested
+levels add no parallel rule, because at a 4px step that becomes a dense fence.
+The spine remains at very low contrast at rest and gains contrast while the
+pointer is on the tree. The current row's node remains visible inside its quiet
+wash. The pane's list scrolls on its own, and when the caret moves to a section
+the pane is not showing, the pane brings that row into sight by arithmetic over
+its own scrollport — never with `scrollIntoView`, which would scroll the
+document as well (`ADR-0069` §3).
 
-The outline keeps the document's tree rows (`ADR-0069`). It scrolls on its own
-and brings the caret's section into sight by arithmetic inside that scrollport,
-never by `scrollIntoView`, which would move the document as well. The references
-mode uses the same width for paragraph-owned material (`ADR-0290`); the card
-placement, staleness and nearest-line behaviour are unchanged.
+The right margin is the evidence margin: the second column of the body row, not
+a sibling of the document title. Its top edge begins on the same line as the
+writing area after the title and metadata. It has one fixed width
+(`--app-context-width`) and no tabs. It carries references, and future comments
+join the same column rather than adding a mode switch. When a document has no
+references, the margin is not reserved.
 
-The information mode is the document's inspector (`ADR-0323`). It is a flat
-key/value list inside each document or heading scope: labels use the exact Org
-source tokens (`#+KEY:` and `:KEY:`), values are the inputs, and each row keeps
-its source line visible. There are no extra semantic categories, provenance
-badges or disclosure layers for repeated keys. Unknown drawers, `LOGBOOK` and
-unclosed drawers remain source because their shape is not OrgDown's to infer.
-The local 字段 / 源码 switch shows the exact file lines; `设置 → 外观 → 文档信息`
-only chooses which reading opens by default. Adding a field names its
-destination before writing: document fields go to the end of the file header,
-and heading fields go into that heading's `:PROPERTIES:` drawer. Adjacent
-metadata in the writing surface is one locator, not one block per keyword or
-drawer. A contiguous file preamble is one locator in the writing surface —
-`文档信息 · N 项 · M 行` — not a run of metadata prose. Activating it opens this
-reading and brings the header into view.
+References keep their paragraph placement (`ADR-0290`, revised by `ADR-0327`):
+a card sits on the line that quotes it. Its source mark and card share one
+`data-evidence-key`; pointing at either one breathes the mark and runs a colour
+sweep around the card border. No line is drawn between the columns, so scroll
+rounding cannot make a connector point at the wrong sentence. Cards sharing a
+paragraph keep independent identities. The existing staleness and nearest-line
+behaviour is unchanged.
 
-Below `min-[1180px]` the permanent margin is not drawn. The document's existing
-outline entrance and material sheet remain the compact fallback, using the same
-tree and the same material model. No workspace setting stores which mode was
-last read: the mode is transient document UI, and a fresh open is always 大纲.
+Document information stays in the writing surface as its exact Org source
+(`ADR-0330`, revised by `ADR-0335` and `ADR-0337`). There is no key/value
+inspector, information card or local structured/source switch. A single-line
+keyword is a compact bubble around its native source, so it remains editable in
+place and has no disclosure control. Drawers and delimited blocks share one
+disclosure model: folded, the original opening line remains on its native
+CodeMirror row as a compact source chip (`:PROPERTIES:` or
+`#+BEGIN_SRC emacs-lisp`), and the body below it is hidden. A drawer starts
+folded; a delimited block starts expanded. Keeping the opener row is what lets
+the gutter marker remain available for reopening the range.
+
+Expanded source is one rounded rectangular frame. The opening chip sits on its
+upper-left edge and the closing chip on its lower-left edge, with each chip
+masking the rule behind a gradient fill, so the border dissolves into the
+source label instead of stopping against it. The right rule stays inside the
+reading column's clipped right edge. Every source line remains native
+CodeMirror text, and the frame extends outside the text axis rather than moving
+the first glyph away from prose. Folded and expanded openers use the same line
+box and horizontal origin, so disclosure does not move the chip. Drawer and
+preamble source use the caption scale; delimited-block source is one step below
+prose. All source chips use the same fixed height and corner radius. A property
+drawer stays attached to its heading, and `:END:` is the final source row: no
+fallback gap or extra blank row follows it.
+
+Affiliated image and table keywords stay on their own line above the component
+they describe, and a block's arguments remain part of the block opener. A
+contiguous file preamble is one inline segment with a compact, centred
+`文档信息 · N 项 · M 行` disclosure. It is not a delimited block, so it gets no
+synthetic `#+BEGIN_*` or `#+END_*` marker. A property drawer belongs to the
+heading above it, so no heading-sized gap is inserted between them; the
+section's gap begins after the drawer.
+
+References and future comments share the compact annotation shell (`ADR-0324`).
+A type changes only a 6px dot, its label ink and one 2px leading edge; it never
+tints the whole card. Cards use the same 8px radius, hairline border and panel
+surface. The type colours exist to distinguish evidence at a glance, not to
+turn the margin into a palette.
+There is no connector across the gutter (`ADR-0327`). Pointing at either the
+source mark or its card makes both breathe in the same rhythm; the card's border
+also carries a short moving highlight in its kind colour.
+
+The permanent evidence margin is drawn only while the document's actual
+`[data-main-scroll]` width can hold the reading measure, the evidence width,
+their gap and the page gutters together. It does not follow a viewport
+breakpoint: opening a wide rail or chat column can therefore move a visually
+wide window into the compact state. When the margin does not fit, the page
+toolbar exposes the material sheet and the same rail is drawn as a drawer. The
+open document's outline remains in the application rail.
 
 Inside the writing surface itself the default is **live preview** (`ADR-0044`):
 the text is drawn as writing, and the syntax of an element comes back while the
 caret is inside that element. Emphasis is drawn with type rather than with
 colour, a heading's stars disappear and its level is carried by size — six
-steps, 1.5em down to 1em, weight 600 — and a link reads as its label. Tags,
+steps, 1.9em down to 1em, weight 600 — plus the width of the Org prefix the
+author wrote. The title begins after a reserved slot with exactly that width,
+which stays inside the content box, so the source and preview faces do not move
+when the stars return. The slot and the section step are measured in one
+**body-content** cell (`0.5 ×` body size), never in the heading's larger type:
+`*`, `**` and `***` therefore share a stable rhythm.
+`设置 → 编辑 → 标题与正文缩进` chooses
+**按层级** (a level-one body starts after the `* ` prefix, then takes one fixed
+cell per deeper level; the default) or **不缩进**. Headings are positioned by
+their own prefix slots and never receive the section padding a second time. The
+section class follows prose, drawers, tables and blocks in live preview and
+source mode, keeping each body line aligned with its heading title
+(`ADR-0338`). A link reads as its label. Tags,
 timestamps, properties, checkboxes and planning lines stay visible: they are
-values, not delimiters. Nobody is required to like it — `设置 → 编辑模式` offers
+values, not delimiters. Nobody is required to like it — `设置 → 编辑 → 编辑模式` offers
 source mode, which shows every character, and the file is identical either way.
+The editor controls live under `设置 → 编辑`: **编辑模式**, **显示折叠与拖拽边栏**,
+**标题与正文缩进**, **常驻显示折叠条**, **展开块边框**,
+**把值画成形状** and **视频预览**.
+
+`显示折叠与拖拽边栏` defaults to on. It mounts the fold chevrons and drag grip
+beside a document; the grip appears only on hover, and `常驻显示折叠条` can keep
+heading chevrons visible. Turning the master switch off hides the complete
+control margin and removes the document shell's compensating gutter offset. The
+editor itself is not rebuilt, so the caret, selection, scroll position and undo
+history survive. Keyboard folding remains available. This workspace preference
+applies at every window width; a narrow layout must not override an explicitly
+enabled margin.
 
 #### The shape of a value
 
 A value can also be drawn as what it means, and that is a switch of its own
-(`设置 → 编辑模式 → 把值画成形状`, off by default; `ADR-0257`,
+(`设置 → 编辑 → 把值画成形状`, off by default; `ADR-0257`,
 `docs/design/values-as-shapes.md`). It is a second setting rather than a third
 mode because it answers a second question: the mode says *how much of the file*
 is on screen, and this says *whether the things in it are drawn as shapes*.
@@ -822,12 +915,21 @@ with the blank lines inside it travelling too — so a picked span is drawn exac
 like a single block, held back at 40% opacity, and the hand sees one run rather
 than a count. Shift on a handle extends the pick from the caret to that block.
 
+An expanded frontmatter segment, drawer or delimited block has one rounded
+source frame. `设置 → 编辑 → 展开块边框` chooses **虚线** or **实线**, with a
+miniature of the same disclosure drawn beside each choice; dashed is the
+default. The option is drawn only outside source mode, because source mode does
+not draw a frame to change. A static source frame is dashed at rest; during a
+drag, the transient drop line turns from solid to dashed to mean that the
+original stays. The source frame never takes part in that gesture, so the two
+uses do not compete.
+
 The reading surface draws from the same grouping (`ADR-0046`), and what a block
 becomes is a rule, not a preference:
 
-* a **heading** loses its stars and is carried by its size — six steps, 1.5em down
+* a **heading** loses its stars and is carried by its size — six steps, 1.9em down
   to 1em, weight 600, the same list and the same leading the editor draws its own
-  headings from (`ADR-0057`, `ADR-0289`);
+  headings from (`ADR-0057`, `ADR-0289`, revised by `ADR-0338`);
 * a **keyword**, a **priority** and a **tag** are chips in `bg-ui` — `TODO` in the
   state's colour, `[#A]` drawn as `#A`, `:方法:` drawn as `方法` while a `#读书` keeps
   its hash, because that is how the rest of the interface spells one (`ADR-0058`);
@@ -948,158 +1050,74 @@ this one does not. Once the agent has answered, though, its "none of these are
 needed" is an answer and is shown — the rule for a section is that it earns its
 space, not that it hides what it did.
 
-### A note, read two ways
-
-One 文稿 has two readings: **正文** and **画布** (`ADR-0262`, as amended by
-`ADR-0290`). 正文 is the writing surface, with what it quotes standing beside the
-lines that quote them. 画布 arranges the same material spatially. The two readings
-share one note identity and one reference source; neither owns a second list or
-store.
+### A note's navigation and evidence
 
 A document is **one surface** (`ADR-0285`, revised by `ADR-0316`): its title,
-meta line, reading switch and actions share one content head on the reading rail,
-and 正文 and 画布 are the same page with a different body. There is no separate
-document title bar below the window chrome. The head keeps the reading switch,
-the export menu and 更多文稿操作; every capability that used to be an icon in a row —
-pin, recording, versions, the agent pass, sharing, the list, deleting — is a named
-row in that menu, so the visible name belongs to the document and the menu holds
-the rest.
+meta line and actions share one content head on the reading rail. There is no
+separate document title bar below the window chrome. The head keeps the export
+menu and 更多文稿操作; every capability that used to be an icon in a row — pin,
+recording, versions, the agent pass, sharing, the list, deleting — is a named row
+in that menu, so the visible name belongs to the document and the menu holds the
+rest.
+
+The read-only title and its inline field use the same explicit line box. A note
+without a subtitle enters title editing without adding an empty second line;
+「＋ 副标题」 reveals that optional field only when the user asks for it, while a
+note that already has one keeps it in the same position and spacing.
+
+The material canvas has been permanently removed (`ADR-0326`). `?view=canvas`
+and `?view=annotations` redirect to the body and preserve the remaining query,
+so an old section link still lands in the same place. No canvas page, feature
+model, layout store or probe remains in the repository.
 
 **References stand beside the line that quotes them** (`ADR-0290`). The note's
-second column is 288px (`--app-context-width`) and is shared with the outline
-through the 大纲 / 引用 switch. A reference is a link written on one line
-(`ADR-0061`), so its card is
-drawn on that line and moves with the page. Cards are 52px, placed by
+evidence margin is 288px (`--app-context-width`) and also holds document
+information, without a tab switch. A reference is a link written on one line
+(`ADR-0061`), so its card is drawn on that line and moves with the page. Cards
+are 68px with a quoted sentence and 50px when the label is the whole quotation,
+placed by
 `layoutReferences` from the editor's own line positions: a card sits on its line;
 when two would overlap, the lower one is pushed by 8px, and a card pushed more
 than 28px off its line is counted under 更多 instead of pointing at the wrong
 sentence. References outside the window are counted at 上方 / 下方, with the
 nearest one as a button; a reference whose line is gone is listed under 位置未知
 and never guessed onto a nearby sentence. The card nearest the middle of the
-window is marked as being read. Cards follow a page scroll without a transition
-and animate only when the list of references changes. Clicking a card brings its
-line to the middle of the page with a smooth scroll and marks it; the arrow opens
-the document the reference names. While the note has unsaved text the cards say
-按上次保存 and do not lead anywhere, because the index describes the saved file.
-The column is hidden below `min-[1180px]`, where a second column would squeeze
-the measure it is meant to serve; the material sheet carries the same cards at
-that width.
+window is marked as being read. Each paragraph's cards sit 4px apart inside the
+shared compact annotation shell; the hover mark and border sweep use the
+reference marker colour rather than the primary brand colour. Cards follow a page scroll
+without a transition and animate only when the list of references changes.
+Clicking a card brings its line to the middle of the page with a smooth scroll
+and marks it; the arrow opens the document the reference names. While the note
+has unsaved text the cards say 按上次保存 and do not lead anywhere, because the
+index describes the saved file.
+The column is hidden as soon as its actual content width can no longer hold the
+measure and the margin together, even if the window itself is wide. The
+material sheet carries the same cards at that width.
 
-**画布** is drawn as what it is (`ADR-0132`): a **canvas** with the note itself and its
-references around it, a hairline from each node to the ones its own text names. The
-canvas has **two cards of its own** — the **文稿** (an ordinary card: `bg-base`, a
-`border-subtle` hairline, `shadow-card`) and the **产出物** (the only tinted card on the
-surface, `brand-primary/10` with a `brand-primary/40` border, because it is the thing the
-work is *for*). References are ordinary cards too, with a small muted line saying what they
-are (文稿 / 随记 / 找不到这篇了). A 294px inspector describes the selected object and offers
-「在正文里定位」, which opens the body at the section that names the material, and
-「复制引文」, which hands over the address the text itself writes
-(`orgdown://note/…` or `orgdown://journal/…`) — quoting a material begins with
-pasting its reference, and retyping an address is how a link ends up wrong.
+#### Evidence anchors
 
-The canvas can also be read **by section** (`ADR-0285`): 按章节排列 gives every
-section its own column, with material not filed into a section in a last lane and
-the 文稿 and 产出物 in the first, because that is where the reading starts. The
-arrangement is computed from the text every time it is asked for and never
-written down: moving a card is the hand saying where things go, so a drag returns
-the canvas to the free arrangement.
+The evidence margin is one continuous stream (`ADR-0324`, `ADR-0325`). A
+reference and a future comment use the same compact card shell; only the 5px
+marker, the label ink and the hover colour change. Reference evidence uses
+`--app-margin-reference`; comments reserve their own token. Document information
+does not enter this stream (`ADR-0330`), so there is no information card, tab
+switch or section heading between reference cards.
 
-The view is part of the address (`?view=canvas`), so refresh, history and shared
-links reopen the same reading; an old `?view=annotations` address now lands on
-正文, with whatever else the address said. Selection is transient; card positions
-and zoom remain view state beside the workspace rather than facts about the Org
-document.
+An evidence anchor has one of two shapes. A **point** belongs to a phrase: a
+link, footnote citation, image or table reference gets a small dot at the end
+of that phrase or on the component. A **segment** belongs to a range. Both
+shapes show their relationship to a reference card through pointer hover rather
+than through a drawn connector.
 
-**A reference card ends with one line per fact** (`ADR-0132` §6 as amended by `ADR-0139`):
-`用在「结论」` — a link into the output's own section, when the output cites it — and
-`归在「手上的材料」`, which is where the **文稿** files its line and carries a small menu
-(`打开文稿` / `移到「人物」` / `移到文末`, never the section the line is already in). Two facts,
-two lines, because a reference can be both used and filed. They sit in the metadata tone, pushed to
-the foot of the card with `mt-auto` so a long excerpt cannot come between them and the bottom
-edge — which is why a card is 288×166 and not 288×148: the last line of a card must never be the
-line that got clipped.
-
-**A node unfolds beside the canvas** (`ADR-0133`): every card carries one small control, and
-opening it puts a column to the right of the canvas with 它引用的 / 引用它的 — each row a label,
-the sentence the link is in (drawn by the reading surface, never printed as `[[…]]`), and
-whether it is already on the canvas. Taking a row, or 全部收到 for a direction, writes the
-reference into the note; nothing lands on the canvas that the note does not say.
-
-**A line is a link** (`ADR-0128`, `ADR-0132`): a line written by the **文稿** or by the
-**产出物** is solid — those two documents define this reading — every line written by a
-reference is dashed, and the arrow says which document did the citing. Two documents that cite
-each other curve apart instead of lying on one another. Nothing is labelled on a line, because a
-named relation would be a syntax Org does not have.
-
-**Composition is the same review as any agent pass** (`ADR-0130`): the canvas's "让 agent 编排一遍" is the note page's ask/compare/take/apply panel, told what to ask — so a person who has met the agent review once has met it everywhere, and nothing reaches the document until they take it. What it writes is the **output** — created as a draft when nobody has written it yet (`ADR-0132`), which is why the button only appears once the note names one.
-
-**Gathering is a row of chips, not a dialog** (`ADR-0129`): a name, and what the name finds that is not on the canvas yet. Taking one writes a reference into the **board** and the card appears — the chip is a way to type the link for you, never a way to keep something on a canvas the board does not hold.
-
-**Where a gathered material goes is one select, not a paragraph of chips** (`ADR-0131`):
-文末 plus the board's headings, indented by depth, beside the name that found them.
-The reason is the one the settings page gives for its own selects — an outline has as
-many answers as it has headings, and a control that offered the first four would be the
-product deciding which parts of somebody's outline matter. Choosing one writes the
-reference into the end of that section, and the hint under the row says so in words. It is also
-the target an unfolded neighbour is taken into (`ADR-0133`), so one choice answers "where does
-gathering put things" for every way of gathering.
-
-The canvas pans with the background and its cards move with the pointer; both are the pointer's
-gestures, so positions belong to whoever put them there and are remembered beside the workspace.
-A card carries **one control of its own** — the one that unfolds its references (`ADR-0133`) —
-and otherwise what it offers is its two links: the thing itself, and the sentence of the
-note that uses or files it. The note adds nothing to a thing it did not write.
-
-**A run that produced something says "created", not "modified"** (`ADR-0140`). The settings row and
-the corner notice both report three kinds of asking in the same order the rules have: entries the
-application wrote (`已经替你写了 1 条`), files it created (`已经替它新建 1 个文件：…`), and changes it
-did **not** make (`它请求修改：…（没有替你改）`). A creation that did not happen says why
-(`（没有替你建：已经有一个同名的了）`) rather than going quiet — the same rule the rest of the
-interface follows about refusals: name the reason, never leave an absence.
-
-**A note names who produces its output** (`ADR-0141`). The row that names the output says who
-makes it — `由「字数统计」产出` beside the title — and 谁产它 is the select that changes it:
-`agent 编排` plus the installed plugins, because that is one answer out of a list the file already
-defines, which is the same reason 收到 is a select (`ADR-0131`). The header offers **one** action and
-the file decides which: 「让 agent 编排一遍」 when no producer is named, 「让「字数统计」产一遍」 when one
-is. A named producer that is switched off, missing, or a list that could not be read is **said**
-(`· 还没启用` / `· 这台机器上没装` / `· 插件清单没读到`) and offers **no** button at all: there is no
-quiet fallback to the agent pass, because a button that does something other than what the file says
-is a button that lies. What a producer makes is a file of its own (`ADR-0140`), so the output note
-stays the person's own text, and a run's answer appears under this row in the same words the corner
-notice uses (`已经替它新建 1 个文件：…`).
-
-**A row in the panel is a link like any other** (`ADR-0138`). It carries `data-org-link`, so the
-window's one hover preview finds it (`ADR-0056`); it keeps its label, the sentence the link is in,
-and 收到/已经在文稿上; and it gains **one** control, 顺着这条看下去, which moves the panel rather
-than the note. The header says which document is open and offers 回到文稿 whenever it is not
-the board — walking away without a way back is a trap. The sub-line changes with the answer:
-`它自己的 [[…]] 都在这儿…` for a card, and `这篇还不在文稿上：你可以顺着看，也可以把它收到文末。`
-for a document that is not on the board, because reading a document must never look like putting
-something on one.
-
-**A canvas carries its zoom in one corner, and a map only when the map helps** (`ADR-0137`). Top
-+right: one small translucent control (`bg-bg-base/90`, a hairline, `shadow-card`) holding `−`, the
-percentage, `+` and 适应 — the percentage is itself the button that returns to 100%, because that is
-what a hand wants after a pinch. Bottom-left: the minimap, and **only when the content is larger than
-the window** — a map of a picture that already fits is decoration, which is the rule every section
-here follows. It draws the cards in the muted tone and the note's own two in the brand tone, and
-the window as a **dashed** rectangle so it is never mistaken for a card.
-
-**A surface you can drag is still a surface you can click** (`ADR-0131`). A card cancels
-`pointerdown` so that a drag stays a drag, and a cancelled `pointerdown` is a browser that never
-fires `click` — so the canvas finishes the gesture: a pointer that travelled less than 4px is a
-tap and opens the link under it — or fires the control under it, which is how the expand button
-works at all (`ADR-0133`) — ⌘/Ctrl/Shift opens the link in a new tab, and anything further moves
-the card as before. Nothing on a canvas card is a control the pointer cannot use; keyboard
-activation was never affected.
-
-**The background is where the canvas is moved** (`ADR-0131`). A card stops the gesture and moves
-itself, so everything that reaches the surface is a pan — which is how the cards a narrow window
-cannot show are reached at all. Both gestures were measured in a browser rather than assumed:
-the probe that fixed them is the reason the surface moves today, and neither of them is a claim
-the design system makes without a number behind it.
-
+The document preamble is one inline source segment, not evidence in the margin.
+Its `#+KEY:` lines, comments and drawers are represented once at the top of the
+note as one quiet disclosure caption. It never renders as literal `>---<`
+notation. Activating that caption opens the exact source text in place, where
+it is directly editable. Its handle is centred on the frame's top edge; because
+frontmatter has no begin/end pair, it never gets synthetic source markers.
+Drawers and delimited blocks use the same source-preserving material. Folded,
+the opener remains a compact source chip on its own row; expanded, the opener
+and closer sit on the upper-left and lower-left frame edges (`ADR-0337`).
 ### A card feed
 
 Where a collection is browsed rather than searched, it is shown as cards in a
@@ -1109,10 +1127,10 @@ excerpt clamped to two, and a footer with tags and a count. Nothing in a card
 grows with its content, because a feed is read at a glance and one long note
 must not push the rest of the screen away.
 
-**A feed, a list and a note canvas show the same preview** (`ADR-0144`). It is one rule
+**A feed, a list and a note card show the same preview** (`ADR-0144`). It is one rule
 (`shared/lib/text/preview.ts`): the document's own words with structure and markup taken off, the
 title it prints above skipped, cut at a sentence or a space, 140 characters. What differs is the
-room — two lines in a list row, two on a canvas card, and the feed's clamp on a card — because
+room — two lines in a list row, two on a note card, and the feed's clamp on a card — because
 that is a layout decision, while *what* a document says about itself is not. A list row is a
 name and its preview, and the **name** is the note's title: `aria-label`, never 140 characters of
 somebody's note in a link a keyboard has to walk through.
@@ -1124,16 +1142,19 @@ machine.
 
 ### A note kept at hand
 
-The chrome always shows one fixed Home tab for the last first-level destination,
-followed only by documents that are open. 随记 / 文稿 / 待办 remain in the rail
-and never become tabs (`ADR-0319`, `ADR-0321`). The documents a workspace pins are
-drawn **first among the open documents**, in the order they were pinned, with a
-`border-subtle` hairline where the group ends, and the pin on a pinned tab is
-raised: `bg-brand-primary/15` with a `brand-primary` glyph. On a tab nobody has
-pinned the same control is `text-disabled` and stays invisible until the pointer
-or the keyboard is on the tab, so a strip of nine names is still a strip of nine
-names; the space it occupies is reserved either way, because a control that
-appears on hover must not move the row it appears on (`ADR-0109`).
+The rail begins with the logo and `OrgDown` wordmark. It is the one Home control,
+and it links to the configured application home without repeating the old
+tagline (`ADR-0340`). Only open documents follow the leading controls as tabs, with
+the first tab beginning on the work card's leading edge. 随记 / 文稿 / 待办 remain
+in the rail and never become tabs. The documents
+a workspace pins are drawn **first among the open documents**, in the order they
+were pinned, with a `border-subtle` hairline where the group ends, and the pin on
+a pinned tab is raised: `bg-brand-primary/15` with a `brand-primary` glyph. On a
+tab nobody has pinned the same control is `text-disabled` and stays invisible
+until the pointer or the keyboard is on the tab, so a strip of nine names is
+still a strip of nine names; the space it occupies is reserved either way,
+because a control that appears on hover must not move the row it appears on
+(`ADR-0109`).
 
 The same list is a **group** in the notes list, under a 「固定」 heading with the
 count: the rows keep the shape ordinary rows have, and the only control the group

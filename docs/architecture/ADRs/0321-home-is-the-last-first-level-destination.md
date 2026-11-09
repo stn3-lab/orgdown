@@ -1,6 +1,6 @@
 # ADR-0321: Home Is the Last First-Level Destination
 
-* **Status**: Accepted
+* **Status**: Superseded by `ADR-0340`
 * **Date**: 2026-11-02
 * **Deciders**: OrgDown product owner and maintainers
 * **Revises**: `ADR-0319`
@@ -12,6 +12,9 @@
   `docs/design-system.md`, `docs/research/craft-ui-study.md`
 
 ## Context
+
+> This record describes the earlier remembered Home tab. `ADR-0340` replaces
+> it with the application mark and the configured application home.
 
 Home can mean several different things in a desktop workspace: a fixed launch
 page, a browser-history shortcut, or a way back to the function the reader was
@@ -42,23 +45,27 @@ tab merely by being installed.
 
 ### 2. A document belongs to 文稿 for Home purposes
 
-Opening `/notes/<id>` records 文稿, not the individual document. The fixed Home
-tab therefore reads 文稿 while a document is open, and clicking it returns to
-`/notes` rather than reopening the last document. The document remains
-available through its own tab, history and the notes list.
+Opening `/notes/<id>` records 文稿, not the individual document. Clicking Home
+then returns to `/notes` rather than reopening the last document. Because an
+open document is not itself a first-level page, Home shows only its generic
+house mark there rather than borrowing 文稿's icon and label. The document
+remains available through its own tab, history and the notes list.
 
 This is deliberately different from browser Back: Home answers "which function
 was I using?", while Back answers "where was I immediately before?".
 
 ### 3. The Home tab is always present and follows the destination
 
-The chrome's tab strip always begins with one fixed Home tab. Its label and link
-follow the remembered first-level destination. It is current while the active
-route belongs to that same destination, including when a document inside 文稿
-is open.
+The chrome always carries one fixed Home control on the work card's leading
+edge. Its label and link follow the remembered first-level destination. It
+presents that destination's icon, name and current state only while the reader
+is on the first-level page itself; every deeper page, including an open
+document, keeps the generic house mark and no selected state. Open-document
+tabs occupy the scrollable region to Home's right.
 
-Only open documents add tabs after Home. 随记, 文稿, 待办, 设置 and other system
-surfaces do not generate document tabs. Home itself cannot be closed.
+Only open documents add tabs in the same chrome row. 随记, 文稿, 待办, 设置 and
+other system surfaces do not generate document tabs. Home itself cannot be
+closed.
 
 ### 4. Navigation remains observable and recoverable
 
@@ -71,8 +78,8 @@ middle-button close and the existing overflow and eviction rules.
 
 * Home is a shortcut to the reader's working function, not a fourth permanent
   navigation destination.
-* The fixed tab's text changes as the user moves between 随记, 文稿, 待办 and
-  回看.
+* Home adopts the current first-level function's icon and text; while a deeper
+  page is open it collapses back to a generic house mark.
 * Home never reopens a document unexpectedly; the notes list is the stable
   return point for 文稿.
 * System pages remain represented once, in the rail or compact bar.
@@ -94,8 +101,9 @@ middle-button close and the existing overflow and eviction rules.
 
 * `use-home-destination.ts` owns the destination registry, session memory,
   current-state comparison and fallback.
-* `AppChrome.tsx` passes the remembered destination into the fixed tab.
-* `DocumentTabs.tsx` renders Home first, keeps it non-closable and adds only
+* `AppChrome.tsx` places Home on the work card's leading edge and passes it the
+  remembered destination.
+* `DocumentTabs.tsx` owns the Home control, keeps it non-closable and adds only
   open-document tabs.
 * `AppChrome.test.tsx` and `DocumentTabs.test.tsx` cover changing labels,
   document-to-文稿 behaviour, fallback, disabled history and middle-button

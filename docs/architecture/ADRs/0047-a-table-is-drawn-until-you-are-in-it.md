@@ -1,6 +1,6 @@
 # ADR-0047: A Table Is Drawn Until You Are In It
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by `ADR-0331`
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`features/org-editor/model/{live-preview,editor-extensions,widget-host}.ts`,

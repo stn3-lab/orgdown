@@ -1,5 +1,6 @@
 import { WidgetType } from '@codemirror/view';
 import { ORG_TOKEN_CLASSES } from '@/shared/components/org-token-classes';
+import { EVIDENCE_KEY_ATTRIBUTE } from '@/shared/lib/dom/evidence-hover';
 
 /**
  * A written link, drawn as the thing it points at reads.
@@ -17,6 +18,8 @@ export class LinkLabelWidget extends WidgetType {
   private readonly label: string;
   private readonly isExternal: boolean;
   private readonly reference: string | null;
+  private readonly line: number;
+  private readonly evidenceKey: string | null;
 
   /**
    * @param label - Text to draw, already the label the user wrote.
@@ -25,12 +28,23 @@ export class LinkLabelWidget extends WidgetType {
    * @param reference - The `orgdown://` reference the label stands for, or
    *   `null` when the target is not ours. The hover preview finds links by this
    *   attribute (`ADR-0056`).
+   * @param line - Zero-based editor line holding the link. It lets the evidence
+   *   rail tell repeated links to one target apart.
+   * @param evidenceKey - Stable identity shared with the material card.
    */
-  constructor(label: string, isExternal: boolean, reference: string | null = null) {
+  constructor(
+    label: string,
+    isExternal: boolean,
+    reference: string | null = null,
+    line = -1,
+    evidenceKey: string | null = null,
+  ) {
     super();
     this.label = label;
     this.isExternal = isExternal;
     this.reference = reference;
+    this.line = line;
+    this.evidenceKey = evidenceKey;
   }
 
   /**
@@ -47,7 +61,9 @@ export class LinkLabelWidget extends WidgetType {
     return (
       other.label === this.label &&
       other.isExternal === this.isExternal &&
-      other.reference === this.reference
+      other.reference === this.reference &&
+      other.line === this.line &&
+      other.evidenceKey === this.evidenceKey
     );
   }
 
@@ -55,13 +71,29 @@ export class LinkLabelWidget extends WidgetType {
    * @returns The element to draw.
    */
   override toDOM(): HTMLElement {
-    const span = document.createElement('span');
-    span.className = ORG_TOKEN_CLASSES.link;
-    span.textContent = this.label;
-    if (this.reference !== null) {
-      span.setAttribute('data-org-link', this.reference);
+    const container = document.createElement('span');
+    container.className = 'inline-flex items-center gap-1';
+    if (this.evidenceKey !== null) {
+      container.setAttribute(EVIDENCE_KEY_ATTRIBUTE, this.evidenceKey);
     }
-    return span;
+    const label = document.createElement('span');
+    label.className = ORG_TOKEN_CLASSES.link;
+    label.textContent = this.label;
+    container.append(label);
+    if (this.reference !== null) {
+      label.setAttribute('data-org-link', this.reference);
+      if (this.line >= 0) {
+        label.setAttribute('data-org-link-line', String(this.line));
+      }
+      const point = document.createElement('span');
+      point.className = 'cm-org-reference-point';
+      point.setAttribute('aria-hidden', 'true');
+      if (this.evidenceKey !== null) {
+        point.setAttribute(EVIDENCE_KEY_ATTRIBUTE, this.evidenceKey);
+      }
+      container.append(point);
+    }
+    return container;
   }
 
   /**

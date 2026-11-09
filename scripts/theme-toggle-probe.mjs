@@ -39,14 +39,17 @@ try {
     () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === null,
   );
   /*
-   * The workspace owns the appearance, so a cached browser preference is not
-   * enough to guarantee the starting side. Put the probe on dark explicitly;
-   * the toggle below still tests the real transition to light.
+   * Appearance is a workspace setting now, not a chrome control. Put the probe
+   * on dark explicitly through that setting; the switch to light below still
+   * exercises the real settings path.
    */
-  const toDark = page.getByRole('button', { name: '当前为浅色，切换到深色' });
-  if (await toDark.isVisible().catch(() => false)) {
-    await toDark.click();
-    await page.waitForFunction(() => document.documentElement.classList.contains('dark'));
+  if (!(await page.evaluate(() => document.documentElement.classList.contains('dark')))) {
+    await page.goto(`${base}/settings?section=settings-appearance`, {
+      waitUntil: 'networkidle',
+    });
+    await page.getByRole('button', { name: '深色' }).click();
+    await page.goto(`${base}/timeline`, { waitUntil: 'networkidle' });
+    await page.getByRole('main').waitFor();
   }
   await page.waitForTimeout(250);
 
@@ -93,7 +96,7 @@ try {
       host: document.documentElement.dataset.host,
       platform: document.documentElement.dataset.platform ?? null,
       uiTheme: document.documentElement.dataset.uiTheme,
-      hasBrand: (rail?.textContent ?? '').toLowerCase().includes('orgdown'),
+      hasBrand: rail?.querySelector('[data-app-home]') !== null,
       railLogo: rail === null ? null : rail.querySelector('img[src="/logo.svg"]') !== null,
       railBorderRight: railStyle?.borderRightWidth,
       railBorderColor: railStyle?.borderRightColor,
@@ -183,8 +186,14 @@ try {
       Math.abs(desktop.mainRect.bottom - (desktop.viewport[1] - 12)) < 0.5,
     'the work card is not the one 10px-from-the-rail surface in the prototype frame',
   );
-  assert.equal(desktop.tabsRect, null, 'the journal became an open-document tab');
-  assert.equal(desktop.tabsInChrome, false, 'the journal chrome contains a phantom tab strip');
+  assert.ok(
+    desktop.tabsRect === null || desktop.tabsRect.height === 0,
+    'the journal carries an occupied document tab',
+  );
+  assert.ok(
+    desktop.tabsRect === null || desktop.tabsInChrome,
+    'the journal tab strip is detached from the window chrome',
+  );
   /*
    * The review card is the prototype's one quiet object on the rail: one weekly
    * count, seven small bars and a two-word footer.
@@ -222,12 +231,12 @@ try {
     desktop.expectedRailCard.color,
     'the rail summary is not the prototype rail card',
   );
-  assert.equal(insight.radius, 12, 'the rail summary is not the prototype radius');
+  assert.equal(insight.radius, 9, 'the rail summary is not the prototype radius');
   assert.equal(insight.gradientCount, 0, 'the rail draws a gradient');
   assert.equal(insight.chart, false, 'the card still draws the old heatmap');
   assert.equal(insight.bars, 7, 'the rail summary does not show a seven-day shape');
   assert.equal(insight.overflows, false, 'the card is wider than the rail');
-  assert.equal(insight.figureSize, 22, `the weekly figure is ${String(insight.figureSize)}px`);
+  assert.equal(insight.figureSize, 14, `the weekly figure is ${String(insight.figureSize)}px`);
   assert.match(insight.figure, /^[\d,]+$/u, `the weekly figure is not a count: 「${insight.figure}」`);
   console.log(`✓ rail summary: ${insight.figure} records · seven-day shape`);
 
@@ -256,8 +265,8 @@ try {
   );
   assert.notEqual(
     desktop.expectedCanvas.color,
-    'rgb(42, 50, 63)',
-    'the application stage collapsed into the work-card slate',
+    'rgb(47, 48, 49)',
+    'the application stage collapsed into the work-card graphite',
   );
   assert.ok(
     desktop.chromeHeight !== null && Math.abs(desktop.chromeHeight - 46) < 1,
@@ -276,16 +285,20 @@ try {
     desktop.expectedPaperRadius.radius,
     'the content is not the window paper',
   );
-  assert.equal(desktop.mainBackground, 'rgb(42, 50, 63)', 'dark work card is not slate');
+  assert.equal(
+    desktop.mainBackground,
+    'rgb(47, 48, 49)',
+    'dark work card is not graphite paper',
+  );
   assert.equal(
     desktop.expectedPaper.color,
-    'rgb(42, 50, 63)',
-    'the paper token no longer names the dark slate card',
+    'rgb(47, 48, 49)',
+    'the paper token no longer names the dark graphite card',
   );
   assert.match(
     desktop.expectedCanvas.color,
-    /rgba\(32, 39, 51/u,
-    'the dark stage is not the intended #202733 slate',
+    /rgba\(36, 37, 38/u,
+    'the dark stage is not the intended #242526 graphite',
   );
   assert.notEqual(
     desktop.mainBackground,
@@ -312,7 +325,7 @@ try {
   assert.equal(desktop.scrollbarThumbRadius, '999px', 'the scrollbar thumb is not a capsule');
   assert.deepEqual(desktop.documentScroll, desktop.viewport, 'the window itself scrolls');
   assert.ok(desktop.cardScroll?.[2] > desktop.cardScroll?.[1], 'the card content does not scroll');
-  assert.equal(desktop.appearance, '当前为深色，切换到浅色');
+  assert.equal(desktop.appearance, undefined, 'the chrome still carries an appearance toggle');
   assert.equal(desktop.dark, true);
 
   console.log('✓ web host: translucent stage, transparent rail and one 18px work card');
@@ -452,7 +465,7 @@ try {
   assert.equal(composerAfter.radius, '12px', 'the detached prompt is not the overlay radius');
   assert.equal(
     composerAfter.background,
-    'rgb(49, 59, 73)',
+    'rgb(56, 57, 58)',
     'the detached prompt paints the card colour instead of its own paper',
   );
   assert.equal(composerAfter.borderWidth, '1px', 'the detached prompt has no edge');
@@ -511,12 +524,12 @@ try {
    * not have to recreate them.
    */
   const otherPages = [
-    ['tasks', 'live-tasks-dark.png'],
-    ['insight', 'live-insight-dark.png'],
-    ['notes', 'live-notes-dark.png'],
-    ['settings', 'live-settings-dark.png'],
+    ['tasks', 'live-tasks-dark.png', '18px'],
+    ['insight', 'live-insight-dark.png', '18px'],
+    ['notes', 'live-notes-dark.png', '0px'],
+    ['settings', 'live-settings-dark.png', '18px'],
   ];
-  for (const [route, screenshot] of otherPages) {
+  for (const [route, screenshot, expectedRadius] of otherPages) {
     await page.goto(`${base}/${route}`, { waitUntil: 'networkidle' });
     await page.getByRole('main').waitFor();
     await page.waitForTimeout(250);
@@ -541,7 +554,11 @@ try {
       `/${route} does not use the shared 46px toolbar when one is present ` +
         `(measured ${String(frame.toolbarHeight)}px)`,
     );
-    assert.equal(frame.mainRadius, '18px', `/${route} is not on the shared work card`);
+    assert.equal(
+      frame.mainRadius,
+      expectedRadius,
+      `/${route} does not use its shared content surface`,
+    );
     assert.deepEqual(frame.documentScroll, frame.viewport, `/${route} scrolls the host window`);
     await page.screenshot({ path: `${screens}/${screenshot}` });
   }
@@ -572,7 +589,11 @@ try {
   await page.waitForFunction(
     () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === 'true',
   );
-  assert.equal(await thumb(), 'rgba(255, 255, 255, 0.34)', 'scrolling does not reveal the dark thumb');
+  assert.equal(
+    await thumb(),
+    'rgba(246, 243, 237, 0.32)',
+    'scrolling does not reveal the dark thumb',
+  );
   await page.waitForFunction(
     () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === null,
   );
@@ -580,9 +601,18 @@ try {
     element.scrollTop = element.scrollHeight;
   });
 
-  const dark = page.getByRole('button', { name: '当前为深色，切换到浅色' });
-  assert.equal(await dark.getAttribute('aria-pressed'), 'true');
-  await dark.click();
+  assert.equal(
+    await page.evaluate(
+      () =>
+        document.querySelector(
+          'button[aria-label="当前为深色，切换到浅色"]',
+        ) === null,
+    ),
+    true,
+    'the chrome still carries a dark-to-light toggle',
+  );
+  await page.goto(`${base}/settings?section=settings-appearance`, { waitUntil: 'networkidle' });
+  await page.getByRole('group', { name: '明暗' }).getByRole('button', { name: '浅色' }).click();
   await page.waitForFunction(() => !document.documentElement.classList.contains('dark'));
   assert.equal(
     await page.evaluate(() => document.documentElement.dataset.uiTheme),
@@ -594,6 +624,11 @@ try {
     await page.evaluate(() => localStorage.getItem('orgdown.interfaceTheme')),
     'mist',
     'the interface theme is not cached for the next paint',
+  );
+  await page.goto(`${base}/timeline`, { waitUntil: 'networkidle' });
+  await page.getByRole('main').waitFor();
+  await page.waitForFunction(
+    () => document.querySelector('[data-main-scroll]')?.getAttribute('data-scrolling') === null,
   );
   /*
    * Mist's bar is a scroll indicator, not furniture: idle it is transparent,
@@ -626,8 +661,8 @@ try {
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByRole('main').waitFor();
   assert.equal(
-    await page.getByRole('button', { name: '当前为浅色，切换到深色' }).count(),
-    1,
+    await page.evaluate(() => document.documentElement.classList.contains('dark')),
+    false,
     'the light appearance did not survive a reload',
   );
   assert.equal(
@@ -700,14 +735,14 @@ try {
   assert.equal(drawerMaterial.material, true);
   assert.notEqual(drawerMaterial.backdrop, 'none');
 
-  /*
-   * Appearance belongs to the window chrome (`ADR-0268`), not to the drawer:
-   * close the drawer and switch from the strip that stays on screen.
-   */
+  /* Appearance is a workspace setting, including at the compact width. */
   await page.keyboard.press('Escape');
   await drawer.waitFor({ state: 'detached' });
-  await page.getByRole('button', { name: '当前为浅色，切换到深色' }).click();
+  await page.goto(`${base}/settings?section=settings-appearance`, { waitUntil: 'networkidle' });
+  await page.getByRole('group', { name: '明暗' }).getByRole('button', { name: '深色' }).click();
   await page.waitForFunction(() => document.documentElement.classList.contains('dark'));
+  await page.goto(`${base}/timeline`, { waitUntil: 'networkidle' });
+  await page.getByRole('main').waitFor();
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${screens}/live-mobile-dark.png` });
   console.log('✓ mobile: shared frosted drawer, fixed bar and dark appearance');

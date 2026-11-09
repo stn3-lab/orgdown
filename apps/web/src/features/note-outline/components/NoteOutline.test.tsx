@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import NoteOutline from './NoteOutline';
@@ -68,6 +68,72 @@ describe('the outline tree', () => {
     expect(current[0]).toHaveAttribute('aria-current', 'location');
   });
 
+  it('keeps rail text on the navigation axis without moving it when active', () => {
+    render(
+      <NoteOutline
+        entries={ENTRIES}
+        current="summary"
+        onOpen={() => undefined}
+        variant="rail"
+      />,
+    );
+
+    const active = screen.getByRole('button', { name: 'Summary' });
+    const quiet = screen.getByRole('button', { name: 'Sources' });
+    const tree = screen.getByRole('navigation', { name: '目录' }).firstElementChild;
+    expect(active).toHaveClass(
+      'bg-bg-nav-selected',
+      'font-medium',
+      'text-text-primary',
+      'shadow-[inset_0_0_0_1px_var(--app-border-subtle)]',
+    );
+    expect(active).toHaveStyle({ paddingLeft: '32px' });
+    expect(active.querySelector('[data-outline-current-node]')).toHaveStyle({ left: '9.5px' });
+    expect(active).not.toHaveClass('border-l-2');
+    expect(quiet).toHaveClass('hover:bg-bg-ui-hover', 'hover:text-text-primary');
+    expect(quiet).toHaveStyle({ paddingLeft: '32px' });
+    expect(tree).toHaveClass(
+      'before:left-[9px]',
+      'before:opacity-60',
+      'group-hover/tree:before:opacity-100',
+    );
+  });
+
+  it('lights the shared spine for a nested row without drawing a parallel guide', () => {
+    render(
+      <NoteOutline
+        entries={ENTRIES}
+        current="detail"
+        onOpen={() => undefined}
+        variant="rail"
+      />,
+    );
+
+    const active = screen.getByRole('button', { name: 'Detail' });
+    const activeNode = active.querySelector('[data-outline-current-node]');
+    expect(activeNode).toHaveStyle({ left: '9.5px' });
+    expect(active).toHaveStyle({ paddingLeft: '36px' });
+    expect(active.closest('ol')?.className).not.toContain('before:');
+  });
+
+  it('keeps every row interaction shape on the same edges at every depth', () => {
+    render(
+      <NoteOutline
+        entries={ENTRIES}
+        current="deeper"
+        onOpen={() => undefined}
+        variant="rail"
+      />,
+    );
+
+    const active = screen.getByRole('button', { name: 'Deeper' });
+    const nestedList = active.closest('ol');
+    expect(active.querySelector('[data-outline-current-node]')).toHaveStyle({ left: '9.5px' });
+    expect(active).toHaveStyle({ paddingLeft: '40px' });
+    expect(active).toHaveClass('w-full', 'rounded-control');
+    expect(nestedList).not.toHaveClass('ml-[3px]', 'pl-px');
+  });
+
   it('says nothing about where the reader is when the caret is above the first heading', () => {
     renderOutline(null);
 
@@ -97,5 +163,29 @@ describe('the outline tree', () => {
     expect(within(screen.getByRole('navigation', { name: '目录' })).getAllByRole('button')).toHaveLength(
       4,
     );
+  });
+
+  it('brings the active rail entry into the sidebar scrollport', async () => {
+    const outline = (current: string | null) => (
+      <div data-sidebar-body>
+        <NoteOutline entries={ENTRIES} current={current} onOpen={() => undefined} variant="rail" />
+      </div>
+    );
+    const view = render(outline(null));
+    const scroller = view.container.querySelector<HTMLElement>('[data-sidebar-body]');
+    const detail = screen.getByRole('button', { name: 'Detail' });
+    if (scroller === null) {
+      throw new Error('Expected a sidebar scrollport.');
+    }
+
+    scroller.scrollTop = 120;
+    scroller.getBoundingClientRect = () =>
+      ({ top: 100, bottom: 300, height: 200, left: 0, right: 160, width: 160, x: 0, y: 100 }) as DOMRect;
+    detail.getBoundingClientRect = () =>
+      ({ top: 280, bottom: 300, height: 20, left: 0, right: 160, width: 160, x: 0, y: 280 }) as DOMRect;
+
+    view.rerender(outline('detail'));
+
+    await waitFor(() => expect(scroller.scrollTop).toBe(132));
   });
 });

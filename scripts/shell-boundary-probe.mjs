@@ -40,6 +40,13 @@ const app = join(repo, 'apps/desktop/dist/mac-arm64/OrgDown.app/Contents/MacOS/O
 const workspace = mkdtempSync(join(tmpdir(), 'orgdown-shell-boundary-'));
 const userData = mkdtempSync(join(tmpdir(), 'orgdown-shell-boundary-data-'));
 const bridgePort = 4479;
+const launchEnv = { ...process.env };
+/*
+ * Some agent runtimes export Electron's Node-only switch to every child. The
+ * packaged application must launch as Electron here, not as a Node process
+ * pointed at the bundle.
+ */
+delete launchEnv.ELECTRON_RUN_AS_NODE;
 const now = new Date();
 const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
   now.getDate(),
@@ -56,7 +63,7 @@ const application = await electron.launch({
   executablePath: app,
   args: [workspace],
   env: {
-    ...process.env,
+    ...launchEnv,
     ORGDOWN_USER_DATA: userData,
     ORGDOWN_PROBE_HIDDEN: '1',
     ORGDOWN_BRIDGE_PORT: String(bridgePort),
@@ -137,6 +144,11 @@ try {
       canvasBefore: canvas === null ? null : getComputedStyle(canvas, '::before').content,
       chrome: read('[data-app-chrome]'),
       leftControls: read('[data-chrome-left-controls]'),
+      appHome: read('[data-app-home]'),
+      appHomeText: document.querySelector('[data-app-home]')?.textContent?.trim() ?? null,
+      sidebarFold: read(
+        'button[aria-label="收起侧栏"], button[aria-label="展开侧栏"]',
+      ),
       chromeFirstButton:
         chrome?.querySelector('button')?.getBoundingClientRect().toJSON() ?? null,
       chromeRegion: regionOf(chrome),
@@ -212,7 +224,12 @@ try {
     boundary.leftControls !== null &&
       boundary.rail !== null &&
       Math.abs(boundary.leftControls.rect.right - boundary.rail.rect.right) < 0.5,
-    'the chrome controls do not end on the rail edge',
+    `the chrome controls do not end on the rail edge: ${JSON.stringify({
+      controls: boundary.leftControls?.rect,
+      rail: boundary.rail?.rect,
+      appHome: boundary.appHome?.rect,
+      fold: boundary.sidebarFold?.rect,
+    })}`,
   );
   assert.equal(boundary.chromeRegion, 'drag', 'the window chrome cannot drag the window');
   assert.equal(
@@ -224,6 +241,21 @@ try {
     boundary.chromeFirstButton !== null &&
       boundary.chromeFirstButton.x >= 84,
     'the sidebar control overlaps the native traffic-light reservation',
+  );
+  assert.ok(
+    boundary.appHome !== null && boundary.appHome.rect.x >= 84,
+    'the application mark overlaps the native traffic-light reservation',
+  );
+  assert.equal(
+    boundary.appHomeText,
+    '',
+    'the application mark repeats the application name in the chrome',
+  );
+  assert.ok(
+    boundary.appHome !== null &&
+      boundary.sidebarFold !== null &&
+      boundary.appHome.rect.right <= boundary.sidebarFold.rect.x + 0.5,
+    'the application mark is not left of the sidebar fold control',
   );
   assert.equal(
     boundary.chromeButtonRegion,
@@ -247,11 +279,10 @@ try {
    * The boundary is only useful if an ordinary control still works where the
    * surrounding surface drags the window.
    */
-  await page.getByRole('button', { name: '命令面板' }).click();
-  const search = page.getByRole('textbox', { name: '搜索命令' });
+  await page.getByRole('button', { name: '搜索' }).click();
+  const search = page.getByRole('textbox', { name: '搜索工作区' });
   await search.waitFor();
   assert.equal(await search.evaluate((element) => element === document.activeElement), true);
-  await page.keyboard.press('Escape');
 
   console.log('✓ Electron host: translucent stage, native controls and no painted traffic lights');
   console.log('✓ frame: one 46px chrome, 176px transparent rail and one 18px work card');

@@ -21,6 +21,14 @@ export interface ParagraphLocation {
   readonly line: number;
 }
 
+/** A line-to-paragraph lookup built once for one version of the text. */
+export interface ParagraphIndex {
+  /** Paragraph for each line, or `null` for a blank/out-of-range line. */
+  readonly locations: readonly (ParagraphLocation | null)[];
+  /** Reads one line's paragraph in constant time. */
+  readonly at: (line: number) => ParagraphLocation | null;
+}
+
 /** One paragraph and the materials written in it. */
 export interface MaterialGroup<T extends LineMaterial> {
   /** Stable key for the group. */
@@ -39,7 +47,40 @@ export interface GroupedMaterials<T extends LineMaterial> {
   readonly groups: readonly MaterialGroup<T>[];
   /** Materials whose line no longer exists in the current text. */
   readonly unanchored: readonly T[];
+  /** The paragraph lookup this grouping was built from. */
+  readonly paragraphs: ParagraphIndex;
 }
+
+/**
+ * Indexes every paragraph boundary in one pass.
+ *
+ * Callers that need the paragraph under a moving caret must not split and scan
+ * the complete document once per key. Building this index when the text changes
+ * makes every later lookup constant-time.
+ *
+ * @param text - The document's text.
+ * @returns A reusable line-to-paragraph lookup.
+ */
+export const paragraphIndex = (text: string): ParagraphIndex => {
+  const lines = text.split('\n');
+  const locations = new Array<ParagraphLocation | null>(lines.length).fill(null);
+  let number = 0;
+  let current: ParagraphLocation | null = null;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    if ((lines[index] ?? '').trim() === '') {
+      current = null;
+      continue;
+    }
+    current ??= { number: ++number, line: index };
+    locations[index] = current;
+  }
+
+  return {
+    locations,
+    at: (line) => locations[line] ?? null,
+  };
+};
 
 /**
  * Finds the paragraph a line belongs to.
@@ -55,34 +96,7 @@ export interface GroupedMaterials<T extends LineMaterial> {
 export const paragraphAtLine = (
   text: string,
   line: number,
-): ParagraphLocation | null => {
-  const lines = text.split('\n');
-  if (line < 0 || line >= lines.length) {
-    return null;
-  }
-
-  let number = 0;
-  let start = -1;
-  let inside = false;
-
-  for (let index = 0; index <= line; index += 1) {
-    const current = lines[index] ?? '';
-    if (current.trim() === '') {
-      inside = false;
-      continue;
-    }
-    if (!inside) {
-      number += 1;
-      start = index;
-      inside = true;
-    }
-    if (index === line) {
-      return { number, line: start };
-    }
-  }
-
-  return null;
-};
+): ParagraphLocation | null => paragraphIndex(text).at(line);
 
 /**
  * Groups materials by the paragraph that holds their reference line.
@@ -97,6 +111,7 @@ export const groupMaterialsByParagraph = <T extends LineMaterial>(
   text: string,
   lineCount: number,
 ): GroupedMaterials<T> => {
+  const paragraphs = paragraphIndex(text);
   const groups = new Map<
     string,
     { readonly paragraph: number; readonly line: number; readonly items: T[] }
@@ -112,7 +127,7 @@ export const groupMaterialsByParagraph = <T extends LineMaterial>(
       unanchored.push(material);
       continue;
     }
-    const paragraph = paragraphAtLine(text, material.line);
+    const paragraph = paragraphs.at(material.line);
     if (paragraph === null) {
       unanchored.push(material);
       continue;
@@ -137,5 +152,6 @@ export const groupMaterialsByParagraph = <T extends LineMaterial>(
         items: group.items,
       })),
     unanchored,
+    paragraphs,
   };
 };

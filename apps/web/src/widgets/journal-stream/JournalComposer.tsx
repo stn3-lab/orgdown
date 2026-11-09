@@ -254,10 +254,14 @@ const JournalComposer = ({
   /** Re-reads both menus from the field, e.g. after the caret moves. */
   const syncFragments = (element: HTMLTextAreaElement) => {
     const caret = element.selectionStart ?? element.value.length;
+    const lineFrom = element.value.lastIndexOf('\n', caret - 1) + 1;
+    const lineBreak = element.value.indexOf('\n', caret);
+    const lineEnd = lineBreak === -1 ? element.value.length : lineBreak;
     setSlashFragment(detectSlashFragment(element.value, caret));
     // A textarea has no layout to measure, so the picker renders below it.
     link.onCaretContext({
-      text: element.value,
+      lineText: element.value.slice(lineFrom, lineEnd),
+      lineFrom,
       caret,
       bottom: null,
       left: null,

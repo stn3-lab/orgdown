@@ -1,6 +1,6 @@
 # ADR-0062: The Whole Document Folds, From the Palette
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by `ADR-0337`
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`features/org-editor/model/focused-editor.ts`,
@@ -11,6 +11,10 @@
   headings and lists**")
 
 ## Context
+
+> **Revision note:** `ADR-0337` keeps drawer and delimited-block disclosure
+  reachable from both their opener and the left gutter. The palette's "all"
+  command still means every foldable heading, not every source range.
 
 Folding has worked one section at a time since `ADR-0013`: the chevron in the gutter, `Cmd-Alt-[`,
 `Cmd-Alt-]`. A long document's first useful act is the opposite of that — collapse *everything*

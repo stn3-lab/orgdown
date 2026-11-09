@@ -1,6 +1,6 @@
 # ADR-0069: An Outline Is a Tree in a Pane
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by `ADR-0339`
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`features/note-outline/{model/outline.ts, model/reveal.ts,
@@ -11,6 +11,10 @@
   R49 (VS Code's tree indentation and indent guides, with their defaults),
   R50/R51 (Obsidian's navigation-item and indentation-guide CSS variables),
   R52 (Google Docs' outline is a panel with a header), R53 (`aria-current="location"`)
+
+> **Revised by ADR-0339:** the window rail keeps the 4px tree step, draws its
+> guides at low contrast at rest, and centres the current row's brand segment
+> on the guide rather than on a second parallel axis.
 
 ## Context
 

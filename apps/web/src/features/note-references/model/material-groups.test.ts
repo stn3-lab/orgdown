@@ -45,6 +45,7 @@ describe('groupMaterialsByParagraph', () => {
     expect(grouped.groups[0]?.items).toEqual([material(0), material(1)]);
     expect(grouped.groups[1]?.items).toEqual([material(4)]);
     expect(grouped.groups[2]?.items).toEqual([material(7)]);
+    expect(grouped.paragraphs.at(4)).toEqual({ number: 2, line: 3 });
     expect(grouped.unanchored).toEqual([]);
   });
 

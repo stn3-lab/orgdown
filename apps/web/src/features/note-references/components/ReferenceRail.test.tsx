@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { BacklinkSource } from '@/entities/journal-entry/api/journal-repository';
 import ReferenceRail from './ReferenceRail';
+import type { NoteMaterial } from '../model/note-material';
 
 /** One reference the rail can draw, with the fields the test cares about. */
 const reference = (
@@ -23,6 +24,10 @@ interface RenderOptions {
   readonly text?: string;
   readonly lineCount?: number;
   readonly lineScreenTop?: (line: number) => number | null;
+  readonly referenceAnchorPoint?: (
+    reference: NoteMaterial,
+    occurrence: number,
+  ) => { readonly x: number; readonly y: number } | null;
   readonly stale?: boolean;
   readonly activeLine?: number;
 }
@@ -44,6 +49,7 @@ const renderRail = ({
   text = DEFAULT_TEXT,
   lineCount = 40,
   lineScreenTop = (line) => 10 + line * 40,
+  referenceAnchorPoint,
   stale = false,
   activeLine = 2,
 }: RenderOptions = {}) => {
@@ -60,6 +66,7 @@ const renderRail = ({
         activeLine={activeLine}
         onReveal={onReveal}
         stale={stale}
+        referenceAnchorPoint={referenceAnchorPoint}
       />
     </MemoryRouter>,
   );
@@ -135,9 +142,70 @@ describe('ReferenceRail', () => {
     expect(document.querySelector('[data-reference-line="6"]')).not.toHaveAttribute(
       'data-active',
     );
-    expect(document.querySelector('[data-material-connector=""]')).toBeNull();
-    expect(document.querySelector('[data-material-connector][data-active="true"]')).not.toBeNull();
-    expect(document.querySelectorAll('[data-material-anchor]')).toHaveLength(1);
+    expect(document.querySelectorAll('svg[data-material-connector]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-material-anchor]')).toHaveLength(0);
+  });
+
+  it('gives every card a stable evidence key without drawing a connector', () => {
+    renderRail({
+      references: [
+        reference({ id: 'a', label: 'A note', line: 2 }),
+        reference({ id: 'b', label: 'B note', line: 3 }),
+      ],
+      text: ['line 0', '', 'first citation', 'second citation'].join('\n'),
+      lineCount: 4,
+      referenceAnchorPoint: (item) => ({
+        x: item.id === 'a' ? 120 : 210,
+        y: item.id === 'a' ? 110 : 150,
+      }),
+    });
+
+    const cards = document.querySelectorAll<HTMLElement>('[data-material-card]');
+    expect(cards).toHaveLength(2);
+    expect(cards[0]?.dataset.evidenceKey).not.toBe(cards[1]?.dataset.evidenceKey);
+    expect(document.querySelectorAll('svg[data-material-connector]')).toHaveLength(0);
+  });
+
+  it('lights both halves of an evidence pair when either is hovered', async () => {
+    const user = userEvent.setup();
+    renderRail();
+
+    const card = document.querySelector<HTMLElement>('[data-material-card]');
+    const key = card?.dataset.evidenceKey;
+    expect(key).toBeDefined();
+
+    const source = document.createElement('span');
+    source.setAttribute('data-evidence-key', key ?? '');
+    document.body.append(source);
+
+    await user.hover(card as HTMLElement);
+    expect(card).toHaveAttribute('data-evidence-hovered', 'true');
+    expect(source).toHaveAttribute('data-evidence-hovered', 'true');
+
+    await user.unhover(card as HTMLElement);
+    expect(card).not.toHaveAttribute('data-evidence-hovered');
+    expect(source).not.toHaveAttribute('data-evidence-hovered');
+    source.remove();
+  });
+
+  it('numbers repeated links to one target independently of other links', () => {
+    renderRail({
+      references: [
+        reference({ id: 'target', label: 'First target', line: 2 }),
+        reference({ id: 'other', label: 'Other', line: 2 }),
+        reference({ id: 'target', label: 'Second target', line: 2 }),
+      ],
+    });
+
+    expect(
+      [...document.querySelectorAll<HTMLElement>('[data-material-card]')].map(
+        (card) => card.dataset.evidenceKey,
+      ),
+    ).toEqual([
+      'evidence:link:2:orgdown://journal/target:0',
+      'evidence:link:2:orgdown://journal/other:0',
+      'evidence:link:2:orgdown://journal/target:1',
+    ]);
   });
 
   it('marks nothing when the caret is outside a paragraph with material', () => {
@@ -162,7 +230,7 @@ describe('ReferenceRail', () => {
 
     const card = screen.getByRole('button', { name: /A note/ });
     expect(card).toHaveAttribute('aria-disabled', 'true');
-    expect(card).toHaveTextContent('按上次保存');
+    expect(card.closest('[data-material-card]')).toHaveTextContent('按上次保存');
 
     await user.click(card);
 
@@ -211,4 +279,5 @@ describe('ReferenceRail', () => {
 
     expect(screen.queryByRole('complementary', { name: '段落旁' })).not.toBeInTheDocument();
   });
+
 });

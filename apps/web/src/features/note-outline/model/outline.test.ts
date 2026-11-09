@@ -8,6 +8,7 @@ import {
   outlineRows,
   outlineTree,
   sectionAt,
+  sectionAtViewport,
   shouldShowOutline,
   type OutlineNode,
 } from './outline';
@@ -81,6 +82,22 @@ describe('placing a caret in an outline', () => {
     // outline has to say about it.
     expect(sectionAt(outlineOf('a preamble\n* One'), 0)).toBeNull();
     expect(sectionAt([], 3)).toBeNull();
+  });
+
+  it('follows the section under the centre of the viewport', () => {
+    const entries = outlineOf(['intro', '* One', 'text', '** Two', 'text', '* Three'].join('\n'));
+    const tops = new Map([
+      [1, 100],
+      [3, 260],
+      [5, 420],
+    ]);
+
+    expect(
+      sectionAtViewport(entries, (line) => tops.get(line) ?? null, 0, 600)?.title,
+    ).toBe('Two');
+    expect(
+      sectionAtViewport(entries, (line) => tops.get(line) ?? null, 0, 200),
+    ).toBeNull();
   });
 
   it('converts a caret to a line, and a line back to a caret', () => {

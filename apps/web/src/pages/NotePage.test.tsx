@@ -21,6 +21,11 @@ import {
 import { ChatPanelProvider } from '@/features/universal-chat/store/ChatPanelProvider';
 import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
 import ChatPanel from '@/features/universal-chat/components/ChatPanel';
+import NoteOutline from '@/features/note-outline/components/NoteOutline';
+import {
+  useRegisteredNoteOutline,
+} from '@/features/note-outline/model/note-outline-context';
+import NoteOutlineProvider from '@/features/note-outline/model/NoteOutlineProvider';
 import { useEffect } from 'react';
 import JournalPage from './JournalPage';
 import NotePage from './NotePage';
@@ -34,6 +39,41 @@ const downloadBytes = vi.hoisted(() => vi.fn());
 
 vi.mock('@/shared/lib/dom/download-text', () => ({ downloadText }));
 vi.mock('@/shared/lib/dom/download-bytes', () => ({ downloadBytes }));
+
+/** Reads the one projection CodeMirror currently has in the document. */
+const visibleText = (node: Node): string => node.textContent ?? '';
+
+/** Opens the native file preamble and returns the editor that owns its source. */
+const openDocumentInformation = async (
+  user: ReturnType<typeof userEvent.setup>,
+): Promise<{ readonly editor: HTMLElement; readonly view: EditorView }> => {
+  await user.click(await screen.findByRole('button', { name: /^展开文档信息/ }));
+  const editor = await screen.findByLabelText('文稿正文');
+  const view = EditorView.findFromDOM(editor as HTMLElement);
+  if (view === null) {
+    throw new Error('The note editor did not mount.');
+  }
+  await waitFor(() =>
+    expect(
+      view.dom.querySelector('[data-inline-information-shape="preamble"]'),
+    ).toHaveAttribute('data-inline-information-expanded', 'true'),
+  );
+  return { editor, view };
+};
+
+/** Replaces the editor document and lets the page own the resulting draft. */
+const replaceEditorDocument = (view: EditorView, source: string): void => {
+  act(() => {
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: source },
+    });
+  });
+};
+
+/** Blurs the native editor so its existing save-on-leave path writes the draft. */
+const saveEditorOnBlur = (editor: HTMLElement): void => {
+  fireEvent.blur(editor);
+};
 
 vi.mock('@/app/providers/workspace-context', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/app/providers/workspace-context')>();
@@ -96,6 +136,63 @@ const renderApp = (path = '/notes/reading') =>
             </Routes>
           </MemoryRouter>
         </ChatPanelProvider>
+    </CommandProvider>,
+  );
+
+/** Draws what a mounted document publishes to the window rail. */
+const PublishedOutline = () => {
+  const outline = useRegisteredNoteOutline();
+  if (outline === null) {
+    return null;
+  }
+  return (
+    <section aria-label="测试文稿大纲">
+      {outline.entries.length === 0 ? (
+        <p>还没有分节</p>
+      ) : (
+        <NoteOutline
+          entries={outline.entries}
+          current={outline.current}
+          onOpen={outline.onOpen}
+        />
+      )}
+    </section>
+  );
+};
+
+/** Renders a note together with the rail consumer of its published outline. */
+const renderAppWithOutline = (path = '/notes/reading') =>
+  render(
+    <CommandProvider>
+      <ChatPanelProvider>
+        <NoteOutlineProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <PublishedOutline />
+            <Routes>
+              <Route path="/notes/:slug" element={<NotePage />} />
+            </Routes>
+          </MemoryRouter>
+        </NoteOutlineProvider>
+      </ChatPanelProvider>
+    </CommandProvider>,
+  );
+
+/** Renders a note inside the scrollport a real page supplies. */
+const renderOutlineInScrollport = (path = '/notes/reading') =>
+  render(
+    <CommandProvider>
+      <ChatPanelProvider>
+        <NoteOutlineProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <PublishedOutline />
+            <div data-testid="outline-scrollport" data-main-scroll>
+              <Routes>
+                <Route path="/notes/:slug" element={<NotePage />} />
+              </Routes>
+            </div>
+          </MemoryRouter>
+        </NoteOutlineProvider>
+      </ChatPanelProvider>
     </CommandProvider>,
   );
 
@@ -162,20 +259,21 @@ beforeEach(() => {
   Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete (document as Partial<Document>).elementFromPoint;
+});
+
 describe('mentions that nobody linked yet', () => {
   it('draws a table of contents for a note long enough to need one', async () => {
     seed(['* Summary', 'about it', '* Detail', 'more', '* Sources', 'links'].join('\n'));
     const user = userEvent.setup();
-    renderApp();
+    renderAppWithOutline();
 
-    const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
-    expect(within(margin).getByRole('tab', { name: '大纲' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    const rail = await screen.findByRole('region', { name: '测试文稿大纲' });
     const readingColumn = document.querySelector('[data-page-reading-column]');
     expect(readingColumn).toContainElement(await screen.findByLabelText('文稿正文'));
-    const outline = await screen.findByRole('navigation', { name: '目录' });
+    const outline = await within(rail).findByRole('navigation', { name: '目录' });
     await user.click(within(outline).getByRole('button', { name: /^Detail/ }));
 
     /*
@@ -192,18 +290,14 @@ describe('mentions that nobody linked yet', () => {
 
   it('opens a short note on the outline and says it has no sections', async () => {
     seed('what I kept');
-    renderApp();
+    renderAppWithOutline();
 
     // The document is up, which is where an outline would be.
     await screen.findByLabelText('文稿正文');
 
-    const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
-    expect(within(margin).getByRole('tab', { name: '大纲' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    expect(within(margin).getByText('还没有分节')).toBeInTheDocument();
-    expect(within(margin).queryByRole('navigation', { name: '目录' })).not.toBeInTheDocument();
+    const rail = await screen.findByRole('region', { name: '测试文稿大纲' });
+    expect(within(rail).getByText('还没有分节')).toBeInTheDocument();
+    expect(within(rail).queryByRole('navigation', { name: '目录' })).not.toBeInTheDocument();
   });
 
   it('edits document information in place without moving the header', async () => {
@@ -228,18 +322,26 @@ describe('mentions that nobody linked yet', () => {
     const user = userEvent.setup();
     renderApp();
 
-    const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
-    await user.click(within(margin).getByRole('tab', { name: /^信息/ }));
-    const author = await within(margin).findByRole('textbox', { name: '编辑 AUTHOR' });
-    await user.clear(author);
-    await user.type(author, 'Ada{Enter}');
+    const { editor, view } = await openDocumentInformation(user);
+    expect(screen.queryByRole('textbox', { name: '文件头原文' })).not.toBeInTheDocument();
+    replaceEditorDocument(
+      view,
+      ['#+TITLE: Reading notes', '#+AUTHOR: Ada', '', '* Notes', 'body'].join(
+        '\n',
+      ),
+    );
+    saveEditorOnBlur(editor);
 
     await waitFor(async () => {
       await expect(storage.readText('notes/reading.org')).resolves.toBe(
         ['#+TITLE: Reading notes', '#+AUTHOR: Ada', '', '* Notes', 'body'].join('\n'),
       );
     });
-    expect(within(margin).getByRole('textbox', { name: '编辑 AUTHOR' })).toHaveValue('Ada');
+    expect(view.state.doc.toString()).toBe(
+      ['#+TITLE: Reading notes', '#+AUTHOR: Ada', '', '* Notes', 'body'].join(
+        '\n',
+      ),
+    );
   });
 
   it('adds document information at the end of the file header', async () => {
@@ -264,12 +366,19 @@ describe('mentions that nobody linked yet', () => {
     const user = userEvent.setup();
     renderApp();
 
-    const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
-    await user.click(within(margin).getByRole('tab', { name: /^信息/ }));
-    await user.click(within(margin).getByRole('button', { name: '添加字段' }));
-    await user.type(within(margin).getByRole('textbox', { name: '字段名' }), 'language');
-    await user.type(within(margin).getByRole('textbox', { name: '字段值' }), 'en');
-    await user.click(within(margin).getByRole('button', { name: '添加' }));
+    const { editor, view } = await openDocumentInformation(user);
+    replaceEditorDocument(
+      view,
+      [
+        '#+TITLE: Reading notes',
+        '#+AUTHOR: San',
+        '#+LANGUAGE: en',
+        '',
+        '* Notes',
+        'body',
+      ].join('\n'),
+    );
+    saveEditorOnBlur(editor);
 
     await waitFor(async () => {
       await expect(storage.readText('notes/reading.org')).resolves.toBe(
@@ -283,8 +392,15 @@ describe('mentions that nobody linked yet', () => {
         ].join('\n'),
       );
     });
-    expect(await within(margin).findByRole('textbox', { name: '编辑 LANGUAGE' })).toHaveValue(
-      'en',
+    expect(view.state.doc.toString()).toBe(
+      [
+        '#+TITLE: Reading notes',
+        '#+AUTHOR: San',
+        '#+LANGUAGE: en',
+        '',
+        '* Notes',
+        'body',
+      ].join('\n'),
     );
   });
 
@@ -307,14 +423,35 @@ describe('mentions that nobody linked yet', () => {
       connectDirectory: async () => false,
       updateSettings: async () => undefined,
     };
-    const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: /信息 · AUTHOR/ }));
+    const editor = await screen.findByLabelText('文稿正文');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The note editor did not mount.');
+    }
+    expect(screen.queryByRole('textbox', { name: '编辑 信息 · AUTHOR' })).not.toBeInTheDocument();
+    expect(view.dom.querySelector('.cm-org-information-keyword')).toHaveTextContent(
+      '#+AUTHOR: San',
+    );
 
-    const margin = screen.getByRole('complementary', { name: '文稿侧栏' });
-    expect(margin).toHaveAttribute('data-document-sidebar-mode', 'info');
-    expect(within(margin).getByRole('textbox', { name: '编辑 AUTHOR' })).toHaveValue('San');
+    const from = view.state.doc.toString().indexOf('San');
+    act(() => {
+      view.dispatch({ changes: { from, to: from + 3, insert: 'Ada' } });
+    });
+    saveEditorOnBlur(editor);
+
+    await waitFor(async () => {
+      await expect(storage.readText('notes/reading.org')).resolves.toContain(
+        '#+AUTHOR: Ada',
+      );
+    });
+    await expect(storage.readText('notes/reading.org')).resolves.not.toContain(
+      '#+AUTHOR: San',
+    );
+    expect(view.dom.querySelector('.cm-org-information-keyword')).toHaveTextContent(
+      '#+AUTHOR: Ada',
+    );
   });
 
   it('folds the whole file preamble into one document-information locator', async () => {
@@ -342,16 +479,59 @@ describe('mentions that nobody linked yet', () => {
     const user = userEvent.setup();
     renderApp();
 
-    const locator = await screen.findByRole('button', {
-      name: '文档信息 · 3 项 · 5 行',
+    const locator = await screen.findByRole('button', { name: /^展开文档信息/ });
+    expect(locator).toHaveTextContent('文档信息 · 3 项 · 5 行');
+    expect(
+      screen.queryByRole('textbox', { name: /编辑 信息 · AUTHOR/ }),
+    ).not.toBeInTheDocument();
+
+    const { editor, view } = await openDocumentInformation(user);
+
+    expect(screen.queryByRole('textbox', { name: '文件头原文' })).not.toBeInTheDocument();
+    expect(view.state.doc.toString().split('\n').slice(0, 5)).toEqual([
+      '# export setup',
+      '#+TITLE: Reading notes',
+      '#+AUTHOR: San',
+      '#+LATEX_HEADER: \\usepackage{bookmark}',
+      '#+LATEX_HEADER: \\usepackage{xeCJK}',
+    ]);
+    expect(view.dom.querySelectorAll('.cm-line').length).toBeGreaterThan(0);
+    expect(editor).toBe(view.contentDOM);
+    expect(screen.queryByRole('complementary', { name: '文稿侧栏' })).not.toBeInTheDocument();
+  });
+
+  it('keeps comments inside the editable file header source', async () => {
+    const storage = createMemoryStorage({
+      'notes/reading.org': [
+        '# context before the title',
+        '#+TITLE: Reading notes',
+        '#+AUTHOR: San',
+        '',
+        '* Notes',
+        'body',
+      ].join('\n'),
     });
-    expect(screen.queryByRole('button', { name: /信息 · AUTHOR/ })).not.toBeInTheDocument();
+    workspaceRef.current = {
+      storage,
+      status: 'memory',
+      isSovereign: false,
+      canConnectDirectory: false,
+      settings: { journalGranularity: 'weekly' },
+      connectDirectory: async () => false,
+      updateSettings: async () => undefined,
+    };
+    const user = userEvent.setup();
+    renderApp();
 
-    await user.click(locator);
-
-    const margin = screen.getByRole('complementary', { name: '文稿侧栏' });
-    expect(margin).toHaveAttribute('data-document-sidebar-mode', 'info');
-    expect(within(margin).getByRole('textbox', { name: '编辑 AUTHOR' })).toHaveValue('San');
+    const locator = await screen.findByRole('button', { name: /^展开文档信息/ });
+    expect(locator).toHaveTextContent('文档信息 · 1 项 · 3 行');
+    const { view } = await openDocumentInformation(user);
+    expect(screen.queryByRole('textbox', { name: '文件头原文' })).not.toBeInTheDocument();
+    expect(view.state.doc.toString().split('\n').slice(0, 3)).toEqual([
+      '# context before the title',
+      '#+TITLE: Reading notes',
+      '#+AUTHOR: San',
+    ]);
   });
 
   it('keeps the writing above a title that is not the first line', async () => {
@@ -372,14 +552,113 @@ describe('mentions that nobody linked yet', () => {
     const editor = await screen.findByLabelText('文稿正文');
     expect(editor).toHaveTextContent('Opening paragraph.');
     expect(editor).toHaveTextContent('Later paragraph.');
-    expect(editor).not.toHaveTextContent('#+TITLE:');
+    expect(editor.querySelector('.cm-org-information-keyword')).toHaveTextContent(
+      '#+TITLE: Later title',
+    );
     expect(screen.getByRole('heading', { name: 'Later title' })).toBeInTheDocument();
   });
 
-  it('resets the document margin to the outline when another note opens', async () => {
+  it('keeps one frontmatter source when the caret moves through the note', async () => {
+    const source = [
+      '#+TITLE: Reading notes',
+      '#+AUTHOR: San',
+      '',
+      '* Notes',
+      'body',
+    ].join('\n');
+    const storage = createMemoryStorage({ 'notes/reading.org': source });
+    workspaceRef.current = {
+      storage,
+      status: 'memory',
+      isSovereign: false,
+      canConnectDirectory: false,
+      settings: { journalGranularity: 'weekly' },
+      connectDirectory: async () => false,
+      updateSettings: async () => undefined,
+    };
+    const user = userEvent.setup();
+    renderApp();
+
+    const editor = await screen.findByLabelText('文稿正文');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The note editor did not mount.');
+    }
+
+    await user.click(editor);
+    act(() => {
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+    });
+    await user.keyboard('{ArrowUp}{ArrowDown}');
+    saveEditorOnBlur(editor);
+
+    await waitFor(async () => {
+      await expect(storage.readText('notes/reading.org')).resolves.toBe(source);
+    });
+    expect(view.state.doc.toString().match(/^#\+TITLE:/gm)).toHaveLength(1);
+    expect(
+      view.dom.querySelectorAll('[data-inline-information-shape="preamble"]'),
+    ).toHaveLength(1);
+  });
+
+  it('writes a keyword once through the editor’s native source', async () => {
+    const source = [
+      '#+TITLE: Reading notes',
+      '#+AUTHOR: San',
+      '',
+      '* Notes',
+      '#+CUSTOM: before',
+      'body',
+    ].join('\n');
+    const storage = createMemoryStorage({ 'notes/reading.org': source });
+    workspaceRef.current = {
+      storage,
+      status: 'memory',
+      isSovereign: false,
+      canConnectDirectory: false,
+      settings: { journalGranularity: 'weekly' },
+      connectDirectory: async () => false,
+      updateSettings: async () => undefined,
+    };
+    renderApp();
+
+    const editor = await screen.findByLabelText('文稿正文');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The note editor did not mount.');
+    }
+    const from = view.state.doc.toString().indexOf('#+CUSTOM: before');
+    act(() => {
+      view.dispatch({
+        changes: {
+          from,
+          to: from + '#+CUSTOM: before'.length,
+          insert: '#+CUSTOM: after',
+        },
+      });
+    });
+    saveEditorOnBlur(editor);
+
+    const expected = [
+      '#+TITLE: Reading notes',
+      '#+AUTHOR: San',
+      '',
+      '* Notes',
+      '#+CUSTOM: after',
+      'body',
+    ].join('\n');
+    await waitFor(async () => {
+      await expect(storage.readText('notes/reading.org')).resolves.toBe(expected);
+    });
+    const written = (await storage.readText('notes/reading.org')) ?? '';
+    expect(written.match(/^#\+TITLE:/gm)).toHaveLength(1);
+    expect(written.match(/^#\+CUSTOM:/gm)).toHaveLength(1);
+  });
+
+  it('replaces the published outline when another note opens', async () => {
     const storage = createMemoryStorage({
-      'notes/first.org': '#+TITLE: First\n\n* One\n\nFIRST\n',
-      'notes/second.org': '#+TITLE: Second\n\n* Two\n\nSECOND\n',
+      'notes/first.org': '#+TITLE: First\n\n* One\n\n** One detail\n\nFIRST\n',
+      'notes/second.org': '#+TITLE: Second\n\n* Two\n\n** Two detail\n\nSECOND\n',
     });
     workspaceRef.current = {
       storage,
@@ -394,29 +673,27 @@ describe('mentions that nobody linked yet', () => {
     render(
       <CommandProvider>
         <ChatPanelProvider>
-          <MemoryRouter initialEntries={['/notes/first']}>
-            <Link to="/notes/second">去第二篇</Link>
-            <Routes>
-              <Route path="/notes/:slug" element={<NotePage />} />
-            </Routes>
-          </MemoryRouter>
+          <NoteOutlineProvider>
+            <MemoryRouter initialEntries={['/notes/first']}>
+              <PublishedOutline />
+              <Link to="/notes/second">去第二篇</Link>
+              <Routes>
+                <Route path="/notes/:slug" element={<NotePage />} />
+              </Routes>
+            </MemoryRouter>
+          </NoteOutlineProvider>
         </ChatPanelProvider>
       </CommandProvider>,
     );
 
-    const firstMargin = await screen.findByRole('complementary', { name: '文稿侧栏' });
-    await user.click(within(firstMargin).getByRole('tab', { name: /^引用/ }));
-    expect(firstMargin).toHaveAttribute('data-document-sidebar-mode', 'references');
+    const rail = await screen.findByRole('region', { name: '测试文稿大纲' });
+    expect(await within(rail).findByRole('button', { name: 'One' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: '去第二篇' }));
 
     await screen.findByRole('heading', { level: 1, name: 'Second' });
-    const secondMargin = await screen.findByRole('complementary', { name: '文稿侧栏' });
-    expect(secondMargin).toHaveAttribute('data-document-sidebar-mode', 'outline');
-    expect(within(secondMargin).getByRole('tab', { name: '大纲' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(await within(rail).findByRole('button', { name: 'Two' })).toBeInTheDocument();
+    expect(within(rail).queryByRole('button', { name: 'One' })).not.toBeInTheDocument();
   });
 
   /*
@@ -853,7 +1130,6 @@ describe('a note and the graph around it', () => {
      * repeat it as a heading or material count (`ADR-0307`).
      */
     const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
-    await user.click(within(margin).getByRole('tab', { name: /^引用/ }));
     const rail = await within(margin).findByRole('complementary', { name: '段落旁' });
     expect(within(rail).queryByRole('heading', { name: '第 1 段' })).not.toBeInTheDocument();
     expect(within(rail).queryByText('1 份材料')).not.toBeInTheDocument();
@@ -898,6 +1174,11 @@ describe('a note and the graph around it', () => {
     const user = userEvent.setup();
     renderApp();
 
+    const editor = await screen.findByLabelText('文稿正文');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The note editor did not mount.');
+    }
     await user.click(await screen.findByRole('button', { name: 'Reading notes' }));
     const title = await screen.findByLabelText('文稿标题');
     await user.clear(title);
@@ -920,6 +1201,85 @@ describe('a note and the graph around it', () => {
     expect(journal).toContain('orgdown://note/reading');
 
     expect(await screen.findByRole('heading', { name: 'Better notes' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(view.state.doc.toString()).toContain('#+TITLE: Better notes');
+    });
+  });
+
+  it('commits title and subtitle together when focus leaves the title block', async () => {
+    const storage = createMemoryStorage({
+      'notes/reading.org': [
+        '#+TITLE: Reading notes',
+        '#+SUBTITLE: First subtitle',
+        '',
+        '* Notes',
+        'body',
+      ].join('\n'),
+    });
+    workspaceRef.current = {
+      storage,
+      status: 'memory',
+      isSovereign: false,
+      canConnectDirectory: false,
+      settings: { journalGranularity: 'weekly' },
+      connectDirectory: async () => false,
+      updateSettings: async () => undefined,
+    };
+    const user = userEvent.setup();
+    renderApp();
+
+    const editor = await screen.findByLabelText('文稿正文');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The note editor did not mount.');
+    }
+
+    await user.click(await screen.findByRole('button', { name: 'Reading notes' }));
+    const title = await screen.findByLabelText('文稿标题');
+    const subtitle = await screen.findByLabelText('文稿副标题');
+    await user.clear(title);
+    await user.type(title, 'Better notes');
+    await user.clear(subtitle);
+    await user.type(subtitle, 'A clearer subtitle');
+
+    // Clicking away is the ordinary way to finish an inline field. It must
+    // commit the same source the editor is showing, not leave the tab and the
+    // document on the previous title.
+    await user.click(editor);
+
+    const expected = [
+      '#+TITLE: Better notes',
+      '#+SUBTITLE: A clearer subtitle',
+      '',
+      '* Notes',
+      'body',
+    ].join('\n');
+    await waitFor(async () => {
+      await expect(storage.readText('notes/reading.org')).resolves.toBe(expected);
+    });
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(await screen.findByRole('heading', { name: 'Better notes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'A clearer subtitle' })).toBeInTheDocument();
+  });
+
+  it('adds a subtitle to a note that did not have one', async () => {
+    const storage = seed();
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByRole('button', { name: 'Reading notes' }));
+    expect(screen.queryByLabelText('文稿副标题')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '添加副标题' }));
+    const subtitle = await screen.findByLabelText('文稿副标题');
+    await waitFor(() => expect(subtitle).toHaveFocus());
+    await user.type(subtitle, 'A new subtitle{Enter}');
+
+    await waitFor(async () => {
+      await expect(storage.readText('notes/reading.org')).resolves.toBe(
+        '#+TITLE: Reading notes\n#+SUBTITLE: A new subtitle\n\nwhat I kept\n',
+      );
+    });
+    expect(screen.getByRole('button', { name: 'A new subtitle' })).toBeInTheDocument();
   });
 });
 
@@ -986,7 +1346,8 @@ describe('linking to another note while writing', () => {
     await user.keyboard('{Control>}a{/Control}');
     await user.paste('see [[重复');
 
-    await screen.findByRole('list', { name: '链接到文稿' });
+    const menu = await screen.findByRole('list', { name: '链接到文稿' });
+    await within(menu).findByRole('button', { name: /间隔重复/ });
     await user.keyboard('{Enter}');
 
     /*
@@ -995,7 +1356,7 @@ describe('linking to another note while writing', () => {
      * before the editor does.
      */
     await waitFor(() => {
-      expect(editor.textContent).toBe('see [[orgdown://note/interval-repetition][间隔重复]]');
+      expect(visibleText(editor)).toBe('see [[orgdown://note/interval-repetition][间隔重复]]');
     });
   });
 
@@ -1020,11 +1381,11 @@ describe('linking to another note while writing', () => {
   it('shows the outline beside the editor, and follows the caret', async () => {
     const user = userEvent.setup();
     seedForOutline();
-    renderApp('/notes/reading');
+    renderAppWithOutline('/notes/reading');
 
     const editor = await screen.findByLabelText('文稿正文');
-    const margin = await screen.findByRole('complementary', { name: '文稿侧栏' });
-    const outline = await within(margin).findByRole('navigation', { name: '目录' });
+    const rail = await screen.findByRole('region', { name: '测试文稿大纲' });
+    const outline = await within(rail).findByRole('navigation', { name: '目录' });
 
     /*
      * The same tree the reading surface shows, beside the writing instead of
@@ -1054,8 +1415,154 @@ describe('linking to another note while writing', () => {
     // Choosing a section moves the caret to it and leaves the text alone.
     const before = view.state.doc.toString();
     await user.click(within(outline).getByRole('button', { name: /^Summary/ }));
-    await waitFor(() => expect(view.state.selection.main.head).toBe(0));
+    await waitFor(() =>
+      expect(view.state.selection.main.head).toBe(
+        view.state.doc.toString().indexOf('* Summary'),
+      ),
+    );
     expect(view.state.doc.toString()).toBe(before);
+  });
+
+  it('moves the outline highlight with the document in the viewport', async () => {
+    seedForOutline();
+    renderOutlineInScrollport('/notes/reading');
+
+    const editor = await screen.findByLabelText('文稿正文');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The note editor did not mount.');
+    }
+    const scrollport = screen.getByTestId('outline-scrollport');
+    const rail = await screen.findByRole('region', { name: '测试文稿大纲' });
+    const outline = await within(rail).findByRole('navigation', { name: '目录' });
+    let scrollTop = 0;
+
+    /*
+     * Park the caret in the first section first. The caret owns the highlight
+     * while it moves; this test is about the separate viewport signal, so it
+     * must start from a settled caret and then let scrolling win.
+     */
+    const summaryStart = view.state.doc.toString().indexOf('* Summary');
+    act(() => {
+      view.dispatch({ selection: { anchor: summaryStart } });
+    });
+    await waitFor(() =>
+      expect(within(outline).getByRole('button', { name: /^Summary/ })).toHaveAttribute(
+        'aria-current',
+        'location',
+      ),
+    );
+
+    /*
+     * jsdom has no layout. The section tops stand in for what CodeMirror
+     * measures, while the editor's screen top moves as the page is scrolled.
+     */
+    const lineTop = vi
+      .spyOn(EditorView.prototype, 'lineBlockAt')
+      .mockImplementation(function (this: EditorView, position: number) {
+        const line = this.state.doc.lineAt(position);
+        const top = line.text.startsWith('* Summary')
+          ? 10
+          : line.text.startsWith('** Detail')
+            ? 120
+            : 340;
+        return {
+          from: line.from,
+          to: line.to,
+          top,
+          bottom: top + 24,
+          height: 24,
+          type: 0,
+          widget: null,
+        } as ReturnType<EditorView['lineBlockAt']>;
+      });
+    /*
+     * The centre lookup reads the blocks CodeMirror has already placed in the
+     * viewport. It deliberately does not call `lineBlockAtHeight`, whose
+     * `readMeasured()` can force a full measurement and correct the page's
+     * scroll while a gesture is still active.
+     */
+    const viewportBlocks = vi
+      .spyOn(EditorView.prototype, 'viewportLineBlocks', 'get')
+      .mockImplementation(function (this: EditorView) {
+        return ['* Summary', '** Detail', '* Sources'].map((marker, index) => {
+          const line = this.state.doc.lineAt(this.state.doc.toString().indexOf(marker));
+          const top = [10, 120, 340][index] ?? 0;
+          return {
+            from: line.from,
+            to: line.to,
+            top,
+            bottom: top + 24,
+            height: 24,
+            type: 0,
+            length: line.length,
+            widgetLineBreaks: 0,
+            widget: null,
+          };
+        });
+      });
+    /*
+     * `lineAtScreenY` reads both the content box and CodeMirror's document
+     * top. jsdom has neither, so supply them explicitly and let them follow the
+     * scrollport. This makes the test exercise the same path as the browser
+     * instead of falling back to an unrelated layout branch.
+     */
+    const documentTop = vi
+      .spyOn(EditorView.prototype, 'documentTop', 'get')
+      .mockImplementation(() => -scrollTop);
+    const contentHeight = vi
+      .spyOn(EditorView.prototype, 'contentHeight', 'get')
+      .mockReturnValue(1600);
+    vi.spyOn(scrollport, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 720,
+      bottom: 400,
+      width: 720,
+      height: 400,
+      toJSON: () => ({}),
+    } as DOMRect);
+    vi.spyOn(editor, 'getBoundingClientRect').mockImplementation(
+      () =>
+        ({
+          x: 0,
+          y: -scrollTop,
+          top: -scrollTop,
+          left: 0,
+          right: 640,
+          bottom: 1600 - scrollTop,
+          width: 640,
+          height: 1600,
+          toJSON: () => ({}),
+        }) as DOMRect,
+    );
+
+    try {
+      fireEvent.scroll(scrollport);
+      await waitFor(() =>
+        expect(within(outline).getByRole('button', { name: /^Detail/ })).toHaveAttribute(
+          'aria-current',
+          'location',
+        ),
+      );
+
+      scrollTop = 220;
+      expect(view.documentTop).toBe(-220);
+      fireEvent.scroll(scrollport);
+      await waitFor(() =>
+        expect(within(outline).getByRole('button', { name: /^Sources/ })).toHaveAttribute(
+          'aria-current',
+          'location',
+        ),
+      );
+    } finally {
+      lineTop.mockRestore();
+      viewportBlocks.mockRestore();
+      documentTop.mockRestore();
+      contentHeight.mockRestore();
+    }
   });
 
   it('says the file changed under a draft, and lets the writer choose', async () => {
@@ -1148,8 +1655,10 @@ describe('linking to another note while writing', () => {
 
     const menu = await screen.findByRole('list', { name: '链接到文稿' });
     // A note that links to itself would never show up in anyone's backlinks.
+    expect(
+      await within(menu).findByRole('button', { name: /间隔重复/ }),
+    ).toBeInTheDocument();
     expect(within(menu).queryByRole('button', { name: /Reading notes/ })).not.toBeInTheDocument();
-    expect(within(menu).getByRole('button', { name: /间隔重复/ })).toBeInTheDocument();
   });
 
   it('saves the link with the rest of the note', async () => {
@@ -1161,7 +1670,8 @@ describe('linking to another note while writing', () => {
     await user.click(editor);
     await user.keyboard('{Control>}a{/Control}');
     await user.paste('see [[间隔');
-    await screen.findByRole('list', { name: '链接到文稿' });
+    const menu = await screen.findByRole('list', { name: '链接到文稿' });
+    await within(menu).findByRole('button', { name: /间隔重复/ });
     await user.keyboard('{Enter}');
     await waitFor(() => {
       expect(editor.textContent).toContain('[[orgdown://note/interval-repetition][间隔重复]]');
@@ -1189,8 +1699,9 @@ describe('linking to another note while writing', () => {
      * document should not start writing at the landing place.
      */
     await waitFor(() => {
-      expect(document.querySelector('[data-highlighted="true"]')).toHaveTextContent('Summary');
-      expect(document.querySelector('[data-highlighted="true"]')).not.toHaveTextContent('* Summary');
+      const highlighted = document.querySelector('[data-highlighted="true"]');
+      expect(highlighted).not.toBeNull();
+      expect(visibleText(highlighted as Element)).toBe('Summary');
     });
     expect(screen.getByLabelText('文稿正文')).toBeInTheDocument();
   });
@@ -1310,45 +1821,55 @@ describe('a document is an output', () => {
     expect(await screen.findByRole('button', { name: '文档状态' })).toHaveTextContent('成形中');
   });
 
-  it('writes who the document is for, on one line', async () => {
-    const storage = seed('正文。');
+  it('adds who the document is for in the editable file header source', async () => {
+    const storage = seed('#+AUTHOR: San\n\n正文。');
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '文稿属性' }));
-    await user.click(await screen.findByRole('menuitem', { name: '设置受众' }));
-    await user.type(await screen.findByLabelText('受众'), '团队{Enter}');
+    const { editor, view } = await openDocumentInformation(user);
+    replaceEditorDocument(
+      view,
+      ['#+TITLE: Reading notes', '', '#+AUTHOR: San', '#+AUDIENCE: 团队', '正文。'].join(
+        '\n',
+      ),
+    );
+    saveEditorOnBlur(editor);
 
     await waitFor(async () => {
       await expect(storage.readText('notes/reading.org')).resolves.toContain('#+AUDIENCE: 团队');
     });
-    await user.click(await screen.findByRole('button', { name: '文稿属性' }));
-    expect(await screen.findByRole('menuitem', { name: '受众 · 团队' })).toBeInTheDocument();
+    expect(view.state.doc.toString()).toContain('#+AUDIENCE: 团队');
   });
 
-  it('writes the other names the note answers to, one line', async () => {
+  it('adds the other names the note answers to in the editable file header source', async () => {
     /*
      * `F-OE-009` US4 / `AC-OE-009.5`: an alias is a line in the note's own
      * preamble, so it travels with the file and Emacs ignores it (`ADR-0196`).
      * Both commas are accepted, because a Chinese keyboard produces `，`.
      */
-    const storage = seed('正文。');
+    const storage = seed('#+AUTHOR: San\n\n正文。');
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '文稿属性' }));
-    await user.click(await screen.findByRole('menuitem', { name: '设置别名' }));
-    await user.type(await screen.findByLabelText('别名'), 'SR，spaced repetition{Enter}');
+    const { editor, view } = await openDocumentInformation(user);
+    replaceEditorDocument(
+      view,
+      [
+        '#+TITLE: Reading notes',
+        '',
+        '#+AUTHOR: San',
+        '#+ALIASES: SR, spaced repetition',
+        '正文。',
+      ].join('\n'),
+    );
+    saveEditorOnBlur(editor);
 
     await waitFor(async () => {
       await expect(storage.readText('notes/reading.org')).resolves.toContain(
         '#+ALIASES: SR, spaced repetition',
       );
     });
-    await user.click(await screen.findByRole('button', { name: '文稿属性' }));
-    expect(
-      await screen.findByRole('menuitem', { name: '别名 · SR、spaced repetition' }),
-    ).toBeInTheDocument();
+    expect(view.state.doc.toString()).toContain('#+ALIASES: SR, spaced repetition');
   });
 
   it('offers the selected text to the chat, and takes it back when the selection goes', async () => {
@@ -1963,9 +2484,10 @@ describe('attachments in a note', () => {
     const view = EditorView.findFromDOM(editor as HTMLElement)!;
     act(() => {
       view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: '改得面目全非' },
+        changes: { from: view.state.doc.length, insert: '改得面目全非' },
       });
     });
+    fireEvent.blur(editor);
     await user.click(screen.getByRole('button', { name: '恢复这一版' }));
 
     await waitFor(async () => {
@@ -2362,7 +2884,7 @@ describe('attachments in a note', () => {
     tab.setAttribute('data-org-note-drop', 'second');
     document.body.append(tab);
     document.elementFromPoint = vi.fn(() => tab) as unknown as typeof document.elementFromPoint;
-    view.posAtCoords = () => view.state.doc.line(3).from;
+    view.posAtCoords = () => view.state.doc.line(5).from;
 
     const pointerEvent = (type: string): Event => {
       const event = new MouseEvent(type, { bubbles: true, clientX: 300, clientY: 30 });
@@ -2431,7 +2953,7 @@ describe('attachments in a note', () => {
     tab.setAttribute('data-org-note-drop', 'second');
     document.body.append(tab);
     document.elementFromPoint = vi.fn(() => tab) as unknown as typeof document.elementFromPoint;
-    view.posAtCoords = () => view.state.doc.line(3).from;
+    view.posAtCoords = () => view.state.doc.line(5).from;
 
     const pointerEvent = (type: string, alt: boolean): Event => {
       const event = new MouseEvent(type, {
@@ -2700,19 +3222,110 @@ describe('keeping a note at hand', () => {
   });
 });
 
-describe('one note, two readings', () => {
-  it('keeps the body and the canvas at the same note address', async () => {
+describe('one note, one reading', () => {
+  it('does not offer a canvas switch on the document surface', async () => {
     seed(['* Detail', 'the part being read'].join('\n'));
     renderApp('/notes/reading?section=Detail');
 
-    const views = await screen.findByRole('group', { name: '文稿视图' });
-    const body = within(views).getByRole('link', { name: '正文' });
-    const canvas = within(views).getByRole('link', { name: '画布' });
+    expect(await screen.findByLabelText('文稿正文')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: '文稿视图' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '画布' })).not.toBeInTheDocument();
+  });
+});
 
-    expect(body).toHaveAttribute('aria-current', 'page');
-    expect(body).toHaveAttribute('href', '/notes/reading?section=Detail');
-    expect(canvas).toHaveAttribute('href', '/notes/reading?section=Detail&view=canvas');
-    // References are not a reading of their own: they stand beside the text.
-    expect(within(views).queryByRole('link', { name: '引用' })).not.toBeInTheDocument();
+describe('a note that is still opening', () => {
+  /**
+   * Seeds a note whose file does not answer until the test releases it.
+   *
+   * @param noteBody - Body for the note once the read is allowed to finish.
+   * @returns The release callback for the pending read.
+   */
+  const seedDeferredNote = (noteBody = 'what I kept'): (() => void) => {
+    const base = seed(noteBody);
+    let release: (() => void) | null = null;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const pending: StoragePort = {
+      ...base,
+      readText: async (path) => {
+        if (path === 'notes/reading.org') {
+          await gate;
+        }
+        return base.readText(path);
+      },
+    };
+    if (workspaceRef.current === null) {
+      throw new Error('The seed must establish a workspace.');
+    }
+    workspaceRef.current = { ...workspaceRef.current, storage: pending };
+    return () => release?.();
+  };
+
+  it('does not flash a placeholder when the note is already available', async () => {
+    seed();
+    renderApp();
+
+    // The first paint keeps the direct path: no placeholder before 120 ms.
+    expect(document.querySelector('[data-note-opening-skeleton]')).toBeNull();
+    await screen.findByLabelText('文稿正文');
+    expect(document.querySelector('[data-note-opening-skeleton]')).toBeNull();
+  });
+
+  it('shows the document shape while a slow read is still running', async () => {
+    const release = seedDeferredNote();
+    renderApp();
+
+    expect(document.querySelector('[data-note-opening-skeleton]')).toBeNull();
+    await waitFor(
+      () => {
+        expect(document.querySelector('[data-note-opening-skeleton]')).not.toBeNull();
+      },
+      { timeout: 1000 },
+    );
+
+    const skeleton = document.querySelector('[data-note-opening-skeleton]');
+    expect(skeleton).toHaveAttribute('aria-busy', 'true');
+    expect(skeleton?.querySelectorAll('[data-note-opening-line]')).toHaveLength(10);
+    expect(screen.getByText('正在打开文稿')).toHaveClass('sr-only');
+
+    // The wait is real, so it is named rather than turned into a percentage.
+    expect(
+      await screen.findByText('正在打开文稿…', undefined, { timeout: 2000 }),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      release();
+    });
+
+    await screen.findByLabelText('文稿正文');
+    expect(document.querySelector('[data-note-opening-skeleton]')).toBeNull();
+  });
+
+  it('does not call a provisionally empty workspace a missing note', async () => {
+    /*
+     * The workspace starts on an empty provisional carrier while the real one
+     * is being opened. Its `null` is not an answer about the note: saying the
+     * note is missing there would turn startup into a false report.
+     */
+    const provisional = createMemoryStorage();
+    workspaceRef.current = {
+      storage: provisional,
+      status: 'resolving',
+      isSovereign: false,
+      canConnectDirectory: false,
+      settings: { journalGranularity: 'weekly' },
+      connectDirectory: async () => false,
+      updateSettings: async () => undefined,
+    };
+    renderApp();
+
+    await waitFor(
+      () => {
+        expect(document.querySelector('[data-note-opening-skeleton]')).not.toBeNull();
+      },
+      { timeout: 1000 },
+    );
+    expect(screen.queryByText(/还没有这篇文稿/u)).not.toBeInTheDocument();
   });
 });

@@ -6,18 +6,13 @@ import {
   type DragEvent,
 } from 'react';
 import {
-  ChartNoAxesColumnIncreasing,
   ChevronLeft,
   ChevronRight,
   FileText,
-  House,
-  List,
-  ListChecks,
   Pin,
   X,
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
-import type { HomeDestinationId } from '@/shared/hooks/use-home-destination';
 import { noteDropTarget } from '@/shared/lib/drag/note-drop-target';
 import { useNoteNames } from '@/shared/lib/org/note-names';
 import { tabOrder, type TabDrop } from '../model/open-documents';
@@ -54,14 +49,6 @@ interface DocumentTabsProps {
    * than about its tabs.
    */
   readonly onClosed: (next: string | null) => void;
-  /** The fixed first-level Home tab. */
-  readonly home: {
-    readonly destination: HomeDestinationId;
-    readonly label: string;
-    readonly to: string;
-    readonly current: boolean;
-    readonly onOpen: () => void;
-  };
 }
 
 interface TabOverflow {
@@ -72,17 +59,29 @@ interface TabOverflow {
 const NO_OVERFLOW: TabOverflow = { backward: false, forward: false };
 
 /**
- * The rail's own mark for each destination.
+ * Fades tabs into the stage at the edges where scrolling is still possible.
  *
- * Home borrows the active first-level row's icon only while that row is the
- * page being read. Everywhere else it is a plain house, so the fixed tab does
- * not claim a destination merely because a document belongs to one.
+ * The stage is a translucent gradient, so a solid scrim can never match it and
+ * leaves a visible rectangle. Masking the scroller itself removes the tab ink
+ * while letting the real stage show through.
+ *
+ * @param overflow - Which directions can still scroll.
+ * @returns A CSS mask for the scrollport, or `undefined` when it does not overflow.
  */
-const HOME_DESTINATION_ICONS: Readonly<Record<HomeDestinationId, typeof House>> = {
-  journal: List,
-  notes: FileText,
-  tasks: ListChecks,
-  insight: ChartNoAxesColumnIncreasing,
+const tabEdgeMask = (overflow: TabOverflow): string | undefined => {
+  const leadingEdge = 'transparent 0, transparent 0.75rem, black 1.75rem';
+  const trailingEdge =
+    'black calc(100% - 1.75rem), transparent calc(100% - 0.75rem), transparent 100%';
+  if (overflow.backward && overflow.forward) {
+    return `linear-gradient(to right, ${leadingEdge}, ${trailingEdge})`;
+  }
+  if (overflow.backward) {
+    return `linear-gradient(to right, ${leadingEdge})`;
+  }
+  if (overflow.forward) {
+    return `linear-gradient(to left, ${leadingEdge})`;
+  }
+  return undefined;
 };
 
 /**
@@ -96,7 +95,7 @@ const HOME_DESTINATION_ICONS: Readonly<Record<HomeDestinationId, typeof House>> 
  * @param props - Component props.
  * @returns The rendered strip, or nothing when no note is open.
  */
-const DocumentTabs = ({ onClosed, home }: DocumentTabsProps) => {
+const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
   const documents = useOpenDocuments();
   const notes = useNoteNames();
   const { pathname } = useLocation();
@@ -109,12 +108,9 @@ const DocumentTabs = ({ onClosed, home }: DocumentTabsProps) => {
   const activeRef = useRef<HTMLAnchorElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState<TabOverflow>(NO_OVERFLOW);
-  const DestinationIcon = HOME_DESTINATION_ICONS[home.destination];
-  const HomeIcon = home.current ? DestinationIcon : House;
-  const homeName = home.current ? home.label : '主页';
-
   const tabs = documents === null ? [] : tabOrder(documents, documents.pinned);
   const pinnedCount = tabs.filter((tab) => tab.pinned).length;
+  const edgeMask = tabEdgeMask(overflow);
   const tabNames = tabs
     .map((tab) => `${tab.slug}\u0001${notes.titleOf(tab.slug)}`)
     .join('\u0000');
@@ -212,46 +208,12 @@ const DocumentTabs = ({ onClosed, home }: DocumentTabsProps) => {
       data-document-tabs
       className="relative flex h-full min-w-0 flex-1 items-center gap-1"
     >
-      <Link
-        to={home.to}
-        onClick={(event) => {
-          event.preventDefault();
-          home.onOpen();
-        }}
-        aria-current={home.current ? 'page' : undefined}
-        data-home-tab
-        data-home-tab-current={home.current ? 'true' : 'false'}
-        aria-label={homeName}
-        title={homeName}
-        className={`flex h-8 shrink-0 items-center rounded-[9px] text-caption transition-colors ${
-          home.current ? 'max-w-[10rem] gap-1.5 px-2.5' : 'w-8 justify-center'
-        } ${
-          home.current
-            ? 'bg-bg-active-pill text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]'
-            : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
-        }`}
-      >
-        <HomeIcon size={13} strokeWidth={1.6} aria-hidden="true" className="shrink-0" />
-        {home.current && <span className="truncate">{home.label}</span>}
-      </Link>
-
-      {overflow.backward && (
-        <button
-          type="button"
-          aria-label="向左滚动文稿标签"
-          title="向左滚动文稿标签"
-          onClick={() => scrollTabs(-1)}
-          className="grid size-6 shrink-0 place-items-center rounded-[7px] text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
-        >
-          <ChevronLeft size={14} strokeWidth={1.6} aria-hidden="true" />
-        </button>
-      )}
-
       <div
         ref={scroller}
         data-document-tab-scroll
         onScroll={updateOverflow}
         className="min-w-0 flex-1 overflow-x-auto"
+        style={{ maskImage: edgeMask, WebkitMaskImage: edgeMask }}
       >
         <ul className="flex min-w-max items-center gap-1">
           {tabs.map(({ slug, pinned }, index) => {
@@ -382,13 +344,32 @@ const DocumentTabs = ({ onClosed, home }: DocumentTabsProps) => {
         </ul>
       </div>
 
+      {/*
+        Overflow controls float over the scrollport. Mounting a flow child here
+        changes the scroller's width, and its ResizeObserver then pulls the
+        active tab back into view while somebody is trying to read the left
+        edge. An unavailable direction has no control, and no control has a
+        layout slot.
+      */}
+      {overflow.backward && (
+        <button
+          type="button"
+          aria-label="向左滚动文稿标签"
+          title="向左滚动文稿标签"
+          onClick={() => scrollTabs(-1)}
+          className="absolute inset-y-0 left-0 z-10 flex w-7 items-center justify-center text-text-secondary transition-colors hover:text-text-primary"
+        >
+          <ChevronLeft size={14} strokeWidth={1.6} aria-hidden="true" />
+        </button>
+      )}
+
       {overflow.forward && (
         <button
           type="button"
           aria-label="向右滚动文稿标签"
           title="向右滚动文稿标签"
           onClick={() => scrollTabs(1)}
-          className="grid size-6 shrink-0 place-items-center rounded-[7px] text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className="absolute inset-y-0 right-0 z-10 flex w-7 items-center justify-center text-text-secondary transition-colors hover:text-text-primary"
         >
           <ChevronRight size={14} strokeWidth={1.6} aria-hidden="true" />
         </button>

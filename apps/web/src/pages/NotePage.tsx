@@ -1,13 +1,19 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  startTransition,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FocusEvent,
+  type ReactNode,
+} from 'react';
 import { useMemoizedFn, useRequest } from 'ahooks';
 import {
   ArrowUpRight,
   CornerDownRight,
   Download,
-  Info,
   Link2,
-  ListTree,
-  SlidersHorizontal,
   Sparkles,
   Unlink,
 } from 'lucide-react';
@@ -37,19 +43,14 @@ import type { Mention } from '@/entities/journal-entry/model/mentions';
 import {
   documentId,
   footnoteReferencesIn,
-  insertDocumentMetadata,
   journalReference,
   NOTE_STATUSES,
   notePath,
   noteReference,
   parseNoteFile,
-  readDocumentMetadata,
-  readTodoKeywords,
   replaceNoteBody,
   resolveAnchor,
-  setDocumentMetadataValue,
-  setTodoKeywords,
-  type DocumentMetadataScope,
+  setNoteMetadata,
   type LineRange,
   type NoteStatus,
 } from '@orgdown/orgdown-core';
@@ -65,7 +66,6 @@ import { refusalSentence } from '@/features/attachment-paste/model/storable-atta
 import { useVoiceNote } from '@/features/voice-capture/hooks/use-voice-note';
 import { spacedSnippet } from '@/shared/lib/text/insert-at-caret';
 import NoteHistoryDialog from '@/features/note-history/components/NoteHistoryDialog';
-import TaskKeywordsDialog from '@/features/task-views/components/TaskKeywordsDialog';
 import { useNoteSnapshots } from '@/features/note-history/hooks/use-note-snapshots';
 import { useMeaningSearch } from '@/features/ai-search/hooks/use-meaning-search';
 import type { MeaningRow } from '@/features/ai-search/hooks/use-meaning-search';
@@ -111,14 +111,15 @@ import { useDeclareChatContext } from '@/features/universal-chat/model/declared-
 import { useOpenDocuments } from '@/features/open-documents';
 import { useFileDrop } from '@/features/drag-and-drop/hooks/use-file-drop';
 import type { ChatContextItem } from '@/features/universal-chat/model/context';
-import NoteViewSwitch, { type NoteView } from '@/features/clusters/components/NoteViewSwitch';
-import NoteOutline from '@/features/note-outline/components/NoteOutline';
-import OutlineSheet from '@/features/note-outline/components/OutlineSheet';
-import ReferenceRail from '@/features/note-references/components/ReferenceRail';
+import { useNoteOutlinePublisher } from '@/features/note-outline/model/note-outline-context';
+import ReferenceRail, {
+  type EvidenceAnchorPoint,
+} from '@/features/note-references/components/ReferenceRail';
 import MaterialSheet from '@/features/note-references/components/MaterialSheet';
 import {
   footnoteMaterialsOf,
   noteMaterials,
+  type NoteMaterial,
 } from '@/features/note-references/model/note-material';
 import { oldKnowledgeFor } from '@/features/old-knowledge/model/old-knowledge';
 import { useOldKnowledge } from '@/features/old-knowledge/hooks/use-old-knowledge';
@@ -134,9 +135,18 @@ import {
   lineOfCaret,
   outlineOf,
   sectionAt,
+  sectionAtViewport,
 } from '@/features/note-outline/model/outline';
-import { OrgEditor, type OrgEditorHandle } from '@/features/org-editor';
-import { caretActionAt, type CaretAction } from '@/features/org-editor/model/caret-action';
+import {
+  OrgEditor,
+  type DocumentInformationSource,
+  type OrgEditorHandle,
+  type OrgEditorSnapshot,
+} from '@/features/org-editor';
+import {
+  caretActionOnLine,
+  type CaretAction,
+} from '@/features/org-editor/model/caret-action';
 import OrgText from '@/shared/components/OrgText';
 import OverflowMenu from '@/shared/components/OverflowMenu';
 import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
@@ -150,11 +160,14 @@ import {
   PAGE_SECTION_CLASS,
 } from '@/shared/components/layouts/PageFrame';
 import DocumentSurface from '@/shared/components/layouts/DocumentSurface';
+import DocumentOpeningSkeleton, {
+  DOCUMENT_OPENING_SKELETON_DELAY_MS,
+  DOCUMENT_OPENING_STATUS_DELAY_MS,
+} from '@/shared/components/layouts/DocumentOpeningSkeleton';
+import { useDelayedFlag } from '@/shared/hooks/use-delayed-flag';
 import { isImeComposing } from '@/shared/lib/dom/ime';
 import DocumentMarginPanel from '@/widgets/document-margin-panel/DocumentMarginPanel';
-import type { DocumentMarginMode } from '@/widgets/document-margin-panel/DocumentMarginPanel';
-import DocumentMetadataPanel from '@/features/document-metadata/components/DocumentMetadataPanel';
-import { DEFAULT_METADATA_DISPLAY } from '@/shared/lib/settings/metadata-display';
+import InlineDocumentSource from '@/features/document-metadata/components/InlineDocumentSource';
 
 type SaveState = 'idle' | 'saving' | 'saved';
 
@@ -357,12 +370,15 @@ const NotePage = () => {
    * the note being left cannot shadow the note being opened — and the note being
    * opened cannot be written over with it.
    */
-  const [draft, setDraftState] = useState<{ readonly slug: string; readonly body: string } | null>(
-    null,
-  );
-  const body = draft !== null && draft.slug === slug ? draft.body : null;
-  const setBody = useMemoizedFn((next: string | null) => {
-    setDraftState(next === null ? null : { slug, body: next });
+  const [draft, setDraftState] = useState<{
+    readonly slug: string;
+    readonly source: string;
+    readonly snapshot: OrgEditorSnapshot | null;
+  } | null>(null);
+  const setSource = useMemoizedFn((next: string | null, snapshot?: OrgEditorSnapshot) => {
+    setDraftState(
+      next === null ? null : { slug, source: next, snapshot: snapshot ?? null },
+    );
   });
   /*
    * A draft and a file that disagree (`ADR-0004` §3, `F-DP-005` US3).
@@ -410,9 +426,17 @@ const NotePage = () => {
   const editorRef = useRef<OrgEditorHandle>(null);
   const [titleDraft, setTitleDraft] = useState('');
   const [subtitleDraft, setSubtitleDraft] = useState('');
+  /** Whether the optional subtitle field is present in the inline title editor. */
+  const [isSubtitleOpen, setIsSubtitleOpen] = useState(false);
   /** What the last attachment gesture could not take, said where it happened. */
   const [notice, setNotice] = useState<string | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const subtitleInputRef = useRef<HTMLInputElement>(null);
+  /** Serializes editor saves so two snapshots cannot land out of order. */
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const pendingSaves = useRef(0);
+  /** The metadata commit already under way, so Enter and blur share one write. */
+  const committingRename = useRef<Promise<void> | null>(null);
 
   // Renaming is always the user's doing, so the field takes the caret as soon as
   // it appears. Done here rather than with `autoFocus`, which fires on mount and
@@ -430,9 +454,33 @@ const NotePage = () => {
    * An unsaved draft is unaffected — it lives in `body`, not in this request.
    */
   const revision = useWorkspaceRevision();
+  /**
+   * The carrier whose answer is on screen.
+   *
+   * The provider starts on an empty provisional carrier and replaces it once
+   * the real workspace is readable. A `null` from that first carrier is not
+   * "this note does not exist"; it is "this workspace has not arrived yet".
+   */
+  const [readFor, setReadFor] = useState<typeof repository | null>(null);
   const { data, error, refresh } = useRequest(() => repository.read(slug), {
     refreshDeps: [repository, slug, revision],
+    onSuccess: () => {
+      setReadFor(repository);
+    },
   });
+  /**
+   * Whether the note's file is still on its way in.
+   *
+   * The skeleton is deferred rather than the read: a small note finishes before
+   * the timer fires and reaches the editor exactly as quickly as it did before.
+   */
+  const isOpening =
+    error === undefined && (status === 'resolving' || readFor !== repository);
+  const showsOpeningSkeleton = useDelayedFlag(
+    isOpening,
+    DOCUMENT_OPENING_SKELETON_DELAY_MS,
+  );
+  const showsOpeningStatus = useDelayedFlag(isOpening, DOCUMENT_OPENING_STATUS_DELAY_MS);
   /**
    * The words a link was written with, when it arrived here as a name
    * (`ADR-0153`).
@@ -491,14 +539,14 @@ const NotePage = () => {
      * application was closed (`F-OE-005`). Saying so once, where the reader
      * finds out, is cheaper than checking every restored tab at startup.
      */
-    if (data === null) {
+    if (!isOpening && data === null) {
       closeDocument?.(slug);
       return;
     }
-    if (data !== undefined) {
+    if (!isOpening && data !== undefined) {
       rememberDocument?.(slug);
     }
-  }, [slug, data, rememberDocument, closeDocument]);
+  }, [slug, data, isOpening, rememberDocument, closeDocument]);
 
   /*
    * Backlinks are the reason a note is part of a second brain rather than a file
@@ -514,30 +562,6 @@ const NotePage = () => {
    * this point at", and a source is a claim about what it was assembled from.
    */
   const sources = useMemo(() => sourcesInBody(data?.body ?? ''), [data?.body]);
-  /** Open while the user is typing an audience, `null` when the chip shows it. */
-  const [audienceDraft, setAudienceDraft] = useState<string | null>(null);
-  const audienceInputRef = useRef<HTMLInputElement>(null);
-  /** The names being typed, or `null` while the row shows them (`ADR-0196`). */
-  const [aliasesDraft, setAliasesDraft] = useState<string | null>(null);
-  const aliasesInputRef = useRef<HTMLInputElement>(null);
-  const isEditingAudience = audienceDraft !== null;
-
-  /*
-   * The audience field takes the caret as soon as it appears, the way the title
-   * does — done here rather than with `autoFocus`, which fires on mount and
-   * cannot tell a deliberate edit from an accidental one.
-   */
-  useEffect(() => {
-    if (isEditingAudience) {
-      audienceInputRef.current?.focus();
-    }
-  }, [isEditingAudience]);
-
-  useEffect(() => {
-    if (aliasesDraft !== null) {
-      aliasesInputRef.current?.focus();
-    }
-  }, [aliasesDraft]);
 
   /**
    * Writes how far along the document is, or clears it.
@@ -545,42 +569,6 @@ const NotePage = () => {
    */
   const chooseStatus = useMemoizedFn(async (status: NoteStatus | null) => {
     if (await repository.setStatus(slug, status)) {
-      refresh();
-    }
-  });
-
-  /**
-   * Writes who the document is for, or clears it.
-   */
-  const commitAudience = useMemoizedFn(async () => {
-    const next = audienceDraft;
-    setAudienceDraft(null);
-    if (next === null) {
-      return;
-    }
-    if (await repository.setAudience(slug, next)) {
-      refresh();
-    }
-  });
-
-  /**
-   * Writes the other names this note answers to (`F-OE-009` US4, `ADR-0196`).
-   *
-   * One line of names, split on commas — the shape the file stores and the shape
-   * a person lists names in. An empty field removes the keyword rather than
-   * leaving one with nothing after it.
-   */
-  const commitAliases = useMemoizedFn(async () => {
-    const next = aliasesDraft;
-    setAliasesDraft(null);
-    if (next === null) {
-      return;
-    }
-    const aliases = next
-      .split(/[,，]/u)
-      .map((name) => name.trim())
-      .filter((name) => name !== '');
-    if (await repository.setAliases(slug, aliases)) {
       refresh();
     }
   });
@@ -604,11 +592,85 @@ const NotePage = () => {
     { refreshDeps: [journalRepository, slug, data?.title, revision] },
   );
 
-  const save = useMemoizedFn(async (text: string) => {
+  const save = useMemoizedFn((text: string): Promise<boolean> => {
+    pendingSaves.current += 1;
     setSaveState('saving');
-    const written = await repository.save(slug, text);
-    setSaveState(written ? 'saved' : 'idle');
+    const write = saveQueue.current.then(() => repository.saveSource(slug, text));
+    saveQueue.current = write.then(
+      () => undefined,
+      () => undefined,
+    );
+    return write.then(
+      (written) => {
+        pendingSaves.current -= 1;
+        if (pendingSaves.current === 0) {
+          setSaveState(written ? 'saved' : 'idle');
+        }
+        return written;
+      },
+      (error: unknown) => {
+        pendingSaves.current -= 1;
+        if (pendingSaves.current === 0) {
+          setSaveState('idle');
+        }
+        throw error;
+      },
+    );
   });
+
+  /*
+   * The editor now owns the complete file, not only the body projection. The
+   * projection is still the unit every other feature means by "the document":
+   * export, agents, outline anchors and history all speak body lines. Deriving
+   * it from one source keeps the preamble editable without giving the rest of
+   * the page a second document model to reconcile.
+   */
+  const currentSource = useMemo(
+    () =>
+      draft !== null && draft.slug === slug ? draft.source : (data?.source ?? ''),
+    [data?.source, draft, slug],
+  );
+  const currentSnapshot =
+    draft !== null && draft.slug === slug ? draft.snapshot : null;
+  const currentNote = useMemo(
+    () =>
+      currentSnapshot?.note ??
+      (data !== null && data !== undefined && currentSource === data.source
+        ? data
+        : parseNoteFile(notePath(slug), currentSource)),
+    [currentSnapshot, currentSource, data, slug],
+  );
+  const current = currentNote?.body ?? data?.body ?? '';
+  const currentTitle = currentNote?.title ?? data?.title ?? slug;
+  const currentSubtitle = currentNote?.subtitle ?? null;
+  const currentStatus = data === undefined ? null : (currentNote?.status ?? null);
+  /** Applies a body edit by replacing only the body inside the complete source. */
+  const sourceWithBody = useMemoizedFn(
+    (nextBody: string): string =>
+      replaceNoteBody(currentSource, notePath(slug), nextBody) ?? currentSource,
+  );
+  /**
+   * Projects a complete-source line range back onto the note body.
+   *
+   * The editor now owns the whole file, while block-moving APIs still speak
+   * body lines. Refuse a range that crosses the title header: moving metadata
+   * as prose would silently remove the document's identity.
+   */
+  const bodyRangeForSourceRange = useMemoizedFn(
+    (range: LineRange): LineRange | null => {
+      const bodySourceLines = currentNote?.bodySourceLines ?? [];
+      const selected = bodySourceLines
+        .map((line, index) => ({ line, index }))
+        .filter(({ line }) => line >= range.from && line <= range.to);
+      if (selected.length !== range.to - range.from + 1) {
+        return null;
+      }
+      return {
+        from: selected[0]?.index ?? 0,
+        to: selected[selected.length - 1]?.index ?? 0,
+      };
+    },
+  );
 
   /*
    * A save confirmation is feedback about an event, not a permanent property
@@ -627,8 +689,6 @@ const NotePage = () => {
   const [isEditingWithAgent, setIsEditingWithAgent] = useState(false);
   /** Whether the share dialog is on screen (`F-OI-004`). */
   const [isSharing, setIsSharing] = useState(false);
-  /** Whether the keyword editor is showing (`F-TPM-001`). */
-  const [isEditingKeywords, setIsEditingKeywords] = useState(false);
   /** Whether the version list is showing (`F-OE-012`). */
   const [isShowingHistory, setIsShowingHistory] = useState(false);
   const versions = useNoteSnapshots(slug, isShowingHistory);
@@ -639,12 +699,12 @@ const NotePage = () => {
    * takes, so one Cmd+Z puts the note back (`F-OE-016`).
    */
   const agentEdit = useDocumentEdit({
-    title: data?.title ?? '',
-    read: () => body ?? data?.body ?? '',
+    title: currentTitle,
+    read: () => current,
     run: ai.run,
     onApply: async (text) => {
-      await save(text);
-      setBody(null);
+      await save(sourceWithBody(text));
+      setSource(null);
       refresh();
       // The panel closes on its own: the change is on the page, which is the
       // feedback, and leaving the comparison up would invite applying it twice.
@@ -675,19 +735,63 @@ const NotePage = () => {
    * Identity is the stable file id, so title and subtitle changes never move a
    * file or break a reference. The page rereads the same path after the write.
    */
-  const commitRename = useMemoizedFn(async () => {
-    const updated = await repository.setMetadata(slug, {
-      title: titleDraft,
-      subtitle: subtitleDraft,
-    });
-    if (updated === null) {
-      setIsRenaming(false);
-      return;
+  const commitRename = useMemoizedFn((): Promise<void> => {
+    const running = committingRename.current;
+    if (running !== null) {
+      return running;
     }
 
-    setIsRenaming(false);
-    setBody(null);
-    refresh();
+    const title = titleDraft.trim();
+    if (title === '') {
+      setIsRenaming(false);
+      return Promise.resolve();
+    }
+
+    /*
+     * Commit against the editor's complete source, not a second read of the
+     * file. The editor may already hold an unsaved body or keyword edit, and a
+     * metadata read/rewrite would race that blur save and can restore the old
+     * title after the page has shown the new one.
+     */
+    const source = editorRef.current?.text() ?? currentSource;
+    const next = setNoteMetadata(source, notePath(slug), {
+      title,
+      subtitle: subtitleDraft.trim() || null,
+    });
+    if (next === null) {
+      setIsRenaming(false);
+      return Promise.resolve();
+    }
+
+    const write = (async () => {
+      try {
+        if (!(await save(next))) {
+          return;
+        }
+        /*
+         * Adopt the exact string that was written before the workspace reread
+         * arrives. The title block, tab metadata and inline frontmatter then
+         * change from one source instead of briefly disagreeing.
+         */
+        setSource(next);
+        setIsRenaming(false);
+        refresh();
+      } catch {
+        setIsRenaming(false);
+      } finally {
+        committingRename.current = null;
+      }
+    })();
+    committingRename.current = write;
+    return write;
+  });
+
+  const commitRenameOnBlur = useMemoizedFn((event: FocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && event.currentTarget.contains(next)) {
+      return;
+    }
+    void commitRename();
   });
 
   /**
@@ -700,14 +804,14 @@ const NotePage = () => {
    */
   const undo = useMemoizedFn(async () => {
     if (await history.undo()) {
-      setBody(null);
+      setSource(null);
       refresh();
     }
   });
 
   const redo = useMemoizedFn(async () => {
     if (await history.redo()) {
-      setBody(null);
+      setSource(null);
       refresh();
     }
   });
@@ -727,15 +831,11 @@ const NotePage = () => {
    */
   const [picker, setPicker] = useState<'move' | 'side' | null>(null);
   /** The directory and material margin in their small-screen sheet forms. */
-  const [isOutlineOpen, setIsOutlineOpen] = useState(false);
   const [isMaterialOpen, setIsMaterialOpen] = useState(false);
-  const [marginMode, setMarginMode] = useState<DocumentMarginMode>('outline');
-  const [metadataFocusLine, setMetadataFocusLine] = useState<number | null>(null);
+  /** Whether the evidence margin fits beside the reading measure. */
+  const [isMarginVisible, setIsMarginVisible] = useState(true);
   useEffect(() => {
-    setIsOutlineOpen(false);
     setIsMaterialOpen(false);
-    setMarginMode('outline');
-    setMetadataFocusLine(null);
   }, [slug]);
   /**
    * The note shown beside the writing, by slug (`F-OE-005` US2).
@@ -809,7 +909,7 @@ const NotePage = () => {
      * the same answer the handle gives when it is dragged.
      */
     const view = focusedEditor();
-    const text = view?.state.doc.toString() ?? current;
+    const text = view?.state.doc.toString() ?? currentSource;
     const chosen = view?.state.selection.main;
     const range =
       lifted ??
@@ -821,18 +921,23 @@ const NotePage = () => {
     if (range === null) {
       return;
     }
+    const bodyRange = bodyRangeForSourceRange(range);
+    if (bodyRange === null) {
+      setNotice('文件信息不能随正文移动。');
+      return;
+    }
 
-    await save(current);
+    await save(text);
     /*
      * A copy writes **one** file: the target gains a block and the source keeps
      * its own, which is what Option-drag means (`ADR-0112`). The append goes
      * through the note repository rather than through a cut, so the source is
      * untouched and the history has the one write to undo.
      */
-    const cut = cutRange(current, range);
+    const cut = cutRange(current, bodyRange);
     const moved = copy
       ? await repository.append(target, cut.block)
-      : await repository.moveBlock(slug, range, target);
+      : await repository.moveBlock(slug, bodyRange, target);
     if (!moved) {
       setNotice(copy ? '没能复制过去：先看看那篇文稿还在不在。' : '没能移过去：先看看那篇文稿还在不在。');
       return;
@@ -840,7 +945,9 @@ const NotePage = () => {
 
     if (!copy) {
       /* The editor adopts the text the file now holds, the way any external write arrives. */
-      setBody(cut.text);
+      setSource(
+        replaceNoteBody(text, notePath(slug), cut.text) ?? text,
+      );
     }
     /*
      * The name in the notice is the one this page knows: the picker's own row
@@ -931,67 +1038,15 @@ const NotePage = () => {
    * by line, and a line index taken from unsaved text would move the wrong
    * character.
    */
-  // The editor owns the text while it is open; `null` means "not edited yet".
-  const current = body ?? data?.body ?? '';
-  /**
-   * The complete source behind the body on screen.
-   *
-   * The editor edits the body projection, while document information lives in
-   * the title header too. Reinserting the header into the draft gives the
-   * inspector one source that follows the editor without making the header
-   * editable prose.
+  /*
+   * Editor coordinates are source coordinates. References, outline entries and
+   * citation points must all use the same complete file, or a heading below the
+   * preamble lands several lines above the card that points at it.
    */
-  const currentSource = useMemo(() => {
-    const saved = data?.source;
-    if (saved === undefined) {
-      return '';
-    }
-    return body === null || body === data?.body
-      ? saved
-      : (replaceNoteBody(saved, notePath(slug), current) ?? saved);
-  }, [body, current, data?.body, data?.source, slug]);
-  const sourceNote = useMemo(
-    () => parseNoteFile(notePath(slug), currentSource),
-    [currentSource, slug],
+  const footnotes = useMemo(
+    () => footnoteMaterialsOf(footnoteReferencesIn(currentSource)),
+    [currentSource],
   );
-  const metadata = useMemo(() => readDocumentMetadata(currentSource), [currentSource]);
-  const metadataCount = useMemo(
-    () =>
-      metadata.entries.reduce((total, entry) => {
-        if (entry.kind === 'comment') {
-          return total;
-        }
-        if (entry.kind === 'drawer' && entry.name.toUpperCase() === 'PROPERTIES') {
-          return total + Math.max(1, entry.properties.length);
-        }
-        return total + 1;
-      }, 0),
-    [metadata.entries],
-  );
-  /** What the document says its task states are, including file-header keywords. */
-  const declaredKeywords = useMemo(() => readTodoKeywords(currentSource), [currentSource]);
-  const preamble = metadata.preamble;
-  const preambleLabel =
-    preamble === null || (preamble.itemCount === 0 && preamble.commentCount === 0)
-      ? null
-      : preamble.itemCount === 0
-        ? `文档信息 · ${String(preamble.lineCount)} 行`
-        : `文档信息 · ${String(preamble.itemCount)} 项 · ${String(preamble.lineCount)} 行`;
-  const bodyLineOfSource = useMemo(
-    () =>
-      new Map(
-        (sourceNote?.bodySourceLines ?? []).map((sourceLine, bodyLine) => [sourceLine, bodyLine]),
-      ),
-    [sourceNote],
-  );
-  const sourceLineOfBody = useMemo(
-    () =>
-      new Map(
-        (sourceNote?.bodySourceLines ?? []).map((sourceLine, bodyLine) => [bodyLine, sourceLine]),
-      ),
-    [sourceNote],
-  );
-  const footnotes = useMemo(() => footnoteMaterialsOf(footnoteReferencesIn(current)), [current]);
   const materials = useMemo(
     () => noteMaterials(references ?? [], footnotes),
     [footnotes, references],
@@ -1002,12 +1057,24 @@ const NotePage = () => {
    * over from a shorter version is counted as unplaced instead of guessed onto
    * the last line.
    */
-  const lineCount = useMemo(() => current.split('\n').length, [current]);
+  const lineCount = useMemo(
+    () => currentSnapshot?.lineCount ?? currentSource.split('\n').length,
+    [currentSnapshot, currentSource],
+  );
+  /*
+   * The export dialog receives this object on every page render. Keeping its
+   * identity stable prevents a closed preview from treating unrelated state as
+   * a new document and re-rendering the whole export in the background.
+   */
+  const exportDoc = useMemo(
+    () => noteDocument({ title: currentTitle, body: current }),
+    [current, currentTitle],
+  );
   /*
    * Whether the text on screen is ahead of the file the reference index read.
    * Its line numbers describe the saved version until the next save lands.
    */
-  const isDirty = body !== null && body !== (data?.body ?? '');
+  const isDirty = draft !== null && draft.slug === slug && currentSource !== (data?.source ?? '');
   /** Local day, for the rules that ask how long ago something was written. */
   const today = toLocalDay(new Date());
 
@@ -1022,8 +1089,8 @@ const NotePage = () => {
      * not the two texts happen to match: whatever gets saved will replace what
      * is on disk, and the person is the one who decides which of the two that is.
      */
-    setHasExternalConflict(body !== null);
-  }, [external.revision, seenExternal, body]);
+    setHasExternalConflict(draft !== null && draft.slug === slug);
+  }, [external.revision, seenExternal, draft, slug]);
 
   /*
    * What the chat may read while this page is open (`F-IA-009`, `ADR-0026`):
@@ -1032,7 +1099,8 @@ const NotePage = () => {
    * and ends — and it is offered as a chip rather than assumed.
    */
   const chatContext = useMemo<readonly ChatContextItem[]>(() => {
-    const text = selection === null ? '' : current.slice(selection.from, selection.to).trim();
+    const text =
+      selection === null ? '' : currentSource.slice(selection.from, selection.to).trim();
     if (text === '') {
       return [];
     }
@@ -1045,14 +1113,14 @@ const NotePage = () => {
         sources: [
           {
             reference: noteReference(slug),
-            label: `${data?.title ?? slug} · 选中的一段`,
+            label: `${currentTitle} · 选中的一段`,
             day: '',
             text,
           },
         ],
       },
     ];
-  }, [current, selection, slug, data?.title]);
+  }, [currentSource, selection, currentTitle, slug]);
 
   useDeclareChatContext(chatContext);
 
@@ -1069,8 +1137,8 @@ const NotePage = () => {
     () =>
       sectionAnchor === null || data === undefined || data === null
         ? null
-        : resolveAnchor(data.body, sectionAnchor),
-    [sectionAnchor, data],
+        : resolveAnchor(currentSource, sectionAnchor),
+    [sectionAnchor, currentSource, data],
   );
   const section = useMemo(
     () =>
@@ -1079,20 +1147,11 @@ const NotePage = () => {
         : { anchor: sectionAnchor, line: landing.line, title: landing.title },
     [landing, sectionAnchor],
   );
-  /** The note's own table of contents, drawn from the text on screen. */
-  const outline = useMemo(() => outlineOf(current), [current]);
-
-  /** Keeps the rest of this note's address while changing how it is read. */
-  const noteViewHref = (next: NoteView): string => {
-    const params = new URLSearchParams(searchParams);
-    if (next === 'document') {
-      params.delete('view');
-    } else {
-      params.set('view', next);
-    }
-    const query = params.toString();
-    return `/notes/${encodeURIComponent(slug)}${query === '' ? '' : `?${query}`}`;
-  };
+  /** The note's own table of contents, published to the window rail. */
+  const outline = useMemo(
+    () => currentSnapshot?.outline ?? outlineOf(currentSource),
+    [currentSnapshot, currentSource],
+  );
 
   /**
    * Opens one document a discovery named.
@@ -1152,7 +1211,7 @@ const NotePage = () => {
 
   const old = useOldKnowledge(
     oldKnowledge,
-    { title: data?.title ?? '', excerpt: current.slice(0, 300) },
+    { title: currentTitle, excerpt: current.slice(0, 300) },
     today,
   );
 
@@ -1173,7 +1232,7 @@ const NotePage = () => {
     const reference =
       document.kind === 'note' ? noteReference(document.id) : journalReference(document.id);
     const line = `[[${reference}][${document.title}]]`;
-    await save(`${current.trimEnd()}\n\n${line}\n`);
+    await save(sourceWithBody(`${current.trimEnd()}\n\n${line}\n`));
     setCitedOld((cited) => new Set(cited).add(document.key));
   });
 
@@ -1196,7 +1255,7 @@ const NotePage = () => {
     gaps,
     {
       slug,
-      title: data?.title ?? '',
+      title: currentTitle,
       headings: outline.map((entry) => entry.title),
       excerpt: current.slice(0, 300),
     },
@@ -1216,7 +1275,7 @@ const NotePage = () => {
    * @param topic - The section's title, from the agent.
    */
   const addGapSection = useMemoizedFn(async (topic: string): Promise<void> => {
-    await save(`${current.trimEnd()}\n\n* ${topic}\n`);
+    await save(sourceWithBody(`${current.trimEnd()}\n\n* ${topic}\n`));
     setWrittenGaps((written) => new Set(written).add(topic));
   });
 
@@ -1230,7 +1289,7 @@ const NotePage = () => {
    * @param topic - What to do, from the agent.
    */
   const addGapTask = useMemoizedFn(async (topic: string): Promise<void> => {
-    await save(`${current.trimEnd()}\n\n- [ ] ${topic}\n`);
+    await save(sourceWithBody(`${current.trimEnd()}\n\n- [ ] ${topic}\n`));
     setWrittenGaps((written) => new Set(written).add(topic));
   });
 
@@ -1329,7 +1388,7 @@ const NotePage = () => {
      * notes layer is never pushed out of the prompt.
      */
     const index = await journalRepository.indexDocuments({
-      about: meaningQueryOf(data?.title ?? slug, data?.body ?? ''),
+      about: meaningQueryOf(currentTitle, current),
     });
     /*
      * AC4: what the graph already connects is not a discovery. This note itself
@@ -1351,7 +1410,7 @@ const NotePage = () => {
     // (`ADR-0074`); the verdict is per note, so saying no here does not silence
     // that document everywhere.
     meaning.find(
-      meaningQueryOf(data?.title ?? slug, data?.body ?? ''),
+      meaningQueryOf(currentTitle, current),
       withoutRejected(
         candidates,
         (candidate) => ({ surface: 'discovery', target: slug, subject: candidate.key }),
@@ -1369,6 +1428,16 @@ const NotePage = () => {
    */
   const [caretLine, setCaretLine] = useState(0);
   const caretSection = useMemo(() => sectionAt(outline, caretLine), [outline, caretLine]);
+  const [activeOutlineAnchor, setActiveOutlineAnchor] = useState<string | null>(null);
+
+  /*
+   * Caret movement wins while writing. Scrolling updates the same anchor below,
+   * so the outline can also describe what the reader is looking at when the
+   * caret stays parked in another section.
+   */
+  useEffect(() => {
+    setActiveOutlineAnchor(caretSection?.anchor ?? null);
+  }, [caretLine, caretSection?.anchor, outline]);
 
   /**
    * The link or block reference under the caret, and where to draw its action.
@@ -1393,7 +1462,7 @@ const NotePage = () => {
    * caret there and brings it into view, and the document is unchanged, which is
    * what "go to this heading" means while writing.
    */
-  const jumpToSection = (anchor: string): void => {
+  const jumpToSection = useMemoizedFn((anchor: string): void => {
     const entry = outline.find((candidate) => candidate.anchor === anchor);
     if (entry === undefined) {
       return;
@@ -1404,7 +1473,8 @@ const NotePage = () => {
      * where it went would leave the reader looking for the place.
      */
     editorRef.current?.revealLine(entry.line, { focus: true, highlight: true });
-  };
+  });
+
   /*
    * Where the caret was, from the editor's own report (`F-OE-009`).
    *
@@ -1414,8 +1484,7 @@ const NotePage = () => {
    * meant, and the document cannot change under it while the file is being
    * stored — every write goes through this page.
    */
-  const caretRef = useRef<{ readonly text: string; readonly from: number; readonly to: number }>({
-    text: '',
+  const caretRef = useRef<{ readonly from: number; readonly to: number }>({
     from: 0,
     to: 0,
   });
@@ -1443,7 +1512,7 @@ const NotePage = () => {
       return;
     }
     const name = standing.action.name;
-    const target = resolveAnchor(caretRef.current.text, name);
+    const target = resolveAnchor(editorRef.current?.text() ?? currentSource, name);
     if (target !== null) {
       editorRef.current?.revealLine(target.line, { focus: true, highlight: true });
     }
@@ -1465,7 +1534,8 @@ const NotePage = () => {
    */
   const voice = useVoiceNote(
     useMemoizedFn((link: string) => {
-      const { text, from, to } = caretRef.current;
+      const { from, to } = caretRef.current;
+      const text = editorRef.current?.text() ?? currentSource;
       const snippet = spacedSnippet(text.slice(0, from), text.slice(to), link);
       editorRef.current?.replaceRange(from, to, snippet);
     }),
@@ -1492,6 +1562,119 @@ const NotePage = () => {
     }
     return host.getBoundingClientRect().top + top;
   });
+
+  /*
+   * The outline follows the viewport centre as well as the caret. The centre is
+   * the section a reader is looking at, while the caret can stay in a paragraph
+   * that is no longer on screen.
+   */
+  useEffect(() => {
+    const scroller = editorShellRef.current?.closest<HTMLElement>('[data-main-scroll]');
+    if (scroller === null || scroller === undefined) {
+      return;
+    }
+    let timer: number | null = null;
+    const update = (): void => {
+      timer = null;
+      const box = scroller.getBoundingClientRect();
+      if (box.height <= 0) {
+        return;
+      }
+      /*
+       * Ask the editor for the line under the viewport centre once. Walking
+       * every heading and asking for its layout is linear in the outline and
+       * made scrolling a 23k-line document spend its frame on the rail rather
+       * than on the text.
+       */
+      const centreLine = editorRef.current?.lineAtScreenY(box.top + box.height / 2) ?? null;
+      const viewportSection =
+        centreLine === null
+          ? sectionAtViewport(outline, lineScreenTop, box.top, box.height)
+          : sectionAt(outline, centreLine);
+      setActiveOutlineAnchor(viewportSection?.anchor ?? null);
+    };
+    const schedule = (): void => {
+      if (timer !== null) {
+        return;
+      }
+      timer = window.setTimeout(update, 16);
+    };
+    schedule();
+    scroller.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    observer?.observe(scroller);
+    return () => {
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
+      scroller.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      observer?.disconnect();
+    };
+  }, [lineScreenTop, outline]);
+
+  const { publish: publishOutline, clear: clearOutline } = useNoteOutlinePublisher();
+  useEffect(() => {
+    publishOutline({
+      slug,
+      entries: outline,
+      current: activeOutlineAnchor,
+      onOpen: jumpToSection,
+    });
+  }, [activeOutlineAnchor, outline, publishOutline, jumpToSection, slug]);
+  useEffect(() => () => clearOutline(slug), [clearOutline, slug]);
+
+  /**
+   * Finds the visible mark a material's connector starts from.
+   *
+   * Footnote points carry their line and occurrence. Internal links expose
+   * both their Org reference and their editor line, so a repeated link to the
+   * same target resolves to the mark on the line that owns this material.
+   *
+   * @param reference - Material whose citation mark is wanted.
+   * @param occurrence - Index among repeated footnote points on the same line.
+   * @returns Viewport-space centre of the mark, or `null` when it is not drawn.
+   */
+  const referenceAnchorPoint = useMemoizedFn(
+    (reference: NoteMaterial, occurrence: number): EvidenceAnchorPoint | null => {
+      const host = editorShellRef.current;
+      if (host === null) {
+        return null;
+      }
+      let point: Element | null = null;
+      if (reference.kind === 'footnote') {
+        if (reference.line === null) {
+          return null;
+        }
+        const points = host.querySelectorAll(
+          `[data-reference-point-line="${String(reference.line)}"]`,
+        );
+        point = points.item(occurrence) ?? points.item(points.length - 1);
+      } else {
+        const target =
+          reference.kind === 'note'
+            ? noteReference(reference.id)
+            : journalReference(reference.id);
+        const labels = [...host.querySelectorAll<HTMLElement>('[data-org-link]')].filter(
+          (candidate) =>
+            candidate.dataset.orgLink === target &&
+            (reference.line === null ||
+              candidate.dataset.orgLinkLine === String(reference.line)),
+        );
+        const label = labels[occurrence];
+        point = label?.parentElement?.querySelector('.cm-org-reference-point') ?? null;
+      }
+      if (point === null) {
+        return null;
+      }
+      const box = point.getBoundingClientRect();
+      return box.width === 0 && box.height === 0
+        ? null
+        : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    },
+  );
 
   /**
    * Brings a line quoted in the rail to the middle of the page.
@@ -1527,110 +1710,6 @@ const NotePage = () => {
   });
 
   /**
-   * Opens the information margin from a metadata locator in the writing
-   * surface. The caret stays in the prose; opening metadata is not the same act
-   * as revealing its source.
-   *
-   * @param bodyLine - Zero-based line in the body the editor draws.
-   */
-  const openMetadataAtBodyLine = useMemoizedFn((bodyLine: number) => {
-    setMarginMode('info');
-    setMetadataFocusLine(sourceLineOfBody.get(bodyLine) ?? null);
-  });
-
-  /**
-   * Opens the information margin from the summary of the file preamble.
-   *
-   * The preamble is not part of the editor body, so this locator is rendered by
-   * the page. Its count still comes from the complete source, including the
-   * title line and comments the markdown reading leaves out.
-   */
-  const openDocumentInformation = useMemoizedFn(() => {
-    setMarginMode('info');
-    setMetadataFocusLine(preamble?.startLine ?? null);
-  });
-
-  /**
-   * Brings one metadata source line back into the editor.
-   *
-   * Lines in the title header are not part of the body projection; they remain
-   * visible in the information margin and keep their existing field editors.
-   *
-   * @param sourceLine - Zero-based line in the complete note file.
-   */
-  const revealMetadataSource = useMemoizedFn((sourceLine: number) => {
-    const bodyLine = bodyLineOfSource.get(sourceLine);
-    if (bodyLine === undefined) {
-      setMetadataFocusLine(sourceLine);
-      return;
-    }
-    revealReference(bodyLine);
-  });
-
-  /**
-   * Writes one known metadata field by source line.
-   *
-   * The inspector edits the same source the editor is looking at, including a
-   * body draft that has not landed yet. One full-source write keeps the draft
-   * and the field change together, and the editor starts from the saved result
-   * afterwards.
-   *
-   * @param sourceLine - Zero-based line in the complete note file.
-   * @param value - Replacement value for that field.
-   * @returns Whether the workspace accepted the write.
-   */
-  const commitMetadataValue = useMemoizedFn(async (sourceLine: number, value: string) => {
-    const next = setDocumentMetadataValue(currentSource, sourceLine, value);
-    if (next === null || next === currentSource) {
-      return false;
-    }
-    setSaveState('saving');
-    const written = await repository.saveSource(slug, next);
-    setSaveState(written ? 'saved' : 'idle');
-    if (written) {
-      setBody(null);
-      refresh();
-    }
-    return written;
-  });
-
-  /**
-   * Adds one metadata field at the source location its scope owns.
-   *
-   * The destination is decided by core: a document field is a keyword at the
-   * end of the file header, while a heading field is a property in that
-   * heading's drawer. The returned line lets the margin bring the new row into
-   * view once the saved source has been read back.
-   *
-   * @param scope - Document or heading that will own the field.
-   * @param key - Org key without `#+` or colons.
-   * @param value - Single-line value.
-   * @returns The inserted source line, or `null` when the write was refused.
-   */
-  const addMetadataField = useMemoizedFn(
-    async (
-      scope: DocumentMetadataScope,
-      key: string,
-      value: string,
-    ): Promise<number | null> => {
-      const insertion = insertDocumentMetadata(currentSource, scope, key, value);
-      if (insertion === null) {
-        return null;
-      }
-      setSaveState('saving');
-      const written = await repository.saveSource(slug, insertion.text);
-      setSaveState(written ? 'saved' : 'idle');
-      if (!written) {
-        return null;
-      }
-      setBody(null);
-      setMetadataFocusLine(insertion.line);
-      refresh();
-      return insertion.line;
-    },
-  );
-
-  /**
    * Stores files and writes their links where the caret is.
    *
    * The file is written **before** the link exists, so the document never points
@@ -1645,7 +1724,8 @@ const NotePage = () => {
     if (links.length === 0) {
       return refused;
     }
-    const { text, from, to } = caretRef.current;
+    const { from, to } = caretRef.current;
+    const text = editorRef.current?.text() ?? currentSource;
     const snippet = spacedSnippet(text.slice(0, from), text.slice(to), links.join(' '));
     editorRef.current?.replaceRange(from, to, snippet);
     return refused;
@@ -1980,76 +2060,58 @@ const NotePage = () => {
           </aside>
   );
 
-  const hasReferences = materials.length > 0;
-
-  /*
-   * The document margin has two readings of the same paper: where its sections
-   * are, and what it cites. It opens on the outline because finding one's place
-   * is the first act when a note opens; both readings keep the same width and
-   * never move the writing.
+  /**
+   * Draws one document-information source where the editor folded it.
+   *
+   * The header belongs to a drawer or delimited block; its body remains the
+   * editor's own source. Single-line keywords never arrive here because the
+   * editor draws their exact text as a native chip.
    */
-  const outlineMargin = (
-    <div data-document-outline className="py-1">
-      {outline.length === 0 ? (
-        <p className="px-2 py-1.5 text-small text-text-disabled">还没有分节</p>
-      ) : (
-        <NoteOutline
-          entries={outline}
-          current={caretSection?.anchor ?? null}
-          onOpen={jumpToSection}
-        />
-      )}
-    </div>
+  const renderDocumentInformation = useMemoizedFn(
+    (information: DocumentInformationSource): ReactNode => (
+      <InlineDocumentSource
+        label={information.label}
+        source={information.source}
+        shape={information.shape}
+        expanded={information.expanded}
+        inline={information.inline ?? false}
+        selected={information.selected}
+        closed={information.closed}
+        onToggle={information.onToggle}
+        onNavigateOut={information.onNavigateOut}
+      />
+    ),
   );
 
-  const referencesMargin = hasReferences ? (
+  const hasReferences = materials.length > 0;
+  const evidenceMargin = hasReferences ? (
     <ReferenceRail
       references={materials}
-      text={current}
+      text={currentSource}
       lineCount={lineCount}
       lineScreenTop={lineScreenTop}
       contentRef={editorShellRef}
-      revision={`${String(lineCount)}:${String(current.length)}`}
+      revision={`${String(lineCount)}:${String(currentSource.length)}`}
       activeLine={caretLine}
       onReveal={revealReference}
       stale={isDirty}
+      referenceAnchorPoint={referenceAnchorPoint}
       className="min-h-0"
     />
-  ) : (
-    <p className="px-2 py-1.5 text-small text-text-disabled">还没有引用</p>
-  );
-
-  const informationMargin = (
-    <DocumentMetadataPanel
-      metadata={metadata}
-      display={settings.metadataDisplay ?? DEFAULT_METADATA_DISPLAY}
-      focusLine={metadataFocusLine}
-      onReveal={revealMetadataSource}
-      onChange={commitMetadataValue}
-      onAdd={addMetadataField}
-    />
-  );
+  ) : null;
 
   /*
-   * A note opened from a link takes the right margin instead of the document
-   * sidebar. Closing it returns to the outline/reference reading, which is the
-   * same surface the note had before the link was followed.
+   * A note opened from a link takes the right margin instead of the evidence
+   * stream. Closing it returns to the same evidence surface the note had before
+   * the link was followed. With no evidence to show, the document keeps the
+   * whole card rather than reserving an empty margin.
    */
   const noteMargin =
     sideSlug !== null ? (
       sidePane
-    ) : (
-      <DocumentMarginPanel
-        key={slug}
-        outline={outlineMargin}
-        references={referencesMargin}
-        referenceCount={materials.length}
-        info={informationMargin}
-        infoCount={metadataCount}
-        mode={marginMode}
-        onModeChange={setMarginMode}
-      />
-    );
+    ) : hasReferences ? (
+      <DocumentMarginPanel key={slug} evidence={evidenceMargin} />
+    ) : undefined;
 
   return (
     <DocumentSurface
@@ -2074,47 +2136,65 @@ const NotePage = () => {
       }
       title={
         isRenaming ? (
-          <div className="flex flex-col gap-2">
-            <input
-              ref={titleInputRef}
-              value={titleDraft}
-              onChange={(event) => setTitleDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (isImeComposing(event)) {
-                  return;
-                }
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void commitRename();
-                }
-                if (event.key === 'Escape') {
-                  setIsRenaming(false);
-                }
-              }}
-              aria-label="文稿标题"
-              data-field
-              className={`w-full rounded-control bg-transparent outline-none ${DOCUMENT_IDENTITY_CLASS}`}
-            />
-            <input
-              value={subtitleDraft}
-              onChange={(event) => setSubtitleDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (isImeComposing(event)) {
-                  return;
-                }
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void commitRename();
-                }
-                if (event.key === 'Escape') {
-                  setIsRenaming(false);
-                }
-              }}
-              aria-label="文稿副标题"
-              placeholder="副标题"
-              data-field
-              className="w-full rounded-control bg-transparent font-content-serif text-h3-d text-text-secondary outline-none placeholder:text-text-disabled"
-            />
+          <div className="flex flex-col gap-1.5" onBlur={commitRenameOnBlur}>
+            <div className="flex items-center gap-2">
+              <input
+                ref={titleInputRef}
+                value={titleDraft}
+                onChange={(event) => setTitleDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (isImeComposing(event)) {
+                    return;
+                  }
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    void commitRename();
+                  }
+                  if (event.key === 'Escape') {
+                    setIsRenaming(false);
+                  }
+                }}
+                aria-label="文稿标题"
+                data-field
+                className={`min-w-0 flex-1 rounded-control bg-transparent outline-none ${DOCUMENT_IDENTITY_CLASS}`}
+              />
+              {!isSubtitleOpen ? (
+                <button
+                  type="button"
+                  aria-label="添加副标题"
+                  onClick={() => {
+                    setIsSubtitleOpen(true);
+                    window.requestAnimationFrame(() => subtitleInputRef.current?.focus());
+                  }}
+                  className="shrink-0 text-label text-text-disabled transition-colors hover:text-text-secondary"
+                >
+                  ＋ 副标题
+                </button>
+              ) : null}
+            </div>
+            {isSubtitleOpen ? (
+              <input
+                ref={subtitleInputRef}
+                value={subtitleDraft}
+                onChange={(event) => setSubtitleDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (isImeComposing(event)) {
+                    return;
+                  }
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    void commitRename();
+                  }
+                  if (event.key === 'Escape') {
+                    setIsRenaming(false);
+                  }
+                }}
+                aria-label="文稿副标题"
+                placeholder="副标题"
+                data-field
+                className="w-full rounded-control bg-transparent font-content-serif text-h3-d text-text-secondary outline-none placeholder:text-text-disabled"
+              />
+            ) : null}
           </div>
         ) : (
           /*
@@ -2127,27 +2207,40 @@ const NotePage = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setTitleDraft(data?.title ?? '');
-                  setSubtitleDraft(data?.subtitle ?? '');
+                  setTitleDraft(currentTitle);
+                  setSubtitleDraft(currentSubtitle ?? '');
+                  setIsSubtitleOpen(currentSubtitle !== null);
                   setIsRenaming(true);
                 }}
-                title={`编辑文稿信息：${data?.title ?? ''}`}
+                title={`编辑文稿信息：${currentTitle}`}
                 className="text-left"
               >
-                {data?.title ?? (error === undefined ? '…' : '未找到')}
+                {isOpening ? (
+                  showsOpeningSkeleton ? (
+                    <span
+                      aria-hidden="true"
+                      className="my-[0.18em] block h-[0.72em] w-[min(22rem,64%)] rounded-[4px] bg-bg-ui motion-safe:animate-pulse"
+                    />
+                  ) : (
+                    '…'
+                  )
+                ) : (
+                  currentTitle
+                )}
               </button>
             </h1>
-            {data?.subtitle !== null && data?.subtitle !== undefined && (
+            {currentSubtitle !== null && (
               <button
                 type="button"
                 onClick={() => {
-                  setTitleDraft(data.title);
-                  setSubtitleDraft(data.subtitle ?? '');
+                  setTitleDraft(currentTitle);
+                  setSubtitleDraft(currentSubtitle);
+                  setIsSubtitleOpen(true);
                   setIsRenaming(true);
                 }}
                 className="text-left font-content-serif text-h3-d leading-snug text-text-secondary"
               >
-                {data.subtitle}
+                {currentSubtitle}
               </button>
             )}
           </div>
@@ -2159,16 +2252,16 @@ const NotePage = () => {
             label="文档状态"
             icon={
               <span className="flex items-center gap-1 px-0.5 text-label">
-                {data?.status === null || data?.status === undefined
+                {currentStatus === null
                   ? '＋ 状态'
-                  : statusLabelOf(data.status)}
+                  : statusLabelOf(currentStatus)}
               </span>
             }
             items={[
               ...NOTE_STATUSES.map((value) => ({
                 id: `status-${value}`,
                 label: statusLabelOf(value),
-                disabled: data?.status === value,
+                disabled: currentStatus === value,
                 onSelect: () => {
                   void chooseStatus(value);
                 },
@@ -2176,7 +2269,7 @@ const NotePage = () => {
               {
                 id: 'status-unstated',
                 label: '不声明',
-                disabled: data?.status === null || data?.status === undefined,
+                disabled: currentStatus === null,
                 onSelect: () => {
                   void chooseStatus(null);
                 },
@@ -2184,97 +2277,11 @@ const NotePage = () => {
             ]}
           />
 
-          {audienceDraft !== null ? (
-            <input
-              ref={audienceInputRef}
-              value={audienceDraft}
-              onChange={(event) => setAudienceDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (isImeComposing(event)) {
-                  return;
-                }
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void commitAudience();
-                }
-                if (event.key === 'Escape') {
-                  setAudienceDraft(null);
-                }
-              }}
-              onBlur={() => {
-                void commitAudience();
-              }}
-              aria-label="受众"
-              placeholder="例如：团队"
-              className="w-48 rounded-control bg-bg-ui px-2 py-0.5 text-label text-text-primary outline-none placeholder:text-text-disabled"
-            />
-          ) : aliasesDraft !== null ? (
-            <input
-              ref={aliasesInputRef}
-              value={aliasesDraft}
-              onChange={(event) => setAliasesDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (isImeComposing(event)) {
-                  return;
-                }
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void commitAliases();
-                }
-                if (event.key === 'Escape') {
-                  setAliasesDraft(null);
-                }
-              }}
-              onBlur={() => {
-                void commitAliases();
-              }}
-              aria-label="别名"
-              placeholder="别的叫法，用逗号分开"
-              className="w-48 rounded-control bg-bg-ui px-2 py-0.5 text-label text-text-primary outline-none placeholder:text-text-disabled"
-            />
-          ) : (
-            <OverflowMenu
-              label="文稿属性"
-              icon={
-                <span className="flex items-center gap-1 px-0.5 text-label">
-                  <SlidersHorizontal aria-hidden="true" size={13} />
-                  属性
-                </span>
-              }
-              items={[
-                {
-                  id: 'keywords',
-                  label: `关键词 · ${
-                    declaredKeywords.open.join('/') || '未设置'
-                  }${declaredKeywords.done.length > 0 ? ` / ${declaredKeywords.done.join('/')}` : ''}`,
-                  onSelect: () => setIsEditingKeywords(true),
-                },
-                {
-                  id: 'audience',
-                  label:
-                    data?.audience === null || data?.audience === undefined
-                      ? '设置受众'
-                      : `受众 · ${data.audience}`,
-                  onSelect: () => setAudienceDraft(data?.audience ?? ''),
-                },
-                {
-                  id: 'aliases',
-                  label:
-                    (data?.aliases ?? []).length === 0
-                      ? '设置别名'
-                      : `别名 · ${(data?.aliases ?? []).join('、')}`,
-                  onSelect: () => setAliasesDraft((data?.aliases ?? []).join(', ')),
-                },
-              ]}
-            />
-          )}
-
           {!isRenaming && saveState !== 'idle' && (
             <span role="status">{saveState === 'saving' ? '保存中…' : '已保存'}</span>
           )}
         </div>
       }
-      views={<NoteViewSwitch view="document" hrefFor={noteViewHref} />}
       actions={
         <>
           {/*
@@ -2310,21 +2317,12 @@ const NotePage = () => {
                   What is left in the bar is what leaves the page — the export
                   menu — and the deliberate step away from it.
                 */}
-                <button
-                  type="button"
-                  aria-expanded={isOutlineOpen}
-                  onClick={() => setIsOutlineOpen(true)}
-                  className={`${PAGE_ACTION_CLASS} min-[1180px]:hidden`}
-                >
-                  <ListTree size={14} strokeWidth={1.6} aria-hidden="true" />
-                  大纲
-                </button>
-                {hasReferences && (
+                {hasReferences && !isMarginVisible && (
                   <button
                     type="button"
                     aria-expanded={isMaterialOpen}
                     onClick={() => setIsMaterialOpen(true)}
-                    className={`${PAGE_ACTION_CLASS} min-[1180px]:hidden`}
+                    className={PAGE_ACTION_CLASS}
                   >
                     <Link2 size={14} strokeWidth={1.6} aria-hidden="true" />
                     材料
@@ -2339,14 +2337,14 @@ const NotePage = () => {
                       id: 'note-markdown',
                       label: '整篇（Markdown）',
                       onSelect: () => {
-                        exportDocument(noteDocument({ title: data?.title ?? '', body: current }), 'markdown');
+                        exportDocument(exportDoc, 'markdown');
                       },
                     },
                     {
                       id: 'note-html',
                       label: '整篇（HTML）',
                       onSelect: () => {
-                        exportDocument(noteDocument({ title: data?.title ?? '', body: current }), 'html');
+                        exportDocument(exportDoc, 'html');
                       },
                     },
                     {
@@ -2359,7 +2357,7 @@ const NotePage = () => {
                       id: 'note-docx',
                       label: '整篇（Word）',
                       onSelect: () => {
-                        exportDocument(noteDocument({ title: data?.title ?? '', body: current }), 'docx');
+                        exportDocument(exportDoc, 'docx');
                       },
                     },
                     {
@@ -2371,7 +2369,7 @@ const NotePage = () => {
                       id: 'note-epub',
                       label: '整篇（EPUB）',
                       onSelect: () => {
-                        exportDocument(noteDocument({ title: data?.title ?? '', body: current }), 'epub');
+                        exportDocument(exportDoc, 'epub');
                       },
                     },
                     {
@@ -2406,7 +2404,7 @@ const NotePage = () => {
                         exportDocument(
                           selectionDocument(
                             current.slice(selection.from, selection.to),
-                            data?.title ?? '',
+                            currentTitle,
                           ),
                           'markdown',
                         );
@@ -2423,7 +2421,7 @@ const NotePage = () => {
                         exportDocument(
                           selectionDocument(
                             current.slice(selection.from, selection.to),
-                            data?.title ?? '',
+                            currentTitle,
                           ),
                           'html',
                         );
@@ -2500,6 +2498,7 @@ const NotePage = () => {
         </>
       }
       margin={noteMargin}
+      onMarginVisibilityChange={setIsMarginVisible}
     >
 
         {isConfirmingDelete && (
@@ -2514,7 +2513,7 @@ const NotePage = () => {
           </p>
         )}
 
-        {data === null && error === undefined && (
+        {data === null && error === undefined && !isOpening && (
           /*
            * The other half of `F-OE-009` AC-OE-009.1 (`ADR-0153`): a link to a
            * note nobody has written is a link to a page that does not exist yet,
@@ -2535,6 +2534,10 @@ const NotePage = () => {
               新建这篇文稿
             </button>
           </div>
+        )}
+
+        {isOpening && showsOpeningSkeleton && (
+          <DocumentOpeningSkeleton showStatus={showsOpeningStatus} />
         )}
 
         {data !== null && data !== undefined && (
@@ -2605,7 +2608,7 @@ const NotePage = () => {
                      */
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
-                      setBody(null);
+                      setSource(null);
                       setHasExternalConflict(false);
                     }}
                     className="rounded-control bg-panel-surface px-3 py-1 text-label text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
@@ -2624,17 +2627,6 @@ const NotePage = () => {
             )}
 
             <div data-note-sheet className="border-y border-border-toolbar py-4">
-                {preambleLabel !== null && (
-                  <button
-                    type="button"
-                    onClick={openDocumentInformation}
-                    data-document-information
-                    className="mb-2 inline-flex h-6 max-w-full items-center gap-1 rounded-[6px] px-2 text-label text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-secondary"
-                  >
-                    <Info size={11} strokeWidth={1.6} aria-hidden="true" />
-                    <span className="truncate">{preambleLabel}</span>
-                  </button>
-                )}
                 {/*
                  * The picker sits inside a `relative` wrapper so the editor can
                  * report caret coordinates without knowing where it is on the
@@ -2643,7 +2635,11 @@ const NotePage = () => {
                 <div
                   ref={editorShellRef}
                   data-note-editor-shell
-                  className="relative -ml-[var(--app-editor-gutter-width)] max-[760px]:ml-0"
+                  className={`relative max-[760px]:ml-0 ${
+                    settings.showEditorGutter !== false
+                      ? '-ml-[var(--app-editor-gutter-width)]'
+                      : ''
+                  }`}
                   /*
                    * A picture pasted into a note is the same act as one pasted
                    * into an entry (`F-CI-002` AC4, `ADR-0080`). The handler is on
@@ -2670,20 +2666,23 @@ const NotePage = () => {
                 >
                   <OrgEditor
                     ref={editorRef}
+                    notePath={notePath(slug)}
                     mode={settings.editorMode ?? DEFAULT_EDITOR_MODE}
+                    showGutter={settings.showEditorGutter !== false}
+                    alwaysShowFoldGutter={settings.alwaysShowFoldGutter === true}
                     renderValues={settings.renderValues === true}
-                    onOpenMetadata={openMetadataAtBodyLine}
+                    renderDocumentInformation={renderDocumentInformation}
                     renderAttachment={(path, label) => (
                       <AttachmentMedia path={path} relativeTo={notePath(slug)} label={label} />
                     )}
-                    value={current}
-                    onChange={setBody}
+                    value={currentSource}
+                    onChange={setSource}
                     onSave={(text) => {
-                      if (text === data?.body) {
-                        setBody(null);
+                      if (text === data?.source) {
+                        setSource(null);
                         return;
                       }
-                      setBody(text);
+                      setSource(text);
                       void save(text);
                     }}
                     onCancel={() => undefined}
@@ -2702,11 +2701,18 @@ const NotePage = () => {
                       // come from the same report.
                       link.onCaretContext(context);
                       caretRef.current = {
-                        text: context.text,
                         from: context.selection?.from ?? context.caret,
                         to: context.selection?.to ?? context.caret,
                       };
-                      setCaretLine(lineOfCaret(context.text, context.caret));
+                      /*
+                       * Outline and reference highlighting follow the caret,
+                       * but they are not the edit. Marking those updates as
+                       * transitions keeps a held arrow key responsive while
+                       * the two ancillary columns catch up.
+                       */
+                      startTransition(() => {
+                        setCaretLine(context.line);
+                      });
                       setSelection(context.selection);
                       /*
                        * Somewhere to go, rather than text to write: a link and
@@ -2717,14 +2723,29 @@ const NotePage = () => {
                        */
                       const standing =
                         context.selection === null
-                          ? caretActionAt(context.text, context.caret)
+                          ? caretActionOnLine(
+                              context.lineText,
+                              context.caret - context.lineFrom,
+                              (name) => context.namedBlocks.has(name),
+                            )
                           : null;
                       setCaretAction(
                         standing === null
                           ? null
                           : { action: standing, top: context.bottom, left: context.left },
                       );
-                      const fragment = detectSlashFragment(context.text, context.caret);
+                      const localFragment = detectSlashFragment(
+                        context.lineText,
+                        context.caret - context.lineFrom,
+                      );
+                      const fragment =
+                        localFragment === null
+                          ? null
+                          : {
+                              query: localFragment.query,
+                              start: context.lineFrom + localFragment.start,
+                              end: context.caret,
+                            };
                       setSlashMenu(
                         fragment === null
                           ? null
@@ -3011,20 +3032,12 @@ const NotePage = () => {
           target={slug}
         />
 
-      <OutlineSheet
-        open={isOutlineOpen}
-        onClose={() => setIsOutlineOpen(false)}
-        entries={outline}
-        current={caretSection?.anchor ?? null}
-        onOpen={jumpToSection}
-      />
-
       {hasReferences && (
         <MaterialSheet
           open={isMaterialOpen}
           onClose={() => setIsMaterialOpen(false)}
           references={materials}
-          text={current}
+          text={currentSource}
           lineCount={lineCount}
           activeLine={caretLine}
           stale={isDirty}
@@ -3052,26 +3065,6 @@ const NotePage = () => {
         onClose={() => setPicker(null)}
       />
 
-      <TaskKeywordsDialog
-        open={isEditingKeywords}
-        body={currentSource}
-        onSave={(keywords) => {
-          const next = setTodoKeywords(currentSource, keywords);
-          if (next === currentSource) {
-            return;
-          }
-          setSaveState('saving');
-          void repository.saveSource(slug, next).then((written) => {
-            setSaveState(written ? 'saved' : 'idle');
-            if (written) {
-              setBody(null);
-              refresh();
-            }
-          });
-        }}
-        onClose={() => setIsEditingKeywords(false)}
-      />
-
       <NoteHistoryDialog
         open={isShowingHistory}
         snapshots={versions.snapshots}
@@ -3081,8 +3074,8 @@ const NotePage = () => {
            * Through the ordinary write: a version put back by mistake is one
            * Cmd+Z away, exactly like a version put back by typing (`F-OE-016`).
            */
-          setBody(null);
-          void save(text).then(() => {
+          setSource(null);
+          void save(sourceWithBody(text)).then(() => {
             refresh();
             setIsShowingHistory(false);
           });
@@ -3094,8 +3087,8 @@ const NotePage = () => {
          * record.
          */
         onCreate={async (mark) => {
-          if (body !== null) {
-            await save(body);
+          if (draft !== null && draft.slug === slug) {
+            await save(currentSource);
           }
           const saved = await saveNamedVersion(storage, notePath(slug), mark);
           versions.refresh();
@@ -3106,7 +3099,7 @@ const NotePage = () => {
 
       <ExportPreviewDialog
         open={isPreviewingExport}
-        doc={noteDocument({ title: data?.title ?? '', body: current })}
+        doc={exportDoc}
         layout={settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT}
         themes={contributedThemesOf(plugins)}
         onClose={() => setIsPreviewingExport(false)}
@@ -3128,7 +3121,7 @@ const NotePage = () => {
       <ShareNoteDialog
         open={isSharing}
         slug={slug}
-        title={data?.title ?? ''}
+        title={currentTitle}
         onClose={() => setIsSharing(false)}
       />
     </DocumentSurface>

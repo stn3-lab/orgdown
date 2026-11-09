@@ -28,6 +28,9 @@ import { TASK_VIEW_ICONS } from '@/features/task-views/components/task-view-icon
 import { SETTINGS_SECTIONS } from '@/features/journal-settings/model/settings-sections';
 import { useNoteNames } from '@/shared/lib/org/note-names';
 import { QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
+import { APP_HOME_STATE } from '@/shared/lib/navigation/app-home';
+import NoteOutline from '@/features/note-outline/components/NoteOutline';
+import { useRegisteredNoteOutline } from '@/features/note-outline/model/note-outline-context';
 
 const RAIL_ACTIVE_CLASS =
   'bg-bg-active-pill text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]';
@@ -132,6 +135,8 @@ const ContextRow = ({
 
 const SECTION_LABEL_CLASS =
   'px-[9px] pb-1.5 text-caption font-medium tracking-[0.08em] text-text-disabled';
+const OUTLINE_LABEL_CLASS =
+  'select-none pl-[9px] pr-[9px] pb-2.5 text-caption font-medium leading-4 tracking-[0.08em] text-text-disabled';
 
 interface AppSidebarProps {
   readonly variant?: 'rail' | 'sheet';
@@ -144,10 +149,12 @@ interface AppSidebarProps {
  * The window's rail.
  *
  * The visual frame is Mist's prototype: a transparent 176px column, a compact
- * identity, three 32px destinations, the 回看 card, and the workspace controls
- * at the foot. Craft contributes only the navigation logic: the active function
- * extends the same column with its own map instead of asking the page to draw a
- * second navigation beside it.
+ * set of destinations, the 回看 card, and the workspace controls at the foot.
+ * The application mark and product name sit above the destinations and return
+ * to the configured home.
+ * Craft contributes only the navigation logic: the active function extends the
+ * same column with its own map instead of asking the page to draw a second
+ * navigation beside it.
  */
 const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarProps) => {
   const { status } = useWorkspace();
@@ -171,6 +178,9 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
   const isNotes = location.pathname.startsWith('/notes');
   const isSettings = location.pathname.startsWith('/settings');
   const isOnInsight = location.pathname.startsWith('/insight');
+  const noteOutline = useRegisteredNoteOutline();
+  const isOpenNote =
+    location.pathname.startsWith('/notes/') && location.pathname !== '/notes/';
 
   const { data: activity } = useRequest(
     async () => (isReady ? repository.activity() : undefined),
@@ -245,24 +255,28 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
           : 'app-material relative z-10 flex h-full w-72 max-w-[85vw] shrink-0 flex-col rounded-r-[var(--app-shell-radius)] px-2 pb-2 pt-0.5'
       }
     >
-      <div className="mb-5 flex shrink-0 items-center gap-2.5 px-2 pt-1">
+      <Link
+        to="/"
+        state={APP_HOME_STATE}
+        aria-label="回到应用主页"
+        title="回到应用主页"
+        data-app-home
+        className="flex h-8 shrink-0 items-center gap-[9px] rounded-control px-[9px] text-caption text-text-secondary transition-colors hover:bg-bg-ui focus-visible:bg-bg-ui focus-visible:outline-none"
+      >
         <img
           src="/logo.svg"
           alt=""
           aria-hidden="true"
-          className="size-[26px] shrink-0 rounded-[6px]"
+          className="size-[22px] shrink-0 rounded-[5px]"
         />
-        <span className="flex min-w-0 flex-col">
-          <strong className="truncate text-ui font-semibold leading-[1.2] text-text-primary">
-            OrgDown
-          </strong>
-          <small className="truncate font-mono text-caption leading-[1.3] text-text-disabled">
-            本地 · 纯文本
-          </small>
-        </span>
-      </div>
+        <span className="truncate font-medium text-text-primary">OrgDown</span>
+      </Link>
 
-      <div ref={body} data-sidebar-body className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div
+        ref={body}
+        data-sidebar-body
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-3"
+      >
         <nav aria-label="三个目的地" className="flex shrink-0 flex-col gap-px">
           <NavRow to="/timeline" end label="随记" icon={List} onClick={onNavigate} />
           <NavRow
@@ -289,16 +303,26 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
             aria-label={
               contextMode === 'tasks'
                 ? '待办清单'
-                : contextMode === 'notes'
-                  ? '文稿快捷入口'
-                  : '设置分节'
+                : contextMode === 'notes' && isOpenNote && noteOutline !== null
+                  ? '文稿大纲'
+                  : contextMode === 'notes'
+                    ? '文稿快捷入口'
+                    : '设置分节'
             }
-            className="mt-3"
+            className="mt-5 border-t border-border-subtle/70 pt-4"
           >
-            <p className={SECTION_LABEL_CLASS}>
+            <p
+              className={
+                contextMode === 'notes' && isOpenNote && noteOutline !== null
+                  ? OUTLINE_LABEL_CLASS
+                  : SECTION_LABEL_CLASS
+              }
+            >
               {contextMode === 'tasks'
                 ? '清单'
-                : contextMode === 'notes'
+                : contextMode === 'notes' && isOpenNote && noteOutline !== null
+                  ? '大纲'
+                  : contextMode === 'notes'
                   ? '文稿'
                   : '设置'}
             </p>
@@ -319,7 +343,23 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
               </nav>
             )}
 
-            {contextMode === 'notes' && (
+            {contextMode === 'notes' && isOpenNote && noteOutline !== null ? (
+              <div data-note-outline-rail>
+                {noteOutline.entries.length === 0 ? (
+                  <p className="py-1.5 text-caption text-text-disabled">还没有分节</p>
+                ) : (
+                  <NoteOutline
+                    entries={noteOutline.entries}
+                    current={noteOutline.current}
+                    variant="rail"
+                    onOpen={(anchor) => {
+                      noteOutline.onOpen(anchor);
+                      onNavigate?.();
+                    }}
+                  />
+                )}
+              </div>
+            ) : contextMode === 'notes' ? (
               <nav aria-label="文稿快捷入口" className="flex flex-col gap-px">
                 <ContextRow
                   to="/notes"
@@ -344,7 +384,7 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
                   </>
                 )}
               </nav>
-            )}
+            ) : null}
 
             {contextMode === 'settings' && (
               <nav aria-label="设置分节" className="flex flex-col gap-px">
@@ -366,6 +406,10 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
           </section>
         )}
 
+        <div className="flex-1" />
+      </div>
+
+      <div className="mt-auto shrink-0 px-1 pb-0.5 pt-2">
         {hasActivity && (
           <Link
             to="/insight"
@@ -373,29 +417,23 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
             aria-current={isOnInsight ? 'page' : undefined}
             aria-label="回看"
             data-insight-card
-            className={`mt-4 flex flex-col rounded-[12px] px-3 pb-2.5 pt-2.5 text-left transition-colors ${
+            className={`mb-2 flex h-8 items-center gap-2 rounded-[9px] px-2 text-left transition-colors ${
               isOnInsight
                 ? RAIL_ACTIVE_CLASS
                 : 'bg-rail-card shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:bg-rail-card-hover'
             }`}
           >
-            <span className="flex items-center justify-between text-caption text-text-secondary">
-              回看
-              <ChevronRight size={13} strokeWidth={1.6} aria-hidden="true" className="opacity-70" />
-            </span>
-            <span className="mt-1.5 flex items-baseline gap-1.5">
-              <b
-                data-insight-value="week"
-                className="font-mono text-[22px] font-semibold leading-none tabular-nums tracking-[-0.02em] text-text-primary"
-              >
-                {weekEntries}
-              </b>
-              <span className="text-caption text-text-secondary">条记录</span>
-            </span>
+            <b
+              data-insight-value="week"
+              className="shrink-0 font-mono text-ui font-semibold leading-none tabular-nums tracking-[-0.02em] text-text-primary"
+            >
+              {weekEntries}
+            </b>
+            <span className="shrink-0 text-caption text-text-secondary">条</span>
             <span
               data-activity-week
               aria-hidden="true"
-              className="mt-2 flex h-[18px] items-end justify-between gap-1 border-b border-border-subtle pb-1"
+              className="flex h-3 min-w-0 flex-1 items-end justify-between gap-1"
             >
               {week.map((day) => (
                 <i
@@ -404,38 +442,33 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
                   className={`max-w-3 flex-1 rounded-[1px] ${
                     day.isToday ? 'bg-text-soft' : 'bg-border-default'
                   }`}
-                  style={{ height: `${Math.max(3, Math.round((day.entries / peak) * 15))}px` }}
+                  style={{ height: `${Math.max(2, Math.round((day.entries / peak) * 10))}px` }}
                 />
               ))}
             </span>
-            <span className="mt-1.5 truncate font-mono text-caption text-text-disabled">
-              本周
-            </span>
+            <ChevronRight size={12} strokeWidth={1.6} aria-hidden="true" className="shrink-0 opacity-60" />
           </Link>
         )}
-
-        <div className="flex-1" />
-      </div>
-
-      <div className="mt-auto border-t border-border-subtle/70 px-1 pt-2.5">
-        <RunningClock />
-        <NavLink
-          to="/settings"
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            `flex h-8 w-full items-center gap-[9px] rounded-[8px] px-[9px] text-label transition-colors ${
-              isActive
-                ? isSettings
-                  ? 'bg-bg-ui text-text-primary'
-                  : RAIL_ACTIVE_CLASS
-                : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
-            }`
-          }
-        >
-          <Settings size={14} strokeWidth={1.6} aria-hidden="true" className="opacity-75" />
-          <span className="min-w-0 flex-1 truncate text-left">设置</span>
-        </NavLink>
-        {footerNotice}
+        <div className="border-t border-border-subtle/70 pt-2">
+          <RunningClock />
+          <NavLink
+            to="/settings"
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              `flex h-8 w-full items-center gap-[9px] rounded-[8px] px-[9px] text-label transition-colors ${
+                isActive
+                  ? isSettings
+                    ? 'bg-bg-ui text-text-primary'
+                    : RAIL_ACTIVE_CLASS
+                  : 'text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary'
+              }`
+            }
+          >
+            <Settings size={14} strokeWidth={1.6} aria-hidden="true" className="opacity-75" />
+            <span className="min-w-0 flex-1 truncate text-left">设置</span>
+          </NavLink>
+          {footerNotice}
+        </div>
       </div>
     </aside>
   );

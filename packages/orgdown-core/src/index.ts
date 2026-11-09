@@ -46,6 +46,7 @@ export {
 
 export { readDocumentProperties } from './org/properties.ts';
 export {
+  documentPreambleEndLine,
   insertDocumentMetadata,
   readDocumentMetadata,
   setDocumentMetadataValue,
@@ -68,9 +69,11 @@ export {
   documentAnchors,
   findHeadingByAnchor,
   headingAnchors,
+  headingAnchorsFromIdentities,
   resolveAnchor,
   type DocumentAnchor,
   type HeadingAnchor,
+  type HeadingIdentity,
 } from './org/anchors.ts';
 
 export {

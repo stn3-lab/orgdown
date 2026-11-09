@@ -33,9 +33,13 @@ import {
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '@/shared/lib/settings/editor-mode';
 import { DEFAULT_PREVIEW_MODE, type PreviewMode } from '@/shared/lib/settings/preview-mode';
 import {
-  DEFAULT_METADATA_DISPLAY,
-  type MetadataDisplay,
-} from '@/shared/lib/settings/metadata-display';
+  DEFAULT_SOURCE_FRAME_STYLE,
+  type SourceFrameStyle,
+} from '@/shared/lib/settings/source-frame-style';
+import {
+  DEFAULT_HEADING_INDENT,
+  type HeadingIndent,
+} from '@/shared/lib/settings/heading-indent';
 import {
   ChoiceGroup,
   SectionHead,
@@ -45,6 +49,8 @@ import {
   VALUE_BUTTON_CLASS,
 } from '@/shared/components/settings';
 import CaptureChordRow from './components/CaptureChordRow';
+import HeadingIndentChoice from './components/HeadingIndentChoice';
+import SourceFrameStyleChoice from './components/SourceFrameStyleChoice';
 import WorkspaceSwitcher from './components/WorkspaceSwitcher';
 import TranscriberSection from './components/TranscriberSection';
 import ClipSection from '@/features/quick-capture/components/ClipSection';
@@ -165,15 +171,6 @@ const PREVIEW_MODE_OPTIONS: readonly {
 }[] = [
   { value: 'card', label: '卡片' },
   { value: 'inline', label: '常驻' },
-];
-
-/** How the document information margin presents metadata. */
-const METADATA_DISPLAY_OPTIONS: readonly {
-  readonly value: MetadataDisplay;
-  readonly label: string;
-}[] = [
-  { value: 'structured', label: '结构化' },
-  { value: 'source', label: '源码' },
 ];
 
 /*
@@ -458,27 +455,96 @@ const AppearanceSection = () => {
           />
         </SettingRow>
 
+        <SettingRow title="对话">
+          <ChoiceGroup
+            label="对话"
+            options={CHAT_PLACEMENT_OPTIONS}
+            value={settings.chatPlacement ?? 'dock'}
+            onChange={(chatPlacement) => {
+              void updateSettings({ chatPlacement: chatPlacement as ChatPlacement });
+            }}
+          />
+        </SettingRow>
+      </div>
+    </section>
+  );
+};
+
+/**
+ * How Org source is written and drawn in the editor.
+ *
+ * Appearance owns the window and the reading page. This section owns the
+ * editor's own grammar: how much source is visible, how folding is revealed,
+ * how values are drawn and how expanded source ranges are framed.
+ *
+ * @returns The rendered section.
+ */
+const EditingSection = () => {
+  const { settings, updateSettings } = useWorkspace();
+  const editorMode = settings.editorMode ?? DEFAULT_EDITOR_MODE;
+
+  return (
+    <section id="settings-editing" data-settings-surface="editing">
+      <SectionHead title="编辑" />
+      <div>
         <SettingRow title="编辑模式">
           <ChoiceGroup
             label="编辑模式"
             options={EDITOR_MODE_OPTIONS}
-            value={settings.editorMode ?? DEFAULT_EDITOR_MODE}
-            onChange={(editorMode) => {
-              void updateSettings({ editorMode: editorMode as EditorMode });
+            value={editorMode}
+            onChange={(nextMode) => {
+              void updateSettings({ editorMode: nextMode as EditorMode });
             }}
           />
         </SettingRow>
 
-        <SettingRow title="文档信息">
-          <ChoiceGroup
-            label="文档信息"
-            options={METADATA_DISPLAY_OPTIONS}
-            value={settings.metadataDisplay ?? DEFAULT_METADATA_DISPLAY}
-            onChange={(metadataDisplay) => {
-              void updateSettings({ metadataDisplay: metadataDisplay as MetadataDisplay });
+        <SettingRow title="显示折叠与拖拽边栏">
+          <SettingSwitch
+            label="显示折叠与拖拽边栏"
+            checked={settings.showEditorGutter !== false}
+            onChange={(checked) => {
+              void updateSettings({ showEditorGutter: checked });
             }}
           />
         </SettingRow>
+
+        {editorMode !== 'source' && (
+          <SettingRow title="标题与正文缩进">
+            <HeadingIndentChoice
+              value={settings.headingIndent ?? DEFAULT_HEADING_INDENT}
+              onChange={(headingIndent: HeadingIndent) => {
+                void updateSettings({ headingIndent });
+              }}
+            />
+          </SettingRow>
+        )}
+
+        {settings.showEditorGutter !== false && (
+          <SettingRow title="常驻显示折叠条">
+            <SettingSwitch
+              label="常驻显示折叠条"
+              checked={settings.alwaysShowFoldGutter === true}
+              onChange={(checked) => {
+                void updateSettings({ alwaysShowFoldGutter: checked });
+              }}
+            />
+          </SettingRow>
+        )}
+
+        {/*
+          Source mode has no drawn source ranges, so a frame preference would be
+          a control with nothing on screen to change.
+        */}
+        {editorMode !== 'source' && (
+          <SettingRow title="展开块边框">
+            <SourceFrameStyleChoice
+              value={settings.sourceFrameStyle ?? DEFAULT_SOURCE_FRAME_STYLE}
+              onChange={(sourceFrameStyle: SourceFrameStyle) => {
+                void updateSettings({ sourceFrameStyle });
+              }}
+            />
+          </SettingRow>
+        )}
 
         {/*
           The second half of the same question (`ADR-0257`): the mode decides how
@@ -507,17 +573,6 @@ const AppearanceSection = () => {
             value={settings.previewMode ?? DEFAULT_PREVIEW_MODE}
             onChange={(previewMode) => {
               void updateSettings({ previewMode: previewMode as PreviewMode });
-            }}
-          />
-        </SettingRow>
-
-        <SettingRow title="对话">
-          <ChoiceGroup
-            label="对话"
-            options={CHAT_PLACEMENT_OPTIONS}
-            value={settings.chatPlacement ?? 'dock'}
-            onChange={(chatPlacement) => {
-              void updateSettings({ chatPlacement: chatPlacement as ChatPlacement });
             }}
           />
         </SettingRow>
@@ -923,6 +978,7 @@ const SettingsSurface = ({ section, onExport }: SettingsSurfaceProps) => (
   <div data-settings-page>
     {section === 'settings-workspace' && <WorkspaceSection onExport={onExport} />}
     {section === 'settings-appearance' && <AppearanceSection />}
+    {section === 'settings-editing' && <EditingSection />}
     {section === 'settings-startup' && <StartupSection />}
     {section === 'settings-journal' && <JournalSection />}
     {section === 'settings-capture' && <CaptureSection />}

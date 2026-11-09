@@ -13,10 +13,9 @@ interface NoteCardProps {
  * A note as a visual feed entry (`F-OE-005`).
  *
  * The list is for finding a note you already have in mind; this is for seeing
- * what is in the workspace. The feed keeps the covers and clamped previews, but
- * the note is not boxed into a second card: its image, title and metadata sit
- * directly in the page's column, in the same continuous material as the rest of
- * the workspace.
+ * what is in the workspace. On the notes index these entries are the content,
+ * so each one is its own raised card on the window stage rather than another
+ * region inside a work card.
  *
  * @param props - Component props.
  * @returns The rendered feed entry.
@@ -25,7 +24,7 @@ const NoteCard = ({ card }: NoteCardProps) => (
   <Link
     to={`/notes/${card.slug}`}
     data-note-surface="card"
-    className="group mb-8 block break-inside-avoid"
+    className="group mb-3 block break-inside-avoid overflow-hidden rounded-[14px] border border-border-content/65 bg-bg-content/90 p-3 shadow-card backdrop-blur-sm transition-[background-color,border-color,transform,box-shadow] hover:-translate-y-px hover:border-border-default hover:bg-bg-content hover:shadow-content"
   >
     {card.cover !== null && (
       <div className="relative mb-3 aspect-[4/3] w-full overflow-hidden rounded-[8px] bg-bg-ui">
@@ -38,7 +37,7 @@ const NoteCard = ({ card }: NoteCardProps) => (
       </div>
     )}
 
-    <div className="border-t border-border-subtle pt-2.5">
+    <div>
       <div className="flex items-start gap-2">
         <h2 className="min-w-0 flex-1 line-clamp-2 font-content-serif text-h2-d font-normal leading-snug text-text-primary transition-colors group-hover:text-brand-primary">
           {card.title}
