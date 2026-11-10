@@ -978,12 +978,12 @@ describe('TasksPage', () => {
     await openList(user, '全部');
 
     /*
-     * The lists are the page's tabs (`ADR-0278`), at every width: they used to
-     * exist only below `md`, which left a desktop with one list and no way to
-     * choose another.
+     * The rail owns the contextual map above `lg`; the page carries the same
+     * choices only where the rail is absent. Keeping both in the tree would be
+     * a second, conflicting navigation on a desktop window.
      */
-    const tabs = screen.getByRole('group', { name: '切换清单' });
-    expect(tabs).not.toHaveClass('md:hidden');
+    const tabs = screen.getByRole('navigation', { name: '切换清单' });
+    expect(tabs).toHaveClass('lg:hidden');
     for (const label of ['我的一天', '计划', '等待 / 搁置', '重要', '全部']) {
       expect(within(tabs).getByRole('button', { name: new RegExp(`^${label}`) })).toBeInTheDocument();
     }

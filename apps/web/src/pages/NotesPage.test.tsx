@@ -636,7 +636,13 @@ describe('NotesPage', () => {
      * work card. Each entry is therefore its own compact raised surface.
      */
     expect(row).toHaveAttribute('data-note-surface', 'list');
-    expect(row).toHaveClass('rounded-[12px]', 'bg-bg-content/90', 'shadow-card');
+    expect(row).toHaveClass(
+      'rounded-card',
+      'bg-bg-content/90',
+      'shadow-card',
+      'hover:shadow-card-hover',
+      'duration-standard',
+    );
     expect(row.closest('li')).not.toHaveClass('border-b');
 
     await openViewMenu();
@@ -729,7 +735,13 @@ describe('NotesPage', () => {
      * A grid entry is one of the independent cards that replace the work card
      * on this route.
      */
-    expect(card).toHaveClass('rounded-[14px]', 'bg-bg-content/90', 'shadow-card');
+    expect(card).toHaveClass(
+      'rounded-card',
+      'bg-bg-content/90',
+      'shadow-card',
+      'hover:shadow-card-hover',
+      'duration-standard',
+    );
     expect(card).not.toHaveClass('bg-panel-surface');
     expect(within(card).getByText('#reading')).toBeInTheDocument();
     expect(screen.getByText(/\d+ 字/)).toBeInTheDocument();
@@ -834,15 +846,14 @@ describe('NotesPage', () => {
 
     const input = await screen.findByLabelText('新文稿标题');
     /*
-     * The field is a compact stage surface, matching the note cards below it.
-     * `index.css` still paints focus on the field itself rather than as an outer
-     * ring (`ADR-0120`).
+     * A page field owns its quiet resting material and has no focus surface of
+     * its own; the caret is the editing state.
      */
     expect(input.closest('[data-field]')).toHaveClass(
+      'rounded-control',
+      'border-border-subtle',
       'items-center',
-      'rounded-[12px]',
-      'bg-bg-content/75',
-      'shadow-card',
+      'bg-bg-content/60',
     );
     expect(input.closest('[data-field]')?.parentElement).not.toHaveClass('border-b');
     await user.click(input);

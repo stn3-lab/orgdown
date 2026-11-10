@@ -35,6 +35,7 @@ import {
   cacheInterfaceTheme,
   DEFAULT_INTERFACE_THEME,
 } from '@/shared/theme/interface-theme';
+import { syncNativeAppearance } from '@/shared/theme/native-appearance';
 import { applyReadingWidth } from '@/shared/lib/settings/reading-width';
 import { applyTextSize } from '@/shared/lib/settings/text-size';
 import { applySourceFrameStyle } from '@/shared/lib/settings/source-frame-style';
@@ -174,6 +175,7 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
     };
     apply();
     cacheAppearancePreference(preference);
+    syncNativeAppearance(preference);
 
     // A system preference can change while the app is open; 'system' means now,
     // not the value it had at launch.

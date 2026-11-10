@@ -29,7 +29,7 @@ const RejectedNotice = ({ surface, feedback }: RejectedNoticeProps) =>
         onClick={() => {
           feedback.undo();
         }}
-        className="ml-2 rounded-control px-1.5 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+        className="ml-2 rounded-control px-1.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
       >
         撤销
       </button>

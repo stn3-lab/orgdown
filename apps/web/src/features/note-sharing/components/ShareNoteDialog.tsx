@@ -130,7 +130,7 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
           onClick={() => {
             void run(() => bridge.publish(slug, { lan: state.lan.enabled }));
           }}
-          className="mt-4 flex items-center gap-2 rounded-control bg-brand-primary px-3 py-2 text-small font-medium text-on-accent transition-colors hover:bg-brand-primary-hover disabled:opacity-60"
+          className="mt-4 flex items-center gap-2 rounded-control bg-brand-primary px-3 py-2 text-small font-medium text-on-accent transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           <Link2 size={16} strokeWidth={1.6} />
           创建分享链接
@@ -148,7 +148,7 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
               onClick={() => {
                 void navigator.clipboard?.writeText(address ?? '').then(() => setCopied(true));
               }}
-              className="flex items-center gap-1.5 rounded-control border border-border-subtle px-2.5 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+              className="flex items-center gap-1.5 rounded-control border border-border-subtle px-2.5 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
             >
               {copied ? <Check size={16} strokeWidth={1.6} /> : <Copy size={16} strokeWidth={1.6} />}
               {copied ? '已复制' : '复制'}
@@ -243,7 +243,7 @@ const ShareNoteDialog = ({ open, slug, title, onClose }: ShareNoteDialogProps) =
               <button
                 type="submit"
                 disabled={isBusy}
-                className="rounded-control border border-border-subtle px-2.5 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-60"
+                className="rounded-control border border-border-subtle px-2.5 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-60"
               >
                 {link.locked ? '更新密码' : '设置密码'}
               </button>

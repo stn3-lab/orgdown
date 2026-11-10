@@ -4,8 +4,12 @@ import { useWorkspace } from '@/app/providers/workspace-context';
 import { useJournalExport } from '@/features/journal-export/use-journal-export';
 import SettingsSurface from '@/features/journal-settings/SettingsSurface';
 import { SETTINGS_SECTIONS } from '@/features/journal-settings/model/settings-sections';
-import { PageBody, PageIdentity, PageShell } from '@/shared/components/layouts/PageFrame';
-import { ACTIVE_PILL_CLASS, QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
+import {
+  SystemPageBody,
+  SystemPageFrame,
+} from '@/shared/components/layouts/SystemPageFrame';
+import ChoiceButton from '@/shared/components/ui/ChoiceButton';
+import PageContextNav from '@/shared/components/layouts/PageContextNav';
 
 /** The section a bare `/settings` opens on. */
 const DEFAULT_SECTION = SETTINGS_SECTIONS[0].id;
@@ -58,10 +62,9 @@ const SettingsPage = () => {
   const exporter = useJournalExport(storage, settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT);
 
   return (
-    <PageShell>
-      <PageIdentity title="设置" width="full" />
+    <SystemPageFrame archetype="settings" title="设置">
       {/* The page ends 70px below its last line, as the prototype's does. */}
-      <PageBody width="full" className="pb-[70px]">
+      <SystemPageBody className="pb-[70px]">
         <div
           data-settings-layout
           className="border-t border-border-toolbar pt-3"
@@ -70,32 +73,26 @@ const SettingsPage = () => {
             A margin of subjects, not a table of contents (`ADR-0279`): one is
             open at a time, and the chosen name says which.
           */}
-          <nav
-            aria-label="设置分节"
-            data-page-context-nav
-            className="mb-5 flex flex-wrap items-center gap-1 border-b border-border-toolbar pb-2"
-          >
+          <PageContextNav label="设置分节" variant="section">
             {SETTINGS_SECTIONS.map((option) => (
-              <button
+              <ChoiceButton
                 key={option.id}
-                type="button"
+                selected={section === option.id}
                 aria-current={section === option.id ? 'true' : undefined}
                 onClick={() => chooseSection(option.id)}
-                className={`h-8 shrink-0 whitespace-nowrap rounded-control px-2.5 text-left text-label transition-colors ${
-                  section === option.id ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
-                }`}
+                className="h-8 shrink-0 whitespace-nowrap rounded-control px-2.5 text-left text-label"
               >
                 {option.label}
-              </button>
+              </ChoiceButton>
             ))}
-          </nav>
+          </PageContextNav>
 
           <div data-settings-panel className="min-w-0 max-w-[820px]">
             <SettingsSurface section={section} onExport={exporter.exportWorkspace} />
           </div>
         </div>
-      </PageBody>
-    </PageShell>
+      </SystemPageBody>
+    </SystemPageFrame>
   );
 };
 

@@ -59,7 +59,7 @@ const VoiceNoteButton = ({ voice, variant = 'chip' }: VoiceNoteButtonProps) => {
   const label = voice.isRecording ? '结束录音' : '录音';
   const tint = voice.isRecording
     ? 'bg-functional-error/15 text-functional-error'
-    : 'text-text-disabled hover:bg-bg-ui hover:text-text-primary';
+    : 'text-text-disabled hover:bg-bg-ui-hover hover:text-text-primary';
 
   if (variant === 'icon') {
     return (

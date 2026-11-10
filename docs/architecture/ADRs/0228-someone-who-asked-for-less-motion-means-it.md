@@ -1,6 +1,6 @@
 # ADR-0228: Someone Who Asked for Less Motion Means It
 
-* **Status**: Accepted
+* **Status**: Accepted, amended 2026-11-10
 * **Date**: 2026-09-17
 * **Deciders**: OrgDown maintainers (the interaction table's motion row, the
   last of §7's promises that a browser can be asked about)
@@ -32,7 +32,7 @@ computed `transition-duration` and `animation-duration`:
 
 | Shape | Transition | Animation |
 | :--- | :--- | :--- |
-| the system says nothing | `0.15s` (the interface's own, and inside the 300ms §7 promises) | `0s` |
+| the system says nothing | `0.12s` (the `duration-fast` token, inside the 300ms §7 promises) | `0s` |
 | the system asks to reduce | `1e-05s` = `0.01ms` | `1e-05s` |
 
 The probe also asserts that the emulation took: it reads
@@ -52,6 +52,16 @@ reads it on both halves, so a future change that gives a chip a looping animatio
 is visible in the same output. It does not audit the whole interface for
 self-starting motion (a screenshot cannot), and that is named below rather than
 implied to be covered.
+
+### 4. The normal duration is a semantic token
+
+The 2026-11-10 amendment aliases the interface's ordinary transition to
+`--app-motion-fast` (`120ms`). State settling uses
+`--app-motion-standard` (`170ms`), layout movement uses
+`--app-motion-layout` (`200ms`), and all three share
+`--app-ease-standard`. `ADR-0341` makes those same tokens part of the measured
+interaction-state contract, so a local duration cannot drift away from the
+reduced-motion rule unnoticed.
 
 ## Consequences
 
@@ -86,10 +96,12 @@ implied to be covered.
 ## Compliance
 
 * `scripts/reduced-motion-probe.mjs` — both halves green:
-  `未要求减少动效：过渡 0.15s，动画 0s（≤300ms）` and
+  `未要求减少动效：过渡 0.12s，动画 0s（≤300ms）` and
   `要求减少动效：过渡 1e-05s，动画 1e-05s（都被压到 0.01ms）`.
 * **Falsifiable, measured**: deleting the `@media (prefers-reduced-motion:
   reduce)` block makes the reduced half fail with
-  「要求减少动效之后，标签还在动：过渡 0.15s，动画 0s。」 while the first half still
+  「要求减少动效之后，标签还在动：过渡 0.12s，动画 0s。」 while the first half still
   passes; the rule was restored and both halves are green again.
-* `pnpm verify` stays the gate; the probe is listed in `docs/guides/ui-probes.md`.
+* `ADR-0341` extends the same motion tokens to every probed interaction role.
+* `pnpm verify` stays the gate; both probes are listed in
+  `docs/guides/ui-probes.md`.

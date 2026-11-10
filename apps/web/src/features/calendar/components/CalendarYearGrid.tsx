@@ -29,7 +29,7 @@ const CalendarYearGrid = ({ months, onOpenMonth }: CalendarYearGridProps) => (
         <button
           type="button"
           onClick={() => onOpenMonth(month.month)}
-          className={`mb-1.5 w-full text-left text-small font-medium transition-colors hover:text-brand-primary ${
+          className={`mb-1.5 w-full rounded-control px-1 text-left text-small font-medium transition-colors hover:bg-bg-ui-hover ${
             month.isCurrent ? 'text-functional-error' : 'text-text-primary'
           }`}
         >

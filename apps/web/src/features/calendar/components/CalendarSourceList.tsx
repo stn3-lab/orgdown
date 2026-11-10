@@ -70,7 +70,7 @@ const CalendarSourceList = ({
           role="checkbox"
           aria-checked={isOn}
           onClick={() => onToggle(source)}
-          className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left text-small text-text-primary transition-colors hover:bg-panel-surface"
+          className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left text-small text-text-primary transition-colors hover:bg-bg-ui-hover"
         >
           {/*
             Apple's checkbox is a coloured square with a tick, not a native box:

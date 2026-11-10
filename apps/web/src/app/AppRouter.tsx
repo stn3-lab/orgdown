@@ -25,6 +25,11 @@ import { QuickSwitcher, type QuickTarget } from '@/features/quick-switcher';
 import { nudgeDrop, stepDocument, useOpenDocuments, useTabLanding } from '@/features/open-documents';
 import { useNoteRepository } from '@/app/providers/use-workspace-repositories';
 import SavedViewCommands from '@/features/journal-search/components/SavedViewCommands';
+import {
+  SYSTEM_DESTINATIONS,
+  systemLocationAt,
+  systemRoutePath,
+} from '@/shared/lib/navigation/system-destinations';
 import SeedBanner from './components/SeedBanner';
 
 /**
@@ -40,6 +45,7 @@ function AppLayout() {
   const documents = useOpenDocuments();
   const land = useTabLanding();
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
+  const systemLocation = systemLocationAt(location.pathname);
   /*
    * The window's own history (`ADR-0292`).
    *
@@ -242,26 +248,26 @@ function AppLayout() {
     id: 'app.openJournal',
     title: '打开随记',
     keywords: ['journal', 'inbox', 'timeline', '日记', '随记'],
-    shortcut: 'Mod+1',
+    shortcut: SYSTEM_DESTINATIONS.journal.shortcut,
     // Always the timeline, whatever the start address happens to show
     // (`ADR-0026`): the command says which place, not which route is first.
-    run: () => navigate('/timeline'),
+    run: () => navigate(SYSTEM_DESTINATIONS.journal.path),
   });
 
   useCommand({
     id: 'app.openTasks',
     title: '打开待办',
     keywords: ['tasks', 'todo', '待办'],
-    shortcut: 'Mod+2',
-    run: () => navigate('/tasks'),
+    shortcut: SYSTEM_DESTINATIONS.tasks.shortcut,
+    run: () => navigate(SYSTEM_DESTINATIONS.tasks.path),
   });
 
   useCommand({
     id: 'app.openNotes',
     title: '打开文稿',
     keywords: ['notes', 'notes', '文稿', '文档'],
-    shortcut: 'Mod+3',
-    run: () => navigate('/notes'),
+    shortcut: SYSTEM_DESTINATIONS.notes.shortcut,
+    run: () => navigate(SYSTEM_DESTINATIONS.notes.path),
   });
 
   /*
@@ -273,8 +279,8 @@ function AppLayout() {
     id: 'app.openInsight',
     title: '打开光阴',
     keywords: ['insight', 'stats', 'calendar', '统计', '日历', '光阴', '时间'],
-    shortcut: 'Mod+4',
-    run: () => navigate('/insight'),
+    shortcut: SYSTEM_DESTINATIONS.insight.shortcut,
+    run: () => navigate(SYSTEM_DESTINATIONS.insight.path),
   });
 
   /*
@@ -287,8 +293,8 @@ function AppLayout() {
     id: 'app.settings',
     title: '设置',
     keywords: ['settings', 'preferences', '设置'],
-    shortcut: 'Mod+,',
-    run: () => navigate('/settings'),
+    shortcut: SYSTEM_DESTINATIONS.settings.shortcut,
+    run: () => navigate(SYSTEM_DESTINATIONS.settings.path),
   });
 
   /*
@@ -323,7 +329,7 @@ function AppLayout() {
 
   return (
     <Layout
-      contentSurface={location.pathname.replace(/\/+$/u, '') === '/notes' ? 'stage' : 'card'}
+      contentSurface={systemLocation?.surface ?? 'card'}
       footerNotice={<SeedBanner />}
     >
       {/* The workspace's saved views are palette entries (`ADR-0266`). */}
@@ -402,23 +408,26 @@ const AppRoutes = () => (
       {/* The start address: the timeline, or the chat when the workspace asks. */}
       <Route index element={<HomePage />} />
       {/* Collection and item routes follow the RESTful convention in AGENTS.md. */}
-      <Route path="timeline" element={<JournalPage />} />
+      <Route path={systemRoutePath(SYSTEM_DESTINATIONS.journal)} element={<JournalPage />} />
       <Route path="journal" element={<Navigate to="/timeline" replace />} />
-      <Route path="tasks" element={<TasksPage />} />
+      <Route path={systemRoutePath(SYSTEM_DESTINATIONS.tasks)} element={<TasksPage />} />
       {/*
         One page for the week (`ADR-0288`): what the time went on, and what is
         coming. The calendar and the statistics are views of the same files
         (`ADR-0028`), so they share one scroll rather than two tabs.
       */}
-      <Route path="insight" element={<InsightPage />} />
+      <Route path={systemRoutePath(SYSTEM_DESTINATIONS.insight)} element={<InsightPage />} />
       <Route path="calendar" element={<InsightRedirect />} />
       <Route path="insights" element={<InsightRedirect />} />
       {/* The three readings that used to share this place keep their addresses. */}
       <Route path="review" element={<InsightRedirect />} />
       <Route path="review/*" element={<InsightRedirect />} />
-      <Route path="notes" element={<NotesPage />} />
-      <Route path="notes/:slug" element={<NoteSurfacePage />} />
-      <Route path="settings" element={<SettingsPage />} />
+      <Route path={systemRoutePath(SYSTEM_DESTINATIONS.notes)} element={<NotesPage />} />
+      <Route
+        path={`${systemRoutePath(SYSTEM_DESTINATIONS.notes)}/:slug`}
+        element={<NoteSurfacePage />}
+      />
+      <Route path={systemRoutePath(SYSTEM_DESTINATIONS.settings)} element={<SettingsPage />} />
       {/*
         References and the canvas are readings of one note (`ADR-0262`), not a
         second destination. The old cluster addresses remain redirects so links

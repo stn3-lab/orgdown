@@ -68,7 +68,7 @@ const LinkMenu = ({
               } ${
                 index === activeIndex
                   ? 'bg-bg-ui text-text-primary'
-                  : 'text-text-secondary hover:bg-bg-ui'
+                  : 'text-text-secondary hover:bg-bg-ui-hover'
               }`}
             >
               <span className="min-w-0 flex-1 truncate font-medium">{row.label}</span>

@@ -115,7 +115,7 @@ const OutlinePane = ({ entries, current, text, onOpen }: OutlinePaneProps) => {
        * temporary overlay read as a layer rather than a strip cut out of the
        * writing. Opening it never changes document geometry.
        */
-      className="relative flex h-[min(38rem,calc(100vh-9rem))] min-h-48 w-72 flex-col border-r border-border-toolbar bg-bg-base shadow-[14px_0_32px_-26px_rgba(24,38,62,0.35)] after:pointer-events-none after:absolute after:bottom-0 after:left-full after:top-0 after:w-7 after:bg-gradient-to-r after:from-bg-base after:to-transparent"
+      className="relative flex h-[min(38rem,calc(100vh-9rem))] min-h-48 w-72 flex-col border-r border-border-toolbar bg-bg-base shadow-edge after:pointer-events-none after:absolute after:bottom-0 after:left-full after:top-0 after:w-7 after:bg-gradient-to-r after:from-bg-base after:to-transparent"
     >
       <button
         type="button"
@@ -125,7 +125,7 @@ const OutlinePane = ({ entries, current, text, onOpen }: OutlinePaneProps) => {
         aria-expanded
         aria-label="收起大纲"
         title="收起"
-        className="absolute right-2 top-2 z-10 grid size-7 place-items-center rounded-control text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+        className="absolute right-2 top-2 z-10 grid size-7 place-items-center rounded-control text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
       >
         <PanelLeftClose size={14} aria-hidden="true" />
       </button>

@@ -62,12 +62,17 @@ import {
   PAGE_ICON_ACTION_CLASS,
   PAGE_LEDGER_CLASS,
   PAGE_LEDGER_ROW_CLASS,
-  PageBody,
-  PageIdentity,
-  PageShell,
-  PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
-import { ACTIVE_PILL_CLASS, QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
+import {
+  SystemPageBody,
+  SystemPageFrame,
+  SystemPageToolbar,
+  type SystemPageMode,
+} from '@/shared/components/layouts/SystemPageFrame';
+import ChoiceButton from '@/shared/components/ui/ChoiceButton';
+import SegmentedControl from '@/shared/components/ui/SegmentedControl';
+import PageContextNav from '@/shared/components/layouts/PageContextNav';
+import PageField from '@/shared/components/ui/PageField';
 import { taskClockKey } from '@/entities/journal-entry/api/journal-repository';
 import { documentHref } from '@/shared/lib/org/document-href';
 import OverflowMenu from '@/shared/components/OverflowMenu';
@@ -846,7 +851,7 @@ const TasksPage = () => {
               }}
               aria-expanded={isPanelTask(item)}
               data-task-title
-              className={`line-clamp-2 min-w-0 flex-1 text-left text-small transition-colors hover:text-brand-primary md:line-clamp-1 ${
+              className={`line-clamp-2 min-w-0 flex-1 rounded-control text-left text-small transition-colors hover:bg-bg-ui-hover md:line-clamp-1 ${
                 item.task.done ? 'text-text-disabled line-through' : 'text-text-primary'
               }`}
             >
@@ -989,8 +994,14 @@ const TasksPage = () => {
     );
   };
 
+  const pageMode: SystemPageMode = layout === 'board' ? 'wide' : 'default';
+
   return (
-    <PageShell className="flex">
+    <SystemPageFrame
+      archetype="tasks"
+      title={current?.label ?? '待办'}
+      mode={pageMode}
+    >
       {/*
         The list and its panel stand side by side (`ADR-0124`): the point of the
         panel is deciding something *about* a task while looking at what else is
@@ -998,17 +1009,13 @@ const TasksPage = () => {
         it is a sheet, where there is no room for a second column.
       */}
       <div className={`min-w-0 flex-1 pb-32 ${panelFor !== null ? 'lg:max-w-none' : ''}`}>
-        <PageIdentity
-          title={current?.label ?? '待办'}
-          width={layout === 'board' ? 'wide' : 'measure'}
-        />
         {/*
           The page is only what the list contains. Which list it is lives in the
           rail, together with every other destination (`F-TPM-001`), so nothing
           here repeats the application's navigation. The strip carries the date
           and count, while the list tabs below name the chosen list.
         */}
-        <PageToolbar width={layout === 'board' ? 'wide' : 'measure'}>
+        <SystemPageToolbar>
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-label tabular-nums text-text-secondary">
             <p className="shrink-0">{formatCardDay(today)} ·</p>
             <p className="shrink-0">
@@ -1025,34 +1032,15 @@ const TasksPage = () => {
               see where everything is standing. The choice lives with the
               workspace, like the note list's layout.
             */}
-            <div
-              role="group"
-              aria-label="布局"
-              className="flex items-center gap-0.5 rounded-[8px] bg-bg-ui p-0.5"
-            >
-              {(
-                [
-                  { value: 'list', label: '列表布局', Icon: List },
-                  { value: 'board', label: '看板布局', Icon: KanbanSquare },
-                ] as const
-              ).map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={layout === option.value}
-                  aria-label={option.label}
-                  title={option.label}
-                  onClick={() => switchLayout(option.value)}
-                  className={`grid size-7 place-items-center rounded-[8px] transition-colors ${
-                    layout === option.value
-                      ? 'bg-panel-strong text-text-primary'
-                      : 'text-text-disabled hover:text-text-primary'
-                  }`}
-                >
-                  <option.Icon size={16} strokeWidth={1.6} />
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              label="布局"
+              value={layout}
+              onChange={switchLayout}
+              options={[
+                { value: 'list', label: '列表布局', icon: List, title: '列表布局' },
+                { value: 'board', label: '看板布局', icon: KanbanSquare, title: '看板布局' },
+              ]}
+            />
             <Link
               to="/timeline"
               aria-label="回到随记"
@@ -1061,44 +1049,36 @@ const TasksPage = () => {
               <NotebookPen size={16} />
             </Link>
           </div>
-        </PageToolbar>
+        </SystemPageToolbar>
 
         {/* A board needs the room three columns take; a list does not. */}
-        <PageBody width={layout === 'board' ? 'wide' : 'measure'} className="pb-24">
+        <SystemPageBody className="pb-24">
           {/*
             The lists are the page's tabs (`ADR-0278`), at every width. They used
             to appear only where the rail had no room for them, which left a
             desktop with one visible list and no way to choose another.
           */}
-          <div
-            data-page-context-nav
-            role="group"
-            aria-label="切换清单"
-            className="flex flex-wrap items-center gap-0.5 border-b border-border-toolbar pb-3"
-          >
+          <PageContextNav label="切换清单">
             {TASK_VIEWS.map((option) => {
               const Icon = TASK_VIEW_ICONS[option.value];
               const isActive = option.value === currentView;
               return (
-                <button
+                <ChoiceButton
                   key={option.value}
-                  type="button"
-                  aria-pressed={isActive}
+                  selected={isActive}
                   title={option.description}
                   onClick={() => chooseView(option.value)}
-                  className={`flex h-[26px] shrink-0 items-center gap-1.5 rounded-control px-2 text-label transition-colors ${
-                    isActive ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
-                  }`}
+                  className="flex h-[26px] shrink-0 items-center gap-1.5 rounded-control px-2 text-label"
                 >
                   <Icon size={13} strokeWidth={1.6} aria-hidden="true" />
                   <span>{option.label}</span>
                   <span className="text-caption tabular-nums text-text-disabled">
                     {counts[option.value]}
                   </span>
-                </button>
+                </ChoiceButton>
               );
             })}
-          </div>
+          </PageContextNav>
 
           {/*
             A clock left running across a restart is asked about, not silently
@@ -1140,14 +1120,14 @@ const TasksPage = () => {
                   onClick={() => {
                     void clock.discard();
                   }}
-                  className="rounded-full border border-border-default px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-40"
+                  className="rounded-full border border-border-default px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-40"
                 >
                   丢弃这条计时
                 </button>
                 <button
                   type="button"
                   onClick={() => setSettledClock(runningKey)}
-                  className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                  className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                 >
                   继续计时
                 </button>
@@ -1161,11 +1141,12 @@ const TasksPage = () => {
           because it belongs to the list, not to the page.
         */}
           {currentView !== 'waiting' && (
-            <div
-              data-field
-              className="mt-4 flex items-center gap-2.5 rounded-[8px] border border-border-subtle px-3 py-2"
+            <PageField
+              className="mt-4"
+              leading={
+                <Plus size={16} strokeWidth={1.6} className="shrink-0 text-text-disabled" />
+              }
             >
-              <Plus size={16} strokeWidth={1.6} className="shrink-0 text-text-disabled" />
               <input
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
@@ -1182,7 +1163,7 @@ const TasksPage = () => {
                 placeholder={ADD_PLACEHOLDERS[currentView]}
                 className="w-full bg-transparent text-body text-text-primary outline-none placeholder:text-text-disabled"
               />
-            </div>
+            </PageField>
           )}
 
           {/*
@@ -1336,7 +1317,7 @@ const TasksPage = () => {
               )}
             </section>
           )}
-        </PageBody>
+        </SystemPageBody>
 
         {/*
           One dialog for the whole page, opened by the row it is about: the dates
@@ -1477,7 +1458,7 @@ const TasksPage = () => {
         onDismissRecorded={(key) => void clock.dismissRecorded(key)}
         onClose={closeClockRecords}
       />
-    </PageShell>
+    </SystemPageFrame>
   );
 };
 

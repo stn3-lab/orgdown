@@ -47,7 +47,7 @@ const RenameTagDialog = ({ tag, onClose, onRename }: RenameTagDialogProps) => {
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-8 items-center rounded-[8px] px-4 text-ui text-text-secondary transition-colors hover:bg-bg-ui"
+          className="inline-flex h-8 items-center rounded-[8px] px-4 text-ui text-text-secondary transition-colors hover:bg-bg-ui-hover"
         >
           取消
         </button>

@@ -56,7 +56,7 @@ const chipDurations = async (page) => {
   });
 };
 
-/** Reads a computed duration like `0.15s` or `0.01ms` as milliseconds. */
+/** Reads a computed duration like `0.12s` or `0.01ms` as milliseconds. */
 const inMilliseconds = (value) => {
   const [first = '0'] = value.split(',');
   const trimmed = first.trim();

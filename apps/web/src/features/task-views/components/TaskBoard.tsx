@@ -145,7 +145,7 @@ const TaskBoard = ({ columns, today, warningDays, onMove, clock }: TaskBoardProp
                   draggable
                   onDragStart={handleDragStart(item)}
                   onDragEnd={endDrag}
-                  className="cursor-grab border-t border-border-subtle px-1 py-3 transition-colors first:border-t-0 hover:bg-bg-ui/25 active:cursor-grabbing"
+                  className="cursor-grab border-t border-border-subtle px-1 py-3 transition-colors first:border-t-0 hover:bg-bg-ui-hover active:cursor-grabbing"
                 >
                   <div className="flex items-start gap-2">
                     <span

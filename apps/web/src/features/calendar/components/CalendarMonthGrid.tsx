@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ACTIVE_FILL_CLASS } from '@/shared/components/ui/interaction';
 import { dayLabel, type CalendarDay, type CalendarItem } from '../model/calendar';
 import CalendarItemLink from './CalendarItemLink';
 import {
@@ -168,7 +169,7 @@ const MonthCell = ({
       }}
       className={`flex min-h-[6.5rem] cursor-default flex-col gap-0.5 border-b border-l border-border-subtle p-1 transition-colors [&:nth-child(7n + 1)]:border-l-0 ${
         isDropTarget ? 'bg-brand-primary/10 ring-1 ring-inset ring-brand-primary' : ''
-      } ${isSelected ? 'bg-bg-ui' : 'hover:bg-bg-ui/40'} ${inMonth ? '' : 'opacity-40'}`}
+      } ${isSelected ? ACTIVE_FILL_CLASS : 'hover:bg-bg-ui-hover'} ${inMonth ? '' : 'opacity-40'}`}
     >
       <span
         className={`mb-0.5 inline-flex h-5 w-5 items-center justify-center self-start rounded-full text-label tabular-nums ${
@@ -249,7 +250,7 @@ export const CalendarSelectedDay = ({
           </span>
           <CalendarItemLink
             item={item}
-            className="min-w-0 flex-1 truncate font-content text-body text-text-primary hover:text-brand-primary"
+            className="min-w-0 flex-1 truncate rounded-control font-content text-body text-text-primary transition-colors hover:bg-bg-ui-hover"
           >
             {item.title}
           </CalendarItemLink>
@@ -265,7 +266,7 @@ export const CalendarSelectedDay = ({
               <button
                 type="button"
                 onClick={() => onKeep(item)}
-                className="shrink-0 rounded-full border border-border-default px-2.5 py-0.5 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                className="shrink-0 rounded-full border border-border-default px-2.5 py-0.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
               >
                 收到我的日历
               </button>

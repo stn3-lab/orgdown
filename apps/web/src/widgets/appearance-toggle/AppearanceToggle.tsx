@@ -54,8 +54,8 @@ const AppearanceToggle = ({ onToggle, variant = 'row' }: AppearanceToggleProps) 
       }}
       className={
         variant === 'icon'
-          ? 'grid size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary'
-          : 'flex h-8 w-full items-center gap-[9px] rounded-[8px] px-[9px] text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary'
+          ? 'grid size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary'
+          : 'flex h-8 w-full items-center gap-[9px] rounded-[8px] px-[9px] text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary'
       }
     >
       <Icon size={16} strokeWidth={1.6} aria-hidden="true" />

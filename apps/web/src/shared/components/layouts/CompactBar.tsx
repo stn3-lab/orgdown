@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { BookText, ListTodo, Menu, NotebookPen, Plus, X } from 'lucide-react';
+import { Menu, Plus, X } from 'lucide-react';
 import AppSidebar from '@/widgets/app-sidebar/AppSidebar';
+import {
+  PRIMARY_SYSTEM_DESTINATIONS,
+  SYSTEM_DESTINATIONS,
+} from '@/shared/lib/navigation/system-destinations';
+import { compactNavItemClass } from '@/shared/components/ui/interaction';
 
 /**
  * The three places a narrow window is used for, in the rail's own order.
@@ -12,12 +17,6 @@ import AppSidebar from '@/widgets/app-sidebar/AppSidebar';
  * everything — that is what keeps the two shapes from becoming two
  * navigations (`ADR-0123`, `ADR-0266`, `ADR-0282`).
  */
-const PRIMARY = [
-  { to: '/timeline', label: '随记', icon: BookText },
-  { to: '/notes', label: '文稿', icon: NotebookPen },
-  { to: '/tasks', label: '待办', icon: ListTodo },
-] as const;
-
 /**
  * The compact shell's navigation (`ADR-0123`).
  *
@@ -49,23 +48,19 @@ const CompactBar = () => {
     return () => globalThis.removeEventListener?.('keydown', close);
   }, [isDrawerOpen]);
 
-  const itemClass = (isActive: boolean): string =>
-    `flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-control px-1 py-1.5 text-label transition-colors ${
-      isActive ? 'font-medium text-brand-text' : 'text-text-secondary'
-    }`;
-
   return (
     <>
       <nav
         aria-label="主要去处"
         className="app-material fixed inset-x-0 bottom-0 z-30 flex items-stretch gap-0.5 border-t border-border-content/60 px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl lg:hidden"
       >
-        {PRIMARY.slice(0, 2).map(({ to, label, icon: Icon }) => (
+        {PRIMARY_SYSTEM_DESTINATIONS.slice(0, 2).map(({ path, label, icon: Icon }) => (
           <NavLink
-            key={to}
-            to={to}
-            end={to === '/timeline'}
-            className={({ isActive }) => itemClass(isActive)}
+            key={path}
+            to={path}
+            className={({ isActive }) =>
+              compactNavItemClass(isActive ? 'selected' : 'rest')
+            }
           >
             <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
             <span className="w-full truncate text-center">{label}</span>
@@ -81,16 +76,22 @@ const CompactBar = () => {
           removes the request once the caret is in the box.
         */}
         <Link
-          to="/timeline?compose=1"
+          to={`${SYSTEM_DESTINATIONS.journal.path}?compose=1`}
           aria-label="记一条"
           title="记一条"
-          className="mx-1 -mt-3 grid size-11 shrink-0 place-items-center self-center rounded-[12px] bg-text-primary text-bg-content shadow-[0_8px_20px_rgba(24,38,62,0.24)] transition-transform active:scale-95"
+          className="mx-1 -mt-3 grid size-11 shrink-0 place-items-center self-center rounded-[12px] bg-text-primary text-bg-content shadow-floating transition-transform active:scale-95"
         >
           <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
         </Link>
 
-        {PRIMARY.slice(2).map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} className={({ isActive }) => itemClass(isActive)}>
+        {PRIMARY_SYSTEM_DESTINATIONS.slice(2).map(({ path, label, icon: Icon }) => (
+          <NavLink
+            key={path}
+            to={path}
+            className={({ isActive }) =>
+              compactNavItemClass(isActive ? 'selected' : 'rest')
+            }
+          >
             <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
             <span className="w-full truncate text-center">{label}</span>
           </NavLink>
@@ -99,7 +100,7 @@ const CompactBar = () => {
           type="button"
           aria-expanded={isDrawerOpen}
           onClick={() => setIsDrawerOpen(true)}
-          className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-control px-1 py-1.5 text-label text-text-secondary transition-colors"
+        className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-control px-1 py-1.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
         >
           <Menu size={18} strokeWidth={1.6} aria-hidden="true" />
           <span className="w-full text-center">更多</span>
@@ -134,7 +135,7 @@ const CompactBar = () => {
               type="button"
               aria-label="关上目录"
               onClick={() => setIsDrawerOpen(false)}
-              className="absolute right-2 top-2 rounded-full p-2 text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+              className="absolute right-2 top-2 rounded-full p-2 text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
             >
               <X size={16} strokeWidth={1.6} />
             </button>

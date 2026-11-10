@@ -1,8 +1,5 @@
 import { Check } from 'lucide-react';
-import {
-  ACTIVE_CHOICE_CLASS,
-  QUIET_CHOICE_OPTION_CLASS,
-} from '@/shared/components/ui/surface';
+import ChoiceButton from '@/shared/components/ui/ChoiceButton';
 import type { HeadingIndent } from '@/shared/lib/settings/heading-indent';
 
 /** The two layouts, in the order the settings offer them. */
@@ -58,22 +55,20 @@ const HeadingIndentChoice = ({
     {HEADING_INDENT_OPTIONS.map((option) => {
       const chosen = option.value === value;
       return (
-        <button
+        <ChoiceButton
           key={option.value}
-          type="button"
+          selected={chosen}
+          bounded
           aria-label={option.label}
-          aria-pressed={chosen}
           onClick={() => onChange(option.value)}
-          className={`w-[132px] rounded-[10px] border p-1.5 text-left transition-colors ${
-            chosen ? ACTIVE_CHOICE_CLASS : QUIET_CHOICE_OPTION_CLASS
-          }`}
+          className="w-[132px] rounded-[10px] p-1.5 text-left"
         >
           <IndentPreview mode={option.value} />
           <span className="mt-1.5 flex items-center justify-between gap-2 text-label">
             <span>{option.label}</span>
             {chosen && <Check size={12} strokeWidth={1.8} aria-hidden="true" />}
           </span>
-        </button>
+        </ChoiceButton>
       );
     })}
   </div>

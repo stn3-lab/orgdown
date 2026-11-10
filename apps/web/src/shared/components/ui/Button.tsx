@@ -20,9 +20,9 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary:
     'bg-brand-primary text-on-accent hover:opacity-90 disabled:opacity-40',
   secondary:
-    'border border-border-subtle bg-bg-content text-text-primary hover:bg-bg-ui disabled:opacity-40',
+    'border border-border-subtle bg-bg-content text-text-primary hover:bg-bg-ui-hover disabled:opacity-40',
   quiet:
-    'text-text-secondary hover:bg-bg-ui hover:text-text-primary disabled:opacity-40',
+    'text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-40',
   danger:
     'border border-functional-error/30 text-functional-error hover:bg-functional-error/10 disabled:opacity-40',
 };

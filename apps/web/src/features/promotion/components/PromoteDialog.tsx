@@ -80,7 +80,7 @@ const PromoteDialog = ({
               type="button"
               disabled={title === ''}
               onClick={() => onPromote(destination.target)}
-              className="flex w-full items-start gap-3 rounded-card border border-border-subtle px-3 py-2.5 text-left transition-colors hover:bg-bg-ui disabled:opacity-40"
+              className="flex w-full items-start gap-3 rounded-card border border-border-subtle px-3 py-2.5 text-left transition-colors hover:bg-bg-ui-hover disabled:opacity-40"
             >
               <destination.icon
                 aria-hidden="true"

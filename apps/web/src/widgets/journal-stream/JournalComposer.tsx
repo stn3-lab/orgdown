@@ -751,7 +751,7 @@ const JournalComposer = ({
               className={`flex h-7 items-center gap-1 rounded-[8px] px-2 text-label transition-colors ${
                 isTemplateMenuOpen
                   ? 'bg-bg-ui text-text-primary'
-                  : 'text-text-disabled hover:bg-bg-ui hover:text-text-primary'
+                  : 'text-text-disabled hover:bg-bg-ui-hover hover:text-text-primary'
               }`}
             >
               <LayoutTemplate aria-hidden="true" className="h-3.5 w-3.5" />

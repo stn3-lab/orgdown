@@ -102,7 +102,7 @@ const VideoEmbed = ({ embed, initiallyPlaying = false }: VideoEmbedProps) => {
           event.stopPropagation();
           setAsked(true);
         }}
-        className="flex w-full items-center gap-3 rounded-card border border-border-subtle bg-bg-subtle px-3 py-3 text-left transition-colors hover:bg-bg-ui"
+        className="flex w-full items-center gap-3 rounded-card border border-border-subtle bg-bg-subtle px-3 py-3 text-left transition-colors hover:bg-bg-ui-hover"
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-primary/15 text-brand-primary">
           <Play aria-hidden="true" size={16} />

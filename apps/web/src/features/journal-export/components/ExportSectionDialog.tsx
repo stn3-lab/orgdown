@@ -98,7 +98,7 @@ const ExportSectionDialog = ({ open, onClose, body, onExport }: ExportSectionDia
                   onExport(subtree, format);
                   onClose();
                 }}
-                className={`block w-full truncate rounded-control py-1.5 pr-3 text-left text-small text-text-primary transition-colors hover:bg-bg-ui ${
+                className={`block w-full truncate rounded-control py-1.5 pr-3 text-left text-small text-text-primary transition-colors hover:bg-bg-ui-hover ${
                   INDENT[heading.level] ?? 'pl-24'
                 }`}
               >

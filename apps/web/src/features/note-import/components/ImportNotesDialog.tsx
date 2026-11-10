@@ -375,7 +375,7 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
                 setProgress(null);
               });
           }}
-          className="rounded-control bg-brand-primary px-3 py-1.5 text-small text-on-accent transition-colors hover:bg-brand-primary/90 disabled:opacity-60"
+          className="rounded-control bg-brand-primary px-3 py-1.5 text-small text-on-accent transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {isWriting ? '正在导入…' : '导入'}
         </button>

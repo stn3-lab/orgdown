@@ -120,14 +120,14 @@ const MaterialSheet = ({
                           onClose();
                         }
                       }}
-                      className="block w-full truncate rounded-control px-2 py-1.5 text-left text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                      className="block w-full truncate rounded-control px-2 py-1.5 text-left text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                     >
                       {item.label}
                     </button>
                   ) : (
                     <Link
                       to={documentHref(item.kind, item.id)}
-                      className="block truncate rounded-control px-2 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                      className="block truncate rounded-control px-2 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                     >
                       {item.label}
                     </Link>

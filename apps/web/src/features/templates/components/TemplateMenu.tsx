@@ -40,7 +40,7 @@ const TemplateMenu = ({ templates, onSelect }: TemplateMenuProps) => (
             // Keep focus in the field so the caret never jumps.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onSelect(template)}
-            className="flex w-full items-baseline gap-3 px-3 py-1.5 text-left text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+            className="flex w-full items-baseline gap-3 px-3 py-1.5 text-left text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
           >
             <LayoutTemplate aria-hidden="true" size={14} strokeWidth={1.6} />
             <span className="font-medium text-text-primary">{template.name}</span>

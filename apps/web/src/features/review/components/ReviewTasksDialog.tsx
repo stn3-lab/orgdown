@@ -94,7 +94,7 @@ const ReviewTasksDialog = ({ open, candidates, onClose, onCreate }: ReviewTasksD
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className="rounded-full px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
         >
           取消
         </button>

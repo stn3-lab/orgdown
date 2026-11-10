@@ -247,7 +247,7 @@ const CaptureForm = ({
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex h-8 items-center rounded-[8px] border border-border-default px-4 text-ui font-medium text-text-primary transition-colors hover:bg-bg-ui"
+          className="inline-flex h-8 items-center rounded-[8px] border border-border-default px-4 text-ui font-medium text-text-primary transition-colors hover:bg-bg-ui-hover"
         >
           取消
         </button>

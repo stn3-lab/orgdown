@@ -5,7 +5,7 @@ import type { JournalEntryRef } from '@/entities/journal-entry/api/journal-repos
 import type { PromotionTarget } from '@/features/promotion/components/PromoteDialog';
 import { formatTimeOfDay } from '@/shared/lib/date/format-captured-at';
 import DocumentText from '@/shared/components/DocumentText';
-import { QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
+import { quietChoiceClass } from '@/shared/components/ui/surface';
 
 /** The document the window still has in front, offered as somewhere to return. */
 export interface ContinueTarget {
@@ -44,7 +44,7 @@ const RailAction = ({
     type="button"
     data-hit-target
     onClick={onClick}
-    className={`flex h-8 items-center justify-between rounded-control px-2 text-left text-small ${QUIET_CHOICE_CLASS}`}
+    className={`flex h-8 items-center justify-between rounded-control px-2 text-left text-small ${quietChoiceClass(false)}`}
   >
     {label}
     <ArrowRight size={13} strokeWidth={1.6} aria-hidden="true" />
@@ -98,7 +98,7 @@ const JournalContextRail = ({
               aria-label="关闭继续工作"
               title="关闭继续工作"
               onClick={onDismissContinue}
-              className="rounded-control p-1 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+              className="rounded-control p-1 text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
             >
               <X size={13} strokeWidth={1.7} aria-hidden="true" />
             </button>

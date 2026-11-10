@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { notePath } from '@orgdown/orgdown-core';
 import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
 import { statusLabelOf } from '@/entities/note/model/note-status';
+import { PICKABLE_CARD_CLASS } from '@/shared/components/ui/interaction';
 import type { NoteCard as NoteCardModel } from '../model/note-card';
 
 interface NoteCardProps {
@@ -24,7 +25,9 @@ const NoteCard = ({ card }: NoteCardProps) => (
   <Link
     to={`/notes/${card.slug}`}
     data-note-surface="card"
-    className="group mb-3 block break-inside-avoid overflow-hidden rounded-[14px] border border-border-content/65 bg-bg-content/90 p-3 shadow-card backdrop-blur-sm transition-[background-color,border-color,transform,box-shadow] hover:-translate-y-px hover:border-border-default hover:bg-bg-content hover:shadow-content"
+    data-interaction-role="pickable-card"
+    data-interaction-state="rest"
+    className={`${PICKABLE_CARD_CLASS} mb-3 block break-inside-avoid overflow-hidden p-3`}
   >
     {card.cover !== null && (
       <div className="relative mb-3 aspect-[4/3] w-full overflow-hidden rounded-[8px] bg-bg-ui">
@@ -39,7 +42,7 @@ const NoteCard = ({ card }: NoteCardProps) => (
 
     <div>
       <div className="flex items-start gap-2">
-        <h2 className="min-w-0 flex-1 line-clamp-2 font-content-serif text-h2-d font-normal leading-snug text-text-primary transition-colors group-hover:text-brand-primary">
+        <h2 className="min-w-0 flex-1 line-clamp-2 font-content-serif text-h2-d font-normal leading-snug text-text-primary">
           {card.title}
         </h2>
         {card.status !== null && (

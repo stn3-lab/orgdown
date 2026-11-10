@@ -54,6 +54,8 @@ describe('SettingsPage', () => {
     const nav = await screen.findByRole('navigation', { name: '设置分节' });
     const names = SETTINGS_SECTIONS.map((section) => section.label);
     expect(nav.querySelectorAll('button')).toHaveLength(names.length);
+    expect(nav).toHaveClass('lg:hidden');
+    expect(nav).toHaveAttribute('data-context-navigation-owner', 'page');
 
     for (const section of SETTINGS_SECTIONS) {
       expect(nav).toHaveTextContent(section.label);

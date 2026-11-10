@@ -95,7 +95,7 @@ const DateSection = ({
               setDraft('');
               onPick(null);
             }}
-            className="rounded-full px-3 py-1 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+            className="rounded-full px-3 py-1 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
           >
             清除
           </button>

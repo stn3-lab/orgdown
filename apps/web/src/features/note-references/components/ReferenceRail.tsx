@@ -356,7 +356,7 @@ const ReferenceRail = ({
   const unplaced = grouped.unanchored;
   const cardMotion = scrolling
     ? ''
-    : 'transition-[top] duration-150 ease-out motion-reduce:transition-none';
+    : 'transition-[top] duration-standard ease-standard motion-reduce:transition-none';
   const materialGroups = evidenceGroups.filter(
     (group): group is MaterialsRailGroup => group.kind === 'materials',
   );
@@ -483,14 +483,14 @@ const ReferenceRail = ({
                             <button
                               type="button"
                               onClick={() => reveal(item.line)}
-                              className="block w-full truncate rounded-control px-2 py-1 text-left text-small text-text-primary transition-colors hover:bg-bg-ui"
+                              className="block w-full truncate rounded-control px-2 py-1 text-left text-small text-text-primary transition-colors hover:bg-bg-ui-hover"
                             >
                               {item.label}
                             </button>
                           ) : (
                             <Link
                               to={documentHref(item.kind, item.id)}
-                              className="block truncate rounded-control px-2 py-1 text-small text-text-primary transition-colors hover:bg-bg-ui"
+                              className="block truncate rounded-control px-2 py-1 text-small text-text-primary transition-colors hover:bg-bg-ui-hover"
                             >
                               {item.label}
                             </Link>

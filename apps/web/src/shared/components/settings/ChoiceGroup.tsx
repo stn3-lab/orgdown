@@ -1,7 +1,4 @@
-import {
-  ACTIVE_CHOICE_CLASS,
-  QUIET_CHOICE_OPTION_CLASS,
-} from '@/shared/components/ui/surface';
+import ChoiceButton from '@/shared/components/ui/ChoiceButton';
 
 /** One option of a {@link ChoiceGroup}. */
 export interface Choice {
@@ -38,17 +35,15 @@ const ChoiceGroup = ({
     {options.map((option) => {
       const chosen = option.value === value;
       return (
-        <button
+        <ChoiceButton
           key={option.value}
-          type="button"
-          aria-pressed={chosen}
+          selected={chosen}
+          bounded
           onClick={() => onChange(option.value)}
-          className={`rounded-control border px-2.5 py-1.5 text-left text-label transition-colors ${
-            chosen ? ACTIVE_CHOICE_CLASS : QUIET_CHOICE_OPTION_CLASS
-          }`}
+          className="rounded-control px-2.5 py-1.5 text-left text-label"
         >
           <span className="block">{option.label}</span>
-        </button>
+        </ChoiceButton>
       );
     })}
   </div>

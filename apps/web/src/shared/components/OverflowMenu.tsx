@@ -201,7 +201,7 @@ const OverflowMenu = ({ label, items, icon, triggerClassName }: OverflowMenuProp
         onClick={() => setIsOpen((open) => !open)}
         className={
           triggerClassName ??
-          'rounded-full p-1.5 text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary'
+          'rounded-full p-1.5 text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary'
         }
       >
         {icon ?? <MoreHorizontal size={16} />}
@@ -240,7 +240,7 @@ const OverflowMenu = ({ label, items, icon, triggerClassName }: OverflowMenuProp
                   setIsOpen(false);
                   item.onSelect();
                 }}
-                className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-small transition-colors hover:bg-bg-ui disabled:opacity-50 ${
+                className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-small transition-colors hover:bg-bg-ui-hover disabled:opacity-50 ${
                   item.tone === 'danger' ? 'text-functional-error' : 'text-text-primary'
                 }`}
               >

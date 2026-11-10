@@ -15,6 +15,7 @@ import {
 import { Link, useLocation } from 'react-router-dom';
 import { noteDropTarget } from '@/shared/lib/drag/note-drop-target';
 import { useNoteNames } from '@/shared/lib/org/note-names';
+import { documentTabClass } from '@/shared/components/ui/interaction';
 import { tabOrder, type TabDrop } from '../model/open-documents';
 import { useOpenDocuments } from '../store/open-documents-context';
 
@@ -195,13 +196,6 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
     return { slug, after: event.clientX > box.left + box.width / 2 };
   };
 
-  const tabClass = (isCurrent: boolean): string =>
-    `flex h-8 min-w-0 items-center rounded-[9px] text-caption transition-colors ${
-      isCurrent
-        ? 'bg-bg-active-pill text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]'
-        : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
-    }`;
-
   return (
     <nav
       aria-label="窗口标签"
@@ -225,8 +219,10 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
               <li
                 key={slug}
                 data-document-tab={slug}
-                className={`group relative flex h-8 min-w-0 max-w-[13rem] items-center ${tabClass(
-                  isCurrent,
+                data-interaction-role="document-tab"
+                data-interaction-state={isCurrent ? 'selected' : 'rest'}
+                className={`group relative max-w-[13rem] ${documentTabClass(
+                  isCurrent ? 'selected' : 'rest',
                 )} ${dragging === slug ? 'opacity-50' : ''} [&[data-org-note-drop-over='move']]:bg-brand-primary/15 [&[data-org-note-drop-over='copy']]:bg-brand-primary/15 [&[data-org-note-drop-over='copy']]:outline-2 [&[data-org-note-drop-over='copy']]:-outline-offset-2 [&[data-org-note-drop-over='copy']]:outline-dashed [&[data-org-note-drop-over='copy']]:outline-brand-primary`}
                 {...noteDropTarget(slug)}
                 draggable
@@ -308,10 +304,10 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
                     onClick={() => {
                       documents?.togglePin(slug);
                     }}
-                    className={`grid size-6 shrink-0 place-items-center rounded-[5px] transition-colors ${
+                    className={`grid size-6 shrink-0 place-items-center rounded-control transition-colors duration-fast ease-standard ${
                       pinned
                         ? 'text-brand-primary'
-                        : `text-text-disabled hover:bg-bg-ui hover:text-text-primary ${
+                        : `text-text-disabled hover:bg-bg-ui-hover hover:text-text-primary ${
                             isCurrent
                               ? ''
                               : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
@@ -329,7 +325,7 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
                       }
                     }}
                     data-hover-affordance
-                    className={`grid size-6 shrink-0 place-items-center rounded-[5px] text-text-disabled transition-opacity hover:bg-bg-ui hover:text-text-primary ${
+                    className={`grid size-6 shrink-0 place-items-center rounded-control text-text-disabled transition-opacity duration-fast ease-standard hover:bg-bg-ui-hover hover:text-text-primary ${
                       isCurrent
                         ? ''
                         : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
@@ -357,7 +353,7 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
           aria-label="向左滚动文稿标签"
           title="向左滚动文稿标签"
           onClick={() => scrollTabs(-1)}
-          className="absolute inset-y-0 left-0 z-10 flex w-7 items-center justify-center text-text-secondary transition-colors hover:text-text-primary"
+          className="absolute inset-y-0 left-0 z-10 flex w-7 items-center justify-center text-text-secondary transition-colors duration-fast ease-standard hover:bg-bg-ui-hover hover:text-text-primary"
         >
           <ChevronLeft size={14} strokeWidth={1.6} aria-hidden="true" />
         </button>
@@ -369,7 +365,7 @@ const DocumentTabs = ({ onClosed }: DocumentTabsProps) => {
           aria-label="向右滚动文稿标签"
           title="向右滚动文稿标签"
           onClick={() => scrollTabs(1)}
-          className="absolute inset-y-0 right-0 z-10 flex w-7 items-center justify-center text-text-secondary transition-colors hover:text-text-primary"
+          className="absolute inset-y-0 right-0 z-10 flex w-7 items-center justify-center text-text-secondary transition-colors duration-fast ease-standard hover:bg-bg-ui-hover hover:text-text-primary"
         >
           <ChevronRight size={14} strokeWidth={1.6} aria-hidden="true" />
         </button>

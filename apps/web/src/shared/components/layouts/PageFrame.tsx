@@ -13,11 +13,11 @@ import type { HTMLAttributes, ReactNode } from 'react';
  * whose affordance is the hover (`docs/design-system.md` §2).
  */
 export const PAGE_ACTION_CLASS =
-  'flex h-7 items-center gap-1.5 rounded-[8px] px-2 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-40';
+  'flex h-7 items-center gap-1.5 rounded-[8px] px-2 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-40';
 
 /** A square icon action aligned with {@link PAGE_ACTION_CLASS}. */
 export const PAGE_ICON_ACTION_CLASS =
-  'grid h-7 w-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-35';
+  'grid h-7 w-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-35';
 
 /** The common raised material for a grouped page section or floating pane. */
 export const PAGE_PANEL_CLASS =
@@ -34,7 +34,7 @@ export const PAGE_LEDGER_CLASS = 'border-y border-border-toolbar';
 
 /** One row in a continuous ledger or feed. */
 export const PAGE_LEDGER_ROW_CLASS =
-  'border-b border-border-subtle transition-colors last:border-b-0 hover:bg-bg-ui/25';
+  'border-b border-border-subtle transition-colors last:border-b-0 hover:bg-bg-ui-hover';
 
 /**
  * A page section separated by a single rule rather than a rounded container.
@@ -207,6 +207,8 @@ interface PageWithMarginProps extends HTMLAttributes<HTMLDivElement> {
   readonly children: ReactNode;
   /** The second column, drawn only where a window has room for it (`ADR-0283`). */
   readonly margin?: ReactNode;
+  /** The complete column width, when a page archetype owns the measurement. */
+  readonly width?: PageWidth;
 }
 
 /**
@@ -226,11 +228,14 @@ interface PageWithMarginProps extends HTMLAttributes<HTMLDivElement> {
 export const PageWithMargin = ({
   children,
   margin,
+  width,
   className = '',
   ...props
 }: PageWithMarginProps) => (
   <PageContentColumn
-    width={margin === undefined || margin === null ? 'measure' : 'with-margin'}
+    width={
+      width ?? (margin === undefined || margin === null ? 'measure' : 'with-margin')
+    }
     className={`flex items-start justify-start gap-8 ${className}`}
     {...props}
   >

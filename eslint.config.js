@@ -8,6 +8,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
+import noRawInteractionStyle from './eslint-rules/no-raw-interaction-style.mjs';
 
 export default tseslint.config(
   {
@@ -44,6 +45,19 @@ export default tseslint.config(
         'warn',
         { allowConstantExport: true },
       ],
+    },
+  },
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    plugins: {
+      orgdown: {
+        rules: {
+          'no-raw-interaction-style': noRawInteractionStyle,
+        },
+      },
+    },
+    rules: {
+      'orgdown/no-raw-interaction-style': 'error',
     },
   },
   ...storybook.configs['flat/recommended'],

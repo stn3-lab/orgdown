@@ -74,7 +74,7 @@ const ConversationThread = ({
           type="button"
           aria-label="关闭对话"
           onClick={close}
-          className="rounded-full p-1 text-text-disabled transition-colors hover:bg-bg-subtle hover:text-text-secondary"
+          className="rounded-full p-1 text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
         >
           <X size={14} />
         </button>
@@ -110,7 +110,7 @@ const ConversationThread = ({
                 <button
                   type="button"
                   onClick={() => apply(rewrite)}
-                  className="mt-2 rounded-full border border-border-default px-3 py-0.5 text-label font-medium text-text-secondary transition-colors hover:bg-bg-subtle hover:text-text-primary"
+                  className="mt-2 rounded-full border border-border-default px-3 py-0.5 text-label font-medium text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                 >
                   用这段替换条目
                 </button>

@@ -40,12 +40,14 @@ import {
   globalShortcut,
   ipcMain,
   Menu,
+  nativeTheme,
   powerMonitor,
   session,
   shell,
   Tray,
 } from 'electron';
 import { aboutPanelOptions } from './about.js';
+import { applyNativeAppearance } from './appearance.js';
 import { isPermissionGranted } from './permissions.js';
 import { decideNavigation } from './navigation.js';
 import { applicationMenuTemplate } from './menu.js';
@@ -103,6 +105,7 @@ const CHANNEL = {
   workspaceRemove: 'orgdown:workspace-remove',
   workspaceModifiedAt: 'orgdown:workspace-modified-at',
   workspaceFingerprint: 'orgdown:workspace-fingerprint',
+  appearance: 'orgdown:appearance',
 } as const;
 
 /**
@@ -905,6 +908,24 @@ const installWorkspaceChannels = (): void => {
   ipcMain.handle(CHANNEL.workspaceFingerprint, () => workspaceFingerprintDigest(root()));
 };
 
+/**
+ * Keeps AppKit in the same light or dark appearance as the renderer.
+ *
+ * The traffic lights are native controls, and macOS chooses their inactive
+ * tint from the window's effective appearance. Without this handoff a dark
+ * workspace on a light Mac gets light-mode controls that visually disappear
+ * against the transparent window when focus leaves OrgDown.
+ */
+const installAppearanceChannel = (): void => {
+  ipcMain.on(CHANNEL.appearance, (_event, preference: unknown) => {
+    if (applyNativeAppearance(nativeTheme, preference)) {
+      for (const window of BrowserWindow.getAllWindows()) {
+        keepMacWindowControlsVisible(window);
+      }
+    }
+  });
+};
+
 /*
  * A shipped application is **one** application (`ADR-0149`): opening a folder
  * while it already runs must move *that* window, not start a second copy — and a
@@ -993,6 +1014,7 @@ app.whenReady().then(async () => {
 
   installCaptureChannels();
   installWorkspaceChannels();
+  installAppearanceChannel();
   installTray();
   // Built before it is first needed, so the first capture is as fast as the rest.
   ensureCaptureWindow();

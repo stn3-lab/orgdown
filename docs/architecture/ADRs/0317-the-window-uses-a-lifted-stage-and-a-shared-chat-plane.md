@@ -77,11 +77,12 @@ window grows the margins rather than the prose without bound.
 ### 6. Native window controls stay native
 
 macOS uses `hiddenInset`, a transparent vibrant window and a positioned traffic
-light cluster. The shell asserts native button visibility when the window is
-created and at focus, blur, show, restore, load, navigation and
-leave-full-screen boundaries. Traffic lights are never drawn by the renderer
-and the chrome reserves their space so the sidebar control does not overlap
-them.
+light cluster. The renderer sends the workspace appearance preference to the
+shell, which applies it to `nativeTheme.themeSource`; the shell also asserts
+native button visibility when the window is created and at focus, blur, show,
+restore, load, navigation and leave-full-screen boundaries. Traffic lights are
+never drawn by the renderer and the chrome reserves their space so the sidebar
+control does not overlap them.
 
 ## Consequences
 

@@ -119,7 +119,7 @@ export const SourceRangeToggle = ({
       event.preventDefault();
       onNavigateOut(event.key === 'ArrowDown' ? 1 : -1);
     }}
-    className="inline-flex shrink-0 items-center justify-center rounded-[4px] text-text-disabled transition-colors hover:bg-panel-surface hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-default"
+    className="inline-flex shrink-0 items-center justify-center rounded-[4px] text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-default"
   >
     <SourceRangeGlyph expanded={expanded} />
   </button>
@@ -230,7 +230,7 @@ const InlineDocumentSource = ({
           <span className="ml-[0.125rem] inline-flex shrink-0">
             <SourceRangeGlyph
               expanded={false}
-              className="rounded-[4px] text-text-disabled transition-[color,background-color] duration-150 group-hover:bg-panel-surface group-hover:text-text-secondary motion-reduce:transition-none"
+              className="rounded-[4px] text-text-disabled transition-[color,background-color] duration-fast group-hover:bg-bg-ui-hover group-hover:text-text-secondary motion-reduce:transition-none"
             />
           </span>
         </button>

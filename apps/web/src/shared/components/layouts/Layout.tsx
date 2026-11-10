@@ -8,6 +8,7 @@ import EditorCommands from '@/features/org-editor/ui/EditorCommands';
 import PluginCommands from '@/features/plugins/components/PluginCommands';
 import PluginRunNotice from '@/features/plugins/components/PluginRunNotice';
 import PluginScheduler from '@/features/plugins/components/PluginScheduler';
+import { LAYOUT_MOTION_CLASS } from '@/shared/components/ui/interaction';
 import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
 import NoteOutlineProvider from '@/features/note-outline/model/NoteOutlineProvider';
 import AppChrome from './AppChrome';
@@ -159,7 +160,7 @@ const Layout: React.FC<LayoutProps> = ({
             data-sidebar-slot
             aria-hidden={isSidebarCollapsed}
             inert={isSidebarCollapsed ? true : undefined}
-            className={`relative hidden shrink-0 transition-[width,opacity,margin] duration-200 ease-[cubic-bezier(0.2,0.7,0.2,1)] motion-reduce:transition-none lg:block ${
+            className={`relative hidden shrink-0 ${LAYOUT_MOTION_CLASS} lg:block ${
               isSidebarCollapsed
                 ? 'pointer-events-none w-0 overflow-hidden opacity-0'
                 : 'mr-2.5 w-[var(--app-rail-width)] overflow-visible opacity-100'
@@ -187,7 +188,7 @@ const Layout: React.FC<LayoutProps> = ({
                   }
                 }}
                 data-resize-edge="rail"
-                className="absolute inset-y-2 right-[-10px] z-20 hidden w-2 cursor-col-resize touch-none rounded-full hover:bg-border-subtle/70 focus-visible:bg-border-subtle/70 focus-visible:outline-none lg:block"
+                className="absolute inset-y-2 right-[-10px] z-20 hidden w-2 cursor-col-resize touch-none rounded-full hover:bg-bg-ui-hover focus-visible:bg-bg-ui-hover focus-visible:outline-none lg:block"
               />
             )}
           </div>
@@ -238,7 +239,7 @@ const Layout: React.FC<LayoutProps> = ({
                   }
                 }}
                 data-resize-edge="chat"
-                className="absolute inset-y-2 -left-1 z-20 hidden w-2 cursor-col-resize touch-none rounded-full hover:bg-border-subtle/70 focus-visible:bg-border-subtle/70 focus-visible:outline-none lg:block"
+                className="absolute inset-y-2 -left-1 z-20 hidden w-2 cursor-col-resize touch-none rounded-full hover:bg-bg-ui-hover focus-visible:bg-bg-ui-hover focus-visible:outline-none lg:block"
               />
             </div>
           )}

@@ -109,4 +109,26 @@ describe('WorkspaceProvider settings', () => {
       expect.any(Error),
     );
   });
+
+  it('mirrors the workspace appearance into the native shell', async () => {
+    const files = new Map<string, string>([
+      ['.orgdown/config.json', JSON.stringify({ version: 1, appearance: 'light' })],
+    ]);
+    const { bridge } = shellBridge(files);
+    const setAppearance = vi.fn();
+    vi.stubGlobal('orgdownShell', { workspace: bridge, setAppearance });
+    const latest = { current: null as Workspace | null };
+    const Probe = () => {
+      latest.current = useWorkspace();
+      return null;
+    };
+    render(
+      <WorkspaceProvider>
+        <Probe />
+      </WorkspaceProvider>,
+    );
+
+    await waitFor(() => expect(latest.current?.status).toBe('directory'));
+    expect(setAppearance).toHaveBeenCalledWith('light');
+  });
 });

@@ -169,6 +169,15 @@ interface JournalBlockProps {
    * opening an entry cannot change what its values look like.
    */
   readonly renderValues?: boolean | undefined;
+  /**
+   * Reports a reading/editor swap before React commits it.
+   *
+   * The page owns the stream-level scroll anchor; a block cannot know which
+   * other records share the reader's current frame.
+   */
+  readonly onBeforeEntrySwap?: ((surface: HTMLElement) => void) | undefined;
+  /** Restores the stream anchor after the swap commits. */
+  readonly onAfterEntrySwap?: (() => void) | undefined;
 }
 
 /**
@@ -212,6 +221,8 @@ const JournalBlock = ({
   isHighlighted = false,
   editorMode = DEFAULT_EDITOR_MODE,
   renderValues = false,
+  onBeforeEntrySwap,
+  onAfterEntrySwap,
 }: JournalBlockProps) => {
   const { entry } = entryRef;
   // The filter row asks the same question (`ADR-0283`), so the mark is defined
@@ -548,7 +559,7 @@ const JournalBlock = ({
        * padding moves the background out and leaves the text where it was.
        */
       className={`group relative grid grid-cols-1 gap-0 transition-colors sm:-mx-[var(--app-page-gutter)] sm:grid-cols-[54px_minmax(0,1fr)] sm:gap-4 sm:px-[var(--app-page-gutter)] ${
-        isSelected ? 'bg-brand-primary/5' : 'hover:bg-bg-ui/40'
+        isSelected ? 'bg-brand-primary/5' : 'hover:bg-bg-ui-hover'
       } ${isHighlighted ? 'bg-brand-primary/10' : ''}`}
     >
       <time
@@ -639,6 +650,8 @@ const JournalBlock = ({
             /* The same lookup the reading surface uses (`ADR-0153`). */
             resolveName={notes.slugOf}
             renderAttachment={renderAttachment}
+            onBeforeSwap={onBeforeEntrySwap}
+            onAfterSwap={onAfterEntrySwap}
           />
           {speech.error !== null && (
             <p className="mt-1 text-label text-functional-error">{speech.error}</p>
@@ -777,7 +790,7 @@ const JournalBlock = ({
               aria-expanded={isRelatedOpen}
               onClick={() => setIsRelatedOpen((open) => !open)}
               data-hit-target
-              className="rounded-[3px] px-1.5 py-0.5 text-label text-brand-primary hover:bg-bg-ui"
+              className="rounded-[3px] px-1.5 py-0.5 text-label text-brand-primary hover:bg-bg-ui-hover"
             >
               相关 {related.length}
             </button>
@@ -790,14 +803,14 @@ const JournalBlock = ({
                 onClick={afterFlush(() => {
                   void onDelete(entryRef);
                 })}
-                className="rounded-[3px] px-1.5 py-0.5 text-label font-medium text-functional-error hover:bg-bg-ui"
+                className="rounded-[3px] px-1.5 py-0.5 text-label font-medium text-functional-error hover:bg-bg-ui-hover"
               >
                 确认删除
               </button>
               <button
                 type="button"
                 onClick={() => setIsConfirmingDelete(false)}
-                className="rounded-[3px] px-1.5 py-0.5 text-label text-text-secondary hover:bg-bg-ui"
+                className="rounded-[3px] px-1.5 py-0.5 text-label text-text-secondary hover:bg-bg-ui-hover"
               >
                 取消
               </button>

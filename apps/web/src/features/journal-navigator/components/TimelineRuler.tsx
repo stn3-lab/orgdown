@@ -279,6 +279,7 @@ const TimelineRuler = ({ entries, dayLabelOf }: TimelineRulerProps) => {
                       transform: `scale(${tickMagnification(index, hovered, isActive)})`,
                       transformOrigin: 'right center',
                     }}
+                    /* eslint-disable-next-line orgdown/no-raw-interaction-style -- the dock magnification needs one spring curve. */
                     className={`block rounded-full transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
                       isActive
                         ? 'bg-text-primary'

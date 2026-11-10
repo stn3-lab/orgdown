@@ -205,7 +205,7 @@ const MentionList = ({
         {items.map((mention) => (
           <li
             key={`${mention.kind}:${mention.id}`}
-            className="flex items-baseline gap-2 rounded-[8px] px-2 py-1 hover:bg-bg-subtle"
+            className="flex items-baseline gap-2 rounded-[8px] px-2 py-1 transition-colors hover:bg-bg-ui-hover"
           >
             <button
               type="button"
@@ -222,7 +222,7 @@ const MentionList = ({
               type="button"
               aria-label={`链接它：${mention.label}`}
               onClick={() => onLink(mention)}
-              className="shrink-0 rounded-full px-2 py-0.5 text-label text-text-disabled transition-colors hover:bg-bg-ui hover:text-brand-primary"
+              className="shrink-0 rounded-full px-2 py-0.5 text-label text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
             >
               链接它
             </button>
@@ -261,7 +261,7 @@ const ReferenceList = ({
           {item.kind === 'note' ? (
             <Link
               to={`/notes/${item.id}`}
-              className="block rounded-[8px] px-2 py-1 transition-colors hover:bg-bg-subtle"
+              className="block rounded-[8px] px-2 py-1 transition-colors hover:bg-bg-ui-hover"
             >
               <span className="flex flex-wrap items-baseline gap-x-2 text-small text-text-secondary">
                 <span className="text-label text-text-disabled">文稿</span>
@@ -290,7 +290,7 @@ const ReferenceList = ({
               /* By id, not by text: this is one specific entry, and two entries
                  can start with the same words. */
               to={`/timeline?entry=${encodeURIComponent(item.id)}`}
-              className="block rounded-[8px] px-2 py-1 transition-colors hover:bg-bg-subtle"
+              className="block rounded-[8px] px-2 py-1 transition-colors hover:bg-bg-ui-hover"
             >
               <span className="flex flex-wrap items-baseline gap-x-2 text-small text-text-secondary">
                 <span className="text-label text-text-disabled">
@@ -2030,7 +2030,7 @@ const NotePage = () => {
                 aria-label="关掉右栏"
                 title="关掉右栏"
                 onClick={() => setSideSlug(null)}
-                className="rounded-control p-1 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+                className="rounded-control p-1 text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
               >
                 <PanelRightClose size={14} />
               </button>
@@ -2297,14 +2297,14 @@ const NotePage = () => {
                   onClick={() => {
                     void remove();
                   }}
-                  className="rounded-full px-3 py-1.5 text-small font-medium text-functional-error transition-colors hover:bg-bg-subtle"
+                  className="rounded-full px-3 py-1.5 text-small font-medium text-functional-error transition-colors hover:bg-bg-ui-hover"
                 >
                   确认删除
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsConfirmingDelete(false)}
-                  className="inline-flex h-8 items-center rounded-control px-3 text-ui text-text-secondary transition-colors hover:bg-bg-subtle"
+                  className="inline-flex h-8 items-center rounded-control px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                 >
                   取消
                 </button>
@@ -2611,7 +2611,7 @@ const NotePage = () => {
                       setSource(null);
                       setHasExternalConflict(false);
                     }}
-                    className="rounded-control bg-panel-surface px-3 py-1 text-label text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
+                    className="rounded-control bg-panel-surface px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                   >
                     改用磁盘上的版本
                   </button>
@@ -2973,7 +2973,7 @@ const NotePage = () => {
                       <button
                         type="button"
                         onClick={() => openRelated(row.key)}
-                        className="block min-w-0 flex-1 px-1 py-1 text-left transition-colors hover:text-brand-primary"
+                        className="block min-w-0 flex-1 rounded-control px-1 py-1 text-left transition-colors hover:bg-bg-ui-hover"
                       >
                         <span className="block truncate text-small text-text-primary">
                           {row.title}

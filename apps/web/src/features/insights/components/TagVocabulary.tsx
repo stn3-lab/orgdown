@@ -72,7 +72,7 @@ const TagRows = ({ nodes, onRename, onMerge, closed, onToggle, nested }: TagRows
                  * a ring around it would be cut off on the side the card ends
                  * (`ADR-0225`). The icon inside stays the size it was.
                  */
-                className="flex h-6 w-6 items-center justify-center rounded-control text-text-disabled transition-colors hover:bg-quiet-surface hover:text-text-primary"
+                className="flex h-6 w-6 items-center justify-center rounded-control text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
               >
                 {isClosed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
               </button>
@@ -84,7 +84,7 @@ const TagRows = ({ nodes, onRename, onMerge, closed, onToggle, nested }: TagRows
             <Link
               to={`/?q=${encodeURIComponent(`tag:${node.name}`)}`}
               title={node.name}
-              className="flex min-w-0 flex-1 items-center justify-between px-3 py-2.5 text-small text-text-secondary transition-colors hover:bg-quiet-surface hover:text-text-primary"
+              className="flex min-w-0 flex-1 items-center justify-between px-3 py-2.5 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
             >
               <span className="truncate">#{node.segment}</span>
               <span className="shrink-0 text-label tabular-nums text-text-disabled">

@@ -155,14 +155,14 @@ const CalendarSubscriptionDialog = ({
                   <button
                     type="button"
                     onClick={() => onPublish({ enabled: true, rotate: true })}
-                    className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                    className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                   >
                     换一组地址
                   </button>
                   <button
                     type="button"
                     onClick={() => onPublish({ enabled: false })}
-                    className="rounded-full px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-functional-error"
+                    className="rounded-full px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-functional-error"
                   >
                     关闭发布
                   </button>
@@ -186,7 +186,7 @@ const CalendarSubscriptionDialog = ({
                       type="button"
                       aria-label={`复制 ${feed.name} 的地址`}
                       onClick={() => copy(feed.url)}
-                      className="flex shrink-0 items-center gap-1 rounded-full border border-border-default px-2.5 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                      className="flex shrink-0 items-center gap-1 rounded-full border border-border-default px-2.5 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                     >
                       {copied === feed.url ? (
                         <>
@@ -218,7 +218,7 @@ const CalendarSubscriptionDialog = ({
                         type="button"
                         aria-label={`复制 ${feed.name} 的局域网地址`}
                         onClick={() => copy(feed.lanUrl as string)}
-                        className="flex shrink-0 items-center gap-1 rounded-full border border-border-subtle px-2.5 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                        className="flex shrink-0 items-center gap-1 rounded-full border border-border-subtle px-2.5 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                       >
                         {copied === feed.lanUrl ? (
                           <>
@@ -286,7 +286,7 @@ const CalendarSubscriptionDialog = ({
               onSave(null);
               onClose();
             }}
-            className="mr-auto inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-functional-error"
+            className="mr-auto inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-functional-error"
           >
             解除订阅
           </button>
@@ -294,7 +294,7 @@ const CalendarSubscriptionDialog = ({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
         >
           取消
         </button>

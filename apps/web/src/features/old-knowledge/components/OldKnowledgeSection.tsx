@@ -140,7 +140,7 @@ const OldKnowledgeSection = ({
                 onClick={() => {
                   void onCite(item.knowledge.document);
                 }}
-                className="shrink-0 rounded-control bg-quiet-surface px-3 py-1 text-small text-text-secondary transition-colors hover:bg-panel-surface hover:text-text-primary disabled:opacity-60"
+                className="shrink-0 rounded-control bg-quiet-surface px-3 py-1 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-60"
               >
                 {cited.has(item.knowledge.document.key) ? '已引到正文' : '引到正文'}
               </button>

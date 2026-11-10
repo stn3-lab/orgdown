@@ -35,6 +35,7 @@ const CHANNEL = {
   workspaceRemove: 'orgdown:workspace-remove',
   workspaceModifiedAt: 'orgdown:workspace-modified-at',
   workspaceFingerprint: 'orgdown:workspace-fingerprint',
+  appearance: 'orgdown:appearance',
 };
 
 /*
@@ -63,6 +64,8 @@ contextBridge.exposeInMainWorld('orgdownShell', {
   onCaptureOpen: (listener) => {
     ipcRenderer.on(CHANNEL.open, () => listener());
   },
+  /** Keeps native chrome, including macOS traffic lights, in the workspace theme. */
+  setAppearance: (preference) => ipcRenderer.send(CHANNEL.appearance, preference),
 
   /*
    * The folder this installation works in (`ADR-0039`).

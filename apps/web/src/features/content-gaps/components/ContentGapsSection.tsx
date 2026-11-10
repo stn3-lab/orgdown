@@ -166,7 +166,7 @@ const ContentGapsSection = ({
                       void onAddSection(item.topic);
                     }
                   }}
-                  className="rounded-control bg-quiet-surface px-3 py-1 text-small text-text-secondary transition-colors hover:bg-panel-surface hover:text-text-primary disabled:opacity-60"
+                  className="rounded-control bg-quiet-surface px-3 py-1 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-60"
                 >
                   {item.topic !== null && written.has(item.topic) ? '已加进这篇' : '加一节'}
                 </button>
@@ -178,7 +178,7 @@ const ContentGapsSection = ({
                       void onAddTask(item.topic);
                     }
                   }}
-                  className="rounded-control bg-quiet-surface px-3 py-1 text-small text-text-secondary transition-colors hover:bg-panel-surface hover:text-text-primary disabled:opacity-60"
+                  className="rounded-control bg-quiet-surface px-3 py-1 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-60"
                 >
                   记成待办
                 </button>

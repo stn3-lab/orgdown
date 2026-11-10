@@ -86,14 +86,19 @@ interface EntrySurfaceProps {
   readonly renderAttachment?:
     | ((path: string, label: string | null) => ReactNode)
     | undefined;
-}
-
-/** A height taken just before the reading and the editor trade places. */
-interface HeightMark {
-  readonly height: number;
-  readonly top: number;
-  readonly portTop: number;
-  readonly scroller: HTMLElement;
+  /**
+   * Reports a change between the reading and the editor before React commits it.
+   *
+   * The page uses this to hold the record under the reader still when another
+   * entry changes height. A surface cannot protect the rest of the stream on
+   * its own.
+   */
+  readonly onBeforeSwap?: ((surface: HTMLElement) => void) | undefined;
+  /**
+   * Restores the page's reading anchor after React commits the swap and during
+   * the following frames while CodeMirror finishes measuring itself.
+   */
+  readonly onAfterSwap?: (() => void) | undefined;
 }
 
 /**
@@ -128,6 +133,8 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
       renderValues,
       resolveName,
       renderAttachment,
+      onBeforeSwap,
+      onAfterSwap,
     },
     ref,
   ) => {
@@ -148,10 +155,11 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
     const dirtyRef = useRef(false);
     const focusedRef = useRef(false);
     const choosingRef = useRef(onChoose !== undefined);
+    const isNearRef = useRef(false);
+    const isOpenedRef = useRef(false);
+    const editingRef = useRef(false);
     /** The place the pointer landed, so the caret can arrive there. */
     const pendingPoint = useRef<{ readonly x: number; readonly y: number } | null>(null);
-    /** The height and place the entry had before the two surfaces traded. */
-    const heightMark = useRef<HeightMark | null>(null);
     /** The last queued write; each new one waits for it. */
     const queue = useRef<Promise<void>>(Promise.resolve());
     const timer = useRef<number | undefined>(undefined);
@@ -160,25 +168,6 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
     const saveNow = useMemoizedFn((text: string) => onSave(text));
 
     const choosing = onChoose !== undefined;
-
-    /**
-     * Notes the entry's size and where the window is, before a swap.
-     * @returns The mark, or `null` when the page has no layout.
-     */
-    const measure = useMemoizedFn((): HeightMark | null => {
-      const node = rootRef.current;
-      const scroller = node?.closest<HTMLElement>('[data-main-scroll]') ?? null;
-      if (node === null || node === undefined || scroller === null) {
-        return null;
-      }
-      const box = node.getBoundingClientRect();
-      return {
-        height: box.height,
-        top: box.top,
-        portTop: scroller.getBoundingClientRect().top,
-        scroller,
-      };
-    });
 
     /*
      * The editor follows the window. One observer mounts and a farther one
@@ -194,6 +183,11 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
       const near = new IntersectionObserver(
         (entries) => {
           if (entries.some((entry) => entry.isIntersecting)) {
+            if (isNearRef.current) {
+              return;
+            }
+            isNearRef.current = true;
+            onBeforeSwap?.(node);
             setIsNear(true);
           }
         },
@@ -205,7 +199,12 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
           if (stillNear || dirtyRef.current || focusedRef.current || choosingRef.current) {
             return;
           }
-          heightMark.current = measure();
+          if (!isNearRef.current && !isOpenedRef.current) {
+            return;
+          }
+          isNearRef.current = false;
+          isOpenedRef.current = false;
+          onBeforeSwap?.(node);
           setIsOpened(false);
           setIsNear(false);
         },
@@ -217,7 +216,7 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
         near.disconnect();
         far.disconnect();
       };
-    }, [measure]);
+    }, [onBeforeSwap]);
 
     const flush = useMemoizedFn(async (): Promise<void> => {
       window.clearTimeout(timer.current);
@@ -383,20 +382,10 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
 
     const editing = !choosing && (isNear || isOpened);
 
-    /*
-     * The swap between reading and editor changes the entry's height by a few
-     * pixels. When the entry is above the window, keeping its top where it was
-     * would move everything the reader is looking at; instead the scroll
-     * position absorbs the difference.
-     */
     useLayoutEffect(() => {
-      const mark = heightMark.current;
-      heightMark.current = null;
-      if (mark !== null && rootRef.current !== null) {
-        const after = rootRef.current.getBoundingClientRect();
-        if (after.height !== mark.height && mark.top < mark.portTop) {
-          mark.scroller.scrollTop += after.height - mark.height;
-        }
+      if (editingRef.current !== editing) {
+        editingRef.current = editing;
+        onAfterSwap?.();
       }
       const point = pendingPoint.current;
       pendingPoint.current = null;
@@ -413,7 +402,7 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
       return () => {
         cancelAnimationFrame(frame);
       };
-    }, [editing]);
+    }, [editing, onAfterSwap]);
 
     useImperativeHandle(
       ref,
@@ -441,10 +430,13 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
       if (inside.closest('input, a, button') !== null) {
         return;
       }
-      heightMark.current = measure();
+      if (rootRef.current !== null) {
+        onBeforeSwap?.(rootRef.current);
+      }
       if ('clientX' in event) {
         pendingPoint.current = { x: event.clientX, y: event.clientY };
       }
+      isOpenedRef.current = true;
       setIsOpened(true);
     };
 

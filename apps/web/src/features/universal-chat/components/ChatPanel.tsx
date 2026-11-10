@@ -135,7 +135,7 @@ const ChatPanel = () => {
           type="button"
           aria-label="收起对话"
           onClick={chat.close}
-          className="rounded-full p-1.5 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className="rounded-full p-1.5 text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
         >
           <X size={16} />
         </button>
@@ -202,7 +202,7 @@ const ChatPanel = () => {
             }
           }}
           disabled={related.isAsking || subject === null}
-          className="flex items-center gap-1 rounded-full border border-border-default px-2.5 py-0.5 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-40"
+          className="flex items-center gap-1 rounded-full border border-border-default px-2.5 py-0.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-40"
         >
           <Sparkles size={11} aria-hidden="true" />
           {related.isAsking ? '正在找…' : '找相关材料'}
@@ -324,7 +324,7 @@ const ChatPanel = () => {
               <button
                 type="button"
                 onClick={revise.edit.reset}
-                className="rounded-full px-2 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                className="rounded-full px-2 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
               >
                 放弃
               </button>
@@ -392,7 +392,7 @@ const ChatPanel = () => {
                 className={`h-6 rounded-full px-2.5 text-label transition-colors ${
                   selected
                     ? 'bg-brand-primary/12 text-brand-primary'
-                    : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                    : 'text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary'
                 }`}
               >
                 {option.label}

@@ -102,7 +102,7 @@ const ChatHome = () => {
                 className={`h-6 rounded-full px-2.5 text-label transition-colors ${
                   selected
                     ? 'bg-brand-primary/12 text-brand-primary'
-                    : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                    : 'text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary'
                 }`}
               >
                 {option.label}

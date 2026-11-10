@@ -49,6 +49,18 @@ caret at the start of the entry.
 The budget is part of the decision: the document holds no more editors than the
 entries a viewport could reach, plus two.
 
+Swapping a reading for an editor can change that entry's height by a few pixels.
+Correcting only the row that swapped does not protect the rest of the stream:
+when the swap happens above the reader, every record below it moves. The page
+therefore marks the record at 42% of the viewport before a batch of swaps and
+restores that record's screen offset after React commits the batch. The mark is
+coalesced across the commit, then re-baselined and checked for three animation
+frames because CodeMirror finishes its own measurements after React paints.
+Several entries mounting together therefore produce one anchored correction
+rather than a tug of war over `scrollTop`. Reader travel during the batch is
+preserved. This is journal-specific: at the live end the page still pins to the
+bottom instead of holding a reading anchor.
+
 ### 2. The entry writes itself
 
 Typing rests for half a second and writes. Leaving the entry writes at once, and
@@ -106,8 +118,8 @@ reading mode.
   the page holds the record in a stale copy. Folding the write into the page's
   copy and refreshing derived data on idle is what keeps the two in step.
 * The reading and the editor are still different DOM trees, so a swap can change
-  an entry's height by a few pixels. When the entry is above the window, the
-  scroll position absorbs the difference instead of moving the reader's place.
+  an entry's height by a few pixels. The page holds a visible entry still across
+  a batch of swaps, instead of moving every record below the swapped row.
 * A reader parked at the live end stays there while entries mount around them.
   The page treats only a gesture — a wheel, a finger, the scrollbar itself, or a
   page key — as moving the column, because the mount swap and the browser's own

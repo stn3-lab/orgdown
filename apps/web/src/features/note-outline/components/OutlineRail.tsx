@@ -144,7 +144,7 @@ const OutlineRail = ({ entries, text, current, onOpen, onExpand }: OutlineRailPr
         onClick={onExpand}
         aria-expanded={false}
         aria-label="展开大纲"
-        className="grid size-7 shrink-0 place-items-center rounded-control text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+        className="grid size-7 shrink-0 place-items-center rounded-control text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
       >
         <PanelRightOpen size={14} aria-hidden="true" />
       </button>
@@ -215,7 +215,7 @@ const OutlineRail = ({ entries, text, current, onOpen, onExpand }: OutlineRailPr
                   aria-current={isCurrent ? 'location' : undefined}
                   aria-label={`${mark.entry.title}，${mark.lines} 行`}
                   className={`relative flex h-full w-full items-center rounded-full transition-colors ${
-                    isCurrent ? '' : 'hover:bg-bg-ui'
+                    isCurrent ? '' : 'hover:bg-bg-ui-hover'
                   }`}
                 >
                   {/*
@@ -247,6 +247,7 @@ const OutlineRail = ({ entries, text, current, onOpen, onExpand }: OutlineRailPr
                       transformOrigin: 'left center',
                       marginLeft: SPINE_X,
                     }}
+                    /* eslint-disable-next-line orgdown/no-raw-interaction-style -- the outline dock uses the same spring curve as the timeline. */
                     className={`block rounded-full transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
                       isCurrent ? 'bg-brand-primary' : 'bg-text-secondary'
                     }`}

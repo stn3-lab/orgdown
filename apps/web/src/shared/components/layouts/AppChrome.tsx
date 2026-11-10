@@ -13,6 +13,7 @@ import DocumentTabs from '@/features/open-documents/components/DocumentTabs';
 import { useTabLanding } from '@/features/open-documents';
 import { useWindowHistory } from '@/shared/hooks/use-window-history';
 import { describeKeys } from '@/shared/lib/text/key-glyphs';
+import ChromeButton from '@/shared/components/ui/ChromeButton';
 
 const SEARCH_SHORTCUT = describeKeys('Mod+K');
 
@@ -82,40 +83,38 @@ const AppChrome = ({
         }`}
       >
         <div data-chrome-left-controls className="flex shrink-0 items-center gap-[2px]">
-          <button
-            type="button"
+          <ChromeButton
+            data-interaction-role="chrome-button"
             aria-label={isSidebarCollapsed ? '展开侧栏' : '收起侧栏'}
             title={isSidebarCollapsed ? '展开侧栏' : '收起侧栏'}
             aria-pressed={isSidebarCollapsed}
             onClick={() => onToggleSidebar?.()}
-            className="hidden size-6 place-items-center rounded-[7px] transition-colors hover:bg-bg-ui hover:text-text-primary lg:grid"
+            className="hidden lg:grid"
           >
             {isSidebarCollapsed ? (
               <PanelLeftOpen size={16} strokeWidth={1.6} aria-hidden="true" />
             ) : (
               <PanelLeftClose size={16} strokeWidth={1.6} aria-hidden="true" />
             )}
-          </button>
-          <button
-            type="button"
+          </ChromeButton>
+          <ChromeButton
+            data-interaction-role="chrome-button"
             aria-label="后退"
             title="后退 · Alt+←"
             onClick={() => navigate(-1)}
             disabled={!history.canGoBack}
-            className="grid size-6 place-items-center rounded-[7px] transition-colors hover:bg-bg-ui hover:text-text-primary disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
           >
             <ChevronLeft size={16} strokeWidth={1.6} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
+          </ChromeButton>
+          <ChromeButton
+            data-interaction-role="chrome-button"
             aria-label="前进"
             title="前进 · Alt+→"
             onClick={() => navigate(1)}
             disabled={!history.canGoForward}
-            className="grid size-6 place-items-center rounded-[7px] transition-colors hover:bg-bg-ui hover:text-text-primary disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
           >
             <ChevronRight size={16} strokeWidth={1.6} aria-hidden="true" />
-          </button>
+          </ChromeButton>
         </div>
       </div>
 
@@ -131,32 +130,32 @@ const AppChrome = ({
       </div>
 
       <div className="ml-2 flex shrink-0 items-center gap-1">
-        <button
-          type="button"
+        <ChromeButton
+          variant="text"
+          data-interaction-role="chrome-button"
           aria-label="搜索"
           title={`搜索… · ${SEARCH_SHORTCUT}`}
           onClick={() => navigate('/timeline?search=1')}
-          className="flex h-7 items-center gap-1.5 rounded-[8px] px-2 text-caption text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
         >
           <Search size={14} strokeWidth={1.6} aria-hidden="true" />
           <span className="hidden xl:inline">搜索</span>
           <kbd className="hidden select-none text-caption text-text-disabled xl:inline">
             {SEARCH_SHORTCUT}
           </kbd>
-        </button>
+        </ChromeButton>
         {chat.isAvailable && (
-          <button
-            type="button"
+          <ChromeButton
+            variant="tool"
+            selected={chat.isOpen}
+            data-interaction-role="chrome-button"
+            data-interaction-state={chat.isOpen ? 'selected' : 'rest'}
             aria-label="对话"
             aria-pressed={chat.isOpen}
             title="对话 · ⌘I"
             onClick={() => chat.toggle()}
-            className={`grid size-7 place-items-center rounded-[8px] transition-colors hover:bg-bg-ui hover:text-text-primary ${
-              chat.isOpen ? 'bg-bg-active-pill text-text-primary' : ''
-            }`}
           >
             <MessageCircle size={16} strokeWidth={1.6} aria-hidden="true" />
-          </button>
+          </ChromeButton>
         )}
       </div>
     </header>

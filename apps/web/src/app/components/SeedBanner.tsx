@@ -85,7 +85,7 @@ const SeedBanner = () => {
           disabled={isResetting}
           aria-label="重置"
           title="重置演示数据"
-          className="grid size-6 shrink-0 place-items-center rounded-[8px] transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-50"
+          className="grid size-6 shrink-0 place-items-center rounded-[8px] transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-50"
         >
           <RotateCcw size={12} strokeWidth={1.6} aria-hidden="true" />
         </button>

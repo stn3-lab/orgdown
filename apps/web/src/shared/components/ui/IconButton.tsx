@@ -33,7 +33,7 @@ const IconButton = ({
     aria-label={label}
     aria-pressed={pressed}
     title={label}
-    className={`grid h-7 w-7 shrink-0 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-35 ${className}`}
+    className={`grid h-7 w-7 shrink-0 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-35 ${className}`}
     {...props}
   >
     {children}

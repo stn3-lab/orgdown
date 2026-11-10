@@ -68,12 +68,16 @@ import type { NotesSort } from '@/shared/lib/settings/notes-sort';
 import type { NotesLayout } from '@/shared/lib/settings/workspace-settings';
 import {
   PAGE_ICON_ACTION_CLASS,
-  PageBody,
-  PageIdentity,
-  PageShell,
-  PageToolbar,
 } from '@/shared/components/layouts/PageFrame';
-import { ACTIVE_PILL_CLASS, QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
+import {
+  SystemPageBody,
+  SystemPageFrame,
+  SystemPageToolbar,
+} from '@/shared/components/layouts/SystemPageFrame';
+import ChoiceButton from '@/shared/components/ui/ChoiceButton';
+import { PICKABLE_CARD_CLASS } from '@/shared/components/ui/interaction';
+import PageField from '@/shared/components/ui/PageField';
+import { quietChoiceClass } from '@/shared/components/ui/surface';
 import { isImeComposing } from '@/shared/lib/dom/ime';
 
 interface NoteLedgerRowProps {
@@ -104,7 +108,9 @@ const NoteLedgerRow = ({ card, modifiedAt, pinned = false, onTogglePin }: NoteLe
       to={`/notes/${card.slug}`}
       aria-label={card.title}
       data-note-surface="list"
-      className="flex min-w-0 items-center gap-3 rounded-[12px] border border-border-content/65 bg-bg-content/90 px-4 py-3 shadow-card backdrop-blur-sm transition-[background-color,border-color,transform,box-shadow] hover:-translate-y-px hover:border-border-default hover:bg-bg-content hover:shadow-content"
+      data-interaction-role="pickable-card"
+      data-interaction-state="rest"
+      className={`${PICKABLE_CARD_CLASS} flex min-w-0 items-center gap-3 px-4 py-3`}
     >
       <div className="min-w-0 flex-1">
         <h2 className="line-clamp-1 font-content-serif text-h2-d font-medium text-text-primary">
@@ -141,7 +147,7 @@ const NoteLedgerRow = ({ card, modifiedAt, pinned = false, onTogglePin }: NoteLe
         aria-label={`取消固定：${card.title}`}
         title="取消固定"
         onClick={onTogglePin}
-        className="absolute right-10 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+        className="absolute right-10 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
       >
         <PinOff size={16} />
       </button>
@@ -396,19 +402,16 @@ const NotesPage = () => {
       (selected) => selected.toLowerCase() === tag.toLowerCase(),
     );
     return (
-      <button
+      <ChoiceButton
         key={tag}
-        type="button"
-        aria-pressed={chosen}
+        selected={chosen}
         onClick={() => setFilter(toggleTag(filter, tag))}
         data-hit-target
-        className={`h-[26px] rounded-control px-1.5 text-caption transition-colors ${
-          chosen ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
-        }`}
+        className="h-[26px] rounded-control px-1.5 text-caption"
       >
         #{tag}
         <span className="ml-1 tabular-nums opacity-70">{count}</span>
-      </button>
+      </ChoiceButton>
     );
   };
   /*
@@ -659,7 +662,7 @@ const NotesPage = () => {
   ];
 
   return (
-    <PageShell className="pb-32">
+    <SystemPageFrame archetype="collection" title="文稿">
       {/*
         The ledger and its margin (`ADR-0277`): a page can be any width, so the
         workspace facts stand beside the list on a wide window and are not drawn
@@ -667,8 +670,7 @@ const NotesPage = () => {
       */}
       <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_288px]">
         <div className="min-w-0">
-          <PageIdentity title="文稿" width="wide" />
-          <PageToolbar width="wide" surface="stage">
+          <SystemPageToolbar>
             <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
               {/*
                 A count, not prose (`§9`): `tabular-nums`, so the number does not
@@ -699,9 +701,11 @@ const NotesPage = () => {
                 aria-controls="notes-filter-controls"
                 onClick={() => setMobileFiltersOpen((open) => !open)}
                 data-hit-target
-                className={`${PAGE_ICON_ACTION_CLASS} sm:hidden ${
-                  isFiltering(filter) || mobileFiltersOpen ? ACTIVE_PILL_CLASS : ''
-                }`}
+                className={`${
+                  isFiltering(filter) || mobileFiltersOpen
+                    ? quietChoiceClass(true)
+                    : quietChoiceClass(false)
+                } grid h-7 w-7 place-items-center rounded-control sm:hidden`}
               >
                 <SlidersHorizontal size={14} strokeWidth={1.6} aria-hidden="true" />
               </button>
@@ -721,9 +725,9 @@ const NotesPage = () => {
               triggerClassName={PAGE_ICON_ACTION_CLASS}
               items={viewMenuItems}
             />
-          </PageToolbar>
+          </SystemPageToolbar>
 
-          <PageBody width="wide" className="pb-24">
+          <SystemPageBody className="pb-24">
             {/*
             A title and nothing else: creating a document is typing the thing you
             already have in mind (`F-OE-005`). The row is drawn as the first line
@@ -736,16 +740,19 @@ const NotesPage = () => {
               the separator changing shape because a caret arrived.
             */}
             <div className="pb-2 pt-2 sm:pb-3">
-              <div
-                data-field
-                className="flex items-center gap-2.5 rounded-[12px] border border-border-content/60 bg-bg-content/75 px-3 py-2 shadow-card backdrop-blur-sm"
-              >
-                <Plus
+              <PageField
+                leading={
+                  <Plus
                   size={16}
                   strokeWidth={1.6}
                   aria-hidden="true"
                   className="shrink-0 text-text-disabled"
-                />
+                  />
+                }
+                trailing={
+                  <kbd className="shrink-0 select-none text-caption text-text-disabled">↵</kbd>
+                }
+              >
                 <input
                   ref={titleInput}
                   value={title}
@@ -763,8 +770,7 @@ const NotesPage = () => {
                   placeholder="新文稿标题…"
                   className="min-w-0 flex-1 bg-transparent py-1 font-content-serif text-content text-text-primary outline-none placeholder:text-text-disabled"
                 />
-                <kbd className="shrink-0 select-none text-caption text-text-disabled">↵</kbd>
-              </div>
+              </PageField>
             </div>
             {/*
             Which shape the new note starts from (`F-OE-011`, `ADR-0195`): a
@@ -828,19 +834,16 @@ const NotesPage = () => {
                       {statusCounts.map(({ bucket, count }) => {
                         const chosen = filter.status === bucket;
                         return (
-                          <button
+                          <ChoiceButton
                             key={bucket}
-                            type="button"
-                            aria-pressed={chosen}
+                            selected={chosen}
                             onClick={() => setFilter(toggleStatus(filter, bucket))}
                             data-hit-target
-                            className={`h-[26px] rounded-control px-1.5 text-caption transition-colors ${
-                              chosen ? ACTIVE_PILL_CLASS : QUIET_CHOICE_CLASS
-                            }`}
+                            className="h-[26px] rounded-control px-1.5 text-caption"
                           >
                             {statusLabelOf(bucket === 'unstated' ? null : bucket)}
                             <span className="ml-1 tabular-nums opacity-70">{count}</span>
-                          </button>
+                          </ChoiceButton>
                         );
                       })}
                     </div>
@@ -870,7 +873,7 @@ const NotesPage = () => {
                           aria-controls="notes-more-tags"
                           onClick={() => setFiltersExpanded((open) => !open)}
                           data-hit-target
-                          className="h-[26px] rounded-control px-1.5 text-caption text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                          className="h-[26px] rounded-control px-1.5 text-caption text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                         >
                           {filtersExpanded ? '收起筛选' : '更多筛选'}
                           {!filtersExpanded && additionalTags.length > 0 && (
@@ -996,7 +999,7 @@ const NotesPage = () => {
                 </div>
               </>
             )}
-          </PageBody>
+          </SystemPageBody>
         </div>
 
         <aside
@@ -1124,7 +1127,7 @@ const NotesPage = () => {
           }
         }}
       />
-    </PageShell>
+    </SystemPageFrame>
   );
 };
 

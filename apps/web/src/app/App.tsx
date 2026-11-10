@@ -8,6 +8,7 @@ import { OpenDocumentsProvider } from '@/features/open-documents';
 import { NoteNameResolver } from './providers/note-name-resolver';
 import CaptureWindow from '@/features/quick-capture/components/CaptureWindow';
 import { parseCaptureRequest } from '@/features/quick-capture/model/capture-window';
+import StateProbe from '@/shared/components/ui/StateProbe';
 
 /**
  * The main application component.
@@ -28,6 +29,9 @@ function App() {
    * be able to see it.
    */
   const captureRequest = parseCaptureRequest(window.location.search);
+  const showStateProbe =
+    import.meta.env.DEV &&
+    new URLSearchParams(window.location.search).get('state-probe') === '1';
   if (captureRequest !== null) {
     return (
       <WorkspaceProvider>
@@ -38,6 +42,7 @@ function App() {
 
   return (
     <WorkspaceProvider>
+      {showStateProbe ? <StateProbe /> : null}
       {/*
         My Day is shared state: the rail shows how much of it there is while the
         task rows are what change it. Above the router, because the rail and the

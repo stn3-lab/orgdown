@@ -104,7 +104,7 @@ const MaterialsPane = ({ references, sections }: MaterialsPaneProps) => {
                 <li key={`${item.kind}:${item.id}`}>
                   <Link
                     to={documentHref(item.kind, item.id)}
-                    className="block truncate rounded-control px-1 py-1 text-small text-text-primary transition-colors hover:bg-bg-ui"
+                    className="block truncate rounded-control px-1 py-1 text-small text-text-primary transition-colors hover:bg-bg-ui-hover"
                   >
                     {item.label}
                   </Link>

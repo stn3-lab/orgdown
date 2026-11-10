@@ -94,14 +94,14 @@ const CalendarToolbar = ({
         type="button"
         aria-label="上一个"
         onClick={() => onStep(-1)}
-        className="grid size-7 place-items-center rounded-control text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
+        className="grid size-7 place-items-center rounded-control text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
       >
         <ChevronLeft size={16} strokeWidth={1.6} />
       </button>
       <button
         type="button"
         onClick={onToday}
-        className="h-7 rounded-control px-2.5 text-caption text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
+        className="h-7 rounded-control px-2.5 text-caption text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
       >
         今天
       </button>
@@ -109,7 +109,7 @@ const CalendarToolbar = ({
         type="button"
         aria-label="下一个"
         onClick={() => onStep(1)}
-        className="grid size-7 place-items-center rounded-control text-text-secondary transition-colors hover:bg-panel-strong hover:text-text-primary"
+        className="grid size-7 place-items-center rounded-control text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
       >
         <ChevronRight size={16} strokeWidth={1.6} />
       </button>

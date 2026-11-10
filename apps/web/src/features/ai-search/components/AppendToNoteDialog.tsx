@@ -62,7 +62,7 @@ const AppendToNoteDialog = ({ open, onClose, onSelect }: AppendToNoteDialogProps
             <button
               type="button"
               onClick={() => onSelect(note.slug, note.title)}
-              className="flex w-full items-baseline gap-3 rounded-control px-3 py-1.5 text-left text-small text-text-primary transition-colors hover:bg-bg-ui"
+              className="flex w-full items-baseline gap-3 rounded-control px-3 py-1.5 text-left text-small text-text-primary transition-colors hover:bg-bg-ui-hover"
             >
               <span className="min-w-0 flex-1 truncate">{note.title}</span>
               <span className="shrink-0 text-label text-text-disabled">{note.slug}</span>

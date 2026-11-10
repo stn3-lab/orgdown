@@ -1,12 +1,6 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useRequest } from 'ahooks';
-import {
-  ChevronRight,
-  FileText,
-  List,
-  ListChecks,
-  Settings,
-} from 'lucide-react';
+import { ChevronRight, FileText, type LucideIcon } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { toLocalDay } from '@/shared/lib/date/format-captured-at';
 import { useAutoHideScrollbar } from '@/shared/hooks/use-auto-hide-scrollbar';
@@ -27,54 +21,50 @@ import { useMyDayKeys } from '@/features/task-views/store/my-day-context';
 import { TASK_VIEW_ICONS } from '@/features/task-views/components/task-view-icons';
 import { SETTINGS_SECTIONS } from '@/features/journal-settings/model/settings-sections';
 import { useNoteNames } from '@/shared/lib/org/note-names';
-import { QUIET_CHOICE_CLASS } from '@/shared/components/ui/surface';
+import {
+  navRowClass,
+  RAIL_CARD_CLASS,
+} from '@/shared/components/ui/interaction';
+import { ACTIVE_SURFACE_CLASS } from '@/shared/components/ui/surface';
 import { APP_HOME_STATE } from '@/shared/lib/navigation/app-home';
+import {
+  PRIMARY_SYSTEM_DESTINATIONS,
+  SYSTEM_DESTINATIONS,
+  isSystemDestinationCurrent,
+  systemLocationAt,
+} from '@/shared/lib/navigation/system-destinations';
 import NoteOutline from '@/features/note-outline/components/NoteOutline';
 import { useRegisteredNoteOutline } from '@/features/note-outline/model/note-outline-context';
-
-const RAIL_ACTIVE_CLASS =
-  'bg-bg-active-pill text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]';
 
 /** One compact row of the rail. */
 interface NavRowProps {
   readonly to: string;
   readonly label: string;
-  readonly icon: typeof List;
-  readonly end?: boolean;
-  /** Keeps the parent destination quiet while its own map names a child. */
-  readonly softActive?: boolean;
+  readonly icon: LucideIcon;
   readonly onClick?: (() => void) | undefined;
 }
 
 /**
  * A destination row: 32px tall, one icon, one word.
  *
- * The selected row is a white pill with an inner hairline. A top-level
- * destination that has opened a second-level map is only strengthened in ink,
- * so the child row remains the one selected object on the rail.
+ * The selected row is a white pill with an inner hairline. Every primary
+ * destination uses this same state whether or not it also owns a contextual
+ * map; the map is subordinate structure, not a second definition of selection.
  */
-const rowClass = (isActive: boolean, softActive = false): string =>
-  `flex h-8 items-center gap-[9px] rounded-control px-[9px] text-caption transition-colors ${
-    softActive && isActive
-      ? 'bg-bg-ui text-text-primary'
-      : isActive
-        ? RAIL_ACTIVE_CLASS
-        : QUIET_CHOICE_CLASS
-  }`;
+const rowClass = (isActive: boolean): string =>
+  navRowClass(isActive ? 'selected' : 'rest');
 
 const NavRow = ({
   to,
   label,
   icon: Icon,
-  end = false,
-  softActive = false,
   onClick,
 }: NavRowProps) => (
   <NavLink
     to={to}
-    end={end}
     onClick={onClick}
-    className={({ isActive }) => rowClass(isActive, softActive)}
+    data-interaction-role="nav-row"
+    className={({ isActive }) => rowClass(isActive)}
   >
     {({ isActive }) => (
       <>
@@ -82,7 +72,9 @@ const NavRow = ({
           size={14}
           strokeWidth={1.6}
           aria-hidden="true"
-          className={`shrink-0 transition-opacity ${isActive ? 'opacity-100' : 'opacity-75'}`}
+          className={`shrink-0 transition-opacity duration-fast ease-standard ${
+            isActive ? 'opacity-100' : 'opacity-75'
+          }`}
         />
         <span className="min-w-0 flex-1 truncate">{label}</span>
       </>
@@ -93,7 +85,7 @@ const NavRow = ({
 interface ContextRowProps {
   readonly to: string;
   readonly label: string;
-  readonly icon?: typeof List;
+  readonly icon?: LucideIcon;
   readonly current: boolean;
   readonly count?: number;
   readonly onClick?: (() => void) | undefined;
@@ -111,10 +103,10 @@ const ContextRow = ({
   <Link
     to={to}
     onClick={onClick}
-    aria-current={current ? 'page' : undefined}
-    className={`flex h-8 items-center gap-[9px] rounded-control px-[9px] text-caption transition-colors ${
-      current ? RAIL_ACTIVE_CLASS : QUIET_CHOICE_CLASS
-    }`}
+    data-interaction-role="nav-row"
+    data-interaction-state={current ? 'selected' : 'rest'}
+    aria-current={current ? 'location' : undefined}
+    className={navRowClass(current ? 'selected' : 'rest')}
   >
     {Icon === undefined ? (
       <span aria-hidden="true" className="size-[14px] shrink-0" />
@@ -174,13 +166,16 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
   useAutoHideScrollbar(body);
 
   const today = toLocalDay(new Date());
-  const isTasks = location.pathname.startsWith('/tasks');
-  const isNotes = location.pathname.startsWith('/notes');
-  const isSettings = location.pathname.startsWith('/settings');
-  const isOnInsight = location.pathname.startsWith('/insight');
+  const systemLocation = systemLocationAt(location.pathname);
+  const currentDestination = systemLocation?.destination ?? null;
+  const isTasks = isSystemDestinationCurrent(SYSTEM_DESTINATIONS.tasks.id, location.pathname);
+  const isNotes = isSystemDestinationCurrent(SYSTEM_DESTINATIONS.notes.id, location.pathname);
+  const isOnInsight = isSystemDestinationCurrent(
+    SYSTEM_DESTINATIONS.insight.id,
+    location.pathname,
+  );
   const noteOutline = useRegisteredNoteOutline();
-  const isOpenNote =
-    location.pathname.startsWith('/notes/') && location.pathname !== '/notes/';
+  const isOpenNote = isNotes && systemLocation?.isRoot === false;
 
   const { data: activity } = useRequest(
     async () => (isReady ? repository.activity() : undefined),
@@ -237,13 +232,7 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
   const currentSettingsSection =
     SETTINGS_SECTIONS.find((section) => section.id === requestedSettingsSection)?.id ??
     SETTINGS_SECTIONS[0]?.id;
-  const contextMode = isTasks
-    ? 'tasks'
-    : isNotes
-      ? 'notes'
-      : isSettings
-        ? 'settings'
-        : 'none';
+  const contextMode = currentDestination?.context ?? 'none';
 
   return (
     <aside
@@ -261,7 +250,8 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
         aria-label="回到应用主页"
         title="回到应用主页"
         data-app-home
-        className="flex h-8 shrink-0 items-center gap-[9px] rounded-control px-[9px] text-caption text-text-secondary transition-colors hover:bg-bg-ui focus-visible:bg-bg-ui focus-visible:outline-none"
+        data-interaction-role="nav-row"
+        className={`${navRowClass('rest')} shrink-0 focus-visible:bg-bg-ui-hover focus-visible:outline-none`}
       >
         <img
           src="/logo.svg"
@@ -278,21 +268,15 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
         className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-3"
       >
         <nav aria-label="三个目的地" className="flex shrink-0 flex-col gap-px">
-          <NavRow to="/timeline" end label="随记" icon={List} onClick={onNavigate} />
-          <NavRow
-            to="/notes"
-            label="文稿"
-            icon={FileText}
-            softActive={isNotes}
-            onClick={onNavigate}
-          />
-          <NavRow
-            to="/tasks"
-            label="待办"
-            icon={ListChecks}
-            softActive={isTasks}
-            onClick={onNavigate}
-          />
+          {PRIMARY_SYSTEM_DESTINATIONS.map((destination) => (
+            <NavRow
+              key={destination.id}
+              to={destination.path}
+              label={destination.label}
+              icon={destination.icon}
+              onClick={onNavigate}
+            />
+          ))}
         </nav>
 
         {contextMode !== 'none' && (
@@ -417,10 +401,10 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
             aria-current={isOnInsight ? 'page' : undefined}
             aria-label="回看"
             data-insight-card
-            className={`mb-2 flex h-8 items-center gap-2 rounded-[9px] px-2 text-left transition-colors ${
-              isOnInsight
-                ? RAIL_ACTIVE_CLASS
-                : 'bg-rail-card shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:bg-rail-card-hover'
+            data-interaction-role="pickable-card"
+            data-interaction-state={isOnInsight ? 'selected' : 'rest'}
+            className={`mb-2 flex h-8 items-center gap-2 rounded-control px-2 text-left transition-colors duration-fast ease-standard ${
+              isOnInsight ? ACTIVE_SURFACE_CLASS : RAIL_CARD_CLASS
             }`}
           >
             <b
@@ -452,20 +436,22 @@ const AppSidebar = ({ variant = 'rail', onNavigate, footerNotice }: AppSidebarPr
         <div className="border-t border-border-subtle/70 pt-2">
           <RunningClock />
           <NavLink
-            to="/settings"
+            to={SYSTEM_DESTINATIONS.settings.path}
             onClick={onNavigate}
+            data-interaction-role="nav-row"
             className={({ isActive }) =>
-              `flex h-8 w-full items-center gap-[9px] rounded-[8px] px-[9px] text-label transition-colors ${
-                isActive
-                  ? isSettings
-                    ? 'bg-bg-ui text-text-primary'
-                    : RAIL_ACTIVE_CLASS
-                  : 'text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary'
-              }`
+              `${navRowClass(isActive ? 'selected' : 'rest')} w-full text-label`
             }
           >
-            <Settings size={14} strokeWidth={1.6} aria-hidden="true" className="opacity-75" />
-            <span className="min-w-0 flex-1 truncate text-left">设置</span>
+            <SYSTEM_DESTINATIONS.settings.icon
+              size={14}
+              strokeWidth={1.6}
+              aria-hidden="true"
+              className="opacity-75"
+            />
+            <span className="min-w-0 flex-1 truncate text-left">
+              {SYSTEM_DESTINATIONS.settings.label}
+            </span>
           </NavLink>
           {footerNotice}
         </div>

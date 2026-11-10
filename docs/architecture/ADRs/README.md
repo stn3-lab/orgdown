@@ -348,6 +348,9 @@ supersedes the old one.
 | [0338](0338-heading-hierarchy-uses-scale-and-prefix-width.md) | Heading Hierarchy Uses Type Scale and Prefix Width | Accepted |
 | [0339](0339-the-rail-outline-uses-one-spine.md) | The Rail Outline Uses One Spine | Accepted |
 | [0340](0340-the-application-mark-is-the-configurable-home.md) | The Application Mark Is the Configurable Home | Accepted |
+| [0341](0341-interaction-states-are-shared-recipes-not-local-choices.md) | Interaction States Are Shared Recipes, Not Local Choices | Accepted |
+| [0342](0342-system-destinations-and-page-archetypes-own-navigation-and-layout.md) | System Destinations and Page Archetypes Own Navigation and Layout | Accepted |
+
 ## Pending
 
 **This file is the index of decisions, not of work.** A record that has not been

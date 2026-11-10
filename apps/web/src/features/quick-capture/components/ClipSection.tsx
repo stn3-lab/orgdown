@@ -103,7 +103,7 @@ const ClipSection = () => {
                   void generate();
                 }}
                 title="换一个令牌：旧书签立刻失效（它的地址没有用了）"
-                className="flex items-center gap-1 rounded-control px-2 py-1 text-label text-text-disabled transition-colors hover:bg-bg-subtle hover:text-text-primary"
+                className="flex items-center gap-1 rounded-control px-2 py-1 text-label text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
               >
                 <RefreshCw size={13} />
                 换一个

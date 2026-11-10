@@ -336,7 +336,7 @@ describe('AppSidebar', () => {
     );
     expect(within(lists).getByRole('link', { name: '重要' })).toHaveAttribute(
       'aria-current',
-      'page',
+      'location',
     );
     expect(within(lists).getByRole('link', { name: /全部/ })).toHaveAttribute(
       'href',
@@ -345,10 +345,13 @@ describe('AppSidebar', () => {
 
     /*
      * The top-level function and the second-level list are two maps, not two
-     * copies of one map. The parent keeps ink; only the child wears the pill.
+     * copies of one map. The parent says which system destination owns the
+     * address; the child says which location inside it is current.
      */
     expect(destinations.parentElement).toContainElement(lists);
-    expect(within(destinations).getByRole('link', { name: '待办' })).toHaveClass('bg-bg-ui');
+    expect(within(destinations).getByRole('link', { name: '待办' })).toHaveClass(
+      'bg-bg-active-pill',
+    );
     expect(screen.getByText('清单')).toBeInTheDocument();
   });
 
@@ -391,7 +394,7 @@ describe('AppSidebar', () => {
     );
     expect(within(links).getByRole('link', { name: 'reading' })).toHaveAttribute(
       'aria-current',
-      'page',
+      'location',
     );
     expect(screen.queryByRole('link', { name: '新文稿' })).not.toBeInTheDocument();
     expect(screen.getByText('固定')).toBeInTheDocument();
@@ -450,8 +453,9 @@ describe('AppSidebar', () => {
       'font-medium',
       'py-1',
       'leading-4',
-      'bg-bg-nav-selected',
+      'bg-bg-active-pill',
       'text-text-primary',
+      'shadow-selected',
     );
     expect(activeOutlineRow).toHaveStyle({ paddingLeft: '32px' });
     expect(activeOutlineRow.querySelector('[data-outline-current-node]')).toHaveStyle({
@@ -481,7 +485,7 @@ describe('AppSidebar', () => {
     const sections = await screen.findByRole('navigation', { name: '设置分节' });
     expect(within(sections).getByRole('link', { name: '外观' })).toHaveAttribute(
       'aria-current',
-      'page',
+      'location',
     );
     expect(within(sections).getByRole('link', { name: '工作区' })).toHaveAttribute(
       'href',

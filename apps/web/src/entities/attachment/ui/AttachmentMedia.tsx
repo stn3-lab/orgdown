@@ -219,7 +219,7 @@ const AttachmentMedia = ({
               event.stopPropagation();
               onTranscribe(path);
             }}
-            className="mt-1 rounded-[3px] px-1.5 py-0.5 text-label text-brand-primary hover:bg-bg-ui disabled:opacity-50"
+            className="mt-1 rounded-[3px] px-1.5 py-0.5 text-label text-brand-primary hover:bg-bg-ui-hover disabled:opacity-50"
           >
             {isTranscribing ? '正在转写…' : '转文字'}
           </button>
@@ -247,7 +247,7 @@ const AttachmentMedia = ({
             event.stopPropagation();
             onTranscribe(path);
           }}
-          className="mt-1 rounded-[3px] px-1.5 py-0.5 text-label text-brand-primary hover:bg-bg-ui disabled:opacity-50"
+          className="mt-1 rounded-[3px] px-1.5 py-0.5 text-label text-brand-primary hover:bg-bg-ui-hover disabled:opacity-50"
         >
           {isTranscribing ? '正在转写…' : '转文字'}
         </button>

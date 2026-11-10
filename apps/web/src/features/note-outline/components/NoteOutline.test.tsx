@@ -82,15 +82,15 @@ describe('the outline tree', () => {
     const quiet = screen.getByRole('button', { name: 'Sources' });
     const tree = screen.getByRole('navigation', { name: '目录' }).firstElementChild;
     expect(active).toHaveClass(
-      'bg-bg-nav-selected',
+      'bg-bg-active-pill',
       'font-medium',
       'text-text-primary',
-      'shadow-[inset_0_0_0_1px_var(--app-border-subtle)]',
+      'shadow-selected',
     );
     expect(active).toHaveStyle({ paddingLeft: '32px' });
     expect(active.querySelector('[data-outline-current-node]')).toHaveStyle({ left: '9.5px' });
     expect(active).not.toHaveClass('border-l-2');
-    expect(quiet).toHaveClass('hover:bg-bg-ui-hover', 'hover:text-text-primary');
+    expect(quiet).toHaveClass('hover:bg-bg-active-pill', 'hover:text-text-primary');
     expect(quiet).toHaveStyle({ paddingLeft: '32px' });
     expect(tree).toHaveClass(
       'before:left-[9px]',

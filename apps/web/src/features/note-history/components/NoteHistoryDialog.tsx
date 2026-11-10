@@ -176,7 +176,7 @@ const NoteHistoryDialog = ({
                     className={`min-w-0 flex-1 rounded-control px-3 py-1.5 text-left text-small transition-colors ${
                       index === selected
                         ? 'bg-bg-ui text-text-primary'
-                        : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
+                        : 'text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary'
                     }`}
                   >
                     {version.mark === null
@@ -203,7 +203,7 @@ const NoteHistoryDialog = ({
                     className={`shrink-0 rounded-control px-2 py-1 text-label transition-colors disabled:opacity-40 ${
                       index === compared
                         ? 'bg-bg-ui text-text-primary'
-                        : 'text-text-disabled hover:bg-bg-ui hover:text-text-primary'
+                        : 'text-text-disabled hover:bg-bg-ui-hover hover:text-text-primary'
                     }`}
                   >
                     比它

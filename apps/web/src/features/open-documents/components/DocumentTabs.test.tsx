@@ -93,7 +93,9 @@ describe('the open-document strip', () => {
     const restRow = screen.getByRole('link', { name: '读书' }).closest('li') as HTMLElement;
 
     expect(activeRow.className).toContain('bg-bg-active-pill');
-    expect(restRow.className).not.toContain('bg-bg-active-pill');
+    expect(restRow.className.split(/\s+/u)).not.toContain('bg-bg-active-pill');
+    expect(restRow.className).toContain('hover:bg-bg-active-pill');
+    expect(activeRow.className.split(/\s+/u)).not.toContain('font-medium');
     expect(screen.getByRole('link', { name: '写作' })).not.toHaveClass('bg-panel-strong');
 
     // The note controls are 24px targets, painted only for the current tab or

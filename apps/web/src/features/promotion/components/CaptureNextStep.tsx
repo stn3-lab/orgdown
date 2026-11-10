@@ -61,7 +61,7 @@ const CaptureNextStep = ({ entry, onPromote, onDismiss }: CaptureNextStepProps) 
         <button
           type="button"
           onClick={onDismiss}
-          className="flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className="flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
         >
           <Clock3 size={14} strokeWidth={1.6} aria-hidden="true" />
           这次先留着
@@ -70,7 +70,7 @@ const CaptureNextStep = ({ entry, onPromote, onDismiss }: CaptureNextStepProps) 
           type="button"
           aria-label="关闭刚记下的记录"
           onClick={onDismiss}
-          className="rounded-control p-1.5 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className="rounded-control p-1.5 text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
         >
           <X size={14} strokeWidth={1.6} />
         </button>

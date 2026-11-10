@@ -145,13 +145,13 @@ const MarginAnnotationCard = ({
             aria-label={`${expanded ? '收起' : '展开'}：${title}`}
             aria-expanded={expanded}
             onClick={onToggle}
-            className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-[4px] text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+            className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-[4px] text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
           >
             <ChevronDown
               size={12}
               strokeWidth={1.7}
               aria-hidden="true"
-              className={`transition-transform duration-150 motion-reduce:transition-none ${
+              className={`transition-transform duration-fast motion-reduce:transition-none ${
                 expanded ? 'rotate-180' : ''
               }`}
             />

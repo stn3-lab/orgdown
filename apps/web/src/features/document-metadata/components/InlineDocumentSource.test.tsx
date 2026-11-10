@@ -76,7 +76,7 @@ describe('InlineDocumentSource', () => {
     expect(glyph).toHaveClass(
       'text-text-disabled',
       'transition-[color,background-color]',
-      'group-hover:bg-panel-surface',
+      'group-hover:bg-bg-ui-hover',
       'group-hover:text-text-secondary',
     );
   });

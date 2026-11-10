@@ -26,39 +26,22 @@ export const MATERIAL_CARD_CLASS =
 /** A quiet panel for metadata or tools inside a page. */
 export const QUIET_SURFACE_CLASS = 'rounded-[var(--app-panel-radius)] bg-quiet-surface';
 
-/**
- * The one selected shape in the interface (`ADR-0266`, `ADR-0279`).
- *
- * Navigation, tabs, filters and settings choices all say "this is the current
- * one" the same way: a paper pill, a hairline drawn inside its own edge, and a
- * medium weight. Selection is never a saturated fill. One constant, because
- * seven copies of the same inset shadow drift apart the moment one is edited.
+/*
+ * Selection and hover are interaction roles, not material tokens. Re-exported
+ * here because components already import their material and their state from
+ * this one surface module.
  */
-export const ACTIVE_PILL_CLASS =
-  'bg-bg-active-pill font-medium text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]';
+export {
+  QUIET_CHOICE_OPTION_REST_CLASS,
+  QUIET_CHOICE_OPTION_SELECTED_CLASS,
+  QUIET_CHOICE_REST_CLASS,
+  QUIET_CHOICE_SELECTED_CLASS,
+  quietChoiceClass,
+} from './interaction';
 
 /** The same selection drawn on a larger object, such as the rail's 光阴 card. */
 export const ACTIVE_SURFACE_CLASS =
-  'bg-bg-active-pill shadow-[inset_0_0_0_1px_var(--app-border-active-ring)]';
-
-/**
- * A selected option whose background is already the work card's paper.
- *
- * The rail's white selected pill disappears when it is drawn on the settings
- * card, so a bounded choice uses the same neutral selection material as the
- * navigation instead. The inset hairline gives the fill an edge without
- * introducing a focus-ring treatment.
- */
-export const ACTIVE_CHOICE_CLASS =
-  'border-border-default bg-bg-nav-selected font-medium text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-subtle)]';
-
-/** An unselected bounded choice, with a hover state that is visible on paper. */
-export const QUIET_CHOICE_OPTION_CLASS =
-  'border-border-subtle text-text-secondary hover:border-border-default hover:bg-bg-ui-hover hover:text-text-primary';
-
-/** The unselected half of the same choice, so both are written once. */
-export const QUIET_CHOICE_CLASS =
-  'text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary';
+  'bg-bg-active-pill font-medium text-text-primary shadow-selected transition-colors duration-fast ease-standard';
 
 /** A control's own shape: 8px corners and the height of a row. */
 export const CONTROL_CLASS = 'rounded-control';

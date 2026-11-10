@@ -226,7 +226,7 @@ const TaskPanel = ({
           <button
             type="button"
             onClick={onOpenSource}
-            className="flex items-center gap-1.5 rounded-full border border-border-default px-3 py-1.5 text-small text-text-primary transition-colors hover:bg-bg-ui"
+            className="flex items-center gap-1.5 rounded-full border border-border-default px-3 py-1.5 text-small text-text-primary transition-colors hover:bg-bg-ui-hover"
           >
             <ExternalLink size={14} strokeWidth={1.6} aria-hidden="true" />
             打开源文件

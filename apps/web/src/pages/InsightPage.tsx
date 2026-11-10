@@ -3,10 +3,9 @@ import { formatCardDay, toLocalDay } from '@/shared/lib/date/format-captured-at'
 import InsightStats from '@/features/insight/components/InsightStats';
 import InsightCalendar from '@/features/insight/components/InsightCalendar';
 import {
-  PageBody,
-  PageIdentity,
-  PageShell,
-} from '@/shared/components/layouts/PageFrame';
+  SystemPageBody,
+  SystemPageFrame,
+} from '@/shared/components/layouts/SystemPageFrame';
 
 /**
  * 光阴: what the time went on, and what is coming (`ADR-0288`).
@@ -25,9 +24,8 @@ const InsightPage = () => {
   const weekEnd = addDays(weekStart, 6);
 
   return (
-    <PageShell data-insight-shell>
-      <PageIdentity title="光阴" />
-      <PageBody className="pb-24">
+    <SystemPageFrame archetype="overview" title="光阴">
+      <SystemPageBody className="pb-24">
         <p className="mb-5 text-label tabular-nums text-text-secondary">
           本周 · {formatCardDay(weekStart)} – {formatCardDay(weekEnd)}
         </p>
@@ -35,8 +33,8 @@ const InsightPage = () => {
         <div className="mt-10">
           <InsightCalendar />
         </div>
-      </PageBody>
-    </PageShell>
+      </SystemPageBody>
+    </SystemPageFrame>
   );
 };
 

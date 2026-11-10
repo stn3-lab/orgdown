@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { outlineRowClass } from '@/shared/components/ui/interaction';
 import { outlineTree, type OutlineEntry, type OutlineNode } from '../model/outline';
 
 interface NoteOutlineProps {
@@ -87,19 +88,17 @@ const OutlineList = ({ nodes, current, onOpen, nested, depth, variant }: Outline
             /* The whole heading, for a row too narrow to draw all of it. */
             title={node.entry.title}
             data-outline-row
-            className={`flex w-full items-center text-left transition-colors ${
+            data-interaction-role="outline-row"
+            data-interaction-state={isCurrent ? 'selected' : 'rest'}
+            className={
               variant === 'rail'
-                ? `relative rounded-control py-1 pr-2 text-caption leading-4 ${
-                    isCurrent
-                      ? 'bg-bg-nav-selected font-medium text-text-primary shadow-[inset_0_0_0_1px_var(--app-border-subtle)]'
-                      : 'font-normal text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary'
-                  }`
+                ? outlineRowClass(isCurrent ? 'selected' : 'rest')
                 : `border-l-2 py-1 pl-2 text-small ${
-              isCurrent
-                ? 'border-brand-primary font-medium text-brand-primary'
-                : 'border-transparent text-text-secondary hover:border-border-default hover:text-text-primary'
+                    isCurrent
+                      ? 'border-brand-primary font-medium text-brand-primary'
+                      : 'border-transparent text-text-secondary transition-colors duration-fast ease-standard hover:border-border-default hover:text-text-primary'
                   }`
-            }`}
+            }
             style={variant === 'rail' ? { paddingLeft: `${String(32 + depth * 4)}px` } : undefined}
           >
             <span className="truncate">{node.entry.title}</span>

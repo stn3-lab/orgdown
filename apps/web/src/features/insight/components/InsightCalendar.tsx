@@ -584,7 +584,7 @@ const InsightCalendar = () => {
               <button
                 type="button"
                 onClick={() => setDraft(null)}
-                className="inline-flex h-8 items-center rounded-control px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                className="inline-flex h-8 items-center rounded-control px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
               >
                 取消
               </button>

@@ -72,8 +72,9 @@ body {
   /* A fallback only. `.app-canvas` fills the host viewport on every route. */
   background: var(--app-bg-base);
   transition:
-    background-color 0.2s,
-    color 0.2s;
+    background-color var(--app-motion-layout),
+    color var(--app-motion-layout);
+  transition-timing-function: var(--app-ease-standard);
 }
 
 /*

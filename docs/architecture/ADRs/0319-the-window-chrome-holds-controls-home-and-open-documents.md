@@ -100,13 +100,21 @@ scrollbar. Backward and forward overflow buttons appear only when that direction
 has hidden tabs. The remembered document is brought into view by adjusting the
 row's own `scrollLeft`; this avoids moving an ancestor scroll container.
 
-### 7. Native traffic-light visibility is reasserted
+### 7. Native appearance and traffic-light visibility stay in step
 
 The macOS shell calls `setWindowButtonVisibility(true)` after creation and at
 focus, blur, app-level browser-window blur, show, restore, load, navigation and
 leave-full-screen boundaries. Full screen is the one state where the call is
 skipped, because macOS owns that presentation. Repeated history traversal and
 loss of key-window status must not leave the window in a buttonless state.
+
+Visibility alone is not enough: AppKit chooses the inactive traffic-light tint
+from the window's effective appearance. The renderer therefore sends the
+workspace's unresolved `system | light | dark` preference through the preload
+bridge, and the shell assigns it to `nativeTheme.themeSource`. Sending
+`system`, rather than its currently resolved value, keeps later operating-system
+appearance changes live. This prevents a dark transparent window on a light Mac
+from receiving light-mode controls that disappear when OrgDown loses focus.
 
 ## Consequences
 
@@ -122,8 +130,8 @@ loss of key-window status must not leave the window in a buttonless state.
 * A narrow chrome can show part of a wide active tab, but Home stays fixed and
   the tab row scrolls only in the space to its right.
 * Folding the rail changes its width, not the order of the controls or Home.
-* macOS traffic-light behaviour now depends on lifecycle reassertion rather than
-  a single creation-time call.
+* macOS traffic-light behaviour now depends on lifecycle reassertion and a
+  native theme matching the renderer, rather than a single creation-time call.
 
 ## Alternatives considered
 

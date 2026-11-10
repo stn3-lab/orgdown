@@ -39,7 +39,7 @@ const SheetHeader = ({ eyebrow, title, onClose, children }: SheetHeaderProps) =>
         type="button"
         aria-label="关闭"
         onClick={onClose}
-        className="rounded-full p-1.5 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+        className="rounded-full p-1.5 text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
       >
         <X size={16} />
       </button>

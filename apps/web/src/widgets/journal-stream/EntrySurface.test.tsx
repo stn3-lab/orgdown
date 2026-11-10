@@ -34,6 +34,8 @@ const renderSurface = (
   options: {
     readonly onSave?: (text: string) => Promise<void>;
     readonly onChoose?: () => void;
+    readonly onBeforeSwap?: (surface: HTMLElement) => void;
+    readonly onAfterSwap?: () => void;
   } = {},
 ) => {
   const handle = createRef<EntrySurfaceHandle>();
@@ -46,6 +48,8 @@ const renderSurface = (
       onSave={onSave}
       onSaved={onSaved}
       onChoose={options.onChoose}
+      onBeforeSwap={options.onBeforeSwap}
+      onAfterSwap={options.onAfterSwap}
       onDeleteRequest={() => undefined}
     />,
   );
@@ -72,6 +76,27 @@ describe('EntrySurface', () => {
 
     await user.click(reading());
     expect(await screen.findByLabelText('编辑条目')).toBeInTheDocument();
+  });
+
+  it('reports both sides of a reading/editor swap in commit order', async () => {
+    const user = userEvent.setup();
+    const events: string[] = [];
+    const onBeforeSwap = vi.fn<(surface: HTMLElement) => void>(() => {
+      expect(document.querySelector('[data-org-editor="true"]')).toBeNull();
+      events.push('before');
+    });
+    const onAfterSwap = vi.fn(() => {
+      expect(document.querySelector('[data-org-editor="true"]')).not.toBeNull();
+      events.push('after');
+    });
+    renderSurface('讲一件事', { onBeforeSwap, onAfterSwap });
+
+    await user.click(reading());
+
+    expect(onBeforeSwap).toHaveBeenCalledTimes(1);
+    expect(onBeforeSwap.mock.calls[0]?.[0]).toBeInstanceOf(HTMLElement);
+    expect(onAfterSwap).toHaveBeenCalledTimes(1);
+    expect(events).toEqual(['before', 'after']);
   });
 
   it('writes once the typing has rested, without a save command', async () => {

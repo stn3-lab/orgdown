@@ -58,7 +58,7 @@ const SlashMenu = ({ commands, activeIndex, onSelect, onHover }: SlashMenuProps)
                   className={`flex w-full items-baseline gap-3 px-3 py-1.5 text-left text-small ${
                     index === activeIndex
                       ? 'bg-bg-ui text-text-primary'
-                      : 'text-text-secondary hover:bg-bg-ui'
+                      : 'text-text-secondary hover:bg-bg-ui-hover'
                   }`}
                 >
                   <span className="font-medium">/{command.name}</span>

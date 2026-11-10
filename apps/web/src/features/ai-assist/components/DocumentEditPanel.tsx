@@ -74,7 +74,7 @@ const DocumentEditPanel = ({
         <button
           type="button"
           onClick={onClose}
-          className="shrink-0 rounded-full px-2 py-1 text-label text-text-secondary hover:bg-bg-ui hover:text-text-primary"
+          className="shrink-0 rounded-full px-2 py-1 text-label text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary"
         >
           关闭
         </button>

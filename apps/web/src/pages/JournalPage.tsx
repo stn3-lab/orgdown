@@ -132,20 +132,23 @@ import { promotionTitle } from '@/features/promotion/model/promotion';
 import { promote } from '@/features/promotion/model/promotion-writes';
 import { useMyDay } from '@/features/task-views/store/my-day-context';
 import JournalComposer from '@/widgets/journal-stream/JournalComposer';
+import { useEntrySwapAnchor } from '@/widgets/journal-stream/model/use-entry-swap-anchor';
 import { scrollportOf } from '@/shared/lib/dom/scrollport';
 import {
-  PAGE_ACTION_CLASS as TOPBAR_ACTION_CLASS,
   PAGE_ICON_ACTION_CLASS as TOPBAR_ICON_ACTION_CLASS,
   PAGE_LEDGER_CLASS,
   PAGE_LEDGER_ROW_CLASS,
   PAGE_NOTICE_CLASS,
   PAGE_PANEL_CLASS,
-  PageIdentity,
-  PageShell,
-  PageToolbar,
-  PageWithMargin,
 } from '@/shared/components/layouts/PageFrame';
-import { ACTIVE_PILL_CLASS } from '@/shared/components/ui/surface';
+import {
+  SystemPageBody,
+  SystemPageFrame,
+  SystemPageToolbar,
+} from '@/shared/components/layouts/SystemPageFrame';
+import ChoiceButton from '@/shared/components/ui/ChoiceButton';
+import PageField from '@/shared/components/ui/PageField';
+import PageActionButton from '@/shared/components/ui/PageActionButton';
 import { startOfWeek } from '@/shared/lib/date/day-arithmetic';
 import { useOpenDocuments } from '@/features/open-documents';
 import { ENTRY_ID_ATTRIBUTE } from '@/features/quick-capture/model/capture-seed';
@@ -1715,6 +1718,13 @@ const JournalPage = () => {
   const readerDirectionRef = useRef<ReaderDirection | null>(null);
   /** The last observed offset, used when a pointer drag has no direction hint. */
   const lastScrollTopRef = useRef<number | null>(null);
+  /**
+   * Reading/editor swaps are a stream-wide layout change, so the page holds one
+   * anchor for all of them rather than each entry compensating for itself.
+   */
+  const entrySwapAnchor = useEntrySwapAnchor({
+    enabled: () => !atLiveEndRef.current,
+  });
 
   /*
    * `useRequest` reports `loading: false` for the very first render, before its
@@ -2329,7 +2339,7 @@ const JournalPage = () => {
   const noteRow = (note: DocumentMatch) => (
     <Link
       to={`/notes/${note.id}`}
-      className="flex flex-wrap items-baseline gap-x-2 rounded-[8px] px-2 py-1.5 transition-colors hover:bg-bg-subtle"
+      className="flex flex-wrap items-baseline gap-x-2 rounded-[8px] px-2 py-1.5 transition-colors hover:bg-bg-ui-hover"
     >
       <span className="text-body text-text-primary">{note.title}</span>
       {note.snippet !== '' && (
@@ -2353,6 +2363,8 @@ const JournalPage = () => {
       key={ref.entry.id}
       editorMode={settings.editorMode ?? DEFAULT_EDITOR_MODE}
       renderValues={settings.renderValues === true}
+      onBeforeEntrySwap={entrySwapAnchor.beforeSwap}
+      onAfterEntrySwap={entrySwapAnchor.afterSwap}
       entryRef={ref}
       onSave={handleSave}
       onDelete={handleDelete}
@@ -2415,9 +2427,11 @@ const JournalPage = () => {
   const nearbyCount = (nearby?.entries.length ?? 0) + (nearby?.notes.length ?? 0);
 
   return (
-    <PageShell
-      className="relative min-h-full text-text-primary"
-      {...dropTarget.handlers}
+    <SystemPageFrame
+      archetype="stream"
+      title="随记"
+      mode={search.isOpen ? 'compact' : 'default'}
+      shellProps={dropTarget.handlers}
     >
       {/*
         Dropping is the one moment the Inbox has to say what it will do before
@@ -2449,7 +2463,7 @@ const JournalPage = () => {
                     ),
                   );
                 }}
-                className="rounded-full border border-border-default px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                className="rounded-full border border-border-default px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
               >
                 全选
               </button>
@@ -2457,7 +2471,7 @@ const JournalPage = () => {
                 type="button"
                 onClick={() => setSelectedIds(new Set())}
                 disabled={selectedIds.size === 0}
-                className="rounded-full border border-border-default px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-40"
+                className="rounded-full border border-border-default px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-40"
               >
                 清空
               </button>
@@ -2476,7 +2490,7 @@ const JournalPage = () => {
               <button
                 type="button"
                 onClick={stopSelecting}
-                className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
               >
                 退出选择
               </button>
@@ -2499,9 +2513,7 @@ const JournalPage = () => {
           The destination is already named by the rail. This strip carries only
           the controls and live state that belong to the stream (`ADR-0298`).
         */}
-        <PageIdentity title="随记" width={search.isOpen ? 'measure' : 'with-margin'} />
-        <PageToolbar
-          width={search.isOpen ? 'measure' : 'with-margin'}
+        <SystemPageToolbar
           className="h-[var(--app-toolbar-height)]"
           contentClassName="h-full flex-nowrap gap-2 sm:gap-[14px]"
         >
@@ -2511,8 +2523,10 @@ const JournalPage = () => {
             </span>
           )}
           {search.isOpen ? (
-            <div className="relative flex min-w-0 flex-1 items-center gap-3">
-              <Search size={18} className="shrink-0 text-text-disabled" />
+            <PageField
+              variant="inline"
+              leading={<Search size={18} className="shrink-0 text-text-disabled" />}
+            >
               <input
                 ref={search.inputRef}
                 value={search.query}
@@ -2554,12 +2568,7 @@ const JournalPage = () => {
                 }}
                 aria-label="搜索工作区"
                 placeholder="搜索随记与文稿…"
-                /*
-                 * This field has no surface of its own — it is a line in the
-                 * toolbar — so the ring goes on the field, and the field is
-                 * given the radius the ring will follow.
-                 */
-                data-field
+                /* The toolbar field is a line of type, with no focus surface. */
                 className="w-full rounded-control bg-transparent text-h2-d font-semibold text-text-primary outline-none placeholder:text-text-disabled"
               />
               <SearchSuggestions
@@ -2568,7 +2577,7 @@ const JournalPage = () => {
                 onSelect={querySuggestions.accept}
                 onHover={querySuggestions.hover}
               />
-            </div>
+            </PageField>
           ) : null}
 
           <div
@@ -2593,16 +2602,14 @@ const JournalPage = () => {
                   the user's own agent and sends them the material, so it is a
                   button rather than something that happens while typing.
                 */}
-                <button
-                  type="button"
+                <PageActionButton
                   disabled={!canAsk}
                   onClick={() => {
                     void askWorkspace();
                   }}
-                  className={TOPBAR_ACTION_CLASS}
                 >
                   {answer.isAsking ? '正在回答…' : '问一问'}
-                </button>
+                </PageActionButton>
                 {/*
                   The scan answers "which documents contain these words"; the
                   agent answers "which of them are about it" (`F-IA-003`). It is
@@ -2610,9 +2617,8 @@ const JournalPage = () => {
                   and it is offered only when there is something to rank.
                 */}
                 {query.trim() !== '' && search.results.length + search.noteResults.length > 0 && (
-                  <button
-                    type="button"
-                    aria-pressed={ranking.rows.length > 0}
+                  <PageActionButton
+                    selected={ranking.rows.length > 0}
                     onClick={() => {
                       if (ranking.rows.length > 0) {
                         ranking.clear();
@@ -2622,18 +2628,13 @@ const JournalPage = () => {
                       void rankResults(query);
                     }}
                     disabled={ranking.isRanking}
-                    className={`${TOPBAR_ACTION_CLASS} ${
-                      ranking.rows.length > 0
-                        ? 'bg-brand-primary/10 text-brand-primary ring-1 ring-inset ring-brand-primary/25'
-                        : ''
-                    }`}
                   >
                     {ranking.isRanking
                       ? '正在排序…'
                       : ranking.rows.length > 0
                         ? '取消排序'
                         : '按相关度排'}
-                  </button>
+                  </PageActionButton>
                 )}
                 {/*
                   The sentence in the box, said in the application's own words
@@ -2641,14 +2642,12 @@ const JournalPage = () => {
                   filters they can read, edit and keep.
                 */}
                 {search.query.trim() !== '' && (
-                  <button
-                    type="button"
+                  <PageActionButton
                     onClick={() => translate.ask(search.query, todayDay)}
                     disabled={translate.isParsing}
-                    className={TOPBAR_ACTION_CLASS}
                   >
                     {translate.isParsing ? '正在翻…' : '翻成筛选'}
-                  </button>
+                  </PageActionButton>
                 )}
                 {/*
                   A query worth asking twice is worth keeping (`US14.9`), and the
@@ -2656,22 +2655,19 @@ const JournalPage = () => {
                   is a view, so the same one is not saved under two names.
                 */}
                 {search.query.trim() !== '' && (
-                  <button
-                    type="button"
+                  <PageActionButton
                     onClick={() => setIsSavingView(true)}
-                    className={TOPBAR_ACTION_CLASS}
                   >
                     {activeView === null ? '保存为视图' : `视图「${activeView.name}」`}
-                  </button>
+                  </PageActionButton>
                 )}
-                <button
-                  type="button"
+                <PageActionButton
+                  shape="icon"
                   aria-label="关闭搜索"
                   onClick={search.close}
-                  className={TOPBAR_ICON_ACTION_CLASS}
                 >
                   <X size={16} />
-                </button>
+                </PageActionButton>
               </>
             ) : (
               <>
@@ -2740,7 +2736,7 @@ const JournalPage = () => {
                    * gives the page a settings entrance even when the rail folds
                    * away below the desktop breakpoint.
                    */
-                  className="ml-[2px] hidden size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary sm:grid"
+                  className="ml-[2px] hidden size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary sm:grid"
                 >
                   <Settings size={16} strokeWidth={1.6} aria-hidden="true" />
                 </button>
@@ -2804,9 +2800,8 @@ const JournalPage = () => {
               works in both views: narrow to a subject, then choose what belongs
               in the document.
             */}
-            <button
-              type="button"
-              aria-pressed={isSelecting}
+            <PageActionButton
+              selected={isSelecting}
               aria-label="选择记录"
               onClick={() => {
                 if (isSelecting) {
@@ -2815,19 +2810,15 @@ const JournalPage = () => {
                 }
                 setIsSelecting(true);
               }}
-              className={`${TOPBAR_ACTION_CLASS} ${
-                isSelecting ? 'bg-brand-primary/10 text-brand-primary ring-1 ring-inset ring-brand-primary/25' : ''
-              }`}
             >
               <ListChecks size={13} strokeWidth={1.6} />
               <span className="hidden sm:inline">选择</span>
-            </button>
+            </PageActionButton>
 
           </div>
-        </PageToolbar>
+        </SystemPageToolbar>
 
-        <PageWithMargin
-          data-page-body
+        <SystemPageBody
           className={search.isOpen ? 'pb-24 pt-6' : 'pb-0 pt-8'}
           margin={
             search.isOpen ? undefined : (
@@ -2873,22 +2864,20 @@ const JournalPage = () => {
                 {RECORD_FILTERS.map((option) => {
                   const isActive = recordFilter === option.id;
                   return (
-                    <button
+                    <ChoiceButton
                       key={option.id}
-                      type="button"
                       role="tab"
+                      selected={isActive}
                       aria-selected={isActive}
                       data-hit-target
                       onClick={() => setRecordFilter(option.id)}
-                      className={`flex h-[26px] items-center gap-1.5 rounded-control px-2 text-label transition-colors ${
-                        isActive ? ACTIVE_PILL_CLASS : 'text-text-secondary hover:bg-bg-ui hover:text-text-primary'
-                      }`}
+                      className="flex h-[26px] items-center gap-1.5 rounded-control px-2 text-label"
                     >
                       {option.label}
                       <span className="font-mono text-label tabular-nums text-text-disabled">
                         {filterCounts[option.id]}
                       </span>
-                    </button>
+                    </ChoiceButton>
                   );
                 })}
                 <span
@@ -3036,7 +3025,7 @@ const JournalPage = () => {
                 <button
                   type="button"
                   onClick={translate.clear}
-                  className="rounded-full px-3 py-1 text-label text-text-secondary hover:bg-bg-ui hover:text-text-primary"
+                  className="rounded-full px-3 py-1 text-label text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary"
                 >
                   不用了
                 </button>
@@ -3095,7 +3084,7 @@ const JournalPage = () => {
                   <button
                     type="button"
                     onClick={() => openSearchResult(row.key)}
-                    className="block w-full px-1 py-1 text-left transition-colors hover:text-brand-primary"
+                    className="block w-full rounded-control px-1 py-1 text-left transition-colors hover:bg-bg-ui-hover"
                   >
                     <span className="block truncate text-small text-text-primary">
                       {row.title}
@@ -3188,7 +3177,7 @@ const JournalPage = () => {
                 <button
                   type="button"
                   onClick={loadOlder}
-                  className="rounded-full px-4 py-1.5 text-small text-text-disabled hover:bg-bg-ui hover:text-text-primary"
+                  className="rounded-full px-4 py-1.5 text-small text-text-disabled hover:bg-bg-ui-hover hover:text-text-primary"
                 >
                   更早的记录
                 </button>
@@ -3347,7 +3336,7 @@ const JournalPage = () => {
                      * it belongs to, as light as a chip — a hairline and one
                      * shadow, no surface of its own.
                      */
-                    className="absolute bottom-full left-1/2 mb-2.5 flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-border-subtle bg-bg-content pl-2.5 pr-3.5 text-label text-text-primary shadow-[0_10px_28px_-12px_rgba(0,0,0,0.35)] transition-colors hover:bg-bg-subtle"
+                    className="absolute bottom-full left-1/2 mb-2.5 flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-border-subtle bg-bg-content pl-2.5 pr-3.5 text-label text-text-primary shadow-floating transition-colors hover:bg-bg-ui-hover"
                   >
                     <ArrowDown size={16} strokeWidth={1.6} aria-hidden="true" className="opacity-70" />
                     回到最新
@@ -3377,7 +3366,7 @@ const JournalPage = () => {
         )}
 
         </div>
-        </PageWithMargin>
+        </SystemPageBody>
       </div>
 
       <AppendToNoteDialog
@@ -3470,7 +3459,7 @@ const JournalPage = () => {
         }}
         onClose={() => setTemplateDraft(null)}
       />
-    </PageShell>
+    </SystemPageFrame>
   );
 };
 

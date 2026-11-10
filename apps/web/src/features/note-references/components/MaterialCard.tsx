@@ -95,7 +95,7 @@ const MaterialCard = ({
             <Link
               to={documentHref(link.kind, link.id)}
               aria-label={`打开来源：${link.label}`}
-              className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-[4px] text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+              className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-[4px] text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
             >
               <ArrowUpRight size={12} strokeWidth={1.7} aria-hidden="true" />
             </Link>

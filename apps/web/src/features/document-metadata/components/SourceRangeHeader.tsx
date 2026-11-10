@@ -78,7 +78,7 @@ const SourceRangeHeader = ({
   >
     <span
       data-source-range-summary
-      className={`${SOURCE_CHIP_CLASS} relative min-w-0 transition-[color,background-color,opacity] duration-150 motion-reduce:transition-none ${
+      className={`${SOURCE_CHIP_CLASS} relative min-w-0 transition-[color,background-color,opacity] duration-fast motion-reduce:transition-none ${
         inline ? 'max-w-full' : 'max-w-[80%]'
       } ${
         kind === 'preamble'
@@ -88,10 +88,10 @@ const SourceRangeHeader = ({
         selected
           ? 'bg-panel-surface/55 text-text-secondary opacity-100'
           : isExpanded
-            ? 'text-text-secondary opacity-90 group-hover:bg-panel-surface/45 group-hover:opacity-100'
+            ? 'text-text-secondary opacity-90 group-hover:bg-bg-ui-hover group-hover:opacity-100'
             : `text-text-secondary ${
                 inline ? 'opacity-70' : 'opacity-65'
-              } group-hover:bg-panel-surface/45 group-hover:opacity-100 group-focus-visible:bg-panel-surface/45 group-focus-visible:opacity-100`
+              } group-hover:bg-bg-ui-hover group-hover:opacity-100 group-focus-visible:bg-bg-ui-hover group-focus-visible:opacity-100`
       }`}
     >
       {isExpanded ? (

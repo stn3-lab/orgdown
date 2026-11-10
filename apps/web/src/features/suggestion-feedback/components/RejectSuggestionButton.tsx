@@ -38,7 +38,7 @@ const RejectSuggestionButton = ({
     onClick={() => {
       feedback.reject({ surface, target, subject }, label);
     }}
-    className="shrink-0 rounded-control px-2 py-1 text-label text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+    className="shrink-0 rounded-control px-2 py-1 text-label text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
   >
     不相关
   </button>

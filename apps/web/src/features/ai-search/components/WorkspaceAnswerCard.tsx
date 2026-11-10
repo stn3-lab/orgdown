@@ -167,7 +167,7 @@ const WorkspaceAnswerCard = ({
                 <button
                   type="button"
                   onClick={onSave}
-                  className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                  className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                 >
                   存成文稿
                 </button>
@@ -176,7 +176,7 @@ const WorkspaceAnswerCard = ({
                 <button
                   type="button"
                   onClick={onAppend}
-                  className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                  className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                 >
                   追加到文稿
                 </button>
@@ -190,7 +190,7 @@ const WorkspaceAnswerCard = ({
                 <button
                   type="button"
                   onClick={onMakeTasks}
-                  className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                  className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                 >
                   变成待办
                 </button>
@@ -202,7 +202,7 @@ const WorkspaceAnswerCard = ({
           type="button"
           onClick={onDismiss}
           aria-label="收起回答"
-          className="shrink-0 rounded-full p-1 text-text-disabled transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className="shrink-0 rounded-full p-1 text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
         >
           <X size={14} />
         </button>

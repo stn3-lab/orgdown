@@ -93,7 +93,7 @@ const WorkspaceSwitcher = () => {
                 onClick={() => {
                   void switchTo(folder.path);
                 }}
-                className="shrink-0 rounded-control px-2 py-1 text-label text-text-secondary transition-colors hover:bg-bg-subtle hover:text-text-primary"
+                className="shrink-0 rounded-control px-2 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
               >
                 切换
               </button>

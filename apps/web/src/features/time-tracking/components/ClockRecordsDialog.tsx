@@ -306,7 +306,7 @@ export const ClockRecords = ({
                         setMoveQuery('');
                       }}
                       aria-label={`挪到别的任务：第 ${String(place)} 条`}
-                      className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-50"
+                      className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-50"
                     >
                       挪到…
                     </button>
@@ -317,7 +317,7 @@ export const ClockRecords = ({
                       disabled={isBusy}
                       onClick={() => startSplit(interval)}
                       aria-label={`拆成两条：第 ${String(place)} 条`}
-                      className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-50"
+                      className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-50"
                     >
                       拆开…
                     </button>
@@ -349,7 +349,7 @@ export const ClockRecords = ({
                       <button
                         type="button"
                         onClick={() => setSplitting(null)}
-                        className="rounded-full px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                        className="rounded-full px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                       >
                         算了
                       </button>
@@ -386,7 +386,7 @@ export const ClockRecords = ({
                                 setMoving(null);
                                 onMove?.(interval.lineIndex, target);
                               }}
-                              className="w-full truncate rounded-control px-2 py-1 text-left text-small text-text-primary transition-colors hover:bg-bg-ui"
+                              className="w-full truncate rounded-control px-2 py-1 text-left text-small text-text-primary transition-colors hover:bg-bg-ui-hover"
                             >
                               {target.task.text}
                               <span className="ml-1.5 text-label text-text-disabled">
@@ -399,7 +399,7 @@ export const ClockRecords = ({
                     <button
                       type="button"
                       onClick={() => setMoving(null)}
-                      className="mt-1 rounded-full px-2 py-0.5 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+                      className="mt-1 rounded-full px-2 py-0.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                     >
                       算了
                     </button>
@@ -455,7 +455,7 @@ export const ClockRecords = ({
                         end: toDateTimeInput(new Date(segment.end)),
                       });
                     }}
-                    className="rounded-full border border-border-default px-2.5 py-0.5 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-50"
+                    className="rounded-full border border-border-default px-2.5 py-0.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-50"
                   >
                     用它
                   </button>
@@ -490,7 +490,7 @@ export const ClockRecords = ({
               setAdded(newInterval);
               setAddProblem(false);
             }}
-            className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary disabled:opacity-50"
+            className="rounded-full border border-border-default px-3 py-1 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-50"
           >
             补一条
           </button>

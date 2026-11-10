@@ -605,7 +605,7 @@ const PluginsSection = () => {
                       void uninstall(plugin);
                     }}
                     title="从启用名单里拿掉（程序文件不会被删）"
-                    className="shrink-0 rounded-control px-2 py-1 text-label text-text-disabled transition-colors hover:bg-bg-subtle hover:text-text-primary"
+                    className="shrink-0 rounded-control px-2 py-1 text-label text-text-disabled transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
                   >
                     卸载
                   </button>

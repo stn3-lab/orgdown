@@ -36,7 +36,7 @@ const RunningClock = () => {
       <Link
         to="/tasks?list=all"
         title={`${running.task.text} · ${running.label}`}
-        className="min-w-0 flex-1 text-small text-text-primary hover:text-brand-primary"
+        className="min-w-0 flex-1 rounded-control text-small text-text-primary transition-colors hover:bg-bg-ui-hover"
       >
         <span className="block truncate">{running.task.text}</span>
         <span className="block text-label tabular-nums text-text-secondary">
@@ -50,7 +50,7 @@ const RunningClock = () => {
         onClick={() => {
           void stop();
         }}
-        className="shrink-0 rounded-full p-1 text-brand-primary transition-colors hover:bg-brand-primary/15 disabled:opacity-40"
+        className="shrink-0 rounded-full p-1 text-brand-primary transition-colors hover:bg-bg-ui-hover disabled:opacity-40"
       >
         <Square size={14} />
       </button>

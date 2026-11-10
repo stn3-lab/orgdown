@@ -103,7 +103,7 @@ const ReminderNotice = () => {
           onClick={view.onDismiss}
           title={view.quiet}
           aria-label="知道了"
-          className="grid size-7 place-items-center rounded-full text-text-secondary transition-colors hover:bg-bg-ui hover:text-text-primary"
+          className="grid size-7 place-items-center rounded-full text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
         >
           <X size={14} strokeWidth={1.7} aria-hidden="true" />
         </button>
