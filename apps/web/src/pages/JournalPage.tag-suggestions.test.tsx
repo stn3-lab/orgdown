@@ -169,15 +169,15 @@ describe('tag suggestions', () => {
     // Both are offered; neither is applied.
     const chip = await screen.findByRole('button', { name: '#工作' });
     expect(screen.getByRole('button', { name: '#阅读' })).toBeInTheDocument();
-    await expect(storage.readText(BUCKET_PATH)).resolves.not.toContain('#工作');
+    await expect(storage.readText(BUCKET_PATH)).resolves.not.toContain(':工作:');
 
     await user.click(chip);
 
     await waitFor(async () => {
-      await expect(storage.readText(BUCKET_PATH)).resolves.toContain('#工作');
+      await expect(storage.readText(BUCKET_PATH)).resolves.toContain(':工作:');
     });
     // The one not chosen stays out of the user's material.
-    await expect(storage.readText(BUCKET_PATH)).resolves.not.toContain('#阅读');
+    await expect(storage.readText(BUCKET_PATH)).resolves.not.toContain(':阅读:');
   });
 
   it('does not offer a tag the entry already carries', async () => {

@@ -13,6 +13,7 @@ export {
   parseBareLink,
   parseInlineLink,
   tokenizeOrgLine,
+  tokenizeHeadlineFragment,
   type OrgCheckbox,
   type OrgHeadingFacts,
   type OrgKeyword,
@@ -29,6 +30,7 @@ export {
   type OrgValueKind,
   type OrgValueRange,
   type OrgValueSpan,
+  type ReadValueSpansOptions,
 } from './org/values.ts';
 
 export { parseOrgDocument, type OrgDocument, type OrgHeading } from './org/document.ts';
@@ -220,6 +222,7 @@ export {
 } from './org/keywords.ts';
 
 export {
+  appendHeadlineTag,
   extractTagTokens,
   extractTags,
   normaliseTag,
@@ -227,6 +230,7 @@ export {
   MAX_TAG_NAME_LENGTH,
   renameTagsIn,
   type OrgTagToken,
+  type TagExtractionOptions,
 } from './org/tags.ts';
 
 export { advanceDay, nextOccurrence, rescheduleTask } from './org/repeat.ts';

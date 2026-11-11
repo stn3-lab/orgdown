@@ -77,7 +77,9 @@ export const useCaptureRules = (): CaptureRules => {
         return null;
       }
 
-      const present = extractTagTokens(content).map((token) => token.name);
+      const present = extractTagTokens(content, {
+        firstLineIsHeadlineFragment: true,
+      }).map((token) => token.name);
       const tags = tagsFromRules(matched, present);
       if (tags.length === 0) {
         return null;

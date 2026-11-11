@@ -4,14 +4,13 @@ import {
   workspaceAnswerPrompt,
   type WorkspaceAnswerSource,
 } from '@/ai/prompts/workspace-answer-prompt';
-import { reviewPrompt, type ReviewEntry } from '@/ai/prompts/review-prompt';
 import type { AgentAnswer } from '@/shared/api/agent-bridge';
 import { searchTermsOf } from '@/shared/lib/text/search-terms';
 import { followUpMaterial } from '../model/follow-up-material';
 
 /** An answer, and what it was based on. */
 export interface WorkspaceAnswer {
-  /** What this is: the question that was asked, or the range reviewed. */
+  /** What this is: the question that was asked. */
   readonly title: string;
   /** What a note made from it would be called. */
   readonly noteTitle: string;
@@ -19,7 +18,7 @@ export interface WorkspaceAnswer {
   readonly text: string;
   /** The documents that were sent, in the order the answer cites them. */
   readonly sources: readonly WorkspaceAnswerSource[];
-  /** The question as typed, or the period a review covered. */
+  /** The question as typed. */
   readonly question: string;
 }
 
@@ -78,20 +77,6 @@ export interface WorkspaceAnswerState {
    * @param question - What the user asked next.
    */
   readonly followUp: (question: string) => Promise<void>;
-  /**
-   * Writes a review of a period from its entries.
-   *
-   * @param period - What the range is called on screen, e.g. `本周`.
-   * @param entries - The entries in it.
-   * @param neighbours - Documents next to them but **not** in the period, offered
-   *   so a review can pick up a thread it would otherwise have missed
-   *   (`F-LR-003` US3.5).
-   */
-  readonly review: (
-    period: string,
-    entries: readonly ReviewEntry[],
-    neighbours?: readonly ReviewEntry[],
-  ) => Promise<void>;
   /** Forgets the answer, e.g. when the query changes. */
   readonly clear: () => void;
   /**
@@ -160,9 +145,8 @@ export const useWorkspaceAnswer = (
   /**
    * Runs one prompt and shows what came back.
    *
-   * Both entrances share it because they differ only in the wording: a question
-   * is one prompt, a review is another, and what the interface does with the
-   * answer — show it with its sources — is the same.
+   * Every entrance shares it: they differ only in the question and material,
+   * while what the interface does with the answer is the same.
    */
   const produce = useMemoizedFn(
     async (
@@ -256,44 +240,6 @@ export const useWorkspaceAnswer = (
     );
   });
 
-  const review = useMemoizedFn(
-    async (
-      period: string,
-      entries: readonly ReviewEntry[],
-      neighbours: readonly ReviewEntry[] = [],
-    ) => {
-      if (entries.length === 0) {
-        return;
-      }
-      const toSource = (entry: ReviewEntry, related: boolean) => ({
-        ...(entry.reference === undefined ? {} : { reference: entry.reference }),
-        label: entry.text.split('\n')[0] ?? '',
-        day: entry.day,
-        text: entry.text,
-        ...(related ? { related: true } : {}),
-      });
-      /*
-       * The period's entries come first and keep their numbers: the prompt's
-       * numbering and this list have to be the same list, or a citation in the
-       * answer points at the wrong row.
-       */
-      const sources = [
-        ...entries.map((entry) => toSource(entry, false)),
-        ...neighbours.map((entry) => toSource(entry, true)),
-      ];
-
-      await produce(
-        `回顾：${period}`,
-        `${period}回顾`,
-        period,
-        sources,
-        () => reviewPrompt.build({ period, entries, neighbours }),
-        // A review is not a follow-up to whatever was on screen before it.
-        false,
-      );
-    },
-  );
-
   const clear = useMemoizedFn(() => {
     setTurns([]);
     wasFound.current = false;
@@ -310,5 +256,5 @@ export const useWorkspaceAnswer = (
     wasFound.current = false;
   });
 
-  return { turns, answer: turns.at(-1) ?? null, isAsking, ask, followUp, review, clear, restore };
+  return { turns, answer: turns.at(-1) ?? null, isAsking, ask, followUp, clear, restore };
 };

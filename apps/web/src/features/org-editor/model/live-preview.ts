@@ -313,7 +313,8 @@ export const previewSpans = (
 
   /*
    * The stars of a heading. Org writes the level as punctuation; the level is
-   * also drawn as type, so hiding them loses nothing a reader needs.
+   * also drawn as type, and live preview keeps a quiet copy of this exact
+   * prefix so the authored hierarchy remains visible.
    *
    * The space between the stars and the title goes with them: Org requires it
    * (`* Title` is a heading, `*Title` is not), and leaving it behind would draw
@@ -447,7 +448,7 @@ export const previewSpans = (
    * tag is called.
    */
   if (drawValues) {
-    for (const value of readValueSpans(line, keywords)) {
+    for (const value of readValueSpans(line, keywords, { tokens })) {
       const element: Range = { from: value.start, to: drawnEndOf(value) };
 
       if (value.kind === 'timestamp') {
@@ -641,8 +642,8 @@ export const hiddenSpans = (
 /**
  * The heading depth of a line, or `null` when it is not a heading.
  *
- * The level is drawn as type in live preview — that is what makes a heading
- * read as a heading once its stars are gone.
+ * The level is drawn as type in live preview, while the authored stars remain
+ * available as quiet structure.
  *
  * @param line - A single line of Org text.
  * @param keywords - Keywords the document declared.

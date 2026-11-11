@@ -1,6 +1,7 @@
 import {
   JOURNAL_DIRECTORY,
   NOTE_DIRECTORY,
+  appendHeadlineTag,
   appendJournalEntry,
   applyStep,
   bucketForEntry,
@@ -495,6 +496,32 @@ interface IndexedDocument {
   /** The note's optional display subtitle. */
   readonly subtitle?: string | null;
 }
+
+/**
+ * Reads a document's tags with the context its first line carries.
+ *
+ * A journal entry is serialized as a headline, but its editable content begins
+ * after the stars. A note's body has no such context, so `:word:` on its first
+ * line remains prose.
+ *
+ * @param document - Indexed document to scan.
+ * @returns Tag names in the text's first-seen order, deduplicated.
+ */
+const tagsOfDocument = (document: IndexedDocument): readonly string[] =>
+  extractTags(document.text, {
+    firstLineIsHeadlineFragment: document.kind === 'journal',
+  });
+
+/**
+ * Reads a document's tags with their written spelling and the same context.
+ *
+ * @param document - Indexed document to scan.
+ * @returns Tag names and the spelling each was written with.
+ */
+const tagTokensOfDocument = (document: IndexedDocument) =>
+  extractTagTokens(document.text, {
+    firstLineIsHeadlineFragment: document.kind === 'journal',
+  });
 
 /**
  * One document a query matched, as a plan needs to describe it (`F-IA-002`).
@@ -1274,9 +1301,7 @@ const noteIdentitiesOf = (documents: readonly IndexedDocument[]): readonly NoteI
  * @returns The content, with the tag appended.
  */
 const tagFirstLine = (content: string, name: string): string => {
-  const [first = '', ...rest] = content.split('\n');
-  const tagged = first === '' ? `#${name}` : `${first} #${name}`;
-  return [tagged, ...rest].join('\n');
+  return appendHeadlineTag(content, name);
 };
 
 /**
@@ -1649,7 +1674,7 @@ export const createJournalRepository = (
         // A note has no day; `dateFilterMatches` reads a missing day as "not
         // applicable", which is why the field is only set when there is one.
         ...(document.day === '' ? {} : { day: document.day }),
-        tags: extractTags(document.text),
+        tags: tagsOfDocument(document),
         tasks,
         // The graph, so a query can ask about the ends of it (`F-OE-014`
         // US14.3): what points at this, what does it point at, and does any of
@@ -1677,7 +1702,7 @@ export const createJournalRepository = (
         // A document id, not an entry id: the vocabulary spans the workspace,
         // and a note's tags are as real as an entry's.
         entryId: documentId(document.kind, document.id),
-        tags: extractTagTokens(document.text),
+        tags: tagTokensOfDocument(document),
       })),
     ).tags;
   };
@@ -2675,7 +2700,7 @@ export const createJournalRepository = (
          */
         perDocument.push({
           minutes,
-          tags: [...new Set(extractTagTokens(document.text).map((token) => token.name))],
+          tags: [...new Set(tagTokensOfDocument(document).map((token) => token.name))],
         });
       }
 
@@ -2791,7 +2816,7 @@ export const createJournalRepository = (
             day:
               document.kind === 'journal' ? document.day : await dayOfFile(document.path),
             text: document.text,
-            tags: extractTags(document.text),
+            tags: tagsOfDocument(document),
             references: targetsOf(document.text, noteIdentities),
             backlinks: links.countFor(key),
             openTasks: extractTasks(document.text, document.taskKeywords).filter(
@@ -2811,7 +2836,7 @@ export const createJournalRepository = (
           id,
           title: document.label,
           day: document.day,
-          tags: extractTags(document.text),
+          tags: tagsOfDocument(document),
           targets: targetsOf(document.text, noteIdentities),
           backlinks: links.backlinksFor(id),
         };
@@ -2852,7 +2877,7 @@ export const createJournalRepository = (
       const candidates = entries.map((ref) => ({
         entryId: ref.entry.id,
         day: ref.entry.day === '' ? ref.bucket.id : ref.entry.day,
-        tags: extractTags(ref.entry.content),
+        tags: extractTags(ref.entry.content, { firstLineIsHeadlineFragment: true }),
         references: referencesInText(ref.entry.content, noteIdentities).map(
           (occurrence) => occurrence.reference,
         ),

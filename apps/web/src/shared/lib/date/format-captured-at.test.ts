@@ -4,6 +4,7 @@ import {
   formatCardDay,
   formatEntryStamp,
   formatJournalDay,
+  formatJournalFocusStamp,
 } from './format-captured-at';
 
 /*
@@ -76,5 +77,31 @@ describe('formatEntryStamp', () => {
 
   it('answers an empty string for an unusable timestamp', () => {
     expect(formatEntryStamp('not a timestamp')).toBe('');
+  });
+});
+
+describe('formatJournalFocusStamp', () => {
+  it('uses the relative word for today and a short spoken date elsewhere', () => {
+    expect(
+      formatJournalFocusStamp(
+        new Date(2026, 8, 7, 9, 12).toISOString(),
+        '2026-09-07',
+      ),
+    ).toBe('今天 09:12');
+    expect(
+      formatJournalFocusStamp(
+        new Date(2026, 9, 24, 21, 0).toISOString(),
+        '2026-11-11',
+      ),
+    ).toBe('10月24日 周六 21:00');
+  });
+
+  it('keeps the year when the focused record is from another one', () => {
+    expect(
+      formatJournalFocusStamp(
+        new Date(2025, 9, 24, 21, 0).toISOString(),
+        '2026-11-11',
+      ),
+    ).toBe('2025年10月24日 周五 21:00');
   });
 });

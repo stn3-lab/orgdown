@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendHeadlineTag,
   extractTagTokens,
   extractTags,
   MAX_TAG_NAME_LENGTH,
@@ -7,6 +8,24 @@ import {
   renameTagsIn,
   tagNameFrom,
 } from './tags.ts';
+
+describe('appendHeadlineTag', () => {
+  it('creates the native Org tag list on a headline', () => {
+    expect(appendHeadlineTag('Meeting\nbody', 'work')).toBe(
+      'Meeting :work:\nbody',
+    );
+  });
+
+  it('joins an existing list instead of starting a second one', () => {
+    expect(appendHeadlineTag('Meeting :work:idea:\nbody', 'follow-up')).toBe(
+      'Meeting :work:idea:follow-up:\nbody',
+    );
+  });
+
+  it('does not add the same tag twice', () => {
+    expect(appendHeadlineTag('Meeting :work:', 'work')).toBe('Meeting :work:');
+  });
+});
 
 describe('extractTags', () => {
   it('reads Org trailing tags from a headline', () => {
@@ -46,6 +65,23 @@ describe('extractTags', () => {
 
   it('returns nothing for plain prose', () => {
     expect(extractTags('今天读了关于间隔重复的一篇文章。')).toEqual([]);
+  });
+
+  it('reads a headline fragment tag list only when the caller says so', () => {
+    const entry = '和客户对了一遍需求 #会议 :待跟进:';
+
+    // Ordinary prose ending in `:word:` is still prose.
+    expect(extractTags(entry)).toEqual(['会议']);
+    expect(extractTags(entry, { firstLineIsHeadlineFragment: true })).toEqual([
+      '会议',
+      '待跟进',
+    ]);
+    // Only the first line has that context; a later prose line keeps its text.
+    expect(
+      extractTags('会议记录\n这句话以 :不是标签: 结束', {
+        firstLineIsHeadlineFragment: true,
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -94,6 +130,17 @@ describe('extractTagTokens', () => {
 
   it('returns nothing for prose', () => {
     expect(extractTagTokens('no tags here')).toEqual([]);
+  });
+
+  it('keeps the native spelling on a headline fragment', () => {
+    expect(
+      extractTagTokens('和客户对了一遍需求 #会议 :待跟进:', {
+        firstLineIsHeadlineFragment: true,
+      }),
+    ).toEqual([
+      { name: '会议', token: '#会议' },
+      { name: '待跟进', token: ':待跟进' },
+    ]);
   });
 });
 

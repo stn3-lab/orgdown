@@ -19,7 +19,7 @@ import {
   type SlashCommand,
   type SlashFragment,
 } from '@/features/slash-commands';
-import { useMemoizedFn } from 'ahooks';
+import { useInterval, useMemoizedFn } from 'ahooks';
 import { notePath, readTemplateBlanks, type TemplateBlank } from '@orgdown/orgdown-core';
 import { useOpenDocuments } from '@/features/open-documents';
 import { appPluginStore, usePluginStore } from '@/features/plugins/store/plugin-store';
@@ -40,6 +40,7 @@ import { useDismissOnOutsidePointer } from '@/shared/hooks/use-dismiss-on-outsid
 import { useVoiceNote } from '@/features/voice-capture/hooks/use-voice-note';
 import { insertAtCaret } from '@/shared/lib/text/insert-at-caret';
 import { isImeComposing } from '@/shared/lib/dom/ime';
+import { formatTimeOfDay } from '@/shared/lib/date/format-captured-at';
 
 interface JournalComposerProps {
   /**
@@ -124,6 +125,11 @@ const JournalComposer = ({
    * (`refusalSentence`).
    */
   const [notice, setNotice] = useState<string | null>(null);
+  const [nowAt, setNowAt] = useState(() => new Date());
+  useInterval(() => {
+    setNowAt(new Date());
+  }, 30_000);
+  const nowTime = formatTimeOfDay(nowAt.toISOString());
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   /** The region the menu belongs to: a press outside it puts the menu away. */
   const composerRef = useRef<HTMLDivElement>(null);
@@ -578,8 +584,18 @@ const JournalComposer = ({
         </span>
       )}
       {variant === 'inline' && !isFloating && (
-        <span className="mt-[-3px] hidden w-fit justify-self-start self-start rounded-full border border-dashed border-border-default px-1.5 py-1 font-mono text-caption tabular-nums text-text-secondary group-focus-within/composer:border-solid sm:inline-flex">
-          现在
+        <span
+          data-composer-now
+          className="mt-[-2px] hidden w-full justify-self-end self-start pr-1 text-right sm:flex sm:flex-col sm:items-end"
+        >
+          <span className="font-mono text-label leading-4 tabular-nums text-text-secondary group-focus-within/composer:text-text-primary">
+            现在
+          </span>
+          {nowTime !== '' && (
+            <span className="mt-0.5 font-mono text-caption leading-3 tabular-nums text-text-disabled">
+              {nowTime}
+            </span>
+          )}
         </span>
       )}
       <div

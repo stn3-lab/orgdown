@@ -57,5 +57,7 @@ describe('interaction variants', () => {
     expect(PICKABLE_CARD_CLASS).toContain('rounded-card');
     expect(PICKABLE_CARD_CLASS).toContain('shadow-card');
     expect(PICKABLE_CARD_CLASS).toContain('hover:shadow-card-hover');
+    expect(PICKABLE_CARD_CLASS).not.toContain('hover:-translate');
+    expect(PICKABLE_CARD_CLASS).not.toContain('transform');
   });
 });

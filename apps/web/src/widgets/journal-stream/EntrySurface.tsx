@@ -22,6 +22,7 @@ import {
 } from '@/features/org-editor';
 import LinkMenu from '@/features/link-completion/components/LinkMenu';
 import { useLinkCompletion } from '@/features/link-completion';
+import { contentFromEntryDocument, entryAsDocument } from './model/entry-document';
 import { registerEntryFlush } from './model/entry-flush';
 
 /** How long typing rests before the entry writes itself. */
@@ -45,11 +46,15 @@ export interface EntrySurfaceHandle {
   readonly flush: () => Promise<void>;
   /** Whether the text on screen is ahead of the file. */
   readonly isDirty: () => boolean;
+  /** Puts the caret at one edge of this entry. */
+  readonly focusBoundary: (where: 'start' | 'end') => void;
 }
 
 interface EntrySurfaceProps {
   /** The text as the file has it. */
   readonly content: string;
+  /** Org heading depth the entry's first line carries in its bucket. */
+  readonly headlineLevel: number;
   /**
    * Writes one entry's text.
    *
@@ -63,6 +68,14 @@ interface EntrySurfaceProps {
   readonly onTextChange?: ((text: string) => void) | undefined;
   /** Reports the caret and selection inside the entry. */
   readonly onCaretContext?: ((context: OrgCaretContext) => void) | undefined;
+  /**
+   * Moves to the adjacent entry when an arrow key leaves this one.
+   *
+   * @param direction - The entry before or after this one.
+   */
+  readonly onNavigateBoundary?:
+    | ((direction: 'before' | 'after') => void)
+    | undefined;
   /** Opens a link the writer asked for. */
   readonly onOpenLink?: ((action: LinkAction) => void) | undefined;
   /** Turns a clicked tag into whatever the page does with tags. */
@@ -121,10 +134,12 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
   (
     {
       content,
+      headlineLevel,
       onSave,
       onSaved,
       onTextChange,
       onCaretContext,
+      onNavigateBoundary,
       onOpenLink,
       onTagClick,
       onDeleteRequest,
@@ -140,20 +155,32 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
   ) => {
     const rootRef = useRef<HTMLDivElement>(null);
     const editorRef = useRef<OrgEditorHandle>(null);
+    /** The entry as the same Org document the note surfaces read and edit. */
+    const entryDocument = entryAsDocument(content, headlineLevel);
     /** Whether the entry is close enough to the window to keep an editor. */
     const [isNear, setIsNear] = useState(false);
     /** Whether a click asked for the editor while the entry was far away. */
     const [isOpened, setIsOpened] = useState(false);
     /** The text as the writer has it, which may be ahead of the file. */
-    const [draft, setDraft] = useState(content);
+    const [draft, setDraft] = useState(entryDocument);
     /** An emptied entry says so instead of writing a blank line. */
     const [isEmpty, setIsEmpty] = useState(false);
     /** A failed write stays visible until it succeeds or the text changes. */
     const [saveFailed, setSaveFailed] = useState(false);
-    const draftRef = useRef(content);
-    const savedRef = useRef(content);
+    const draftRef = useRef(entryDocument);
+    const savedRef = useRef(entryDocument);
+    /** The content the file holds, without the display heading. */
+    const savedContentRef = useRef(content);
+    /** The newest content the writer asked to keep. */
+    const desiredContentRef = useRef(content);
+    /** The content of the write at the tail of the queue, if one is waiting. */
+    const pendingContentRef = useRef<string | null>(null);
     const dirtyRef = useRef(false);
     const focusedRef = useRef(false);
+    /** Where the caret is now, for deciding when an arrow leaves the entry. */
+    const caretContextRef = useRef<OrgCaretContext | null>(null);
+    /** A boundary requested before this entry's editor had mounted. */
+    const pendingBoundaryRef = useRef<'start' | 'end' | null>(null);
     const choosingRef = useRef(onChoose !== undefined);
     const isNearRef = useRef(false);
     const isOpenedRef = useRef(false);
@@ -232,10 +259,13 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
         setDraft(text);
       }
       if (text === savedRef.current) {
+        desiredContentRef.current = contentFromEntryDocument(text);
         dirtyRef.current = false;
         return;
       }
-      if (text.trim() === '') {
+      const nextContent = contentFromEntryDocument(text);
+      desiredContentRef.current = nextContent;
+      if (nextContent.trim() === '') {
         /*
          * An empty record is not an edit to write: it is a record nobody meant
          * to keep. The card says so and offers the delete, rather than leaving
@@ -246,29 +276,66 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
       }
       setIsEmpty(false);
       dirtyRef.current = true;
+      /*
+       * Blur and a retry button can ask for the same write in the same click.
+       * The queue already owns that content: wait for it instead of appending
+       * a second write of the same words (`ADR-0291`).
+       */
+      if (pendingContentRef.current === nextContent) {
+        await queue.current.catch(() => undefined);
+        return;
+      }
+      /*
+       * Reverting to what the file already holds cancels the queued write.
+       * The queued run sees a newer desire when it reaches the front and skips
+       * itself, so the old sentence cannot land after the revert.
+       */
+      if (nextContent === savedContentRef.current) {
+        dirtyRef.current = false;
+        return;
+      }
+      pendingContentRef.current = nextContent;
       const writing = text;
       const run = queue.current
         .catch(() => undefined)
         .then(async () => {
+          if (desiredContentRef.current !== nextContent) {
+            if (pendingContentRef.current === nextContent) {
+              pendingContentRef.current = null;
+            }
+            return;
+          }
           /*
            * A write that was queued before an earlier one landed has nothing
            * left to do: the file already holds this text, and writing it twice
            * would make one undo step look like two (`ADR-0291`).
            */
-          if (writing === savedRef.current) {
+          if (nextContent === savedContentRef.current) {
+            if (pendingContentRef.current === nextContent) {
+              pendingContentRef.current = null;
+            }
             dirtyRef.current = draftRef.current !== savedRef.current;
             return;
           }
           let failed = false;
           try {
-            await saveNow(writing);
-            savedRef.current = writing;
+            await saveNow(nextContent);
+            savedContentRef.current = nextContent;
+            const normalised = entryAsDocument(nextContent, headlineLevel);
+            savedRef.current = normalised;
+            if (draftRef.current === writing) {
+              draftRef.current = normalised;
+              setDraft(normalised);
+            }
             setSaveFailed(false);
-            onSavedNow(writing);
+            onSavedNow(nextContent);
           } catch {
             failed = true;
             setSaveFailed(true);
           } finally {
+            if (pendingContentRef.current === nextContent) {
+              pendingContentRef.current = null;
+            }
             dirtyRef.current = draftRef.current !== savedRef.current;
             /*
              * Text typed while the write was in flight still needs its turn;
@@ -291,10 +358,11 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
 
     const handleChange = useMemoizedFn((text: string) => {
       draftRef.current = text;
+      desiredContentRef.current = contentFromEntryDocument(text);
       dirtyRef.current = text !== savedRef.current;
       setDraft(text);
       setIsEmpty(false);
-      onChange(text);
+      onChange(contentFromEntryDocument(text));
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => {
         timer.current = undefined;
@@ -309,7 +377,8 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
      * over it is the page being one keystroke behind, not a correction.
      */
     useEffect(() => {
-      if (content === savedRef.current || content === draftRef.current) {
+      const next = entryAsDocument(content, headlineLevel);
+      if (next === savedRef.current || next === draftRef.current) {
         return;
       }
       /*
@@ -320,10 +389,12 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
       if (dirtyRef.current) {
         return;
       }
-      savedRef.current = content;
-      draftRef.current = content;
-      setDraft(content);
-    }, [content]);
+      savedRef.current = next;
+      savedContentRef.current = content;
+      desiredContentRef.current = content;
+      draftRef.current = next;
+      setDraft(next);
+    }, [content, headlineLevel]);
 
     /*
      * Typing is not the only way text changes: a checkbox in the reading is
@@ -404,14 +475,66 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
       };
     }, [editing, onAfterSwap]);
 
+    useLayoutEffect(() => {
+      if (!editing) {
+        return;
+      }
+      const boundary = pendingBoundaryRef.current;
+      if (boundary === null) {
+        return;
+      }
+      pendingBoundaryRef.current = null;
+      const frame = requestAnimationFrame(() => {
+        editorRef.current?.focusBoundary(boundary);
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+      };
+    }, [editing]);
+
     useImperativeHandle(
       ref,
       () => ({
         flush: () => flush(),
         isDirty: () => dirtyRef.current,
+        focusBoundary: (where) => {
+          const editor = editorRef.current;
+          if (editor !== null) {
+            editor.focusBoundary(where);
+            return;
+          }
+          pendingBoundaryRef.current = where;
+          isOpenedRef.current = true;
+          setIsOpened(true);
+        },
       }),
       [flush],
     );
+
+    const handleBoundaryKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+      if (
+        event.nativeEvent.isComposing ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      ) {
+        return;
+      }
+      const context = caretContextRef.current;
+      if (context === null || context.selection !== null) {
+        return;
+      }
+      if (event.key === 'ArrowUp' && context.atStart) {
+        event.preventDefault();
+        event.stopPropagation();
+        onNavigateBoundary?.('before');
+      } else if (event.key === 'ArrowDown' && context.atEnd) {
+        event.preventDefault();
+        event.stopPropagation();
+        onNavigateBoundary?.('after');
+      }
+    };
 
     /**
      * Opens the editor where the pointer asked.
@@ -449,6 +572,7 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
     return (
       <div
         ref={rootRef}
+        onKeyDownCapture={handleBoundaryKeyDown}
         onFocus={() => {
           focusedRef.current = true;
         }}
@@ -488,6 +612,7 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
               onOpenLink={onOpenLink}
               resolveName={resolveName}
               onCaretContext={(context) => {
+                caretContextRef.current = context;
                 link.onCaretContext(context);
                 onCaretContext?.(context);
               }}

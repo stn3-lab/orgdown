@@ -53,6 +53,15 @@ export interface JournalEntry {
   readonly id: string;
   /** Full captured text: the headline title plus its body lines. */
   readonly content: string;
+  /**
+   * Org heading depth that carries this record in its bucket.
+   *
+   * The editable content begins after the stars, so this is the only remaining
+   * statement of the record's original heading level. Keeping it derived from
+   * the file lets a reader draw the first line as the same heading the note
+   * renderer would draw, without writing virtual stars back into the text.
+   */
+  readonly headlineLevel: number;
   /** Capture time, ISO 8601 UTC. */
   readonly createdAt: string;
   /** Last edit time, ISO 8601 UTC. */
@@ -365,6 +374,7 @@ const toEntry = (document: OrgDocument, heading: OrgHeading): JournalEntry => {
   return {
     id: heading.properties.get(PROPERTY_ID) ?? '',
     content: body.length > 0 ? `${firstLine}\n${body.join('\n')}` : firstLine,
+    headlineLevel: heading.level,
     createdAt,
     updatedAt: heading.properties.get(PROPERTY_UPDATED) ?? createdAt,
     sourceUrl: sourceUrl === '' ? null : sourceUrl,

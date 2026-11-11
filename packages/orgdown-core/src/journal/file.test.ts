@@ -169,6 +169,18 @@ describe('readJournalEntries', () => {
     expect(entry.day).toBe('2026-09-07');
   });
 
+  it('keeps the heading level that carries each managed entry', () => {
+    const weekly = appendJournalEntry('', draftOf('Weekly entry'), WEEKLY);
+    const daily = appendJournalEntry(
+      '',
+      draftOf('Daily entry'),
+      resolveJournalBucket(new Date(2026, 8, 7), 'daily'),
+    );
+
+    expect(readJournalEntries(weekly)[0]?.headlineLevel).toBe(2);
+    expect(readJournalEntries(daily)[0]?.headlineLevel).toBe(1);
+  });
+
   it('ignores headlines that are not managed entries', () => {
     const text = ['#+TITLE: x', '', '* A hand-written heading', 'text', ''].join('\n');
 

@@ -358,13 +358,13 @@ const activateLine = (
 };
 
 /**
- * A tag, drawn as a chip.
+ * A tag, drawn as quiet metadata.
  *
  * Both spellings end up here: `#读书` in prose and `:方法:` at the end of a
- * headline, which is why the chip shows the name and the caller is handed the
- * written form. A tag the caller cannot act on is still a chip — it is a value
- * either way — but it is not a button, and saying it is one would be a promise
- * the surface cannot keep.
+ * headline, which is why both are shown in the one spelling readers scan for:
+ * `#name`. A tag the caller cannot act on still reads the same way — it is
+ * metadata either way — but it is not a button, and saying it is one would be a
+ * promise the surface cannot keep.
  *
  * @param props - The tag's name, the form it was written in, and what to do when
  *   it is activated.
@@ -375,7 +375,7 @@ const TagChip = ({
   token,
   onTagClick,
 }: {
-  /** What the chip shows: `#读书` as written, or the name alone for `:方法:`. */
+  /** What every tag is called in the interface. */
   readonly label: string;
   readonly token: string;
   readonly onTagClick?: ((tagToken: string) => void) | undefined;
@@ -397,7 +397,7 @@ const TagChip = ({
         event.stopPropagation();
         onTagClick(token);
       }}
-      className={`${ORG_TOKEN_CLASSES.tag} transition-colors hover:bg-bg-ui-hover`}
+      className={`${ORG_TOKEN_CLASSES.tag} transition-colors hover:text-text-primary`}
     >
       {label}
     </button>
@@ -449,7 +449,9 @@ const inlineNodes = ({
    * editor's live preview cannot disagree about what a tag is called or how far
    * a tag run reaches.
    */
-  const values = new Map(readValueSpans(line).map((value) => [value.start, value]));
+  const values = new Map(
+    readValueSpans(line, undefined, { tokens }).map((value) => [value.start, value]),
+  );
   tokens.forEach((token, index) => {
     if (token.start > cursor) {
       nodes.push(<span key={`text-${index}`}>{line.slice(cursor, token.start)}</span>);
@@ -507,13 +509,11 @@ const inlineNodes = ({
         <TagChip
           key={`token-${index}`}
           /*
-           * A hashtag is written `#读书` everywhere in this application — the
-           * note card, the search results, the timeline — so its chip shows the
-           * `#` the user typed. A headline's `:方法:` is Org's delimiter list,
-           * and the tag there is called `方法` (`extractTags` agrees), so the
-           * colons are the part that goes.
+           * Both spellings are the same tag. Showing the familiar `#name`
+           * everywhere keeps the headline's delimiter syntax from becoming a
+           * second visual language for the same fact.
            */
-          label={value?.text ?? (headlineForm ? name : tokenText)}
+          label={`#${name}`}
           /*
            * The written spelling travels, not the bare name (`#work`, `:work:`):
            * a caller uses it as a search term, and the form the file contains is
@@ -772,7 +772,13 @@ const inlineNodes = ({
  * @returns The rendered line.
  */
 const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
-  const { line, lineIndex, onActivateLine, activatableLines, isHighlighted = false } = props;
+  const {
+    line,
+    lineIndex,
+    onActivateLine,
+    activatableLines,
+    isHighlighted = false,
+  } = props;
   const mark = {
     'data-org-line': lineIndex,
     ...(isHighlighted ? { 'data-highlighted': 'true' as const } : {}),

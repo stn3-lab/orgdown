@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { journalReference } from '@orgdown/orgdown-core';
+import { BookOpen, ListChecks } from 'lucide-react';
+import { appendHeadlineTag, journalReference } from '@orgdown/orgdown-core';
 import type { RelatedEntry } from '@orgdown/orgdown-index';
 import OverflowMenu, { type OverflowMenuItem } from '@/shared/components/OverflowMenu';
 import {
@@ -178,6 +179,24 @@ interface JournalBlockProps {
   readonly onBeforeEntrySwap?: ((surface: HTMLElement) => void) | undefined;
   /** Restores the stream anchor after the swap commits. */
   readonly onAfterEntrySwap?: (() => void) | undefined;
+  /**
+   * The clock text shared by a burst of records.
+   *
+   * `null` keeps the row in the layout while leaving its clock blank, which is
+   * how the second and later records of one moment stay aligned without
+   * repeating the same timestamp.
+   */
+  readonly timeLabel?: string | null | undefined;
+  /** Whether this row belongs to a burst led by the row above it. */
+  readonly isClusterMember?: boolean | undefined;
+  /** Moves the caret into the adjacent entry at a text boundary. */
+  readonly onNavigateBoundary?:
+    | ((direction: 'before' | 'after') => void)
+    | undefined;
+  /** Lets the page focus this entry when keyboard navigation reaches it. */
+  readonly onRegisterSurface?:
+    | ((entryId: string, surface: EntrySurfaceHandle | null) => void)
+    | undefined;
 }
 
 /**
@@ -223,6 +242,10 @@ const JournalBlock = ({
   renderValues = false,
   onBeforeEntrySwap,
   onAfterEntrySwap,
+  timeLabel,
+  isClusterMember = false,
+  onNavigateBoundary,
+  onRegisterSurface,
 }: JournalBlockProps) => {
   const { entry } = entryRef;
   // The filter row asks the same question (`ADR-0283`), so the mark is defined
@@ -236,9 +259,19 @@ const JournalBlock = ({
    */
   const entryKind =
     captureSource !== undefined
-      ? { label: '读到这里', dot: 'bg-accents-teal' }
+      ? {
+          label: '读到这里',
+          icon: BookOpen,
+          tone: 'text-accents-teal',
+          node: 'bg-accents-teal',
+        }
       : isNextStep
-        ? { label: '下一步', dot: 'bg-accents-amber' }
+        ? {
+            label: '下一步',
+            icon: ListChecks,
+            tone: 'text-accents-amber',
+            node: 'bg-accents-amber',
+          }
         : null;
   /** How the entry is named when a screen reader reads the choice. */
   const entryLabel = formatEntryStamp(entry.createdAt);
@@ -247,6 +280,16 @@ const JournalBlock = ({
   const surfaceRef = useRef<EntrySurfaceHandle>(null);
   /** Which note a name written in a link points at (`ADR-0153`). */
   const notes = useNoteNames();
+
+  useEffect(() => {
+    const surface = surfaceRef.current;
+    if (surface !== null) {
+      onRegisterSurface?.(entry.id, surface);
+    }
+    return () => {
+      onRegisterSurface?.(entry.id, null);
+    };
+  }, [entry.id, onRegisterSurface]);
   // Written from the shared name, so the capture command that reads it back
   // cannot be looking for an attribute nothing sets.
   const entryAnchor = { [ENTRY_ID_ATTRIBUTE]: entry.id } as const;
@@ -406,9 +449,7 @@ const JournalBlock = ({
    */
   const acceptTag = async (tag: string) => {
     await surfaceRef.current?.flush();
-    const [firstLine = '', ...rest] = textRef.current.split('\n');
-    const tagged = firstLine === '' ? `#${tag}` : `${firstLine} #${tag}`;
-    await onSave(entryRef, [tagged, ...rest].join('\n'));
+    await onSave(entryRef, appendHeadlineTag(textRef.current, tag));
     onTagAccepted?.(entryRef, tag);
   };
 
@@ -545,6 +586,7 @@ const JournalBlock = ({
       data-highlighted={isHighlighted ? 'true' : undefined}
       data-entry-surface="stream"
       data-journal-entry
+      data-entry-created-at={entry.createdAt}
       /*
        * An entry is a moment in a continuous stream, not a card. The time rail,
        * dashed track and node give it a place; whitespace gives it room; the
@@ -558,17 +600,21 @@ const JournalBlock = ({
        * paragraph (`docs/design-system.md` §2). Negative margin plus matching
        * padding moves the background out and leaves the text where it was.
        */
-      className={`group relative grid grid-cols-1 gap-0 transition-colors sm:-mx-[var(--app-page-gutter)] sm:grid-cols-[54px_minmax(0,1fr)] sm:gap-4 sm:px-[var(--app-page-gutter)] ${
-        isSelected ? 'bg-brand-primary/5' : 'hover:bg-bg-ui-hover'
+      className={`group relative grid grid-cols-1 gap-0 transition-colors sm:-mx-[var(--app-page-gutter)] sm:grid-cols-[36px_minmax(0,1fr)] sm:gap-x-0 sm:px-[var(--app-page-gutter)] ${
+        isSelected ? 'bg-brand-primary/5' : ''
       } ${isHighlighted ? 'bg-brand-primary/10' : ''}`}
     >
       <time
         dateTime={entry.createdAt}
         aria-label={entryLabel}
         data-entry-time
-        className="mt-[-3px] hidden w-fit justify-self-start self-start rounded-full border border-dashed border-border-default px-1.5 py-1 font-mono text-caption leading-none tabular-nums text-text-secondary sm:inline-flex"
+        className={`mt-[-2px] hidden w-full justify-self-end self-start pr-0.5 text-right sm:flex sm:items-start ${
+          timeLabel === null ? 'invisible' : ''
+        } ${isClusterMember ? 'opacity-60' : ''}`}
       >
-        {formatTimeOfDay(entry.createdAt)}
+        <span className="font-mono text-[11px] leading-4 tabular-nums text-text-disabled">
+          {timeLabel === null ? '' : (timeLabel ?? formatTimeOfDay(entry.createdAt))}
+        </span>
       </time>
       <div
         data-entry-track
@@ -577,21 +623,31 @@ const JournalBlock = ({
          * records sit nearly on top of each other, and the day break — 20px and
          * a heading — is what says the page has moved on.
          */
-        className="relative min-w-0 border-l border-dashed border-border-default pb-1 pl-4"
+        className="relative min-w-0 border-l border-dashed border-border-default pb-1 pl-7 sm:pl-8"
       >
         <span
           aria-hidden="true"
           data-entry-node
-          className={`absolute -left-[3px] top-2 size-1.5 rounded-full ring-4 ring-bg-content transition-colors ${
-            isSelected || isHighlighted ? 'bg-brand-primary' : 'bg-text-disabled'
+          className={`absolute top-2 rounded-full ring-4 ring-bg-content transition-colors ${
+            isClusterMember ? '-left-[2.5px] size-1' : '-left-[3px] size-1.5'
+          } ${
+            isSelected || isHighlighted
+              ? 'bg-brand-primary'
+              : (entryKind?.node ?? 'bg-text-disabled')
           }`}
         />
-        <time
-          dateTime={entry.createdAt}
-          className="mb-1.5 block text-label tabular-nums text-text-secondary sm:hidden"
-        >
-          {formatEntryStamp(entry.createdAt)}
-        </time>
+        {timeLabel === null ? (
+          <span className="sr-only sm:hidden">{entryLabel}</span>
+        ) : (
+          <time
+            dateTime={entry.createdAt}
+            aria-label={entryLabel}
+            data-entry-time-caption
+            className="mb-0.5 block text-[10px] leading-3 tabular-nums text-text-disabled sm:hidden"
+          >
+            {timeLabel}
+          </time>
+        )}
         {choose && (
           <label className="mb-2 flex min-h-6 cursor-pointer items-center gap-2 text-label text-text-secondary">
             <input
@@ -610,7 +666,12 @@ const JournalBlock = ({
             data-entry-kind
             className="mb-1 flex items-center gap-1.5 text-caption leading-none text-text-secondary"
           >
-            <span aria-hidden="true" className={`size-[5px] rounded-full ${entryKind.dot}`} />
+            <entryKind.icon
+              aria-hidden="true"
+              size={12}
+              strokeWidth={1.7}
+              className={entryKind.tone}
+            />
             {entryKind.label}
           </div>
         )}
@@ -629,6 +690,7 @@ const JournalBlock = ({
           <EntrySurface
             ref={surfaceRef}
             content={entry.content}
+            headlineLevel={entry.headlineLevel}
             onSave={(next) => onSave(liveRef(entryRef), next)}
             onSaved={(next) => {
               setText(next);
@@ -641,6 +703,7 @@ const JournalBlock = ({
             onCaretContext={(context) => {
               setSelection(context.selection);
             }}
+            onNavigateBoundary={onNavigateBoundary}
             onOpenLink={onOpenLink}
             onTagClick={onTagClick}
             onDeleteRequest={() => setIsConfirmingDelete(true)}

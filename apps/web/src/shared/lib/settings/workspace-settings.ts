@@ -51,7 +51,6 @@ import {
   parseInsightBudget,
   type InsightBudget,
 } from './insight-budget';
-import { isReviewSchedule, type ReviewSchedule } from './review-reminder';
 import { isNotesSort, type NotesSort } from './notes-sort';
 import { DEFAULT_READING_WIDTH, isReadingWidth, type ReadingWidth } from './reading-width';
 import { DEFAULT_TEXT_SIZE, isTextSize, type TextSize } from './text-size';
@@ -60,6 +59,11 @@ import {
   parseCalendarSources,
   type CalendarSourceKey,
 } from './calendar-sources';
+import {
+  DEFAULT_JOURNAL_MOMENT_WINDOW_MINUTES,
+  parseJournalMomentWindowMinutes,
+  type JournalMomentWindowMinutes,
+} from './journal-moment-window';
 
 /*
  * The path and the granularity rule belong to the workspace contract, not to
@@ -147,6 +151,13 @@ export interface WorkspaceSettings {
    * way, and folding folds whatever a section is.
    */
   readonly groupEntriesBy?: 'day' | 'month';
+  /**
+   * How close two records must be written to read as one moment.
+   *
+   * A reading habit, like grouping: the files keep every record, and changing
+   * this only changes where the stream gives the same moment one clock.
+   */
+  readonly journalMomentWindowMinutes?: JournalMomentWindowMinutes;
   /**
    * How the note list is laid out (`F-OE-005`).
    *
@@ -436,14 +447,6 @@ export interface WorkspaceSettings {
    * enlarge every dialog with it.
    */
   readonly textSize?: TextSize;
-  /**
-   * When to be nudged into a review, or `null` for never (`F-LR-003` US3.6).
-   *
-   * Off by default: unattended intelligence has to be asked for, and a product
-   * that cannot be told to stop reminding is one people stop listening to. The
-   * schedule travels with the workspace, because the habit is about these notes.
-   */
-  readonly reviewReminder?: ReviewSchedule | null;
 }
 
 /** A query the user named. */
@@ -787,6 +790,7 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   appearance: 'dark',
   interfaceTheme: DEFAULT_INTERFACE_THEME,
   groupEntriesBy: 'day',
+  journalMomentWindowMinutes: DEFAULT_JOURNAL_MOMENT_WINDOW_MINUTES,
   notesLayout: 'list',
   notesSort: 'title',
   openTabs: [],
@@ -819,7 +823,6 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   metadataDisplay: DEFAULT_METADATA_DISPLAY,
   readingWidth: DEFAULT_READING_WIDTH,
   textSize: DEFAULT_TEXT_SIZE,
-  reviewReminder: null,
 } as const satisfies WorkspaceSettings;
 
 /**
@@ -856,6 +859,7 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly appearance?: unknown;
     readonly interfaceTheme?: unknown;
     readonly groupEntriesBy?: unknown;
+    readonly journalMomentWindowMinutes?: unknown;
     readonly notesLayout?: unknown;
     readonly notesSort?: unknown;
     readonly openTabs?: unknown;
@@ -884,7 +888,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly metadataDisplay?: unknown;
     readonly readingWidth?: unknown;
     readonly textSize?: unknown;
-    readonly reviewReminder?: unknown;
   };
   const openTabs = parseNoteSlugs(record.openTabs);
   return {
@@ -916,6 +919,9 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
       record.groupEntriesBy === 'month' || record.groupEntriesBy === 'day'
         ? record.groupEntriesBy
         : DEFAULT_WORKSPACE_SETTINGS.groupEntriesBy,
+    journalMomentWindowMinutes: parseJournalMomentWindowMinutes(
+      record.journalMomentWindowMinutes,
+    ),
     notesLayout: isNotesLayout(record.notesLayout)
       ? record.notesLayout
       : DEFAULT_WORKSPACE_SETTINGS.notesLayout,
@@ -999,7 +1005,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
       ? record.readingWidth
       : DEFAULT_WORKSPACE_SETTINGS.readingWidth,
     textSize: isTextSize(record.textSize) ? record.textSize : DEFAULT_WORKSPACE_SETTINGS.textSize,
-    reviewReminder: isReviewSchedule(record.reviewReminder) ? record.reviewReminder : null,
   };
 };
 

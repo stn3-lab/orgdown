@@ -26,7 +26,12 @@ export const ORG_TOKEN_CLASSES: Readonly<Record<OrgTokenKind, string>> = {
     'rounded-[3px] bg-bg-ui px-1.5 text-label font-semibold text-semantic-done',
   priority:
     'rounded-[3px] bg-bg-ui px-1.5 text-label font-semibold text-semantic-priority-high',
-  tag: 'inline-flex min-h-6 items-center rounded-[3px] bg-bg-ui px-1 align-baseline text-label text-brand-primary',
+  /*
+   * A tag is metadata, but it is still a value rather than punctuation. A
+   * hairline-sized token keeps it scannable without letting it compete with the
+   * sentence it describes.
+   */
+  tag: 'rounded-[3px] bg-bg-ui px-1 text-label text-text-secondary',
   link: 'text-brand-primary underline decoration-dotted',
   // A URL typed as itself looks like the link it is (`ADR-0211`).
   'bare-link': 'text-brand-primary underline decoration-dotted',

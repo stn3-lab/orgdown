@@ -150,7 +150,7 @@ describe('TagRulesSection', () => {
 
       await waitFor(async () => {
         await expect(workspaceRef.current?.storage.readText(BUCKET.path)).resolves.toContain(
-          '#待跟进',
+          ':待跟进:',
         );
       });
       // Said where the rule lives, and it says the pass is undoable.

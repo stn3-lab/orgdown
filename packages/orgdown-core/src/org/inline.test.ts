@@ -6,6 +6,7 @@ import {
   parseBareLink,
   parseInlineLink,
   tokenizeOrgLine,
+  tokenizeHeadlineFragment,
 } from './inline.ts';
 
 describe('analyzeHeading', () => {
@@ -198,6 +199,25 @@ describe('tokenizeOrgLine', () => {
       ]);
       expect(marked('use =*not bold*=')).toEqual(['code:=*not bold*=']);
     });
+  });
+});
+
+describe('tokenizeHeadlineFragment', () => {
+  it('reads the trailing Org tag list without a leading star', () => {
+    const line = '和客户对了一遍需求 #会议 :待跟进:';
+    const tags = tokenizeHeadlineFragment(line)
+      .filter((token) => token.kind === 'tag')
+      .map((token) => line.slice(token.start, token.end));
+
+    expect(tags).toEqual(['#会议', ':待跟进']);
+  });
+
+  it('does not turn an inline colon word into a tag', () => {
+    expect(
+      tokenizeHeadlineFragment('这是正文 :Note: 的中间').filter(
+        (token) => token.kind === 'tag',
+      ),
+    ).toEqual([]);
   });
 });
 

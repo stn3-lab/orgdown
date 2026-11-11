@@ -5,10 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   ListChecks,
-  ListTodo,
   Search,
-  Settings,
-  SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -51,17 +48,15 @@ import SearchSuggestions from '@/features/journal-search/components/SearchSugges
 import { useQuerySuggestions } from '@/features/journal-search/hooks/use-query-suggestions';
 import {
   groupEntries,
+  journalDayFacts,
+  journalDayRhythm,
   summariseDay,
 } from '@/features/journal-outline/model/group-entries-by-day';
-import { onThisDay } from '@/features/review/model/on-this-day';
-import { taskCandidates } from '@/features/review/model/review-tasks';
-import ReviewTasksDialog from '@/features/review/components/ReviewTasksDialog';
 import { useCommand } from '@/features/commands';
 import { useDeclareChatContext } from '@/features/universal-chat/model/declared-context';
 import type { ChatContextItem } from '@/features/universal-chat/model/context';
 import { useOptionalChatPanel } from '@/features/universal-chat/store/chat-panel-context';
 import { MAX_ANSWER_SOURCES } from '@/ai/prompts/workspace-answer-prompt';
-import OverflowMenu from '@/shared/components/OverflowMenu';
 import UnreadableFilesNotice from '@/shared/components/UnreadableFilesNotice';
 import { useWorkspaceAnswer } from '@/features/ai-search/hooks/use-workspace-answer';
 import { useResultRanking } from '@/features/ai-search/hooks/use-result-ranking';
@@ -103,6 +98,7 @@ import {
 import { extensionForFile } from '@/entities/attachment/model/extension-for-file';
 import {
   formatEntryStamp,
+  formatJournalFocusStamp,
   formatJournalDay,
   formatJournalMonth,
   toLocalDay,
@@ -114,7 +110,6 @@ import {
   journalReference,
   noteReference,
   parseReference,
-  resolveJournalBucket,
 } from '@orgdown/orgdown-core';
 import { findFirstUrl } from '@/shared/lib/text/find-first-url';
 import { useOpenLink } from '@/shared/lib/org/use-open-link';
@@ -123,6 +118,8 @@ import {
   sortNoteResults,
 } from '@/features/journal-search/model/view-order';
 import JournalBlock from '@/widgets/journal-stream/JournalBlock';
+import JournalDayHeader from '@/widgets/journal-stream/JournalDayHeader';
+import type { EntrySurfaceHandle } from '@/widgets/journal-stream/EntrySurface';
 import { flushJournalEntries } from '@/widgets/journal-stream/model/entry-flush';
 import PromoteDialog, {
   type PromotionTarget,
@@ -146,33 +143,13 @@ import {
   SystemPageFrame,
   SystemPageToolbar,
 } from '@/shared/components/layouts/SystemPageFrame';
-import ChoiceButton from '@/shared/components/ui/ChoiceButton';
 import PageField from '@/shared/components/ui/PageField';
 import PageActionButton from '@/shared/components/ui/PageActionButton';
-import { startOfWeek } from '@/shared/lib/date/day-arithmetic';
 import { useOpenDocuments } from '@/features/open-documents';
 import { ENTRY_ID_ATTRIBUTE } from '@/features/quick-capture/model/capture-seed';
 import JournalContextRail from '@/widgets/journal-stream/JournalContextRail';
-import {
-  countRecordFilters,
-  matchesRecordFilter,
-  RECORD_FILTERS,
-  type RecordFilter,
-} from '@/widgets/journal-stream/record-filter';
 import { isImeComposing } from '@/shared/lib/dom/ime';
-
-/**
- * The local day a record belongs to.
- *
- * Read the way the stream groups it: an entry that wrote no day of its own
- * belongs to the bucket that holds it, so a count and a day heading cannot
- * disagree about where a record is.
- *
- * @param ref - Entry and the bucket it lives in.
- * @returns `YYYY-MM-DD`, or the bucket's own id.
- */
-const entryDay = (ref: JournalEntryRef): string =>
-  ref.entry.day === '' ? ref.bucket.id : ref.entry.day;
+import { DEFAULT_JOURNAL_MOMENT_WINDOW_MINUTES } from '@/shared/lib/settings/journal-moment-window';
 
 /** Buckets read for the first paint. */
 const INITIAL_BUCKETS = 4;
@@ -194,6 +171,15 @@ const LIVE_END = 'bottom';
 
 /** How close to the composer still counts as standing at the live end. */
 const LIVE_END_DISTANCE = 120;
+
+/**
+ * How far below the top of the viewport the reading focus sits.
+ *
+ * The toolbar names the moment nearest this line. It is far enough to leave the
+ * page's top edge out of the answer, and close enough that the label follows
+ * what the reader is actually looking at.
+ */
+const JOURNAL_FOCUS_LINE = 120;
 
 /** The direction the reader last asked the stream to move. */
 type ReaderDirection = 'away-from-live-end' | 'toward-live-end';
@@ -407,36 +393,6 @@ const JournalPage = () => {
   /** Answers a question from the search results, through the local agent. */
   const answer = useWorkspaceAnswer(ai.run);
 
-  /**
-   * What a review left to do (`F-LR-003` US3.3).
-   *
-   * Read from the answer, not decided by it: only the two sections about work
-   * qualify, and the lines are offered rather than written, because the agent's
-   * wording is a suggestion the user finishes.
-   */
-  const reviewTasks = useMemo(
-    () => taskCandidates(answer.answer?.text ?? ''),
-    [answer.answer],
-  );
-  const [isMakingTasks, setIsMakingTasks] = useState(false);
-
-  /**
-   * Writes the chosen lines into today's record as tasks.
-   *
-   * One entry each, so each is a task of its own rather than a step of another;
-   * `- [ ]` is what makes the task list see them (`ADR-0002`: the files are the
-   * only place a task lives, so there is nothing else to keep in step).
-   *
-   * @param lines - What the user chose to act on.
-   */
-  const createReviewTasks = useMemoizedFn(async (lines: readonly string[]) => {
-    for (const line of lines) {
-      await repository.capture(`- [ ] ${line}`);
-    }
-    setIsMakingTasks(false);
-    reload();
-    setNotice(`已把 ${lines.length} 件写进今天的记录。`);
-  });
   /** The relevance order of the current search, or none (`F-IA-003`). */
   const ranking = useResultRanking({ run: ai.run });
 
@@ -577,14 +533,6 @@ const JournalPage = () => {
   const requestedQuery = searchParams.get('q') ?? '';
   const requestedSearch = searchParams.get('search') === '1';
   const requestedEntry = searchParams.get('entry') ?? '';
-  /**
-   * A review asked for by the address (`F-LR-003`).
-   *
-   * The nudge can appear on any page — it is drawn by the shell — so it leads
-   * here with `?review=week` rather than reaching across pages to open a dialog.
-   * The address says what is being looked at, which is this page's own rule.
-   */
-  const requestedReview = searchParams.get('review') ?? '';
   /** A rail action that arrives ready to write rather than merely on the page. */
   const requestedCompose = searchParams.get('compose') ?? '';
 
@@ -636,128 +584,6 @@ const JournalPage = () => {
     }));
 
     await answer.ask(question, [...notes, ...entries]);
-  });
-
-  /**
-   * Reviews a period (`F-IA-003`).
-   *
-   * Every bucket is read rather than the ones on screen: a review is about the
-   * period, and the stream may not have loaded all of it. The day filter is the
-   * period's own start — today is one day, and a week starts on the Monday the
-   * journal itself uses.
-   */
-  /**
-   * Every entry the workspace has, in the shape a review reads.
-   *
-   * Read from the files rather than from the loaded stream: a review is about a
-   * period, and the stream may not have loaded all of it — and "on this day"
-   * reaches back years, which no loaded page holds.
-   */
-  const readAllEntries = useMemoizedFn(async () => {
-    const buckets = await repository.listBuckets();
-    const refs = await repository.readEntries(buckets);
-    return refs.map((ref) => ({
-      reference: journalReference(ref.entry.id),
-      day: ref.entry.day === '' ? ref.bucket.id : ref.entry.day,
-      text: ref.entry.content,
-    }));
-  });
-
-  /**
-   * What sits next to this material without being part of it (`F-LR-003` US3.5).
-   *
-   * The neighbours come from the user's own tags and links (`repository.
-   * neighbourhood`, the same call the search's ranking uses), and anything
-   * already in the period is dropped: a document offered as "not in this
-   * stretch of time" has to really not be in it.
-   *
-   * @param entries - The period's entries, which are what the search starts from.
-   * @returns Documents to offer, in the repository's order.
-   */
-  const neighboursOf = useMemoizedFn(async (entries: readonly { readonly reference: string; readonly day: string }[]) => {
-    const seeds = entries.flatMap((entry) => {
-      const parsed = parseReference(entry.reference);
-      return parsed === null ? [] : [{ kind: parsed.kind, id: parsed.id }];
-    });
-    if (seeds.length === 0) {
-      return [];
-    }
-
-    const reached = await repository.neighbourhood(seeds);
-    const shown = new Set(entries.map((entry) => entry.reference));
-    const toEntry = (reference: string, day: string, text: string) => ({ reference, day, text });
-
-    return [
-      ...reached.entries.map((ref) =>
-        toEntry(
-          journalReference(ref.entry.id),
-          ref.entry.day === '' ? ref.bucket.id : ref.entry.day,
-          ref.entry.content,
-        ),
-      ),
-      /*
-       * A note has no day of its own: it is offered as what it is, and the
-       * prompt says so rather than inventing a date for it.
-       */
-      ...reached.notes.map((note) => toEntry(noteReference(note.id), '', note.snippet)),
-    ].filter((entry) => !shown.has(entry.reference));
-  });
-
-  /**
-   * Reviews what one finished task left behind (`F-LR-003` US3.2).
-   *
-   * The material is the document the task lives in — the entry that holds the
-   * checkbox, or the note that holds the headline — and whatever is connected to
-   * it comes along as related material (`US3.5`). That is the honest reading of
-   * "the notes, discussions and outcomes associated with it": they are the
-   * documents the user's own tags and links put next to this one.
-   *
-   * @param kind - Where the task lives.
-   * @param id - Entry identifier, or note slug.
-   */
-  const reviewTask = useMemoizedFn(async (kind: 'journal' | 'note', id: string) => {
-    if (kind === 'note') {
-      const note = await noteRepository.read(id);
-      if (note === null) {
-        setNotice('这篇文稿不见了。');
-        return;
-      }
-      const material = [{ reference: noteReference(id), day: '', text: note.body }];
-      await answer.review('这件事', material, await neighboursOf(material));
-      return;
-    }
-
-    const found = (await readAllEntries()).find(
-      (entry) => parseReference(entry.reference)?.id === id,
-    );
-    if (found === undefined) {
-      setNotice('这条记录不见了。');
-      return;
-    }
-    await answer.review('这件事', [found], await neighboursOf([found]));
-  });
-
-  const reviewPeriod = useMemoizedFn(async (period: string, sinceDay: string) => {
-    const entries = (await readAllEntries()).filter((entry) => entry.day >= sinceDay);
-    await answer.review(period, entries, await neighboursOf(entries));
-  });
-
-  /**
-   * Reviews this date in earlier years (`F-LR-003` US3.4).
-   *
-   * The date is the only thing these entries share, and that is what makes the
-   * comparison worth asking for: nobody thinks to look up what they were doing
-   * on this day last year, and every entry already knows its day.
-   */
-  const reviewOnThisDay = useMemoizedFn(async () => {
-    const found = onThisDay(await readAllEntries(), todayDay);
-    if (found.length === 0) {
-      // Nothing to send, so nothing is sent: an agent asked about an empty list
-      // would answer about nothing at the cost of a request.
-      setNotice('往年的今天还没有记录。');
-      return;
-    }
-    await answer.review('往年的今天', found);
   });
 
   /**
@@ -1377,8 +1203,7 @@ const JournalPage = () => {
   /**
    * Sends a record somewhere, without touching what was written (`F-CI-001` US4).
    *
-   * The three destinations live in the promotion feature, because the review
-   * offers the same three from a different page (`ADR-0032`).
+   * The three destinations live in the promotion feature.
    *
    * @param target - Where to promote to.
    */
@@ -1463,7 +1288,11 @@ const JournalPage = () => {
         return [];
       }
 
-      const present = new Set(extractTagTokens(ref.entry.content).map((tag) => tag.name));
+      const present = new Set(
+        extractTagTokens(ref.entry.content, {
+          firstLineIsHeadlineFragment: true,
+        }).map((tag) => tag.name),
+      );
       return parseSuggestedTags(answer.text).filter((tag) => !present.has(tag));
     },
   );
@@ -2051,19 +1880,6 @@ const JournalPage = () => {
   );
 
   /*
-   * The filter row narrows the stream by what the file already says about a
-   * record — a checkbox line, a remembered source — rather than by a kind the
-   * reader had to choose while writing (`ADR-0283`). A search is a question and
-   * an answer, so it is not narrowed twice.
-   */
-  const [recordFilter, setRecordFilter] = useState<RecordFilter>('all');
-  const filterCounts = useMemo(() => countRecordFilters(streamEntries), [streamEntries]);
-  const filteredEntries = useMemo(
-    () => streamEntries.filter((ref) => matchesRecordFilter(ref, recordFilter)),
-    [streamEntries, recordFilter],
-  );
-
-  /*
    * The record the margin is about (`ADR-0283`): the one the reader has chosen,
    * and only while they have chosen exactly one — a selection of five is a
    * question about all five, which the bar at the bottom already asks.
@@ -2077,57 +1893,182 @@ const JournalPage = () => {
   }, [isSelecting, selectedIds, streamEntries]);
 
   const groups = useMemo(
-    () =>
-      groupEntries(
-        search.isOpen ? displayedResults : filteredEntries,
-        groupPeriod,
-      ),
-    [groupPeriod, search.isOpen, displayedResults, filteredEntries],
+    () => groupEntries(search.isOpen ? displayedResults : streamEntries, groupPeriod),
+    [groupPeriod, search.isOpen, displayedResults, streamEntries],
   );
 
   const todayDay = toLocalDay(new Date());
-  /* A review of "this week" starts where the journal's own weeks start. */
-  const weekStart = resolveJournalBucket(new Date(), 'weekly').id;
-
-  /*
-   * Opening the review the address asked for. The parameters are cleared
-   * immediately: a reload, a back-navigation or a bookmark is not a second
-   * request to spend a request on, and the panel that appears says what happened.
-   */
-  useEffect(() => {
-    if (status === 'resolving') {
-      return;
-    }
-    if (requestedReview === 'week') {
-      setSearchParams({}, { replace: true });
-      void reviewPeriod('本周', weekStart);
-      return;
-    }
-    if (requestedReview === 'task') {
-      const kind = searchParams.get('kind') === 'note' ? 'note' : 'journal';
-      const id = searchParams.get('id') ?? '';
-      if (id === '') {
-        return;
-      }
-      setSearchParams({}, { replace: true });
-      void reviewTask(kind, id);
-    }
-  }, [requestedReview, reviewPeriod, reviewTask, searchParams, setSearchParams, status, weekStart]);
   const todayMonth = todayDay.slice(0, 7);
   /** The section today falls in, which needs no heading of its own. */
   const todayKey = groupPeriod === 'month' ? todayMonth : todayDay;
-  const today = formatJournalDay(todayDay);
   /*
-   * What the page says it is holding (`ADR-0283`). Counted over what is loaded
-   * rather than over the whole workspace: the newest buckets are always the
-   * ones that arrived, so this week and today are complete, and the number is
-   * one the page can stand behind without reading every file.
+   * Day chapters are pure projections of the loaded records. Keeping them in
+   * maps means every render reads the same summary the fold control names, and
+   * a long stream does not re-count tags while the pointer moves.
    */
-  const weekStartDay = startOfWeek(todayDay);
-  const weekCount = streamEntries.filter((ref) => entryDay(ref) >= weekStartDay).length;
-  const todayCount = streamEntries.filter((ref) => entryDay(ref) === todayDay).length;
-  const newestBucketPath = buckets[0]?.path;
+  const dayFacts = useMemo(
+    () =>
+      new Map(
+        groups.map((group) => [group.key, journalDayFacts(group)] as const),
+      ),
+    [groups],
+  );
+  const dayRhythms = useMemo(
+    () =>
+      new Map(
+        groups.map(
+          (group) =>
+            [
+              group.key,
+              journalDayRhythm(
+                group.entries,
+                settings.journalMomentWindowMinutes ??
+                  DEFAULT_JOURNAL_MOMENT_WINDOW_MINUTES,
+              ),
+            ] as const,
+        ),
+      ),
+    [groups, settings.journalMomentWindowMinutes],
+  );
+  /** The record nearest the reading focus, named by the toolbar. */
+  const [focusedEntryId, setFocusedEntryId] = useState<string | null>(null);
+  const focusedEntryIdRef = useRef<string | null>(null);
+  /** Mounted surfaces, by entry id, for keyboard movement between entries. */
+  const entrySurfacesRef = useRef(new Map<string, EntrySurfaceHandle>());
+  const focusedEntry = useMemo(() => {
+    if (focusedEntryId !== null) {
+      const found = streamEntries.find((ref) => ref.entry.id === focusedEntryId);
+      if (found !== undefined) {
+        return found;
+      }
+    }
+    return streamEntries[streamEntries.length - 1] ?? null;
+  }, [focusedEntryId, streamEntries]);
+  const focusLabel =
+    focusedEntry === null
+      ? ''
+      : formatJournalFocusStamp(focusedEntry.entry.createdAt, todayDay);
+  /*
+   * A margin is only a column when it has something to show. Reserving its
+   * width for a rail that renders null leaves a large inactive strip beside the
+   * stream, so the reading column keeps the whole measure until either the
+   * open-document card or a selected record actually exists.
+   */
+  const hasContextRail =
+    !search.isOpen && (continued !== null || selectedEntry !== null);
   const query = search.query.trim();
+
+  /*
+   * The toolbar's time is a reading position, not a page title. Reading every
+   * row on every scroll event would make a long journal pay for a label, so the
+   * DOM walk is coalesced into one animation frame and the state only changes
+   * when the focused entry does.
+   */
+  useEffect(() => {
+    const scroller = scrollportOf(layoutRef.current);
+    if (scroller === null) {
+      return;
+    }
+
+    let frame: number | null = null;
+    const readFocus = (): void => {
+      if (frame !== null) {
+        return;
+      }
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        const focusY =
+          scroller.getBoundingClientRect().top +
+          Math.min(JOURNAL_FOCUS_LINE, scroller.clientHeight * 0.3);
+        const rows = [...scroller.querySelectorAll<HTMLElement>('[data-journal-entry]')];
+        const atFocus = rows.find(
+          (row) => row.getBoundingClientRect().bottom >= focusY,
+        );
+        const last = rows[rows.length - 1];
+        const nextId =
+          atFocus?.getAttribute(ENTRY_ID_ATTRIBUTE) ??
+          last?.getAttribute(ENTRY_ID_ATTRIBUTE) ??
+          null;
+        if (nextId === focusedEntryIdRef.current) {
+          return;
+        }
+        focusedEntryIdRef.current = nextId;
+        setFocusedEntryId(nextId);
+      });
+    };
+
+    readFocus();
+    scroller.addEventListener('scroll', readFocus, { passive: true });
+    /*
+     * Entering selection or swapping a row between reading and editing changes
+     * the stream's height without necessarily emitting a scroll event. Observe
+     * the content box as well so the clock follows layout-induced movement,
+     * not only wheel or trackpad scrolling.
+     */
+    const content = layoutRef.current;
+    const resizeObserver =
+      content === null || typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(readFocus);
+    if (content !== null) {
+      resizeObserver?.observe(content);
+    }
+    return () => {
+      scroller.removeEventListener('scroll', readFocus);
+      resizeObserver?.disconnect();
+      if (frame !== null) {
+        cancelAnimationFrame(frame);
+      }
+    };
+  }, [foldedDays, groups, search.isOpen]);
+
+  /** Keeps the toolbar's navigation map in step with mounted entry surfaces. */
+  const registerEntrySurface = useMemoizedFn(
+    (entryId: string, surface: EntrySurfaceHandle | null): void => {
+      if (surface === null) {
+        entrySurfacesRef.current.delete(entryId);
+        return;
+      }
+      entrySurfacesRef.current.set(entryId, surface);
+    },
+  );
+
+  /** Entries the reader can reach with the keyboard in the current view. */
+  const navigableEntryIds = useMemo(
+    () =>
+      groups.flatMap((group) =>
+        !search.isOpen && foldedDays.has(group.key)
+          ? []
+          : group.entries.map((ref) => ref.entry.id),
+      ),
+    [foldedDays, groups, search.isOpen],
+  );
+
+  /**
+   * Moves the caret from one entry into its neighbour.
+   *
+   * The neighbour is looked up in reading order, not by timestamp: a manually
+   * moved entry is where the reader sees it. A target outside the rendered rows
+   * is ignored rather than scrolling the document from underneath them.
+   *
+   * @param entryId - Entry the caret is leaving.
+   * @param direction - Neighbour before or after this one.
+   */
+  const navigateEntryBoundary = useMemoizedFn(
+    (entryId: string, direction: 'before' | 'after'): void => {
+      const index = navigableEntryIds.indexOf(entryId);
+      if (index === -1) {
+        return;
+      }
+      const targetId =
+        navigableEntryIds[direction === 'before' ? index - 1 : index + 1];
+      if (targetId === undefined) {
+        return;
+      }
+      const target = entrySurfacesRef.current.get(targetId);
+      target?.focusBoundary(direction === 'before' ? 'end' : 'start');
+    },
+  );
 
   const toggleDay = useMemoizedFn((day: string) => {
     setFoldedDays((current) => {
@@ -2358,7 +2299,13 @@ const JournalPage = () => {
    * @param ref - Entry and the bucket it lives in.
    * @returns The rendered card.
    */
-  const entryCard = (ref: JournalEntryRef) => (
+  const entryCard = (
+    ref: JournalEntryRef,
+    display: {
+      readonly timeLabel?: string | null;
+      readonly isClusterMember?: boolean | undefined;
+    } = {},
+  ) => (
     <JournalBlock
       key={ref.entry.id}
       editorMode={settings.editorMode ?? DEFAULT_EDITOR_MODE}
@@ -2420,6 +2367,12 @@ const JournalPage = () => {
         search.open();
         search.setQuery(tagToken);
       }}
+      onNavigateBoundary={(direction) => {
+        navigateEntryBoundary(ref.entry.id, direction);
+      }}
+      onRegisterSurface={registerEntrySurface}
+      timeLabel={display.timeLabel}
+      isClusterMember={display.isClusterMember}
     />
   );
 
@@ -2430,7 +2383,7 @@ const JournalPage = () => {
     <SystemPageFrame
       archetype="stream"
       title="随记"
-      mode={search.isOpen ? 'compact' : 'default'}
+      mode={search.isOpen || !hasContextRail ? 'compact' : 'default'}
       shellProps={dropTarget.handlers}
     >
       {/*
@@ -2445,7 +2398,10 @@ const JournalPage = () => {
         is choosing.
       */}
       {isSelecting && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border-content bg-bg-content/95 px-6 py-3 backdrop-blur-xl">
+        <div
+          data-selection-bar
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border-content bg-bg-content/95 px-6 py-3 backdrop-blur-xl"
+        >
           <div className="mx-auto flex w-full max-w-[var(--app-measure)] items-center justify-between gap-3">
             <p className="text-small text-text-secondary">
               已选 {selectedIds.size} 条
@@ -2515,70 +2471,94 @@ const JournalPage = () => {
         */}
         <SystemPageToolbar
           className="h-[var(--app-toolbar-height)]"
-          contentClassName="h-full flex-nowrap gap-2 sm:gap-[14px]"
+          contentClassName="h-full flex-nowrap gap-2 sm:gap-3"
         >
-          {!search.isOpen && (
-            <span className="hidden shrink-0 text-label text-text-secondary sm:inline">
-              {weekCount} 条本周 · {todayCount} 条今天
-            </span>
-          )}
-          {search.isOpen ? (
-            <PageField
-              variant="inline"
-              leading={<Search size={18} className="shrink-0 text-text-disabled" />}
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+            {!search.isOpen && focusLabel !== '' && (
+              <time
+                dateTime={focusedEntry?.entry.createdAt}
+                data-journal-focus-time
+                className="max-w-44 truncate font-mono text-caption tabular-nums text-text-disabled"
+                title="当前阅读位置"
+              >
+                {focusLabel}
+              </time>
+            )}
+            <PageActionButton
+              selected={isSelecting}
+              aria-label="选择记录"
+              onClick={() => {
+                if (isSelecting) {
+                  stopSelecting();
+                  return;
+                }
+                setIsSelecting(true);
+              }}
             >
-              <input
-                ref={search.inputRef}
-                value={search.query}
-                onChange={(event) => {
-                  search.setQuery(event.target.value);
-                  querySuggestions.onCaret(event.target.selectionStart ?? 0);
-                }}
-                // The caret moves without the text changing, and the token under
-                // it is what suggestions are about.
-                onKeyUp={(event) =>
-                  querySuggestions.onCaret(event.currentTarget.selectionStart ?? 0)
-                }
-                onClick={(event) =>
-                  querySuggestions.onCaret(event.currentTarget.selectionStart ?? 0)
-                }
-                onKeyDown={(event) => {
-                  if (isImeComposing(event)) {
-                    return;
+              <ListChecks size={13} strokeWidth={1.6} />
+              <span className="hidden sm:inline">选择</span>
+            </PageActionButton>
+          </div>
+
+          {search.isOpen && (
+            <div className="min-w-0 flex-1">
+              <PageField
+                variant="inline"
+                leading={<Search size={18} className="shrink-0 text-text-disabled" />}
+              >
+                <input
+                  ref={search.inputRef}
+                  value={search.query}
+                  onChange={(event) => {
+                    search.setQuery(event.target.value);
+                    querySuggestions.onCaret(event.target.selectionStart ?? 0);
+                  }}
+                  // The caret moves without the text changing, and the token under
+                  // it is what suggestions are about.
+                  onKeyUp={(event) =>
+                    querySuggestions.onCaret(event.currentTarget.selectionStart ?? 0)
                   }
-                  /*
-                   * The menu gets the keys it asks for first: someone looking at
-                   * a list of suggestions and pressing Enter means "take this
-                   * one", not "ask a question".
-                   */
-                  if (querySuggestions.onKey(event.key)) {
-                    event.preventDefault();
-                    return;
+                  onClick={(event) =>
+                    querySuggestions.onCaret(event.currentTarget.selectionStart ?? 0)
                   }
-                  if (event.key === 'Escape') {
-                    search.close();
-                    return;
-                  }
-                  // Enter asks the question, which is what a question box is
-                  // for; the results are already on screen either way.
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    void askWorkspace();
-                  }
-                }}
-                aria-label="搜索工作区"
-                placeholder="搜索随记与文稿…"
-                /* The toolbar field is a line of type, with no focus surface. */
-                className="w-full rounded-control bg-transparent text-h2-d font-semibold text-text-primary outline-none placeholder:text-text-disabled"
-              />
-              <SearchSuggestions
-                rows={querySuggestions.rows}
-                activeIndex={querySuggestions.activeIndex}
-                onSelect={querySuggestions.accept}
-                onHover={querySuggestions.hover}
-              />
-            </PageField>
-          ) : null}
+                  onKeyDown={(event) => {
+                    if (isImeComposing(event)) {
+                      return;
+                    }
+                    /*
+                     * The menu gets the keys it asks for first: someone looking at
+                     * a list of suggestions and pressing Enter means "take this
+                     * one", not "ask a question".
+                     */
+                    if (querySuggestions.onKey(event.key)) {
+                      event.preventDefault();
+                      return;
+                    }
+                    if (event.key === 'Escape') {
+                      search.close();
+                      return;
+                    }
+                    // Enter asks the question, which is what a question box is
+                    // for; the results are already on screen either way.
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      void askWorkspace();
+                    }
+                  }}
+                  aria-label="搜索工作区"
+                  placeholder="搜索随记与文稿…"
+                  /* The toolbar field is a line of type, with no focus surface. */
+                  className="w-full rounded-control bg-transparent text-h2-d font-semibold text-text-primary outline-none placeholder:text-text-disabled"
+                />
+                <SearchSuggestions
+                  rows={querySuggestions.rows}
+                  activeIndex={querySuggestions.activeIndex}
+                  onSelect={querySuggestions.accept}
+                  onHover={querySuggestions.hover}
+                />
+              </PageField>
+            </div>
+          )}
 
           <div
             data-topbar-actions
@@ -2603,6 +2583,7 @@ const JournalPage = () => {
                   button rather than something that happens while typing.
                 */}
                 <PageActionButton
+                  className="hidden sm:inline-flex"
                   disabled={!canAsk}
                   onClick={() => {
                     void askWorkspace();
@@ -2618,6 +2599,7 @@ const JournalPage = () => {
                 */}
                 {query.trim() !== '' && search.results.length + search.noteResults.length > 0 && (
                   <PageActionButton
+                    className="hidden xl:inline-flex"
                     selected={ranking.rows.length > 0}
                     onClick={() => {
                       if (ranking.rows.length > 0) {
@@ -2643,6 +2625,7 @@ const JournalPage = () => {
                 */}
                 {search.query.trim() !== '' && (
                   <PageActionButton
+                    className="hidden xl:inline-flex"
                     onClick={() => translate.ask(search.query, todayDay)}
                     disabled={translate.isParsing}
                   >
@@ -2656,6 +2639,7 @@ const JournalPage = () => {
                 */}
                 {search.query.trim() !== '' && (
                   <PageActionButton
+                    className="hidden lg:inline-flex"
                     onClick={() => setIsSavingView(true)}
                   >
                     {activeView === null ? '保存为视图' : `视图「${activeView.name}」`}
@@ -2670,226 +2654,60 @@ const JournalPage = () => {
                 </PageActionButton>
               </>
             ) : (
-              <>
-                {/*
-                  Search belongs to the window chrome, so the journal card keeps
-                  only the actions that are about this surface.
-                */}
-                <Link
-                  to="/tasks"
-                  aria-label="打开待办"
-                  className={`${TOPBAR_ICON_ACTION_CLASS} md:hidden`}
-                >
-                  <ListTodo size={16} />
-                </Link>
-                <ExportMenu
-                  onMarkdown={() => void handleExportMarkdown()}
-                  onHtml={() => void handleExportHtml()}
-                  onBook={() => void handleExportBook()}
-                  onPdf={() => void handleExportPdf()}
-                  triggerClassName={TOPBAR_ICON_ACTION_CLASS}
-                />
-                {/*
-                  A review is the other thing a journal is for: not finding a
-                  thing, but seeing what a stretch of time amounted to.
-                */}
-                <OverflowMenu
-                  label="回顾"
-                  icon={<Sparkles size={16} />}
-                  triggerClassName={`${TOPBAR_ICON_ACTION_CLASS} hidden sm:grid`}
-                  items={[
-                    {
-                      id: 'today',
-                      label: '回顾今天',
-                      onSelect: () => {
-                        void reviewPeriod('今天', todayDay);
-                      },
-                    },
-                    {
-                      /*
-                       * `F-LR-003` US3.4: the same date, another year. It sits
-                       * with the other two because it is the same act — a
-                       * review — with a different answer to "what period".
-                       */
-                      id: 'on-this-day',
-                      label: '历史上的今天',
-                      onSelect: () => {
-                        void reviewOnThisDay();
-                      },
-                    },
-                    {
-                      id: 'week',
-                      label: '回顾本周',
-                      onSelect: () => {
-                        void reviewPeriod('本周', weekStart);
-                      },
-                    },
-                  ]}
-                />
-                <button
-                  type="button"
-                  aria-label="设置"
-                  onClick={() => navigate('/settings')}
-                  /*
-                   * The prototype ends its toolbar with a compact identity chip.
-                   * Here the chip opens settings: it keeps the visual rhythm and
-                   * gives the page a settings entrance even when the rail folds
-                   * away below the desktop breakpoint.
-                   */
-                  className="ml-[2px] hidden size-7 place-items-center rounded-[8px] text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary sm:grid"
-                >
-                  <Settings size={16} strokeWidth={1.6} aria-hidden="true" />
-                </button>
-                {/*
-                  On a phone, the frequency of an action decides whether it gets
-                  a permanent mark. Export, review and settings are all useful,
-                  but none is needed on every glance; one menu keeps search and
-                  selection legible beside the page name.
-                */}
-                <OverflowMenu
-                  label="更多随记操作"
-                  icon={<SlidersHorizontal size={16} />}
-                  triggerClassName={`${TOPBAR_ICON_ACTION_CLASS} sm:hidden`}
-                  items={[
-                    {
-                      id: 'export-markdown',
-                      label: '导出为 Markdown',
-                      onSelect: () => void handleExportMarkdown(),
-                    },
-                    {
-                      id: 'export-html',
-                      label: '导出为 HTML',
-                      onSelect: () => void handleExportHtml(),
-                    },
-                    {
-                      id: 'export-book',
-                      label: '导出为书',
-                      onSelect: () => void handleExportBook(),
-                    },
-                    {
-                      id: 'export-pdf',
-                      label: '导出为 PDF',
-                      onSelect: () => void handleExportPdf(),
-                    },
-                    {
-                      id: 'review-today',
-                      label: '回顾今天',
-                      onSelect: () => {
-                        void reviewPeriod('今天', todayDay);
-                      },
-                    },
-                    {
-                      id: 'review-week',
-                      label: '回顾本周',
-                      onSelect: () => {
-                        void reviewPeriod('本周', weekStart);
-                      },
-                    },
-                    {
-                      id: 'settings',
-                      label: '设置',
-                      onSelect: () => navigate('/settings'),
-                    },
-                  ]}
-                />
-              </>
+              <ExportMenu
+                onMarkdown={() => void handleExportMarkdown()}
+                onHtml={() => void handleExportHtml()}
+                onBook={() => void handleExportBook()}
+                onPdf={() => void handleExportPdf()}
+                triggerClassName={TOPBAR_ICON_ACTION_CLASS}
+              />
             )}
-            {/*
-              Picking several entries is how a pile of fragments becomes one
-              note (`F-IA-007`). It sits outside the search branch because it
-              works in both views: narrow to a subject, then choose what belongs
-              in the document.
-            */}
-            <PageActionButton
-              selected={isSelecting}
-              aria-label="选择记录"
-              onClick={() => {
-                if (isSelecting) {
-                  stopSelecting();
-                  return;
-                }
-                setIsSelecting(true);
-              }}
-            >
-              <ListChecks size={13} strokeWidth={1.6} />
-              <span className="hidden sm:inline">选择</span>
-            </PageActionButton>
-
           </div>
         </SystemPageToolbar>
 
         <SystemPageBody
-          className={search.isOpen ? 'pb-24 pt-6' : 'pb-0 pt-8'}
+          className={
+            isSelecting
+              ? 'pb-[calc(var(--app-toolbar-height)+3.5rem)] pt-8'
+              : search.isOpen
+                ? 'pb-24 pt-6'
+                : 'pb-0 pt-8'
+          }
           margin={
-            search.isOpen ? undefined : (
-              <JournalContextRail
-                continued={continued}
-                selected={
-                  selectedEntry === null
-                    ? null
-                    : {
-                        ref: selectedEntry,
-                        related: related?.get(selectedEntry.entry.id) ?? [],
-                      }
-                }
-                onDismissContinue={() => setDismissedContinue(continueSlug)}
-                onPromote={(ref, target) => {
-                  void promoteRecord(ref, target);
-                }}
-                onOpenRelated={(entryId) => {
-                  /* The page already knows how to find a record by id (`ADR-0283`). */
-                  const next = new URLSearchParams(searchParams);
-                  next.set('entry', entryId);
-                  setSearchParams(next);
-                }}
-              />
-            )
+            search.isOpen ? undefined : hasContextRail ? (
+                <JournalContextRail
+                  continued={continued}
+                  selected={
+                    selectedEntry === null
+                      ? null
+                      : {
+                          ref: selectedEntry,
+                          related: related?.get(selectedEntry.entry.id) ?? [],
+                        }
+                  }
+                  onDismissContinue={() => setDismissedContinue(continueSlug)}
+                  onPromote={(ref, target) => {
+                    void promoteRecord(ref, target);
+                  }}
+                  onOpenRelated={(entryId) => {
+                    /* The page already knows how to find a record by id (`ADR-0283`). */
+                    const next = new URLSearchParams(searchParams);
+                    next.set('entry', entryId);
+                    setSearchParams(next);
+                  }}
+                />
+              ) : (
+                /*
+                 * Keep the reading-plus-margin composition mounted even while
+                 * the rail is empty. Switching component branches after the
+                 * first selection would remount every editor under the pointer
+                 * and discard the user's second click.
+                 */
+                <></>
+              )
           }
         >
           <div className="min-w-0" data-journal-layout ref={layoutRef}>
-            {/*
-              What the page is holding, and the two kinds the file itself
-              distinguishes (`ADR-0283`). It sticks under the toolbar so the
-              answer stays available while the stream scrolls, and it carries
-              the date the toolbar used to — the day headings name past days,
-              never today's full date.
-            */}
-            {!search.isOpen && (
-              <div
-                role="tablist"
-                aria-label="随记类型"
-                data-record-filter-row
-                className="sticky top-[var(--app-toolbar-height)] z-20 mb-2 flex flex-wrap items-center gap-0.5 border-b border-border-subtle bg-bg-content pb-2.5 pt-1"
-              >
-                {RECORD_FILTERS.map((option) => {
-                  const isActive = recordFilter === option.id;
-                  return (
-                    <ChoiceButton
-                      key={option.id}
-                      role="tab"
-                      selected={isActive}
-                      aria-selected={isActive}
-                      data-hit-target
-                      onClick={() => setRecordFilter(option.id)}
-                      className="flex h-[26px] items-center gap-1.5 rounded-control px-2 text-label"
-                    >
-                      {option.label}
-                      <span className="font-mono text-label tabular-nums text-text-disabled">
-                        {filterCounts[option.id]}
-                      </span>
-                    </ChoiceButton>
-                  );
-                })}
-                <span
-                  className="ml-auto hidden items-baseline gap-1.5 pl-3 font-mono text-label tabular-nums text-text-disabled sm:inline-flex"
-                  title={newestBucketPath ?? '尚未创建文件'}
-                >
-                  <strong className="font-medium text-text-secondary">今天</strong>
-                  {today}
-                </span>
-              </div>
-            )}
-
             {lastCapture !== null && !search.isOpen && (
               <div className="mb-5 sm:ml-[70px]">
                 <CaptureNextStep
@@ -2912,9 +2730,8 @@ const JournalPage = () => {
         {notice !== null && <PageNotice message={notice} onDismiss={() => setNotice(null)} />}
 
         {/*
-          An answer belongs to the page, not to the search panel: a review is
-          asked for with the panel closed, and an answer nobody can see is worse
-          than no answer.
+          An answer belongs to the page, not to the search panel: an answer
+          nobody can see is worse than no answer.
         */}
         {answer.answer !== null && (
           <WorkspaceAnswerCard
@@ -2927,9 +2744,6 @@ const JournalPage = () => {
               void saveAnswer();
             }}
             onAppend={() => setIsAppending(true)}
-            onMakeTasks={
-              reviewTasks.length === 0 ? undefined : () => setIsMakingTasks(true)
-            }
             onDismiss={answer.clear}
           />
         )}
@@ -3205,84 +3019,87 @@ const JournalPage = () => {
                   : groupPeriod === 'month'
                     ? formatJournalMonth(group.key)
                     : formatJournalDay(group.key);
+              const isChapter = groupPeriod === 'day' && !search.isOpen;
+              const facts = dayFacts.get(group.key);
+              const detail =
+                facts === undefined
+                  ? ''
+                  : [
+                      facts.openTasks > 0 ? `${facts.openTasks} 个待办` : '',
+                      facts.sources > 0 ? `${facts.sources} 条来源` : '',
+                      facts.tags.length > 0 ? `${facts.tags.length} 个标签` : '',
+                    ]
+                      .filter((part) => part !== '')
+                      .join(' · ');
 
               return (
-                <section key={group.key} className={group.key === todayKey ? '' : 'mb-5'}>
+                <section
+                  key={group.key}
+                  data-journal-day-section
+                  className={isChapter ? 'mb-8' : group.key === todayKey ? '' : 'mb-5'}
+                >
                   {/*
                     Today has a heading of its own like every other day: the
                     stream grows upward from its live end, so there is no page
                     title above today to carry the date instead.
                   */}
-                  <h2 className="mb-3 sm:ml-[70px]">
-                    <button
-                      type="button"
-                      aria-expanded={!isFolded}
-                      onClick={() => toggleDay(group.key)}
-                      data-hit-target
-                      /*
-                       * Centred, not baselined (`ADR-0273`): an icon has no
-                       * baseline to sit on, so a baseline row dropped it below
-                       * the date it belongs to. The mark also gets a 16px box of
-                       * its own, so folding a day cannot nudge the heading.
-                       */
-                      /*
-                       * 17px of text is under a finger's 24, and the heading has
-                       * 12px of air beneath it before the first record, so the
-                       * transparent ring reaches 4px instead of the default 3.
-                       */
-                      className="group/day flex items-center gap-2 text-caption font-medium uppercase tracking-[0.08em] text-text-secondary [--hit-ring:-4px] hover:text-text-primary"
-                    >
-                      {/*
-                        The disclosure chevron appears on hover or keyboard focus:
-                        a heading is read, and the control should not compete with
-                        the date for attention.
-                      */}
-                      <span
-                        data-hover-affordance
-                        className="grid size-4 shrink-0 place-items-center text-text-disabled opacity-0 transition-opacity group-hover/day:opacity-100 group-focus-visible/day:opacity-100"
+                  {isChapter ? (
+                    <JournalDayHeader
+                      label={group.key === todayKey ? '今天' : formatJournalDay(group.key)}
+                      date={group.key === todayKey ? formatJournalDay(group.key) : undefined}
+                      summary={summariseDay(group)}
+                      detail={detail}
+                      isFolded={isFolded}
+                      onToggle={() => toggleDay(group.key)}
+                    />
+                  ) : (
+                    <h2 className="mb-3 sm:ml-[68px]">
+                      <button
+                        type="button"
+                        aria-expanded={!isFolded}
+                        onClick={() => toggleDay(group.key)}
+                        data-hit-target
+                        className="group/day flex items-center gap-2 text-caption font-medium uppercase tracking-[0.08em] text-text-secondary [--hit-ring:-4px] hover:text-text-primary"
                       >
-                        {isFolded ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
-                      </span>
-                      <span>{heading}</span>
-                      {/*
-                        A folded section still says what it holds; otherwise the
-                        outline is just a list of dates to open one by one.
-                      */}
-                      {isFolded && (
-                        <span className="text-caption font-normal normal-case tracking-normal text-text-disabled">
-                          {summariseDay(group)}
+                        <span
+                          data-hover-affordance
+                          className="grid size-4 shrink-0 place-items-center text-text-disabled opacity-0 transition-opacity group-hover/day:opacity-100 group-focus-visible/day:opacity-100"
+                        >
+                          {isFolded ? (
+                            <ChevronRight size={16} />
+                          ) : (
+                            <ChevronDown size={16} />
+                          )}
                         </span>
-                      )}
-                    </button>
-                  </h2>
+                        <span>{heading}</span>
+                        {isFolded && (
+                          <span className="text-caption font-normal normal-case tracking-normal text-text-disabled">
+                            {summariseDay(group)}
+                          </span>
+                        )}
+                      </button>
+                    </h2>
+                  )}
 
                   {!isFolded && (
                     // The stream supplies its own vertical rhythm: each entry
                     // carries a time rail, dashed track and whitespace.
                     <div className="flex flex-col">
-                      {group.entries.map((ref) => entryCard(ref))}
+                      {isChapter
+                        ? (dayRhythms.get(group.key) ?? []).map((moment) =>
+                            moment.entries.map((ref, entryIndex) =>
+                              entryCard(ref, {
+                                timeLabel: entryIndex === 0 ? moment.label : null,
+                                isClusterMember: entryIndex > 0,
+                              }),
+                            ),
+                          )
+                        : group.entries.map((ref) => entryCard(ref))}
                     </div>
                   )}
                   </section>
                 );
               })}
-              {/*
-                A filter with nothing in it is an answer, not an empty journal
-                (`ADR-0283`): the way back to the whole stream stands beside it,
-                because the reader chose the narrowing one click ago.
-              */}
-              {!search.isOpen && groups.length === 0 && streamEntries.length > 0 && (
-                <div className="flex flex-col items-start gap-2 py-10 pl-[70px]">
-                  <p className="text-small text-text-secondary">这个类型还没有记录。</p>
-                  <button
-                    type="button"
-                    onClick={() => setRecordFilter('all')}
-                    className="text-small font-medium text-brand-text hover:underline"
-                  >
-                    看全部
-                  </button>
-                </div>
-              )}
             </div>
 
             {/*
@@ -3302,7 +3119,9 @@ const JournalPage = () => {
             {!search.isOpen && (
               <div
                 data-composer-slot
-                className="order-3 sticky bottom-0 z-[4] bg-bg-content pb-2 pt-2"
+                className={`order-3 sticky z-[4] bg-bg-content pb-2 pt-2 ${
+                  isSelecting ? 'bottom-[56px]' : 'bottom-0'
+                }`}
               >
                 {/*
                   The way back, offered only while it is needed: the reader has
@@ -3399,20 +3218,6 @@ const JournalPage = () => {
         onClose={() => setPromotion(null)}
         onPromote={(target) => {
           void handlePromotion(target);
-        }}
-      />
-
-      {/*
-        A review's suggestions become work through a dialog, because the user
-        chooses which lines are theirs to do — nothing is written until then
-        (`F-LR-003` US3.3).
-      */}
-      <ReviewTasksDialog
-        open={isMakingTasks}
-        candidates={reviewTasks}
-        onClose={() => setIsMakingTasks(false)}
-        onCreate={(lines) => {
-          void createReviewTasks(lines);
         }}
       />
 

@@ -30,6 +30,7 @@ const entryRef = (content: string, id = 'entry-1'): JournalEntryRef => {
       properties: new Map(),
       planning: null,
       day: '2026-09-13',
+      headlineLevel: 1,
     },
   };
 };

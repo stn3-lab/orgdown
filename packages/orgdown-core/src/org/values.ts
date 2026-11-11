@@ -66,6 +66,19 @@ export interface OrgValueSpan {
   readonly stamp: OrgStamp | null;
 }
 
+/** How a caller already read the line, when it has one shared reading. */
+export interface ReadValueSpansOptions {
+  /**
+   * Tokens for this line.
+   *
+   * A headline fragment has a context-sensitive trailing tag list, so its host
+   * already tokenizes it with `tokenizeHeadlineFragment`. Reusing those tokens
+   * keeps the value spans and the syntax marks from disagreeing about where a
+   * native `:tag:` list begins and ends.
+   */
+  readonly tokens?: readonly OrgToken[];
+}
+
 /**
  * The moment a stamp names, when the spelling is nothing but that moment.
  *
@@ -148,8 +161,9 @@ const VALUE_OF_TOKEN: Partial<Record<OrgTokenKind, OrgValueKind>> = {
 export const readValueSpans = (
   line: string,
   keywords: TodoKeywordSet = DEFAULT_TODO_KEYWORDS,
+  options: ReadValueSpansOptions = {},
 ): readonly OrgValueSpan[] => {
-  const tokens = tokenizeOrgLine(line, keywords);
+  const tokens = options.tokens ?? tokenizeOrgLine(line, keywords);
   const stamps = line.includes('<') || line.includes('[') ? readStamps(line) : [];
   const spans: OrgValueSpan[] = [];
 

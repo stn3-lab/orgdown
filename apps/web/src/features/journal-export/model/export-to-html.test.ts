@@ -29,6 +29,7 @@ const refOf = (day: string, content: string, id: string): JournalEntryRef => {
       properties: new Map(),
       planning: null,
       day,
+      headlineLevel: 1,
     },
   };
 };

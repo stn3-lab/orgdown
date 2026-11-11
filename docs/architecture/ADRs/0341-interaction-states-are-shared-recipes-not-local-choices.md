@@ -62,10 +62,11 @@ were composed instead of selected between.
 
 ### 4. Elevation has dedicated owners
 
-`PICKABLE_CARD_CLASS` may lift by one pixel and use `shadow-card-hover`.
-`RAIL_CARD_CLASS` shares that hover elevation. `shadow-content` belongs to the
-work card and is never a hover state. `shadow-floating` and `shadow-overlay`
-belong to controls and surfaces that have left the page flow.
+`PICKABLE_CARD_CLASS` and `RAIL_CARD_CLASS` use `shadow-card-hover` without
+changing position. Card hover is colour and elevation only; no card translates
+or scales under the pointer. `shadow-content` belongs to the work card and is
+never a hover state. `shadow-floating` and `shadow-overlay` belong to controls
+and surfaces that have left the page flow.
 
 ### 5. Motion has three semantic roles
 

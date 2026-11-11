@@ -348,49 +348,6 @@ describe('workspace search', () => {
   });
 });
 
-describe('reviewing a period', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('keeps an older day out of a review of today', async () => {
-    const user = userEvent.setup();
-    const fetchMock = stubBridge({ text: '回顾', agent: 'codex' });
-    seed();
-    const storage = workspaceRef.current?.storage;
-
-    /* One entry from yesterday, in its own bucket. */
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const bucket = resolveJournalBucket(yesterday, 'weekly');
-    const draft = createJournalEntry('昨天做的事', {
-      id: 'older-entry',
-      now: yesterday.toISOString(),
-    });
-    await storage?.writeText(
-      bucket.path,
-      draft === null ? '' : appendJournalEntry('', draft, bucket),
-    );
-    renderApp();
-
-    /* And one from today, captured through the interface. */
-    const composer = await screen.findByLabelText('写点什么');
-    await user.click(composer);
-    await user.type(composer, '今天做的事{Enter}');
-    await waitFor(() => expect(screen.getByText('今天做的事')).toBeInTheDocument());
-
-    await user.click(screen.getByRole('button', { name: '回顾' }));
-    await user.click(screen.getByRole('menuitem', { name: '回顾今天' }));
-
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const prompt = sentPrompt(fetchMock);
-    expect(prompt).toContain('时间范围：今天');
-    expect(prompt).toContain('今天做的事');
-    // A range is the point of the action: yesterday is not in today.
-    expect(prompt).not.toContain('昨天做的事');
-  });
-});
-
 describe('saving an answer', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

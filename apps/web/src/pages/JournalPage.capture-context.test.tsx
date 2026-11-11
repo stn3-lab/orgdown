@@ -28,9 +28,14 @@ const StorageProbe = () => {
 const BackControl = () => {
   const navigate = useNavigate();
   return (
-    <button type="button" onClick={() => navigate(-1)}>
-      历史后退
-    </button>
+    <>
+      <button type="button" onClick={() => navigate('/settings')}>
+        窗口设置
+      </button>
+      <button type="button" onClick={() => navigate(-1)}>
+        历史后退
+      </button>
+    </>
   );
 };
 
@@ -152,7 +157,7 @@ describe('JournalPage context capture', () => {
     renderPage();
 
     // Turning it on is the user's explicit act (`F-CI-004.5` AC1).
-    await user.click(await screen.findByRole('button', { name: '设置' }));
+    await user.click(await screen.findByRole('button', { name: '窗口设置' }));
     // The clipboard switch lives in the capture section (`ADR-0279`).
     await user.click(screen.getByRole('button', { name: '采集' }));
     await user.click(await screen.findByLabelText('允许上下文捕捉读取剪贴板'));

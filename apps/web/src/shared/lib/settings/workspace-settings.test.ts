@@ -21,6 +21,7 @@ describe('parseWorkspaceSettings', () => {
   it('reads a known granularity', () => {
     expect(parseWorkspaceSettings('{"journalGranularity":"monthly"}')).toEqual({
       journalGranularity: 'monthly',
+      journalMomentWindowMinutes: 10,
       preferredAgent: null,
       suggestTagsOnCapture: false,
       quietSuggestions: false,
@@ -60,28 +61,25 @@ describe('parseWorkspaceSettings', () => {
       metadataDisplay: 'structured',
       readingWidth: 'comfortable',
       textSize: 'default',
-      reviewReminder: null,
     });
   });
 
-  it('keeps a review schedule, and refuses one it cannot read', () => {
-    expect(parseWorkspaceSettings('{"reviewReminder":{"weekday":5,"hour":18}}').reviewReminder).toEqual(
-      { weekday: 5, hour: 18 },
+  it('keeps a supported moment window and refuses one it cannot merge by', () => {
+    expect(parseWorkspaceSettings('{"journalMomentWindowMinutes":15}').journalMomentWindowMinutes).toBe(
+      15,
     );
-
-    /*
-     * A nudge that arrives on the wrong day is worse than one that does not
-     * arrive, so a value we cannot read means "not asked for" rather than being
-     * clamped into something the user did not choose.
-     */
-    expect(parseWorkspaceSettings('{"reviewReminder":{"weekday":9,"hour":18}}').reviewReminder).toBeNull();
-    expect(parseWorkspaceSettings('{"reviewReminder":{"weekday":5}}').reviewReminder).toBeNull();
-    expect(parseWorkspaceSettings('{"reviewReminder":"friday"}').reviewReminder).toBeNull();
+    expect(parseWorkspaceSettings('{"journalMomentWindowMinutes":12}').journalMomentWindowMinutes).toBe(
+      10,
+    );
+    expect(parseWorkspaceSettings('{"journalMomentWindowMinutes":"10"}').journalMomentWindowMinutes).toBe(
+      10,
+    );
   });
 
   it('reads the preferred local agent', () => {
     expect(parseWorkspaceSettings('{"preferredAgent":"claude"}')).toEqual({
       journalGranularity: 'weekly',
+      journalMomentWindowMinutes: 10,
       preferredAgent: 'claude',
       suggestTagsOnCapture: false,
       quietSuggestions: false,
@@ -121,7 +119,6 @@ describe('parseWorkspaceSettings', () => {
       metadataDisplay: 'structured',
       readingWidth: 'comfortable',
       textSize: 'default',
-      reviewReminder: null,
     });
   });
 
@@ -438,6 +435,7 @@ describe('read/writeWorkspaceSettings', () => {
 
     await writeWorkspaceSettings(storage, {
       journalGranularity: 'daily',
+      journalMomentWindowMinutes: 15,
       preferredAgent: 'codex',
       suggestTagsOnCapture: true,
       quietSuggestions: false,
@@ -483,12 +481,12 @@ describe('read/writeWorkspaceSettings', () => {
       metadataDisplay: 'structured',
       readingWidth: 'comfortable',
       textSize: 'default',
-      reviewReminder: null,
     });
 
     await expect(storage.readText(SETTINGS_FILE)).resolves.toContain('"journalGranularity": "daily"');
     await expect(readWorkspaceSettings(storage)).resolves.toEqual({
       journalGranularity: 'daily',
+      journalMomentWindowMinutes: 15,
       preferredAgent: 'codex',
       suggestTagsOnCapture: true,
       quietSuggestions: false,
@@ -534,7 +532,6 @@ describe('read/writeWorkspaceSettings', () => {
       metadataDisplay: 'structured',
       readingWidth: 'comfortable',
       textSize: 'default',
-      reviewReminder: null,
     });
   });
 

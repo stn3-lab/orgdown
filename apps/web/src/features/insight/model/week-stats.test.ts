@@ -33,7 +33,10 @@ const entry = (id: string, day: string, granularity: JournalGranularity = 'weekl
   if (draft === null) {
     throw new Error('Fixture content must not be empty.');
   }
-  return { bucket, entry: { ...draft, properties: new Map(), day, planning: null } };
+  return {
+    bucket,
+    entry: { ...draft, properties: new Map(), day, planning: null, headlineLevel: 1 },
+  };
 };
 
 /** A task with a deadline on a given day. */

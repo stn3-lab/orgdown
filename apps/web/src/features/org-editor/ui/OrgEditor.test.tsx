@@ -29,12 +29,27 @@ const renderEditor = (value: string, mode: EditorMode = 'live') => {
 };
 
 /** First utility class of a token kind, as a CSS selector. */
-const selectorFor = (kind: keyof typeof ORG_TOKEN_CLASSES): string =>
-  `.${ORG_TOKEN_CLASSES[kind].split(' ')[0]}`;
+const selectorFor = (kind: keyof typeof ORG_TOKEN_CLASSES): string => {
+  const token = ORG_TOKEN_CLASSES[kind].split(' ')[0] ?? '';
+  return `[class~="${token.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"]`;
+};
 
 /** The text the editor is actually holding. */
 const documentTextOf = (editor: HTMLElement): string =>
   EditorView.findFromDOM(editor)?.state.doc.toString() ?? '';
+
+/** Focuses an editor and lets CodeMirror publish its focus-change effect. */
+const focusEditor = async (editor: HTMLElement): Promise<EditorView> => {
+  const view = EditorView.findFromDOM(editor);
+  if (view === null) {
+    throw new Error('The editor did not mount.');
+  }
+  await act(async () => {
+    view.focus();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  return view;
+};
 
 /** Reads the one projection CodeMirror currently has in the document. */
 const visibleText = (node: Node): string => node.textContent ?? '';
@@ -235,6 +250,41 @@ describe('OrgEditor', () => {
         '3',
       );
       expect(editor.querySelector('[data-org-heading-prefix-face="blank"]')).toBeNull();
+    });
+  });
+
+  it('does not reveal a heading from a stale selection while the editor is inactive', async () => {
+    render(
+      <OrgEditor
+        value={'** Child\nBody'}
+        focusOnMount={false}
+        onChange={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        ariaLabel="编辑条目"
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The editor did not mount.');
+    }
+
+    act(() => {
+      view.dispatch({ selection: { anchor: 1 } });
+    });
+    await waitFor(() => {
+      expect(editor.querySelector('[data-org-heading-prefix-face="blank"]')).not.toBeNull();
+      expect(editor.querySelector('[data-org-heading-prefix-face="source"]')).toBeNull();
+    });
+
+    act(() => {
+      view.focus();
+    });
+    await waitFor(() => {
+      expect(
+        editor.querySelector('[data-org-heading-prefix-face="source"]')?.textContent,
+      ).toBe('** ');
     });
   });
 
@@ -442,6 +492,7 @@ describe('OrgEditor', () => {
       />,
     );
     const editor = await screen.findByLabelText('编辑条目');
+    await focusEditor(editor);
 
     await user.click(await screen.findByRole('button', { name: /^展开文档信息/ }));
 
@@ -846,8 +897,8 @@ describe('OrgEditor', () => {
     renderEditor(value, 'line');
 
     const editor = await screen.findByLabelText('编辑条目');
-    const lines = () =>
-      [...editor.querySelectorAll('.cm-line')].map(visibleText);
+    const lines = () => [...editor.querySelectorAll('.cm-line')].map(visibleText);
+    await focusEditor(editor);
 
     /*
      * The caret starts at offset zero, so the first line is the one being
@@ -874,7 +925,7 @@ describe('OrgEditor', () => {
     renderEditor(value, 'line');
 
     const editor = await screen.findByLabelText('编辑条目');
-    const view = EditorView.findFromDOM(editor as HTMLElement);
+    const view = await focusEditor(editor);
 
     expect(visibleElement(editor, 'table')).toBeNull();
     act(() => {
@@ -1109,7 +1160,7 @@ describe('OrgEditor', () => {
     renderEditor(value);
 
     const editor = await screen.findByLabelText('编辑条目');
-    const view = EditorView.findFromDOM(editor as HTMLElement);
+    const view = await focusEditor(editor);
 
     // The caret starts at the table's first line, so that line is the one being
     // edited and the table is still source.
@@ -1228,7 +1279,7 @@ describe('OrgEditor', () => {
     renderEditor(value);
 
     const editor = await screen.findByLabelText('编辑条目');
-    const view = EditorView.findFromDOM(editor as HTMLElement)!;
+    const view = await focusEditor(editor);
     // Start below the table, where it is drawn.
     act(() => {
       view.dispatch({ selection: { anchor: value.length } });
@@ -1254,7 +1305,7 @@ describe('OrgEditor', () => {
     renderEditor(value);
 
     const editor = await screen.findByLabelText('编辑条目');
-    const view = EditorView.findFromDOM(editor as HTMLElement)!;
+    const view = await focusEditor(editor);
     act(() => {
       view.dispatch({
         selection: EditorSelection.create([

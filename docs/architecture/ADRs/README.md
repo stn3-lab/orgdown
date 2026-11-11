@@ -350,6 +350,7 @@ supersedes the old one.
 | [0340](0340-the-application-mark-is-the-configurable-home.md) | The Application Mark Is the Configurable Home | Accepted |
 | [0341](0341-interaction-states-are-shared-recipes-not-local-choices.md) | Interaction States Are Shared Recipes, Not Local Choices | Accepted |
 | [0342](0342-system-destinations-and-page-archetypes-own-navigation-and-layout.md) | System Destinations and Page Archetypes Own Navigation and Layout | Accepted |
+| [0343](0343-the-journal-is-one-continuous-writing-surface.md) | The Journal Is One Continuous Writing Surface | Accepted |
 
 ## Pending
 

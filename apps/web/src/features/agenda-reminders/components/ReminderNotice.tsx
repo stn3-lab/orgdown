@@ -1,6 +1,5 @@
 import { AlarmClock, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useReviewReminder } from '@/features/review-reminder/hooks/use-review-reminder';
 import { useAgendaReminders } from '../hooks/use-agenda-reminders';
 
 /**
@@ -17,49 +16,19 @@ import { useAgendaReminders } from '../hooks/use-agenda-reminders';
  */
 const ReminderNotice = () => {
   const { reminder, dismiss } = useAgendaReminders();
-  const { nudge, dismiss: dismissReview } = useReviewReminder();
-
-  /*
-   * One notice at a time, and the agenda's promise goes first: something that is
-   * due today outranks a habit. The nudge that loses stays pending, so it is
-   * still there when the deadline has been dealt with.
-   */
-  const view =
-    reminder !== null
-      ? {
-          label: reminder.kind === 'deadline' ? '有一件事到期了' : '就要开始了',
-          title: reminder.title,
-          detail: reminder.detail,
-          href: reminder.href,
-          action: '去看看',
-          quiet: '关掉窗口就不再提醒',
-          onDismiss: dismiss,
-        }
-      : nudge === null
-        ? null
-        : {
-            // A settled task is about something specific; the schedule is about
-            // the habit. They are the same sentence with different subjects.
-            label: nudge.kind === 'task' ? '这件事做完了' : '到回顾的时候了',
-            title: nudge.title,
-            detail: nudge.detail,
-            href: nudge.href,
-            action: '开始回顾',
-            /*
-             * Two different promises, and saying the wrong one would be a lie
-             * the user catches on the next launch (`ADR-0165`): a settled task
-             * is remembered for this session, while the review remembers the
-             * occurrence it spoke about — beside the workspace, so opening the
-             * window again does not ask twice.
-             */
-            quiet:
-              nudge.kind === 'task' ? '关掉窗口就不再提醒' : '这一次说过就不再提',
-            onDismiss: dismissReview,
-          };
-
-  if (view === null) {
+  if (reminder === null) {
     return null;
   }
+
+  const view = {
+    label: reminder.kind === 'deadline' ? '有一件事到期了' : '就要开始了',
+    title: reminder.title,
+    detail: reminder.detail,
+    href: reminder.href,
+    action: '去看看',
+    quiet: '关掉窗口就不再提醒',
+    onDismiss: dismiss,
+  };
 
   return (
     <aside

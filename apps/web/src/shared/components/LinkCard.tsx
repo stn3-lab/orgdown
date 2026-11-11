@@ -87,13 +87,13 @@ const LinkCard = ({ href, label }: LinkCardProps) => {
   };
 
   return (
-    <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
+    <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-1.5">
       <a
         href={href}
         target="_blank"
         rel="noreferrer noopener"
         onClick={(event) => event.stopPropagation()}
-        className={ORG_TOKEN_CLASSES.link}
+        className={`${ORG_TOKEN_CLASSES.link} min-w-0 [overflow-wrap:anywhere]`}
       >
         {label}
       </a>

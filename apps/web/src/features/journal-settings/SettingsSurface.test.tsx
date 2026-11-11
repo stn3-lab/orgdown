@@ -238,6 +238,18 @@ describe('notifications', () => {
   });
 });
 
+describe('journal time', () => {
+  it('lets the reader choose how close records share one moment', async () => {
+    stubCatalogue({ agents: [], defaultAgent: '' });
+    renderSettings('settings-journal');
+
+    const select = await screen.findByLabelText('合并相近记录');
+    expect(select).toHaveValue('10');
+    expect(within(select).getByRole('option', { name: '5 分钟' })).toBeInTheDocument();
+    expect(within(select).getByRole('option', { name: '30 分钟' })).toBeInTheDocument();
+  });
+});
+
 describe('transcription', () => {
   it('names the program the workspace transcribes with, in the file the bridge reads', async () => {
     /*

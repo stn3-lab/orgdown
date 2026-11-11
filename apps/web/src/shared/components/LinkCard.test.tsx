@@ -49,7 +49,13 @@ describe('a link card is asked for', () => {
 
     // The whole rule (`ADR-0217` §1): opening a note must not tell every site in
     // it that it was opened.
-    expect(screen.getByRole('link', { name: '这篇' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '这篇' })).toHaveClass(
+      'min-w-0',
+      '[overflow-wrap:anywhere]',
+    );
+    expect(screen.getByRole('link', { name: '这篇' }).parentElement).toHaveClass(
+      'max-w-full',
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

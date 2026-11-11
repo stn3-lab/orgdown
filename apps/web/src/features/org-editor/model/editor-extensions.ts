@@ -654,10 +654,18 @@ const buildDecorations = (
   tokenCache: Map<string, readonly OrgToken[]>,
 ): DecorationSets => {
   const keywords = view.state.field(todoKeywords);
-  const selection = view.state.selection.ranges.map((range) => ({
-    from: range.from,
-    to: range.to,
-  }));
+  /*
+   * A CodeMirror selection survives blur. A stream can mount many editors
+   * without asking for the keyboard, so an inactive view's initial caret must
+   * not reveal the syntax under it. Only a view that owns the keyboard has an
+   * editing selection.
+   */
+  const selection = view.hasFocus
+    ? view.state.selection.ranges.map((range) => ({
+        from: range.from,
+        to: range.to,
+      }))
+    : [];
   const marks: PendingDecoration[] = [];
   const replacements: PendingDecoration[] = [];
   const atomicReplacements: PendingDecoration[] = [];
@@ -2110,7 +2118,12 @@ export const orgDecorations = (mode: EditorMode, drawing: EditorDrawing): Extens
          * does: what is hidden depends on where the caret is, so moving the
          * caret into an emphasised word has to bring its markers back.
          */
-        if (update.docChanged || update.viewportChanged || update.selectionSet) {
+        if (
+          update.docChanged ||
+          update.viewportChanged ||
+          update.selectionSet ||
+          update.focusChanged
+        ) {
           if (update.docChanged) {
             this.tokenCache.clear();
           }

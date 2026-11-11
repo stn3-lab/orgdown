@@ -57,6 +57,36 @@ export const formatEntryStamp = (isoTimestamp: string): string => {
 };
 
 /**
+ * Names the record at the reader's scroll focus.
+ *
+ * The toolbar is about place rather than identity: today keeps the familiar
+ * relative word, another day says the date and clock, and a past year keeps
+ * the year because "10月24日" alone would be ambiguous there.
+ *
+ * @param isoTimestamp - ISO 8601 timestamp of the focused record.
+ * @param todayDay - Local day the window is showing, `YYYY-MM-DD`.
+ * @returns e.g. `今天 09:12` or `10月24日 周六 21:00`.
+ */
+export const formatJournalFocusStamp = (
+  isoTimestamp: string,
+  todayDay: string,
+): string => {
+  const date = parseTimestamp(isoTimestamp);
+  if (date === null) {
+    return '';
+  }
+
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (toLocalDay(date) === todayDay) {
+    return `今天 ${time}`;
+  }
+
+  const sameYear = String(date.getFullYear()) === todayDay.slice(0, 4);
+  const year = sameYear ? '' : `${date.getFullYear()}年`;
+  return `${year}${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAYS[date.getDay()]} ${time}`;
+};
+
+/**
  * Formats a capture timestamp for the Inbox list.
  *
  * Recent entries use a relative day so the log scans quickly; anything older

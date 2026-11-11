@@ -127,11 +127,12 @@ export const QUIET_CHOICE_OPTION_SELECTED_CLASS =
 /**
  * A card somebody can pick up: a note preview or a ledger row.
  *
- * It may lift by one pixel, but only onto the dedicated pickable-card shadow.
- * `shadow-content` belongs to the work card and must never appear here.
+ * The pointer may change its material and elevation, but never its position:
+ * cards stay still while hover moves colour and shadow only. `shadow-content`
+ * belongs to the work card and must never appear here.
  */
 export const PICKABLE_CARD_CLASS =
-  'rounded-card border border-border-content/65 bg-bg-content/90 shadow-card backdrop-blur-sm transition-[background-color,border-color,transform,box-shadow] duration-standard ease-standard hover:-translate-y-px hover:border-border-default hover:bg-bg-content hover:shadow-card-hover';
+  'rounded-card border border-border-content/65 bg-bg-content/90 shadow-card backdrop-blur-sm transition-[background-color,border-color,box-shadow] duration-standard ease-standard hover:border-border-default hover:bg-bg-content hover:shadow-card-hover';
 
 /** The compact pickable card in the rail. It shares the card elevation contract. */
 export const RAIL_CARD_CLASS =

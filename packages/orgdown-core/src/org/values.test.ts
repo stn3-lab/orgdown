@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drawnEndOf, hiddenRangesOf, readValueSpans } from './values.ts';
+import { tokenizeHeadlineFragment } from './inline.ts';
 import { DEFAULT_TODO_KEYWORDS } from './keywords.ts';
 
 describe('readValueSpans', () => {
@@ -95,6 +96,19 @@ describe('drawnEndOf', () => {
     const line = '开会 <2026-09-21 Mon>';
     const [span] = readValueSpans(line);
     expect(drawnEndOf(span!)).toBe(line.length);
+  });
+});
+
+describe('readValueSpans with headline-fragment tokens', () => {
+  it('owns the closing colon of a native tag list without a headline star', () => {
+    const line = '和客户对了一遍需求 #会议 :待跟进:';
+    const tokens = tokenizeHeadlineFragment(line);
+    const tags = readValueSpans(line, undefined, { tokens }).filter(
+      (span) => span.kind === 'tag',
+    );
+
+    expect(tags.map((span) => span.text)).toEqual(['#会议', '待跟进']);
+    expect(drawnEndOf(tags[1]!)).toBe(line.length);
   });
 });
 

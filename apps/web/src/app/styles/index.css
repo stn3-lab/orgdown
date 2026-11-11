@@ -247,9 +247,50 @@ html[data-host='electron'][data-platform='darwin'] [data-window-drag] {
   -webkit-app-region: drag;
 }
 
+/*
+ * A child element with its own default app region can punch an invisible hole
+ * in its parent's drag surface. Chrome layout wrappers and their labels need an
+ * explicit drag region; the interactive descendants opt out below.
+ */
+html[data-host='electron'][data-platform='darwin'] [data-window-drag] * {
+  -webkit-app-region: drag;
+}
+
 html[data-host='electron'][data-platform='darwin']
   [data-window-drag]
-  :is(button, a, input, textarea, select, [role='button']) {
+  :is(
+    button,
+    a,
+    input,
+    textarea,
+    select,
+    summary,
+    label,
+    [role='button'],
+    [role='tab'],
+    [role='menuitem'],
+    [role='checkbox'],
+    [role='switch'],
+    [contenteditable='true']
+  ),
+html[data-host='electron'][data-platform='darwin']
+  [data-window-drag]
+  :is(
+    button,
+    a,
+    input,
+    textarea,
+    select,
+    summary,
+    label,
+    [role='button'],
+    [role='tab'],
+    [role='menuitem'],
+    [role='checkbox'],
+    [role='switch'],
+    [contenteditable='true']
+  )
+  * {
   -webkit-app-region: no-drag;
 }
 

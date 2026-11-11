@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { EditorView } from '@codemirror/view';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
 import { CommandProvider } from '@/features/commands';
 import { toLocalDay } from '@/shared/lib/date/format-captured-at';
@@ -352,18 +353,14 @@ describe('JournalPage', () => {
      * something read as one of three equal kinds (`ADR-0271`).
      */
     expect(screen.queryByText('捕获')).not.toBeInTheDocument();
-    /*
-     * The word belongs to the row and to the filter above it (`ADR-0283`): the
-     * filter counts the same mark the row draws, so one record is one to-do in
-     * both places.
-     */
+    /* The row keeps its own mark; there is no separate type filter above it. */
     const kinds = document.querySelectorAll('[data-entry-kind]');
     expect(kinds).toHaveLength(1);
     expect(kinds[0]).toHaveTextContent('下一步');
-    expect(screen.getByRole('tab', { name: /下一步/ })).toHaveTextContent('1');
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
-  it('names the page, and says how much it is holding', async () => {
+  it('names the page and follows the reading position with a quiet clock', async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -373,6 +370,10 @@ describe('JournalPage', () => {
      * a screen reader.
      */
     expect(await screen.findByRole('heading', { level: 1, name: '随记' })).toBeInTheDocument();
+    expect(document.querySelector('[data-page-body]')).toHaveAttribute(
+      'data-page-column',
+      'measure',
+    );
 
     const composer = await screen.findByLabelText('写点什么');
     await user.click(composer);
@@ -380,11 +381,13 @@ describe('JournalPage', () => {
     await user.keyboard('{Enter}');
     await screen.findByText('这周写下的');
 
-    // One record, written now: it belongs both to the week and to today.
-    expect(await screen.findByText('1 条本周 · 1 条今天')).toBeInTheDocument();
+    expect(document.querySelector('[data-journal-focus-time]')).toHaveTextContent(
+      /今天\s+\d{2}:\d{2}/u,
+    );
+    expect(screen.queryByText(/条本周/)).not.toBeInTheDocument();
   });
 
-  it('narrows the stream by the marks the file already carries', async () => {
+  it('keeps every record in one continuous stream without a type filter', async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -398,37 +401,10 @@ describe('JournalPage', () => {
     await user.keyboard('{Enter}');
     await screen.findByText('一条随想');
 
-    /*
-     * No `kind` is stored (`ADR-0283`): the row is a to-do because it is a
-     * checkbox line, and the filter counts what the stream draws.
-     */
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['全部2', '下一步1', '读到这里0']);
-
-    await user.click(screen.getByRole('tab', { name: /下一步/ }));
     expect(screen.getByText(/写周报/u)).toBeInTheDocument();
-    expect(screen.queryByText('一条随想')).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('tab', { name: /全部/ }));
     expect(screen.getByText('一条随想')).toBeInTheDocument();
-  });
-
-  it('offers a way back when a filter holds nothing', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    const composer = await screen.findByLabelText('写点什么');
-    await user.click(composer);
-    await user.type(composer, '一条普通记录');
-    await user.keyboard('{Enter}');
-    await screen.findByText('一条普通记录');
-
-    await user.click(screen.getByRole('tab', { name: /读到这里/ }));
-
-    // An empty filter is an answer about the narrowing, not an empty journal.
-    expect(await screen.findByText('这个类型还没有记录。')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '看全部' }));
-    expect(screen.getByText('一条普通记录')).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(document.querySelector('[data-record-filter-row]')).toBeNull();
   });
 
   it('keeps the chosen record beside the stream, with its destinations', async () => {
@@ -442,6 +418,8 @@ describe('JournalPage', () => {
     await screen.findByText('把这段放进文稿');
 
     await user.click(screen.getByRole('button', { name: '选择记录' }));
+    expect(document.querySelector('[data-selection-bar]')).toBeInTheDocument();
+    expect(document.querySelector('[data-composer-slot]')).toHaveClass('bottom-[56px]');
     await user.click(await screen.findByRole('checkbox', { name: /选择这条记录/ }));
 
     /*
@@ -450,6 +428,10 @@ describe('JournalPage', () => {
      * menu offers — read from the workspace, not invented for the column.
      */
     const rail = await screen.findByRole('complementary', { name: '随记右栏' });
+    expect(document.querySelector('[data-page-body]')).toHaveAttribute(
+      'data-page-column',
+      'with-margin',
+    );
     expect(within(rail).getByText('选中的记录')).toBeInTheDocument();
     expect(within(rail).getByText('把这段放进文稿')).toBeInTheDocument();
     expect(within(rail).getByRole('button', { name: /成待办/ })).toBeInTheDocument();
@@ -575,23 +557,12 @@ describe('JournalPage', () => {
   });
 
   it('keeps storage state out of the reading surface, behind settings', async () => {
-    const user = userEvent.setup();
     renderPage();
 
     // Nothing about storage is announced on the page itself.
     expect(screen.queryByText(/清理站点数据会删除/)).not.toBeInTheDocument();
-
-    await user.click(await screen.findByRole('button', { name: '设置' }));
-
-    // Settings open on the workspace, where the browser-storage consequence is a live status.
-    expect(await screen.findByText(/清理站点数据会删除/)).toBeInTheDocument();
-
-    /*
-     * The period is a section of its own (`ADR-0279`): one subject at a time,
-     * so the test walks the margin the way a reader does.
-     */
-    await user.click(screen.getByRole('button', { name: '时间线' }));
-    expect(await screen.findByLabelText('文件周期')).toHaveValue('weekly');
+    // Settings belong to the window, not to the journal's own toolbar.
+    expect(screen.queryByRole('button', { name: '设置' })).not.toBeInTheDocument();
   });
 
   it('searches every bucket from the header', async () => {
@@ -635,7 +606,8 @@ describe('JournalPage', () => {
     await user.click(composer);
     // `paste` avoids userEvent's key-descriptor parsing, which would read the
     // `[` of the checkbox as the start of a key definition.
-    await user.paste('- [ ] 给妈妈打电话');
+    // The first line is the entry's Org headline; a task belongs to its body.
+    await user.paste('今晚的家务\n- [ ] 给妈妈打电话');
     await user.keyboard('{Enter}');
 
     const checkbox = await screen.findByRole('checkbox');
@@ -1072,16 +1044,15 @@ describe('JournalPage', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
 
     try {
-      renderPage();
+      renderPage(['/', '/settings']);
 
       /*
        * The whole chain, not a unit of it: the choice is made in the settings
        * dialog, written to the workspace, read back by the provider, and only
        * then does the exported file carry the page rules.
        */
-      await user.click(await screen.findByRole('button', { name: '设置' }));
       // The export is a section of its own (`ADR-0279`); walk the margin to it.
-      await user.click(screen.getByRole('button', { name: '数据与导出' }));
+      await user.click(await screen.findByRole('button', { name: '数据与导出' }));
       const theme = await screen.findByRole('group', { name: '导出主题' });
       await user.click(within(theme).getByRole('button', { name: '书卷' }));
       await user.click(
@@ -1229,19 +1200,54 @@ describe('JournalPage', () => {
 
     const composer = await screen.findByLabelText('写点什么');
     await user.click(composer);
-    await user.type(composer, 'point');
+    await user.paste('point\n- item');
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByText('point')).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: 'point' }));
+    await user.click(screen.getByRole('button', { name: /point/u }));
     const editor = await screen.findByLabelText('编辑条目');
-    await user.keyboard('{Tab}');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The editor did not mount.');
+    }
+    const before = view.state.doc.toString();
+    const item = before.indexOf('- item');
+    act(() => {
+      view.dispatch({ selection: { anchor: item } });
+      view.focus();
+      /*
+       * jsdom has no layout, so CodeMirror cannot mirror the state selection
+       * into the DOM on its own. Put the DOM selection where the state says it
+       * is before asking the keymap to act on that line.
+       */
+      const at = view.domAtPos(item);
+      const selection = window.getSelection();
+      if (selection !== null) {
+        const range = document.createRange();
+        range.setStart(at.node, at.offset);
+        range.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true, cancelable: true }),
+      );
+    });
 
-    // The editor is a CodeMirror surface, so its text is read from the DOM.
-    expect(editor.textContent).toBe('  point');
+    expect(view.state.doc.toString()).toBe(before.replace('- item', '  - item'));
 
-    await user.keyboard('{Shift>}{Tab}{/Shift}');
-    expect(editor.textContent).toBe('point');
+    act(() => {
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Tab',
+          code: 'Tab',
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    expect(view.state.doc.toString()).toBe(before);
   });
 });
 

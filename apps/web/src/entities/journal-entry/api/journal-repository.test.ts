@@ -1741,10 +1741,10 @@ describe('tags', () => {
     expect(changed).toHaveLength(2);
     const [bucketPath] = changed;
     const bucket = (await storage.readText(bucketPath as string)) ?? '';
-    // An entry's first line is what it says, so the tag goes with it — the same
-    // edit accepting one suggested tag makes.
-    expect(bucket).toContain('买燕麦奶 #购物');
-    expect(bucket).toContain('又买了豆浆 #购物');
+    // An entry's first line is serialized as an Org headline, so a tag written
+    // by the application joins its native trailing tag list.
+    expect(bucket).toContain('买燕麦奶 :购物:');
+    expect(bucket).toContain('又买了豆浆 :购物:');
     // The checkbox line and the properties drawer are untouched.
     expect(bucket).toContain('- [ ] 记下牌子');
     // A note's first line is a heading, so the tag goes at the end of the body.
@@ -1784,7 +1784,7 @@ describe('tags', () => {
     expect(changed).toHaveLength(1);
     // One line, in the order the rule wrote them, with the repeat already gone.
     await expect(storage.readText('journal/2026/2026-09-07.org')).resolves.toContain(
-      '和客户对了一遍需求 #会议 #待跟进\n',
+      '和客户对了一遍需求 :会议:待跟进:\n',
     );
     // A rule that adds two tags is still one `Cmd+Z` (`ADR-0016`, `ADR-0119`).
     expect(history.depth).toBe(stepsBefore + 1);

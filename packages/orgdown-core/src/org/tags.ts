@@ -10,7 +10,19 @@
  * apart.
  */
 
-import { tokenizeOrgLine } from './inline.ts';
+import { tokenizeHeadlineFragment, tokenizeOrgLine } from './inline.ts';
+
+/** Context a caller knows about the text it asks the tag reader to scan. */
+export interface TagExtractionOptions {
+  /**
+   * Whether the first line is the text Org puts after an entry headline's stars.
+   *
+   * Journal entries are stored this way: the first line has no `*` in the
+   * editable content, but `:tag:` at its end is still the headline's native tag
+   * list. It is opt-in because ordinary prose ending in `:word:` is not a tag.
+   */
+  readonly firstLineIsHeadlineFragment?: boolean;
+}
 
 /** Characters trimmed when normalising a tag token. */
 const TAG_TRIM_PATTERN = /^[#:]+|[#:]+$/g;
@@ -53,12 +65,56 @@ export const tagNameFrom = (input: string): string =>
     .slice(0, MAX_TAG_NAME_LENGTH);
 
 /**
+ * Adds a tag to a headline's trailing Org tag list.
+ *
+ * The first line of a journal entry becomes an Org headline. Writing a tag as
+ * `#tag` there would leave the document with two unrelated tag spellings, so a
+ * tag written by the application joins the native `:a:b:` list instead.
+ *
+ * @param content - Entry or document text whose first line is the headline.
+ * @param name - Bare tag name.
+ * @returns The text with the tag added, or unchanged when it is already there.
+ */
+export const appendHeadlineTag = (content: string, name: string): string => {
+  const bare = tagNameFrom(name);
+  if (bare === '') {
+    return content;
+  }
+
+  const newline = content.indexOf('\n');
+  const first = newline === -1 ? content : content.slice(0, newline);
+  const rest = newline === -1 ? '' : content.slice(newline);
+  const existing = /([ \t]+):([^\s:]+(?::[^\s:]+)*):([ \t]*)$/u.exec(first);
+  if (existing !== null) {
+    const tags = (existing[2] ?? '').split(':').filter((tag) => tag !== '');
+    if (tags.includes(bare)) {
+      return content;
+    }
+    const next = first.replace(
+      /([ \t]+):([^\s:]+(?::[^\s:]+)*):([ \t]*)$/u,
+      (_match, spacing: string, list: string, trailing: string) =>
+        `${spacing}:${[...list.split(':'), bare].join(':')}:${trailing}`,
+    );
+    return `${next}${rest}`;
+  }
+
+  const trimmed = first.replace(/[ \t]+$/u, '');
+  const trailing = first.slice(trimmed.length);
+  const next = trimmed === '' ? `:${bare}:${trailing}` : `${trimmed} :${bare}:${trailing}`;
+  return `${next}${rest}`;
+};
+
+/**
  * Extracts every tag mentioned in a block of text.
  * @param text - Text to scan, typically one entry's content.
+ * @param options - Context a caller knows about the text.
  * @returns Unique tag names, sorted.
  */
-export const extractTags = (text: string): readonly string[] =>
-  [...new Set(extractTagTokens(text).map((tag) => tag.name))].sort();
+export const extractTags = (
+  text: string,
+  options: TagExtractionOptions = {},
+): readonly string[] =>
+  [...new Set(extractTagTokens(text, options).map((tag) => tag.name))].sort();
 
 /**
  * The part of a tag that sits below a namespace, or `null` when it does not.
@@ -164,14 +220,22 @@ export interface OrgTagToken {
  * offers to filter by a tag needs to know which to search for.
  *
  * @param text - Text to scan.
+ * @param options - Context a caller knows about the text.
  * @returns Tag names and tokens, first-seen order.
  */
-export const extractTagTokens = (text: string): readonly OrgTagToken[] => {
+export const extractTagTokens = (
+  text: string,
+  options: TagExtractionOptions = {},
+): readonly OrgTagToken[] => {
   const tags: OrgTagToken[] = [];
   const seen = new Set<string>();
 
-  for (const line of text.split('\n')) {
-    for (const token of tokenizeOrgLine(line)) {
+  for (const [lineIndex, line] of text.split('\n').entries()) {
+    const tokens =
+      options.firstLineIsHeadlineFragment === true && lineIndex === 0
+        ? tokenizeHeadlineFragment(line)
+        : tokenizeOrgLine(line);
+    for (const token of tokens) {
       if (token.kind !== 'tag') {
         continue;
       }

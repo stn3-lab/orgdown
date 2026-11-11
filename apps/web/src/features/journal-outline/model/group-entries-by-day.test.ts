@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { JournalEntryRef } from '@/entities/journal-entry/api/journal-repository';
 import { resolveJournalBucket } from '@orgdown/orgdown-core';
-import { groupEntries, summariseDay } from './group-entries-by-day';
+import {
+  groupEntries,
+  journalDayFacts,
+  journalDayRhythm,
+  summariseDay,
+} from './group-entries-by-day';
 
 /**
  * Builds an entry fixture.
@@ -30,6 +35,7 @@ const refOf = (day: string, time: string, id: string): JournalEntryRef => {
       properties: new Map(),
       planning: null,
       day,
+      headlineLevel: 1,
     },
   };
 };
@@ -114,5 +120,117 @@ describe('summariseDay', () => {
     ]);
 
     expect(summariseDay(group)).toBe('1 条');
+  });
+});
+
+describe('journalDayFacts', () => {
+  it('states the task, source and tag vocabulary of one day', () => {
+    const base = refOf('2026-09-07', '09:15', 'a1');
+    const task = refOf('2026-09-07', '10:00', 'a2');
+    const source = refOf('2026-09-07', '11:00', 'a3');
+    const [group] = groupEntries([
+      {
+        ...base,
+        entry: { ...base.entry, content: '想法 #写作 #方法' },
+      },
+      {
+        ...task,
+        entry: { ...task.entry, content: '- [ ] 寄出合同 #工作' },
+      },
+      {
+        ...source,
+        entry: {
+          ...source.entry,
+          content: '读到这里',
+          capturedFrom: 'orgdown://note/source',
+        },
+      },
+    ]);
+
+    expect(journalDayFacts(group)).toEqual({
+      count: 3,
+      firstTime: '09:15',
+      lastTime: '11:00',
+      openTasks: 1,
+      sources: 1,
+      tags: expect.arrayContaining(['工作', '写作', '方法']),
+    });
+  });
+
+  it('counts every open checkbox line, not only a record that starts with one', () => {
+    const base = refOf('2026-09-07', '09:15', 'a1');
+    const [group] = groupEntries([
+      {
+        ...base,
+        entry: {
+          ...base.entry,
+          content: [
+            '一次复盘',
+            '- [ ] 写下结论',
+            '- [x] 关闭旧任务',
+            '  - [ ] 约下一次讨论',
+          ].join('\n'),
+        },
+      },
+    ]);
+
+    expect(journalDayFacts(group).openTasks).toBe(2);
+  });
+});
+
+describe('journalDayRhythm', () => {
+  it('turns records written within ten minutes into one moment', () => {
+    const rhythm = journalDayRhythm([
+      refOf('2026-09-07', '09:15', 'a1'),
+      refOf('2026-09-07', '09:18', 'a2'),
+      refOf('2026-09-07', '09:24', 'a3'),
+    ]);
+
+    expect(rhythm).toHaveLength(1);
+    expect(rhythm[0]?.entries.map((ref) => ref.entry.id)).toEqual([
+      'a1',
+      'a2',
+      'a3',
+    ]);
+    expect(rhythm[0]?.label).toBe('09:15');
+    expect(rhythm[0]?.isBurst).toBe(true);
+  });
+
+  it('starts another moment after a long silence, without a duration row', () => {
+    const rhythm = journalDayRhythm([
+      refOf('2026-09-07', '09:15', 'a1'),
+      refOf('2026-09-07', '10:10', 'a2'),
+    ]);
+
+    expect(rhythm.map((moment) => moment.entries[0]?.entry.id)).toEqual([
+      'a1',
+      'a2',
+    ]);
+    expect(rhythm.every((moment) => moment.isBurst === false)).toBe(true);
+  });
+
+  it('never groups records across a day boundary', () => {
+    const rhythm = journalDayRhythm([
+      refOf('2026-09-07', '23:58', 'a1'),
+      refOf('2026-09-08', '00:01', 'b1'),
+    ]);
+
+    expect(rhythm).toHaveLength(2);
+  });
+
+  it('uses the configured window for adjacent records', () => {
+    const entries = [
+      refOf('2026-09-07', '09:00', 'a1'),
+      refOf('2026-09-07', '09:05', 'a2'),
+      refOf('2026-09-07', '09:15', 'a3'),
+    ];
+
+    expect(journalDayRhythm(entries, 5).map((moment) => moment.entries.length)).toEqual([
+      2,
+      1,
+    ]);
+    expect(journalDayRhythm(entries, 15).map((moment) => moment.entries.length)).toEqual([
+      3,
+    ]);
   });
 });

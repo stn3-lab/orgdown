@@ -122,6 +122,10 @@ export interface OrgCaretContext {
    * where it starts and ends.
    */
   readonly selection: { readonly from: number; readonly to: number } | null;
+  /** Whether the caret is at the beginning of this editor's text. */
+  readonly atStart: boolean;
+  /** Whether the caret is at the end of this editor's text. */
+  readonly atEnd: boolean;
 }
 
 /** What a caller can ask the editor to do (`F-OE-009`). */
@@ -222,6 +226,15 @@ export interface OrgEditorHandle {
    * @param clientY - Viewport y of the click.
    */
   readonly focusAtPoint: (clientX: number, clientY: number) => void;
+  /**
+   * Puts the caret at one boundary of the text.
+   *
+   * The stream uses this to keep arrow keys moving through one entry after
+   * another as if the records were one document.
+   *
+   * @param where - Start or end of the editor's text.
+   */
+  readonly focusBoundary: (where: 'start' | 'end') => void;
 }
 
 interface OrgEditorProps {
@@ -740,6 +753,18 @@ const OrgEditor = ({
         view.dispatch({ selection: { anchor: pos } });
         view.focus();
       },
+      focusBoundary: (where) => {
+        const view = viewRef.current;
+        if (view === null) {
+          return;
+        }
+        const anchor = where === 'start' ? 0 : view.state.doc.length;
+        view.dispatch({
+          selection: { anchor },
+          effects: EditorView.scrollIntoView(anchor, { y: 'nearest' }),
+        });
+        view.focus();
+      },
     }),
     [],
   );
@@ -788,6 +813,8 @@ const OrgEditor = ({
             from: view.state.selection.main.from,
             to: view.state.selection.main.to,
           },
+      atStart: caret === 0,
+      atEnd: caret === view.state.doc.length,
     });
   };
 

@@ -495,7 +495,10 @@ describe('JournalComposer', () => {
     expect(composer?.querySelector('[data-composer-axis]')).toHaveClass(
       'group-focus-within/composer:border-solid',
     );
-    expect(screen.getByText('现在')).toHaveClass('group-focus-within/composer:border-solid');
+    expect(composer?.querySelector('[data-composer-now]')).toHaveTextContent('现在');
+    expect(screen.getByText('现在')).toHaveClass(
+      'group-focus-within/composer:text-text-primary',
+    );
   });
 
   it('becomes a panel of its own once it follows the reader', () => {

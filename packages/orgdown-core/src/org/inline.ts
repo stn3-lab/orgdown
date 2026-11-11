@@ -128,6 +128,15 @@ const PRIORITY_PATTERN = /^\[#([ABC])\](?:\s+|$)/;
  * (`:读书/技术:`), which is the only hierarchy Org's own syntax offers.
  */
 const TAG_PATTERN = /\s+:([\p{L}\p{N}_@#%:/-]+):\s*$/u;
+/**
+ * The same trailing tag list on a headline fragment.
+ *
+ * Journal entries keep their first line without the serialized `*`: the file
+ * writes it back as a headline, while the editable surface receives the text
+ * that belongs after the stars. The tag list is still Org's list, so it may
+ * begin at the start of a line that consists only of tags.
+ */
+const HEADLINE_FRAGMENT_TAG_PATTERN = /(?:^|\s+):([\p{L}\p{N}_@#%:/-]+):\s*$/u;
 
 /**
  * Finds the keyword a heading starts with.
@@ -481,6 +490,42 @@ const tokenizeHeadingStructure = (
 };
 
 /**
+ * Finds a trailing Org tag list on a headline written without its stars.
+ *
+ * The context matters: `:Note:` in prose is prose, while the same text at the
+ * end of a journal entry's first line is the tag list Org would read after the
+ * entry is serialized as a headline. Keeping this separate from
+ * {@link tokenizeOrgLine} means a document body does not silently acquire tags
+ * it never declared.
+ *
+ * @param line - A single line of Org text.
+ * @returns One token per trailing tag, in source order.
+ */
+const tokenizeHeadlineFragmentTags = (line: string): OrgToken[] => {
+  const match = HEADLINE_FRAGMENT_TAG_PATTERN.exec(line);
+  const list = match?.[1];
+  if (list === undefined) {
+    return [];
+  }
+
+  const tags = list.split(':').filter((tag) => tag.length > 0);
+  if (tags.length === 0) {
+    return [];
+  }
+
+  let offset = line.lastIndexOf(`:${list}:`);
+  if (offset < 0) {
+    return [];
+  }
+
+  return tags.map((tag) => {
+    const token = { kind: 'tag' as const, start: offset, end: offset + 1 + tag.length };
+    offset = token.end;
+    return token;
+  });
+};
+
+/**
  * Org's text markup, `org-syntax` §5.17.
  *
  * The shape is `PRE MARKER CONTENTS MARKER POST`, and the three constraints are
@@ -633,3 +678,22 @@ export const tokenizeOrgLine = (
     ...tokenizeInlinePatterns(line),
   ]);
 };
+
+/**
+ * Tokenises the first line of a journal entry or another headline fragment.
+ *
+ * A fragment is the text Org would put after a headline's stars. It has the
+ * same inline syntax as any line, plus the native trailing `:tag:list:` that
+ * belongs to the headline. This function is deliberately not the default for
+ * every non-heading line: only the caller knows that a line is a headline
+ * fragment.
+ *
+ * @param line - The fragment, without a leading `*` or newline.
+ * @returns Non-overlapping tokens in ascending start order.
+ */
+export const tokenizeHeadlineFragment = (line: string): readonly OrgToken[] =>
+  resolveOverlaps([
+    ...tokenizeHeadlineFragmentTags(line),
+    ...tokenizeEmphasis(line),
+    ...tokenizeInlinePatterns(line),
+  ]);

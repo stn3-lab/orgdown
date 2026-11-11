@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UserEvent } from '@testing-library/user-event';
-import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
 import { CommandProvider } from '@/features/commands';
 import JournalPage from './JournalPage';
@@ -150,7 +150,6 @@ describe('AI polish', () => {
     await waitFor(() => expect(screen.getByText('原始内容')).toBeInTheDocument());
   });
 });
-
 describe('asking the workspace a question', () => {
   /** Opens the search and types a query. */
   const searchFor = async (user: UserEvent, query: string) => {
@@ -271,80 +270,4 @@ describe('asking the workspace a question', () => {
     expect(body.prompt).toContain('你：排期是周一和产品确认的 [1]。');
     expect(body.prompt).toContain('问题：那第二点呢？');
   });
-});
-
-describe('a review the address asked for', () => {
-  it('opens the week’s review when the nudge sent the reader here', async () => {
-    const fetchMock = stubBridge(200, { text: '做了什么\n- （无）', agent: 'codex' });
-
-    /*
-     * The nudge is drawn by the shell, so it can appear on any page: it leads
-     * here with `?review=week` rather than reaching across pages to open a
-     * panel, which is this page's own rule for what an address means
-     * (`F-LR-003`, `ADR-0025`). The stand-in link is what the nudge renders.
-     */
-    render(
-      <WorkspaceProvider>
-        <CommandProvider>
-            <MemoryRouter initialEntries={['/timeline']}>
-              <Routes>
-                <Route
-                  path="/timeline"
-                  element={
-                    <>
-                      <Link to="/timeline?review=week">开始回顾</Link>
-                      <JournalPage />
-                    </>
-                  }
-                />
-              </Routes>
-            </MemoryRouter>
-        </CommandProvider>
-      </WorkspaceProvider>,
-    );
-
-    // A review of nothing is nothing to spend a request on, so the period has
-    // to have something in it — which is what the reader would have written.
-    const user = userEvent.setup();
-    const composer = await screen.findByLabelText('写点什么');
-    await user.click(composer);
-    await user.type(composer, '和产品确认了排期');
-    await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByText('和产品确认了排期')).toBeInTheDocument());
-
-    await user.click(screen.getByRole('link', { name: '开始回顾' }));
-
-    expect(await screen.findByText('回顾：本周')).toBeInTheDocument();
-    const call = fetchMock.mock.calls[0] as unknown as
-      | [string, { readonly body: string }]
-      | undefined;
-    const prompt = (JSON.parse(call?.[1].body ?? '{}') as { prompt: string }).prompt;
-    expect(prompt).toContain('时间范围：本周');
-  });
-});
-
-describe('reviewing a period', () => {
-  it('reviews what the period contains, and only that', async () => {
-    const fetchMock = stubBridge(200, {
-      text: '做了什么\n- 和产品确认了排期 [1]（9月14日）',
-      agent: 'codex',
-    });
-    const user = await capture('和产品确认了排期');
-
-    await user.click(screen.getByRole('button', { name: '回顾' }));
-    await user.click(screen.getByRole('menuitem', { name: '回顾本周' }));
-    // The review names its range, and lists what it was given.
-    expect(await screen.findByText('回顾：本周')).toBeInTheDocument();
-    expect(screen.getByText(/做了什么/)).toBeInTheDocument();
-    expect(screen.getByText(/\[1\] 和产品确认了排期/)).toBeInTheDocument();
-
-    const call = fetchMock.mock.calls[0] as unknown as
-      | [string, { readonly body: string }]
-      | undefined;
-    const prompt = (JSON.parse(call?.[1].body ?? '{}') as { prompt: string }).prompt;
-    expect(prompt).toContain('时间范围：本周');
-    expect(prompt).toContain('和产品确认了排期');
-    expect(prompt).toContain('「做了什么」「还没做完」「值得接上的线头」');
-  });
-
 });

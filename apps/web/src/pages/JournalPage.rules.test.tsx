@@ -113,7 +113,7 @@ describe('tagging rules on a capture', () => {
     expect(screen.getByRole('button', { name: '#待跟进' })).toBeInTheDocument();
 
     const bucket = (await storage.readText(bucketPath())) ?? '';
-    expect(bucket).toContain('和客户对了一遍需求 #会议 #待跟进');
+    expect(bucket).toContain('和客户对了一遍需求 #会议 :待跟进:');
   });
 
   it('leaves a capture the rule does not match exactly as it was', async () => {
@@ -174,6 +174,8 @@ describe('tagging rules on a capture', () => {
     // The tag both rules asked for is written once, and the words are in the
     // order the rules were written.
     const written = (await storage.readText(bucketPath())) ?? '';
-    expect(written).toContain('和客户对了一遍需求 #会议 #待跟进 #客户/接触');
+    expect(written).toContain(
+      '和客户对了一遍需求 #会议 :待跟进:客户/接触:',
+    );
   });
 });

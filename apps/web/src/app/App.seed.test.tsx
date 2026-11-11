@@ -60,7 +60,8 @@ describe('starting with a dataset', () => {
 
     // The starting point is one click away, and the session's edits are gone.
     await waitFor(() => expect(screen.queryByText('临时写的一条')).not.toBeInTheDocument());
-    expect(screen.getByText(/复盘（第二周）/)).toBeInTheDocument();
+    // The rebuilt stream can finish a frame after the draft has left.
+    await waitFor(() => expect(screen.getByText(/复盘（第二周）/)).toBeInTheDocument());
   });
 
   it('jumps to a note by name from the chord, including from inside the editor', async () => {

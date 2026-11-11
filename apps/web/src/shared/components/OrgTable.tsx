@@ -56,7 +56,7 @@ const OrgTable = ({ rows, headCount, alignments, renderCell }: OrgTableProps) =>
   const asTabSeparated = rows.map((cells) => cells.join('\t')).join('\n');
 
   return (
-    <div className="relative my-3">
+    <div className="relative my-3 max-w-full overflow-x-auto">
       {/*
        * The copy control gets its own row above the table. Floating it over the
        * table's corner made it cover the last header cell at narrow widths.
@@ -64,7 +64,7 @@ const OrgTable = ({ rows, headCount, alignments, renderCell }: OrgTableProps) =>
       <div data-table-copy className="flex justify-end pb-1">
         <CopyButton text={asTabSeparated} noun="这张表" />
       </div>
-      <table className="w-full border-collapse text-small">
+      <table className="min-w-full border-collapse text-small">
         {head.length > 0 && (
           <thead>
             {head.map((cells, row) => (

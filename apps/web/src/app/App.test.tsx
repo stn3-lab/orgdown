@@ -70,12 +70,12 @@ describe('App Component', () => {
     expect(mainElement).toBeInTheDocument();
     expect(mainElement).toHaveAttribute('data-work-surface', 'card');
     /*
-     * The surface introduces itself as the timeline (`ADR-0025`) and says which
-     * day the reader is standing in. A date as the title made the page read as
-     * a diary, which is only one of the things on it.
+     * The surface introduces itself as the timeline (`ADR-0025`). An empty
+     * journal has no day chapter to name, so the live end is the composer; the
+     * toolbar's clock appears once there is a record to focus.
      */
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('随记');
-    expect(screen.getByText(/\d{4}年\d{1,2}月\d{1,2}日 周./)).toBeInTheDocument();
+    expect(await screen.findByLabelText('写点什么')).toBeInTheDocument();
   });
 
   it('lays the notes index directly on the window stage', async () => {

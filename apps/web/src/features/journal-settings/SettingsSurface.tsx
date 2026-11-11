@@ -64,6 +64,10 @@ import { DEFAULT_INTERFACE_THEME, INTERFACE_THEMES } from '@/shared/theme/interf
 import { DEFAULT_READING_WIDTH, type ReadingWidth } from '@/shared/lib/settings/reading-width';
 import { DEFAULT_TEXT_SIZE, type TextSize } from '@/shared/lib/settings/text-size';
 import {
+  DEFAULT_JOURNAL_MOMENT_WINDOW_MINUTES,
+  JOURNAL_MOMENT_WINDOW_OPTIONS,
+} from '@/shared/lib/settings/journal-moment-window';
+import {
   DEFAULT_WORKSPACE_SETTINGS,
   type ChatPlacement,
   type StartupPlacement,
@@ -125,6 +129,11 @@ const GROUPING_OPTIONS: readonly {
   { value: 'day', label: '按天' },
   { value: 'month', label: '按月' },
 ];
+
+const MOMENT_WINDOW_OPTIONS = JOURNAL_MOMENT_WINDOW_OPTIONS.map((minutes) => ({
+  value: minutes,
+  label: `${minutes} 分钟`,
+}));
 
 /** What the start address opens on (`ADR-0280`), in the words the user reads. */
 const STARTUP_OPTIONS: readonly {
@@ -731,6 +740,30 @@ const JournalSection = () => {
             className="h-8 rounded-[8px] border border-border-subtle bg-transparent px-2 text-label text-text-primary"
           >
             {GRANULARITY_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        <SettingRow title="合并相近记录">
+          <select
+            id="journal-moment-window"
+            aria-label="合并相近记录"
+            value={
+              settings.journalMomentWindowMinutes ??
+              DEFAULT_JOURNAL_MOMENT_WINDOW_MINUTES
+            }
+            onChange={(event) => {
+              void updateSettings({
+                journalMomentWindowMinutes: Number(
+                  event.target.value,
+                ) as (typeof JOURNAL_MOMENT_WINDOW_OPTIONS)[number],
+              });
+            }}
+            className="h-8 rounded-[8px] border border-border-subtle bg-transparent px-2 text-label text-text-primary"
+          >
+            {MOMENT_WINDOW_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>

@@ -41,7 +41,11 @@ describe('OrgText structure', () => {
     render(<OrgText content={'| 名字 | 数 |\n|------+---:|\n| 甲 | 1 |'} />);
 
     expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(screen.getByRole('table')).toHaveClass('w-full', 'border-collapse');
+    expect(screen.getByRole('table')).toHaveClass('min-w-full', 'border-collapse');
+    expect(screen.getByRole('table').parentElement).toHaveClass(
+      'max-w-full',
+      'overflow-x-auto',
+    );
     expect(screen.getByRole('columnheader', { name: '名字' })).toHaveClass(
       'border-border-default',
     );
@@ -127,8 +131,9 @@ describe('OrgText structure', () => {
     expect(screen.getByText('#A')).toBeInTheDocument();
     // A headline's tags are the names; the colons around them are the list's
     // punctuation, and the closing one belongs to nobody.
-    expect(screen.getByText('方法')).toBeInTheDocument();
-    expect(screen.getByText('工作')).toBeInTheDocument();
+    expect(screen.getByText('#方法')).toBeInTheDocument();
+    expect(screen.getByText('#工作')).toBeInTheDocument();
+    expect(screen.getByText('#方法').className).toContain('bg-bg-ui');
     expect(container.textContent).not.toContain(':方法');
     expect(screen.getByText('写报告')).toBeInTheDocument();
   });
@@ -139,6 +144,16 @@ describe('OrgText structure', () => {
     // The note card, the search results and the timeline all say `#读书`; a chip
     // that dropped the `#` would be a fourth spelling.
     expect(screen.getByText('#读书')).toBeInTheDocument();
+  });
+
+  it('draws a heading tag list as the same #tag the editor writes', () => {
+    const { container } = render(
+      <OrgText content={'** 和客户对了一遍需求 #会议 :待跟进:'} />,
+    );
+
+    expect(screen.getByText('#会议')).toBeInTheDocument();
+    expect(screen.getByText('#待跟进')).toBeInTheDocument();
+    expect(container.textContent).toBe('和客户对了一遍需求 #会议 #待跟进');
   });
 
   it('draws a planning line as when something happens', () => {

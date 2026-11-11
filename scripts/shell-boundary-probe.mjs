@@ -136,6 +136,8 @@ try {
     const canvas = document.querySelector('.app-canvas');
     const chrome = document.querySelector('[data-app-chrome]');
     const topbar = document.querySelector('[data-app-topbar]');
+    const chromeSidebarZone = document.querySelector('[data-chrome-sidebar-zone]');
+    const chromeTabs = document.querySelector('[data-chrome-document-tabs]');
     return {
       host: document.documentElement.dataset.host,
       platform: document.documentElement.dataset.platform ?? null,
@@ -145,14 +147,16 @@ try {
       chrome: read('[data-app-chrome]'),
       leftControls: read('[data-chrome-left-controls]'),
       appHome: read('[data-app-home]'),
-      appHomeText: document.querySelector('[data-app-home]')?.textContent?.trim() ?? null,
       sidebarFold: read(
         'button[aria-label="收起侧栏"], button[aria-label="展开侧栏"]',
       ),
       chromeFirstButton:
         chrome?.querySelector('button')?.getBoundingClientRect().toJSON() ?? null,
       chromeRegion: regionOf(chrome),
+      chromeSidebarZoneRegion: regionOf(chromeSidebarZone),
+      chromeTabsRegion: regionOf(chromeTabs),
       chromeButtonRegion: regionOf(chrome?.querySelector('button')),
+      chromeButtonChildRegion: regionOf(chrome?.querySelector('button *')),
       topbarRegion: regionOf(topbar),
       topbarButtonRegion: regionOf(topbar?.querySelector('button')),
       rail: read('aside[aria-label="工作区"]'),
@@ -233,6 +237,16 @@ try {
   );
   assert.equal(boundary.chromeRegion, 'drag', 'the window chrome cannot drag the window');
   assert.equal(
+    boundary.chromeSidebarZoneRegion,
+    'drag',
+    'the chrome layout around the traffic lights leaves a hole in the drag surface',
+  );
+  assert.equal(
+    boundary.chromeTabsRegion,
+    'drag',
+    'the empty part of the document-tab strip cannot drag the window',
+  );
+  assert.equal(
     boundary.chrome.paddingLeft,
     '84px',
     'the chrome does not reserve the native traffic-light strip',
@@ -243,24 +257,23 @@ try {
     'the sidebar control overlaps the native traffic-light reservation',
   );
   assert.ok(
-    boundary.appHome !== null && boundary.appHome.rect.x >= 84,
-    'the application mark overlaps the native traffic-light reservation',
-  );
-  assert.equal(
-    boundary.appHomeText,
-    '',
-    'the application mark repeats the application name in the chrome',
-  );
-  assert.ok(
     boundary.appHome !== null &&
-      boundary.sidebarFold !== null &&
-      boundary.appHome.rect.right <= boundary.sidebarFold.rect.x + 0.5,
-    'the application mark is not left of the sidebar fold control',
+      boundary.rail !== null &&
+      boundary.chrome !== null &&
+      boundary.appHome.rect.x >= boundary.rail.rect.x &&
+      boundary.appHome.rect.right <= boundary.rail.rect.right &&
+      boundary.appHome.rect.y >= boundary.chrome.rect.bottom,
+    'the application mark is not the first row of the rail below the window chrome',
   );
   assert.equal(
     boundary.chromeButtonRegion,
     'no-drag',
     'a chrome control would swallow its own click',
+  );
+  assert.equal(
+    boundary.chromeButtonChildRegion,
+    'no-drag',
+    'a control icon leaves part of its button inside the drag surface',
   );
   assert.equal(boundary.topbarRegion, 'drag', 'the page topbar is not part of the drag region');
   assert.equal(

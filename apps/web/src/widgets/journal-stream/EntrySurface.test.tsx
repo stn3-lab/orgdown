@@ -2,6 +2,8 @@ import { act, createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { EditorView } from '@codemirror/view';
+import { headingClassFor } from '@/shared/components/org-heading';
 import EntrySurface, { type EntrySurfaceHandle } from './EntrySurface';
 
 // Link completion reads the workspace's notes; an entry's text surface does not
@@ -21,7 +23,8 @@ vi.mock('@/features/link-completion', () => ({
 }));
 
 /** The reading a far entry shows, which is also the way into its editor. */
-const reading = () => screen.getByRole('button', { name: /讲一件事/ });
+const reading = (name: string | RegExp = /讲一件事/u) =>
+  screen.getByRole('button', { name });
 
 /**
  * Renders the surface with the callbacks a card supplies.
@@ -36,6 +39,8 @@ const renderSurface = (
     readonly onChoose?: () => void;
     readonly onBeforeSwap?: (surface: HTMLElement) => void;
     readonly onAfterSwap?: () => void;
+    readonly onNavigateBoundary?: (direction: 'before' | 'after') => void;
+    readonly headlineLevel?: number;
   } = {},
 ) => {
   const handle = createRef<EntrySurfaceHandle>();
@@ -45,11 +50,13 @@ const renderSurface = (
     <EntrySurface
       ref={handle}
       content={content}
+      headlineLevel={options.headlineLevel ?? 1}
       onSave={onSave}
       onSaved={onSaved}
       onChoose={options.onChoose}
       onBeforeSwap={options.onBeforeSwap}
       onAfterSwap={options.onAfterSwap}
+      onNavigateBoundary={options.onNavigateBoundary}
       onDeleteRequest={() => undefined}
     />,
   );
@@ -57,8 +64,11 @@ const renderSurface = (
 };
 
 /** Opens the editor under the click, and returns its content element. */
-const openEditor = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(reading());
+const openEditor = async (
+  user: ReturnType<typeof userEvent.setup>,
+  name: string | RegExp = /讲一件事/u,
+) => {
+  await user.click(reading(name));
   const editor = await screen.findByLabelText('编辑条目');
   await user.click(editor);
   return editor;
@@ -76,6 +86,58 @@ describe('EntrySurface', () => {
 
     await user.click(reading());
     expect(await screen.findByLabelText('编辑条目')).toBeInTheDocument();
+  });
+
+  it('draws an entry with the same heading and list reading as a note', () => {
+    renderSurface(['今天', '** 一个标题', '- 一项内容'].join('\n'));
+
+    const entry = screen.getByRole('button', { name: /一个标题/ });
+    const title = screen.getByText('一个标题');
+    expect(title.parentElement).toHaveClass(...headingClassFor(2).split(' '));
+    expect(entry).not.toHaveTextContent('**');
+    expect(entry).toHaveTextContent('•');
+    expect(entry).toHaveTextContent('一项内容');
+  });
+
+  it('draws the entry first line at the heading level stored by its bucket', () => {
+    renderSurface('今天做判断\n- 先写清楚选择的标准', { headlineLevel: 2 });
+
+    const title = screen.getByText('今天做判断');
+    expect(title.parentElement).toHaveClass(...headingClassFor(2).split(' '));
+    expect(screen.getByText('先写清楚选择的标准')).toBeInTheDocument();
+  });
+
+  it('saves the entry content without the heading restored for display', async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderSurface('今天做判断', { headlineLevel: 2 });
+    await openEditor(user, /今天做判断/u);
+
+    await user.keyboard('{Control>}a{/Control}');
+    await user.paste('改过的判断');
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('改过的判断'));
+  });
+
+  it('reveals a heading through the note editor live preview', async () => {
+    const user = userEvent.setup();
+    renderSurface(['今天', '** 一个标题', '- 一项内容'].join('\n'));
+
+    await user.click(screen.getByRole('button', { name: /一个标题/ }));
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The editor did not mount.');
+    }
+
+    act(() => {
+      view.dispatch({ selection: { anchor: view.state.doc.toString().indexOf('一个标题') } });
+    });
+
+    await waitFor(() => {
+      const prefix = editor.querySelector('[data-org-heading-prefix-face="source"]');
+      expect(prefix?.textContent).toBe('** ');
+      expect(prefix).toHaveClass('cm-org-heading-prefix', 'cm-org-heading-prefix-2');
+    });
   });
 
   it('reports both sides of a reading/editor swap in commit order', async () => {
@@ -213,12 +275,45 @@ describe('EntrySurface', () => {
     expect(screen.queryByLabelText('编辑条目')).not.toBeInTheDocument();
   });
 
+  it('asks its host to continue when an arrow leaves either edge', async () => {
+    const user = userEvent.setup();
+    const onNavigateBoundary = vi.fn();
+    renderSurface('讲一件事', { onNavigateBoundary });
+    const editor = await openEditor(user);
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The editor did not mount.');
+    }
+
+    act(() => {
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+      view.focus();
+    });
+    // Caret context is reported once per animation frame.
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 0));
+    });
+    await user.keyboard('{ArrowDown}');
+    expect(onNavigateBoundary).toHaveBeenLastCalledWith('after');
+
+    act(() => {
+      view.dispatch({ selection: { anchor: 0 } });
+      view.focus();
+    });
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 0));
+    });
+    await user.keyboard('{ArrowUp}');
+    expect(onNavigateBoundary).toHaveBeenLastCalledWith('before');
+  });
+
   it('adopts text replaced from outside while nobody is typing', async () => {
     const { rerender } = renderSurface();
 
     rerender(
       <EntrySurface
         content="外面改过的内容"
+        headlineLevel={1}
         onSave={() => Promise.resolve()}
         onDeleteRequest={() => undefined}
       />,
