@@ -28,7 +28,7 @@ describe('the templates section', () => {
     );
 
     expect(await screen.findByText(/还没有模板/)).toBeInTheDocument();
-    expect(screen.getByText(/存为模板/)).toBeInTheDocument();
+    expect(screen.getByText(/模板目录/)).toBeInTheDocument();
   });
 
   /*
@@ -40,7 +40,7 @@ describe('the templates section', () => {
   it('edits a template’s text and shows the new first line', async () => {
     const user = userEvent.setup();
 
-    /** Puts a template in the workspace the way 「存为模板」 does. */
+    /** Puts a template file in the workspace. */
     const Seed = () => {
       const { storage } = useWorkspace();
       useEffect(() => {

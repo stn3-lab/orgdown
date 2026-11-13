@@ -56,7 +56,6 @@ import TranscriberSection from './components/TranscriberSection';
 import ClipSection from '@/features/quick-capture/components/ClipSection';
 import PluginsSection from '@/features/plugins/components/PluginsSection';
 import TagRulesSection from '@/features/tag-rules/components/TagRulesSection';
-import InsightsSection from '@/features/insight-budget/components/InsightsSection';
 import TemplatesSection from '@/features/templates/components/TemplatesSection';
 import { clientEnv } from '@/shared/config/env';
 import type { AppearancePreference } from '@/shared/lib/settings/appearance';
@@ -877,9 +876,6 @@ const IntelligenceSection = () => {
         guess that waits, a rule is the user's own condition that acts.
       */}
       <TagRulesSection />
-
-      {/* How much of each kind of suggestion to make (`F-IA-005` AC32). */}
-      <InsightsSection />
 
       {/* The templates this workspace holds (`F-OE-011` US-OE-011.2). */}
       <TemplatesSection />

@@ -46,11 +46,6 @@ import {
   type MetadataDisplay,
 } from './metadata-display';
 import { DEFAULT_PREVIEW_MODE, isPreviewMode, type PreviewMode } from './preview-mode';
-import {
-  DEFAULT_INSIGHT_BUDGET,
-  parseInsightBudget,
-  type InsightBudget,
-} from './insight-budget';
 import { isNotesSort, type NotesSort } from './notes-sort';
 import { DEFAULT_READING_WIDTH, isReadingWidth, type ReadingWidth } from './reading-width';
 import { DEFAULT_TEXT_SIZE, isTextSize, type TextSize } from './text-size';
@@ -353,16 +348,6 @@ export interface WorkspaceSettings {
    * says so.
    */
   readonly deadlineWarningDays?: number;
-  /**
-   * How many suggestions of each kind to offer, and which kinds at all
-   * (`F-IA-005` AC32).
-   *
-   * Zero for a kind means this application stops making that kind of
-   * suggestion: the surface is not drawn, and the two that would ask the user's
-   * own agent do not ask. Absent means what each kind did before this setting
-   * existed (`insight-budget.ts`).
-   */
-  readonly insights?: InsightBudget;
   /**
    * How an embedded video is drawn before anybody asks for it (`F-OE-006` AC9).
    *
@@ -812,7 +797,6 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   currentChatId: null,
   remindDueItems: true,
   deadlineWarningDays: DEFAULT_DEADLINE_WARNING_DAYS,
-  insights: DEFAULT_INSIGHT_BUDGET,
   previewMode: DEFAULT_PREVIEW_MODE,
   editorMode: DEFAULT_EDITOR_MODE,
   alwaysShowFoldGutter: false,
@@ -877,7 +861,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly currentChatId?: unknown;
     readonly remindDueItems?: unknown;
     readonly deadlineWarningDays?: unknown;
-    readonly insights?: unknown;
     readonly previewMode?: unknown;
     readonly editorMode?: unknown;
     readonly alwaysShowFoldGutter?: unknown;
@@ -974,7 +957,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
         ? record.remindDueItems
         : DEFAULT_WORKSPACE_SETTINGS.remindDueItems,
     deadlineWarningDays: parseDeadlineWarningDays(record.deadlineWarningDays),
-    insights: parseInsightBudget(record.insights),
     previewMode: isPreviewMode(record.previewMode)
       ? record.previewMode
       : DEFAULT_WORKSPACE_SETTINGS.previewMode,

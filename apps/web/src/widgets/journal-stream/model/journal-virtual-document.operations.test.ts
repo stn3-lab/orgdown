@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { JournalEntryRef } from '@/entities/journal-entry/api/journal-repository';
 import {
-  appendJournalStream,
-  composeJournalStream,
-  journalStreamContents,
-  mapJournalStreamChange,
-  prependJournalStream,
-} from './journal-stream-document';
+  appendJournalVirtualDocument,
+  composeJournalVirtualDocument,
+  journalVirtualContents,
+  mapJournalVirtualChange,
+  prependJournalVirtualDocument,
+} from './journal-virtual-document';
 
 const refOf = (
   id: string,
@@ -29,12 +29,12 @@ const refOf = (
     },
   }) as unknown as JournalEntryRef;
 
-describe('journalStreamDocument', () => {
+describe('journalVirtualDocument operations', () => {
   const first = refOf('first', '09:00 First record');
   const second = refOf('second', '09:05 Second record\n\nA second paragraph');
 
   it('composes entries at one visual heading level with stable ranges', () => {
-    const document = composeJournalStream([first, second]);
+    const document = composeJournalVirtualDocument([first, second]);
 
     expect(document.text).toBe(
       [
@@ -57,7 +57,7 @@ describe('journalStreamDocument', () => {
   });
 
   it('maps an edit to only the entry that contains it', () => {
-    const document = composeJournalStream([first, second]);
+    const document = composeJournalVirtualDocument([first, second]);
     const start = document.text.indexOf('First record');
     const change = {
       fromA: start,
@@ -69,7 +69,7 @@ describe('journalStreamDocument', () => {
       change.toA,
     )}`;
 
-    const result = mapJournalStreamChange(
+    const result = mapJournalVirtualChange(
       document,
       (from, to) => value.slice(from, to),
       [change],
@@ -87,7 +87,7 @@ describe('journalStreamDocument', () => {
   });
 
   it('maps a transaction spanning two entries to both buckets', () => {
-    const document = composeJournalStream([first, second]);
+    const document = composeJournalVirtualDocument([first, second]);
     const firstFrom = document.text.indexOf('First record');
     const secondFrom = document.text.indexOf('Second record');
     const firstReplacement = 'First revised';
@@ -101,7 +101,7 @@ describe('journalStreamDocument', () => {
       )}Second revised` +
       document.text.slice(secondFrom + 'Second record'.length);
 
-    const result = mapJournalStreamChange(
+    const result = mapJournalVirtualChange(
       document,
       (from, to) => value.slice(from, to),
       [
@@ -131,10 +131,10 @@ describe('journalStreamDocument', () => {
   });
 
   it('prepends older history without changing existing entry values', () => {
-    const current = composeJournalStream([first, second]);
+    const current = composeJournalVirtualDocument([first, second]);
     const older = refOf('older', '08:00 Older record');
-    const next = prependJournalStream(current, current.text, [older]);
-    const contents = journalStreamContents(
+    const next = prependJournalVirtualDocument(current, current.text, [older]);
+    const contents = journalVirtualContents(
       next,
       (from, to) => next.text.slice(from, to),
     );
@@ -152,10 +152,10 @@ describe('journalStreamDocument', () => {
   });
 
   it('appends newer history without changing existing entry values', () => {
-    const current = composeJournalStream([first, second]);
+    const current = composeJournalVirtualDocument([first, second]);
     const newer = refOf('newer', '10:00 Newer record');
-    const next = appendJournalStream(current, current.text, [newer]);
-    const contents = journalStreamContents(
+    const next = appendJournalVirtualDocument(current, current.text, [newer]);
+    const contents = journalVirtualContents(
       next,
       (from, to) => next.text.slice(from, to),
     );

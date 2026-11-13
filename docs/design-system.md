@@ -1309,9 +1309,8 @@ describe it as something else.
   backlog). A control drawn smaller than the floor carries `data-hit-target` and
   gets an invisible ring around it (`index.css`), never wider than the gap to its
   neighbour — a ring that grows into the next control steals its clicks. A
-  checkbox cannot carry a ring (a replaced element does not hit-test its own
-  pseudo-elements), so it is wrapped in a 24px label instead
-  (`shared/components/CheckboxField`). Real
+  checkbox must be wrapped in a 24px label because a replaced element does not
+  hit-test its own pseudo-elements. Real
   targets are measured, with the caret walked out of each control in four
   directions, by `scripts/hit-target-probe.mjs`
   (`node scripts/ui-probe.mjs scripts/hit-target-probe.mjs --seed demo`). A

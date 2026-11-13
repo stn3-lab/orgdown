@@ -30,7 +30,7 @@ const TemplateMenu = ({ templates, onSelect }: TemplateMenuProps) => (
     {templates.length === 0 ? (
       <li className="px-3 py-2 text-small text-text-disabled">
         还没有模板。在 <code className="font-mono">{TEMPLATE_DIRECTORY}/</code> 里放一个{' '}
-        <code className="font-mono">.org</code> 文件，或者用一条记录的「存为模板」。
+        <code className="font-mono">.org</code> 文件即可。
       </li>
     ) : (
       templates.map((template) => (

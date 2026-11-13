@@ -28,10 +28,9 @@ import { isImeComposing } from '@/shared/lib/dom/ime';
  * **here** is what the files are: their names (a name *is* the file name) and
  * the fact that they exist.
  *
- * What is deliberately not here is a way to write a new one from scratch: a
- * template in this product begins as something you wrote and kept, and the
- * 「存为模板」 action is where that happens — next to the text, which is the only
- * place the text is.
+ * What is deliberately not here is a way to write a new one from scratch: the
+ * files under the workspace template directory are the source of truth, so a
+ * person can add one there and manage it here.
  *
  * @returns The rendered section.
  */
@@ -126,7 +125,7 @@ const TemplatesSection = () => {
 
       {templates !== undefined && templates.length === 0 && (
         <p className="mt-3 text-small text-text-secondary">
-          还没有模板。从文稿的「更多操作」存为模板。
+          还没有模板。把一个 Org 文件放进工作区的模板目录即可。
         </p>
       )}
 

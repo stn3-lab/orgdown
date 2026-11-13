@@ -49,8 +49,7 @@ const templateRow = async (name) => {
  *
  * A reload rather than the dialog's close button: the button is under the modal
  * overlay's own content while the list is long, and a full page load is also a
- * stronger answer to "did the change reach the workspace" — the same reason the
- * insight-budget probe reloads.
+ * stronger answer to "did the change reach the workspace".
  */
 const closeSettings = async () => {
   await page.goto(base, { waitUntil: 'domcontentloaded' });

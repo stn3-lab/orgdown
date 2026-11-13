@@ -2174,7 +2174,7 @@ const NotePage = () => {
                   磁盘上的这篇文稿在别处被改过，你的草稿没有被覆盖。
                 </p>
                 <p className="mt-1 text-label text-text-secondary">
-                  保留草稿再保存，磁盘上的那一版会先进入版本历史（文稿右上角的时钟）。
+                  保留草稿再保存，磁盘上的那一版会先保存为本地快照。
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button

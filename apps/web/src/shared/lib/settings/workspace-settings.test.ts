@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CAPTURE_SHORTCUTS } from '@orgdown/orgdown-core';
 import { CALENDAR_SOURCE_KEYS } from './calendar-sources';
-import { DEFAULT_INSIGHT_BUDGET } from './insight-budget';
 import { DEFAULT_PREVIEW_MODE } from './preview-mode';
 import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
 import { createMemoryStorage } from '@/shared/lib/storage';
@@ -45,7 +44,6 @@ describe('parseWorkspaceSettings', () => {
       currentChatId: null,
       remindDueItems: true,
       deadlineWarningDays: 14,
-      insights: DEFAULT_INSIGHT_BUDGET,
       previewMode: DEFAULT_PREVIEW_MODE,
       notesSort: 'title',
       openTabs: [],
@@ -103,7 +101,6 @@ describe('parseWorkspaceSettings', () => {
       currentChatId: null,
       remindDueItems: true,
       deadlineWarningDays: 14,
-      insights: DEFAULT_INSIGHT_BUDGET,
       previewMode: DEFAULT_PREVIEW_MODE,
       notesSort: 'title',
       openTabs: [],
@@ -465,7 +462,6 @@ describe('read/writeWorkspaceSettings', () => {
       currentChatId: null,
       remindDueItems: true,
       deadlineWarningDays: 14,
-      insights: DEFAULT_INSIGHT_BUDGET,
       previewMode: DEFAULT_PREVIEW_MODE,
       notesSort: 'recent',
       openTabs: ['reading', 'writing'],
@@ -516,7 +512,6 @@ describe('read/writeWorkspaceSettings', () => {
       currentChatId: null,
       remindDueItems: true,
       deadlineWarningDays: 14,
-      insights: DEFAULT_INSIGHT_BUDGET,
       previewMode: DEFAULT_PREVIEW_MODE,
       notesSort: 'recent',
       openTabs: ['reading', 'writing'],
