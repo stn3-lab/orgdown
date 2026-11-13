@@ -66,20 +66,6 @@ const renderPage = () =>
   );
 
 /**
- * Opens an entry's overflow menu.
- *
- * Commands live one deliberate step away, the way the card's footer is meant to
- * read; the test walks the same path a person does.
- *
- * @param user - User event handle.
- * @param index - Which entry, when the page holds several.
- */
-const openEntryActions = async (user: UserEvent, index = 0): Promise<void> => {
-  const triggers = await screen.findAllByRole('button', { name: '更多操作' });
-  await user.click(triggers[index]);
-};
-
-/**
  * Captures an entry and waits for it to appear.
  * @param content - Entry text.
  * @returns The user event handle.
@@ -95,61 +81,26 @@ const capture = async (content: string) => {
   return user;
 };
 
+/** Reads the prompt sent to the workspace-answer endpoint. */
+const answerPromptOf = (
+  fetchMock: ReturnType<typeof stubBridge>,
+): string => {
+  const calls = fetchMock.mock.calls as unknown as ReadonlyArray<
+    readonly [string, { readonly body: string }]
+  >;
+  const call = calls.find(
+    ([url]) => url === '/agents/run',
+  );
+  return (
+    JSON.parse(call?.[1].body ?? '{}') as { readonly prompt?: string }
+  ).prompt ?? '';
+};
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-describe('AI polish', () => {
-  it('sends the entry to the local agent and writes the answer back', async () => {
-    const fetchMock = stubBridge(200, { text: '润色后的内容', agent: 'codex' });
-    const user = await capture('原始内容');
-
-    await openEntryActions(user);
-    await user.click(screen.getByRole('menuitem', { name: 'AI 润色' }));
-
-    await waitFor(() => expect(screen.getByText('润色后的内容')).toBeInTheDocument());
-    expect(screen.queryByText('原始内容')).not.toBeInTheDocument();
-
-    // The prompt carries the entry, and goes to the bridge rather than a model.
-    /*
-     * The agent's call, found by its address: the shell also asks the bridge what
-     * plugins are installed (`ADR-0134`), and "the first request the page made"
-     * is not what this assertion is about.
-     */
-    const calls = fetchMock.mock.calls as unknown as [string, { body: string }][];
-    const [url, init] = calls.find(([called]) => called === '/agents/run') ?? ['', { body: '{}' }];
-    expect(url).toBe('/agents/run');
-    expect(JSON.parse(init.body)).toMatchObject({ prompt: expect.stringContaining('原始内容') });
-  });
-
-  it('leaves an agent-made change as undoable as a typed one', async () => {
-    stubBridge(200, { text: '润色后的内容' });
-    const user = await capture('原始内容');
-
-    await openEntryActions(user);
-    await user.click(screen.getByRole('menuitem', { name: 'AI 润色' }));
-    await waitFor(() => expect(screen.getByText('润色后的内容')).toBeInTheDocument());
-
-    await user.keyboard('{Control>}z{/Control}');
-
-    // An agent that surprises the user must not be harder to reverse than a typo.
-    await waitFor(() => expect(screen.getByText('原始内容')).toBeInTheDocument());
-  });
-
-  it('explains what is missing instead of failing silently', async () => {
-    stubBridge(503, { error: 'No local agent configured for "codex".', configured: [] });
-    const user = await capture('原始内容');
-
-    await openEntryActions(user);
-    await user.click(screen.getByRole('menuitem', { name: 'AI 润色' }));
-
-    const notice = await screen.findByRole('status');
-    expect(notice).toHaveTextContent('No local agent configured');
-    // And the entry is untouched.
-    await waitFor(() => expect(screen.getByText('原始内容')).toBeInTheDocument());
-  });
-});
 describe('asking the workspace a question', () => {
   /** Opens the search and types a query. */
   const searchFor = async (user: UserEvent, query: string) => {
@@ -178,12 +129,9 @@ describe('asking the workspace a question', () => {
     expect(screen.getByText(/\[1\] 和产品确认了排期/)).toBeInTheDocument();
 
     // What the agent received is exactly what the card lists.
-    const call = fetchMock.mock.calls[0] as unknown as
-      | [string, { readonly body: string }]
-      | undefined;
-    const body = JSON.parse(call?.[1].body ?? '{}') as { prompt: string };
-    expect(body.prompt).toContain('和产品确认了排期');
-    expect(body.prompt).toContain('问题：排期');
+    const prompt = answerPromptOf(fetchMock);
+    expect(prompt).toContain('和产品确认了排期');
+    expect(prompt).toContain('问题：排期');
   });
 
   it('looks for what the words could not find, when asked', async () => {
@@ -206,12 +154,9 @@ describe('asking the workspace a question', () => {
     expect(screen.getByText(/由 codex 判断/)).toBeInTheDocument();
 
     // The whole point: what was sent was the *index*, not a set of hits.
-    const call = fetchMock.mock.calls[0] as unknown as
-      | [string, { readonly body: string }]
-      | undefined;
-    const body = JSON.parse(call?.[1].body ?? '{}') as { prompt: string };
-    expect(body.prompt).toContain('搜索：拖延');
-    expect(body.prompt).toContain('和产品确认了排期');
+    const prompt = answerPromptOf(fetchMock);
+    expect(prompt).toContain('搜索：拖延');
+    expect(prompt).toContain('和产品确认了排期');
     /*
      * And the agent's answer is a view: the entry it pointed at is still there,
      * unchanged — finding is not writing (`ADR-0036`).

@@ -58,6 +58,19 @@ const renderPage = (initialEntries: readonly string[] = ['/']) =>
     </WorkspaceProvider>,
   );
 
+/** The one CodeMirror document the normal journal now owns. */
+const streamEditor = (): EditorView => {
+  const editor = screen.getByLabelText('随记');
+  const view = EditorView.findFromDOM(editor as HTMLElement);
+  if (view === null) {
+    throw new Error('The journal stream editor did not mount.');
+  }
+  return view;
+};
+
+/** Reads the composed stream text, including entries not yet saved. */
+const streamText = (): string => streamEditor().state.doc.toString();
+
 /**
  * Unpacks an EPUB's entries, the way a reader would: local headers, in order.
  *
@@ -111,6 +124,30 @@ describe('JournalPage', () => {
     expect(composer.closest('[data-field]')).not.toBeNull();
   });
 
+  it('opens the one-editor journal and keeps a capture in that editor', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const stream = await screen.findByLabelText('随记');
+    await waitFor(() =>
+      expect(stream.closest('[data-journal-single-editor]')).not.toBeNull(),
+    );
+    expect(document.querySelectorAll('.cm-editor')).toHaveLength(1);
+
+    const composer = await screen.findByLabelText('写点什么');
+    await user.click(composer);
+    await user.type(composer, 'one stream{Enter}');
+
+    await waitFor(() => {
+      expect(
+        EditorView.findFromDOM(
+          screen.getByLabelText('随记') as HTMLElement,
+        )?.state.doc.toString(),
+      ).toContain('one stream');
+    });
+    expect(document.querySelectorAll('.cm-editor')).toHaveLength(1);
+  });
+
   it('creates an entry when the user types and presses Enter', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -138,21 +175,15 @@ describe('JournalPage', () => {
     await user.keyboard('{Enter}');
     await screen.findByText('newer');
 
-    /** The two fixtures in the order the page draws them. */
-    const order = () =>
-      screen
-        .getAllByRole('button')
-        .map((element) => element.textContent ?? '')
-        .filter((text) => text === 'older' || text === 'newer');
-
-    expect(order()).toEqual(['older', 'newer']);
+    const text = streamText();
+    expect(text.indexOf('older')).toBeLessThan(text.indexOf('newer'));
 
     /*
-     * The live end is the last row, and the composer is drawn after it. The
-     * slot keeps one place in the tree and moves by `order` (`ADR-0269`).
+     * The live end is the bottom of the editor's own scrollport, and the
+     * composer is a sibling below it (`ADR-0345`).
      */
     const slot = document.querySelector('[data-composer-slot]');
-    expect(slot).toHaveClass('order-3');
+    expect(slot).toHaveClass('relative', 'shrink-0');
     /*
      * The slot is the card's own paper (`ADR-0276`). It used to paint nothing,
      * so a record scrolling under the still-inline composer — a checkbox,
@@ -191,7 +222,9 @@ describe('JournalPage', () => {
     await screen.findByText('newer');
 
     expect(screen.queryByRole('button', { name: /最新在上|方向：/ })).not.toBeInTheDocument();
-    expect(document.querySelector('[data-composer-slot]')).toHaveClass('order-3');
+    const text = streamText();
+    expect(text.indexOf('older')).toBeLessThan(text.indexOf('newer'));
+    expect(document.querySelector('[data-composer-slot]')).toHaveClass('relative');
   });
 
   it('offers the way back to the live end only once the reader has left it', async () => {
@@ -215,7 +248,7 @@ describe('JournalPage', () => {
     );
 
     await screen.findByLabelText('写点什么');
-    const scroller = document.querySelector('[data-main-scroll]') as HTMLElement;
+    const scroller = streamEditor().scrollDOM;
     /*
      * jsdom measures nothing, so the column states its own box: 1200px of
      * content below the reader is what "away from the live end" means.
@@ -225,8 +258,20 @@ describe('JournalPage', () => {
       clientHeight: { configurable: true, value: 800 },
       scrollTop: { configurable: true, writable: true, value: 0 },
     });
+    /*
+     * The editor initially scrolls itself to the live end in a frame. Wait for
+     * that placement before stating a different reader position, otherwise the
+     * pending frame moves the reader back to 2000 while the click is underway.
+     */
+    await waitFor(() => expect(scroller.scrollTop).toBe(2000));
+    scroller.scrollTop = 0;
     const scrollTo = vi.fn();
-    Object.defineProperty(scroller, 'scrollTo', { configurable: true, value: scrollTo });
+    Object.defineProperty(scroller, 'scrollTo', {
+      configurable: true,
+      writable: true,
+      value: scrollTo,
+    });
+    expect(scroller.scrollTo).toBe(scrollTo);
 
     // At the live end the composer is right there, so nothing is offered.
     expect(screen.queryByRole('button', { name: '回到最新' })).not.toBeInTheDocument();
@@ -298,7 +343,7 @@ describe('JournalPage', () => {
     );
 
     await screen.findByLabelText('写点什么');
-    const scroller = document.querySelector('[data-main-scroll]') as HTMLElement;
+    const scroller = streamEditor().scrollDOM;
     Object.defineProperties(scroller, {
       scrollHeight: { configurable: true, value: 2000 },
       clientHeight: { configurable: true, value: 800 },
@@ -348,19 +393,17 @@ describe('JournalPage', () => {
     await screen.findByText(/写周报/u);
 
     /*
-     * Every row of this page is a capture, so saying "捕获" on each one was a
-     * label with nothing in it, and it made the two labels that do say
-     * something read as one of three equal kinds (`ADR-0271`).
+     * The one-editor stream no longer gives ordinary captures a second label
+     * or a type filter. The sentence and its marker carry the record.
      */
     expect(screen.queryByText('捕获')).not.toBeInTheDocument();
-    /* The row keeps its own mark; there is no separate type filter above it. */
-    const kinds = document.querySelectorAll('[data-entry-kind]');
-    expect(kinds).toHaveLength(1);
-    expect(kinds[0]).toHaveTextContent('下一步');
+    expect(document.querySelectorAll('[data-entry-kind]')).toHaveLength(0);
+    expect(streamText()).toContain('一条普通记录');
+    expect(streamText()).toContain('写周报');
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
-  it('names the page and follows the reading position with a quiet clock', async () => {
+  it('names the page and keeps clock labels in the editor gutter', async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -381,8 +424,11 @@ describe('JournalPage', () => {
     await user.keyboard('{Enter}');
     await screen.findByText('这周写下的');
 
-    expect(document.querySelector('[data-journal-focus-time]')).toHaveTextContent(
-      /今天\s+\d{2}:\d{2}/u,
+    expect(document.querySelector('[data-journal-focus-time]')).not.toBeNull();
+    await waitFor(() =>
+      expect(
+        document.querySelector('.cm-journalRuler .cm-journal-ruler-time'),
+      ).toHaveTextContent(/^\d{2}:\d{2}$/),
     );
     expect(screen.queryByText(/条本周/)).not.toBeInTheDocument();
   });
@@ -407,42 +453,6 @@ describe('JournalPage', () => {
     expect(document.querySelector('[data-record-filter-row]')).toBeNull();
   });
 
-  it('keeps the chosen record beside the stream, with its destinations', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    const composer = await screen.findByLabelText('写点什么');
-    await user.click(composer);
-    await user.type(composer, '把这段放进文稿');
-    await user.keyboard('{Enter}');
-    await screen.findByText('把这段放进文稿');
-
-    await user.click(screen.getByRole('button', { name: '选择记录' }));
-    expect(document.querySelector('[data-selection-bar]')).toBeInTheDocument();
-    expect(document.querySelector('[data-composer-slot]')).toHaveClass('bottom-[56px]');
-    await user.click(await screen.findByRole('checkbox', { name: /选择这条记录/ }));
-
-    /*
-     * Choosing exactly one record is a question about that record (`ADR-0283`),
-     * so the margin answers with the same three destinations the record's own
-     * menu offers — read from the workspace, not invented for the column.
-     */
-    const rail = await screen.findByRole('complementary', { name: '随记右栏' });
-    expect(document.querySelector('[data-page-body]')).toHaveAttribute(
-      'data-page-column',
-      'with-margin',
-    );
-    expect(within(rail).getByText('选中的记录')).toBeInTheDocument();
-    expect(within(rail).getByText('把这段放进文稿')).toBeInTheDocument();
-    expect(within(rail).getByRole('button', { name: /成待办/ })).toBeInTheDocument();
-    expect(within(rail).getByRole('button', { name: /成文稿/ })).toBeInTheDocument();
-    expect(within(rail).getByRole('button', { name: /加入今天/ })).toBeInTheDocument();
-
-    await user.click(within(rail).getByRole('button', { name: /成待办/ }));
-
-    expect(await screen.findByRole('status')).toHaveTextContent('已提升为待办');
-  });
-
   it('draws an entry as part of a continuous stream instead of its own card', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -453,26 +463,23 @@ describe('JournalPage', () => {
     const entry = await waitFor(() => {
       const row = document.querySelector('[data-entry-surface="stream"]');
       expect(row).not.toBeNull();
-      return row;
+      return row as HTMLElement;
     });
     /*
-     * The default reading surface is continuous: the time rail and dashed track
-     * place the moment, but they never turn it into a raised content card. The
-     * legacy card classes are named here because this is the regression that
-     * matters: a future style pass must not quietly add them back.
+     * The source editor is the only reading surface. Its line can never turn
+     * into a raised card, and the date/clock belong to CodeMirror's gutter
+     * rather than to a second scrolling column.
      */
     expect(entry).not.toHaveClass('rounded-card');
     expect(entry).not.toHaveClass('bg-bg-subtle');
     expect(entry).not.toHaveClass('shadow-card');
-    expect(entry?.querySelector('[data-entry-time]')).toHaveTextContent(/^\d{2}:\d{2}$/);
-    expect(entry?.querySelector('[data-entry-node]')).not.toBeNull();
-    expect(entry?.querySelector('[data-entry-track]')).toHaveClass(
-      'border-l',
-      'border-dashed',
-    );
+    expect(document.querySelector('[data-journal-entry-marker]')).toBeNull();
+    expect(
+      document.querySelector('.cm-journalRuler .cm-journal-ruler-time'),
+    ).toHaveTextContent(/^\d{2}:\d{2}$/);
   });
 
-  it('offers a next step after capture without forcing a decision', async () => {
+  it('stores a capture without opening a next-step prompt', async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -480,30 +487,12 @@ describe('JournalPage', () => {
     await user.click(composer);
     await user.keyboard('买燕麦奶{Enter}');
 
-    const handoff = await screen.findByRole('region', { name: /刚记下的记录/ });
-    expect(handoff).toHaveTextContent('已记进随记');
-    expect(within(handoff).getByRole('button', { name: '成文稿' })).toBeInTheDocument();
-    expect(within(handoff).getByRole('button', { name: '成待办' })).toBeInTheDocument();
-
-    await user.click(within(handoff).getByRole('button', { name: '这次先留着' }));
+    await screen.findByText('买燕麦奶');
     expect(screen.queryByRole('region', { name: /刚记下的记录/ })).not.toBeInTheDocument();
-    expect(screen.getByText('买燕麦奶')).toBeInTheDocument();
-  });
-
-  it('turns a fresh capture into work in one deliberate action', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    const composer = await screen.findByLabelText('写点什么');
-    await user.click(composer);
-    await user.keyboard('给妈妈打电话{Enter}');
-
-    const handoff = await screen.findByRole('region', { name: /刚记下的记录/ });
-    await user.click(within(handoff).getByRole('button', { name: '成待办' }));
-
-    expect(await screen.findByRole('status')).toHaveTextContent('已提升为待办');
-    expect(screen.queryByRole('region', { name: /刚记下的记录/ })).not.toBeInTheDocument();
-    expect(await screen.findByRole('checkbox')).not.toBeChecked();
+    expect(screen.queryByRole('button', { name: '成文稿' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '成待办' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '加进今天' })).not.toBeInTheDocument();
+    expect(streamText()).toContain('买燕麦奶');
   });
 
   it('keeps Shift+Enter as a newline rather than submitting', async () => {
@@ -521,39 +510,26 @@ describe('JournalPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByLabelText('写点什么'));
+    const composer = await screen.findByLabelText('写点什么');
+    await user.click(composer);
     await user.keyboard('原始内容{Enter}');
     await waitFor(() => expect(screen.getByText('原始内容')).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: '原始内容' }));
-
-    const editor = await screen.findByLabelText('编辑条目');
-    /*
-     * An entry is a field in a stream rather than a document anybody arranges,
-     * so its editor draws no margin — the fold chevrons and block handles would
-     * push the writing 28.8px right of the reading it replaced (`ADR-0121`).
-     */
-    expect(editor.closest('.cm-editor')?.querySelector('.cm-gutters')).toBeNull();
-    /*
-     * There is no save key to explain and no mode to leave (`ADR-0291`): the
-     * entry writes itself once the typing rests. An editor standing in a stream
-     * does not put a line of small print under every edit (`ADR-0271`).
-     */
-    expect(screen.queryByText(/Cmd\/Ctrl \+ Enter/)).not.toBeInTheDocument();
-    /*
-     * Select-all then paste rather than clearing and retyping: CodeMirror
-     * handles a paste synchronously, whereas per-character typing depends on
-     * DOM observation that jsdom never flushes. The editor's interactive
-     * behaviour is verified in a browser; what matters here is that the edit is
-     * kept on the page.
-     */
-    await user.click(editor);
-    await user.keyboard('{Control>}a{/Control}');
-    await user.paste('改过的内容');
-
-    await waitFor(() => {
-      expect(editor).toHaveTextContent('改过的内容');
+    const view = streamEditor();
+    const from = view.state.doc.toString().indexOf('原始内容');
+    act(() => {
+      view.dispatch({
+        changes: {
+          from,
+          to: from + '原始内容'.length,
+          insert: '改过的内容',
+        },
+      });
     });
+
+    expect(streamText()).toContain('改过的内容');
+    expect(streamText()).not.toContain('原始内容');
+    expect(screen.queryByLabelText('编辑条目')).not.toBeInTheDocument();
   });
 
   it('keeps storage state out of the reading surface, behind settings', async () => {
@@ -573,7 +549,7 @@ describe('JournalPage', () => {
     await user.click(composer);
     await user.type(composer, '买燕麦奶 #购物');
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByRole('button', { name: '#购物' })).toBeInTheDocument());
+    await waitFor(() => expect(streamText()).toContain('#购物'));
 
     await user.click(screen.getByRole('button', { name: '窗口搜索' }));
     await user.type(screen.getByLabelText('搜索工作区'), '#购物');
@@ -592,8 +568,14 @@ describe('JournalPage', () => {
     await user.type(composer, '整理资料 #工作');
     await user.keyboard('{Enter}');
 
-    const tag = await screen.findByRole('button', { name: '#工作' });
-    await user.click(tag);
+    /*
+     * Tag clicks are cursor/token-driven inside CodeMirror rather than React
+     * buttons. The page-level guarantee is that the same spelling reaches the
+     * one search entrance.
+     */
+    await waitFor(() => expect(streamText()).toContain('#工作'));
+    await user.click(screen.getByRole('button', { name: '窗口搜索' }));
+    await user.type(screen.getByLabelText('搜索工作区'), '#工作');
 
     await waitFor(() => expect(screen.getByLabelText('搜索工作区')).toHaveValue('#工作'));
   });
@@ -660,44 +642,6 @@ describe('JournalPage', () => {
    );
   });
 
-  it('keeps an entry as a template, and starts the next thought from it', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    // Something worth keeping: the shape someone arrived at after writing it
-    // once (`F-OE-011` US-OE-011.2).
-    const composer = await screen.findByLabelText('写点什么');
-    await user.click(composer);
-    await user.keyboard('* 每周复盘 %<%Y-%m-%d>{Enter}');
-    // The entry is on the page once its card is, and the card is what carries
-    // the menu the text is saved from.
-    await waitFor(() => expect(screen.getByRole('button', { name: '更多操作' })).toBeInTheDocument());
-
-    await user.click(screen.getByRole('button', { name: '更多操作' }));
-    await user.click(screen.getByRole('menuitem', { name: '存为模板' }));
-    await user.type(await screen.findByLabelText('模板名称'), '每周复盘');
-    await user.click(screen.getByRole('button', { name: '存为模板' }));
-
-    expect(await screen.findByText(/已存为模板「每周复盘」/)).toBeInTheDocument();
-
-    /*
-     * The placeholder was stored as written and becomes a date when the
-     * template is used, never when it was saved (`ADR-0019`).
-     */
-    const today = new Date();
-    const stamp = [
-      today.getFullYear(),
-      String(today.getMonth() + 1).padStart(2, '0'),
-      String(today.getDate()).padStart(2, '0'),
-    ].join('-');
-
-    await user.click(screen.getByRole('button', { name: '模板' }));
-    const menu = await screen.findByRole('list', { name: '模板' });
-    await user.click(within(menu).getByRole('button', { name: /每周复盘/ }));
-
-    expect(screen.getByLabelText('写点什么')).toHaveValue(`* 每周复盘 ${stamp}`);
-  });
-
   it('undoes a capture with the keyboard and redoes it', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -715,7 +659,7 @@ describe('JournalPage', () => {
     await waitFor(() => expect(screen.getByText('undo me')).toBeInTheDocument());
   });
 
-  it('leaves Cmd+Z to the block editor while editing a block', async () => {
+  it('keeps Cmd+Z inside the stream editor instead of undoing a capture', async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -725,18 +669,38 @@ describe('JournalPage', () => {
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByText('editing target')).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: 'editing target' }));
-    await screen.findByLabelText('编辑条目');
-    await user.keyboard('{Control>}z{/Control}');
-    // Escape leaves the entry where it is: there is no reading mode to return
-    // to (`ADR-0291`).
-    await user.keyboard('{Escape}');
+    const view = streamEditor();
+    const from = streamText().indexOf('editing target');
+    act(() => {
+      view.focus();
+      view.dispatch({
+        selection: { anchor: from },
+        changes: {
+          from,
+          to: from + 'editing target'.length,
+          insert: 'editing revised',
+        },
+      });
+    });
+    expect(streamText()).toContain('editing revised');
+
+    act(() => {
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'z',
+          code: 'KeyZ',
+          metaKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
 
     /*
      * The journal must not undo the capture out from under the open editor: if
-     * it had, the block would no longer be listed.
+     * it had, the editor document itself would no longer be listed.
      */
-    expect(screen.getByText('editing target')).toBeInTheDocument();
+    expect(streamText()).toContain('editing revised');
   });
 
   it('runs a journal command from the palette', async () => {
@@ -753,51 +717,16 @@ describe('JournalPage', () => {
     expect(await screen.findByLabelText('捕捉内容')).toBeInTheDocument();
   });
 
-  it('shows a backlink and opens the entries that reference the one clicked', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    const composer = await screen.findByLabelText('写点什么');
-    await user.click(composer);
-    await user.type(composer, 'the original thought');
-    await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByText('the original thought')).toBeInTheDocument());
-
-    // Take the reference the way a user would: from the entry's own control.
-    await user.click(screen.getByRole('button', { name: '更多操作' }));
-    await user.click(screen.getByRole('menuitem', { name: '复制引用' }));
-    const reference = await navigator.clipboard.readText();
-
-    await user.click(composer);
-    await user.type(composer, `as noted in ${reference}`);
-    await user.keyboard('{Enter}');
-
-    const chip = await screen.findByRole('button', { name: '被引用 1' });
-    await user.click(chip);
-
-    // The reference text is what the referencing entry contains, so searching
-    // for it is the backlink list.
-    await waitFor(() => {
-      expect(screen.getByLabelText('搜索工作区')).toHaveValue(reference);
-    });
-    // Results arrive after the search debounce, so wait for them too.
-    await waitFor(() => {
-      expect(screen.getByText(/as noted in/)).toBeInTheDocument();
-    });
-  });
-
-  it('offers fold and unfold as commands', async () => {
+  it('does not keep the retired day-fold commands in the palette', async () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByLabelText('写点什么');
 
     await user.keyboard('{Control>}{Shift>}p{/Shift}{/Control}');
     const paletteSearch = await screen.findByLabelText('搜索命令');
-    // `fold` is a substring of `unfold`, so one query reaches both commands.
     await user.type(paletteSearch, 'fold');
 
-    expect(screen.getByRole('button', { name: /展开全部/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /折叠所有过往日期/ })).toBeInTheDocument();
+    expect(await screen.findByText('没有匹配的命令。')).toBeInTheDocument();
   });
 
   it('offers the tag vocabulary while searching and filters by it', async () => {
@@ -828,54 +757,6 @@ describe('JournalPage', () => {
       expect(screen.getByText(/买燕麦奶/)).toBeInTheDocument();
     });
     expect(screen.queryByText('开会')).not.toBeInTheDocument();
-  });
-
-  it('notices when two entries are related, and says why', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    const composer = await screen.findByLabelText('写点什么');
-    await user.click(composer);
-    await user.type(composer, '项目复盘 #项目');
-    await user.keyboard('{Enter}');
-    // The tag renders as its own control, so the line's text is split.
-    await waitFor(() => expect(screen.getByText(/项目复盘/)).toBeInTheDocument());
-    await user.click(composer);
-    await user.type(composer, '项目排期 #项目');
-    await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByText(/项目排期/)).toBeInTheDocument());
-
-    // Each entry now points at the other, without anyone asking.
-    const chips = await screen.findAllByRole('button', { name: /相关 1/ });
-    expect(chips).toHaveLength(2);
-
-    await user.click(chips[0]);
-
-    // The suggestion says what the connection is, so it can be judged.
-    expect(await screen.findByText('共同标签 #项目')).toBeInTheDocument();
-  });
-
-  it('opens a suggested entry from its suggestion', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    const composer = await screen.findByLabelText('写点什么');
-    await user.click(composer);
-    await user.type(composer, 'first note #shared');
-    await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByText(/first note/)).toBeInTheDocument());
-    await user.click(composer);
-    await user.type(composer, 'second note #shared');
-    await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByText(/second note/)).toBeInTheDocument());
-
-    await user.click((await screen.findAllByRole('button', { name: /相关 1/ }))[0]);
-    await user.click(await screen.findByRole('button', { name: /共同标签/ }));
-
-    // Entries are addressable by id, which is what makes this navigable today.
-    await waitFor(() => {
-      expect(screen.getByLabelText('搜索工作区')).not.toHaveValue('');
-    });
   });
 
   it('exports the current view as a Markdown download', async () => {
@@ -1143,28 +1024,21 @@ describe('JournalPage', () => {
     }
   });
 
-  it('reorders entries with the move controls', async () => {
+  it('keeps capture-time order without entry menus', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    /**
-     * Reads the two fixtures back in the order they are rendered.
-     *
-     * An entry swaps between a reading button and the editor as focus and
-     * proximity change, so the row is the stable observation point. Reading
-     * only the visible names keeps this test about order rather than about
-     * whichever surface happens to be active under parallel load.
-     */
-    const order = () =>
-      [...document.querySelectorAll('[data-journal-entry]')]
-        .map((element) => {
-          const text = element.textContent ?? '';
-          if (text.includes('older')) {
-            return 'older';
-          }
-          return text.includes('newer') ? 'newer' : null;
-        })
-        .filter((name): name is 'older' | 'newer' => name !== null);
+    /** Reads the two fixtures in the order the one editor composes them. */
+    const order = (): ('older' | 'newer')[] => {
+      const text = streamText();
+      return [
+        { name: 'older' as const, at: text.indexOf('older') },
+        { name: 'newer' as const, at: text.indexOf('newer') },
+      ]
+        .filter((item) => item.at >= 0)
+        .sort((left, right) => left.at - right.at)
+        .map((item) => item.name);
+    };
 
     const composer = await screen.findByLabelText('写点什么');
     await user.click(composer);
@@ -1181,17 +1055,8 @@ describe('JournalPage', () => {
      */
     expect(order()).toEqual(['older', 'newer']);
 
-    // The second row holds the newer entry; moving it up swaps the two on
-    // screen, which is the file's own "down".
-    await user.click(screen.getAllByRole('button', { name: '更多操作' })[1]);
-    await user.click(screen.getByRole('menuitem', { name: '上移' }));
-
-    /*
-     * A move re-reads the whole journal. Under the full parallel suite that
-     * read can take longer than the one-second default, so wait on the result
-     * rather than on a scheduler-sensitive interval.
-     */
-    await waitFor(() => expect(order()).toEqual(['newer', 'older']), { timeout: 8_000 });
+    expect(screen.queryByRole('button', { name: '更多操作' })).not.toBeInTheDocument();
+    expect(order()).toEqual(['older', 'newer']);
   });
 
   it('indents the block with Tab inside the editor', async () => {
@@ -1204,12 +1069,7 @@ describe('JournalPage', () => {
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByText('point')).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: /point/u }));
-    const editor = await screen.findByLabelText('编辑条目');
-    const view = EditorView.findFromDOM(editor as HTMLElement);
-    if (view === null) {
-      throw new Error('The editor did not mount.');
-    }
+    const view = streamEditor();
     const before = view.state.doc.toString();
     const item = before.indexOf('- item');
     act(() => {

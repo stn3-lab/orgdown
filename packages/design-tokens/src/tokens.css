@@ -39,7 +39,8 @@
   --app-font-ui:
     'Alibaba PuHuiTi 3.0', 'Alibaba PuHuiTi', 'SF Pro Text', -apple-system, BlinkMacSystemFont,
     'PingFang SC', 'Helvetica Neue', 'Noto Sans SC', system-ui, sans-serif;
-  --app-font-document: var(--app-font-ui);
+  --app-font-document-cjk: 'OrgDown Document CJK';
+  --app-font-document: var(--app-font-document-cjk), var(--app-font-ui);
   --app-font-mono: 'SFMono-Regular', 'SF Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
 
   /* Backgrounds — the window plane and the paper that rests on it. */

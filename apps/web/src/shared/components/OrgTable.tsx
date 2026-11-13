@@ -10,6 +10,13 @@ interface OrgTableProps {
   /** The alignments the rule declared, when it declared any. */
   readonly alignments: readonly ColumnAlignment[] | null;
   /**
+   * The source line where the table begins.
+   *
+   * A journal uses the same label on this block in its reading and editing
+   * surfaces so a swap can keep the visible table row under the reader.
+   */
+  readonly sourceLineStart?: number | undefined;
+  /**
    * Draws one cell's own text.
    *
    * Passed in rather than decided here, because a cell holds Org text and what
@@ -31,7 +38,13 @@ interface OrgTableProps {
  * @param props - Component props.
  * @returns The rendered table.
  */
-const OrgTable = ({ rows, headCount, alignments, renderCell }: OrgTableProps) => {
+const OrgTable = ({
+  rows,
+  headCount,
+  alignments,
+  sourceLineStart,
+  renderCell,
+}: OrgTableProps) => {
   const head = rows.slice(0, headCount);
   const body = rows.slice(headCount);
   const alignOf = (column: number): 'left' | 'right' | 'center' | undefined => {
@@ -56,7 +69,10 @@ const OrgTable = ({ rows, headCount, alignments, renderCell }: OrgTableProps) =>
   const asTabSeparated = rows.map((cells) => cells.join('\t')).join('\n');
 
   return (
-    <div className="relative my-3 max-w-full overflow-x-auto">
+    <div
+      data-org-source-line={sourceLineStart}
+      className="relative my-3 max-w-full overflow-x-auto"
+    >
       {/*
        * The copy control gets its own row above the table. Floating it over the
        * table's corner made it cover the last header cell at narrow widths.

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { EditorView } from '@codemirror/view';
 import {
@@ -88,8 +87,28 @@ const renderPage = () =>
     </CommandProvider>,
   );
 
+/** The one CodeMirror view that owns the normal journal stream. */
+const streamEditor = (): EditorView => {
+  const editor = screen.getByLabelText('随记');
+  const view = EditorView.findFromDOM(editor as HTMLElement);
+  if (view === null) {
+    throw new Error('The journal stream editor did not mount.');
+  }
+  return view;
+};
+
+/** Waits for the native ruler and reads the clock labels it currently draws. */
+const rulerTimes = async (): Promise<readonly string[]> => {
+  await waitFor(() => {
+    expect(document.querySelector('.cm-journalRuler')).not.toBeNull();
+  });
+  return [...document.querySelectorAll('.cm-journal-ruler-time')].map(
+    (node) => node.textContent ?? '',
+  );
+};
+
 describe('JournalPage day rhythm', () => {
-  it('draws a day chapter with a compact activity summary', async () => {
+  it('draws the day and every capture time in the native editor gutter', async () => {
     useWorkspaceWith(
       bucketOf('2026-01-05', [
         { time: '09:15', content: '想法 #写作' },
@@ -99,25 +118,19 @@ describe('JournalPage day rhythm', () => {
     );
     renderPage();
 
-    const chapter = await screen.findByText('2026年1月5日 周一');
-    const header = chapter.closest('[data-journal-day-header]');
-    expect(header).toHaveTextContent('3 条 · 09:15–10:30');
-    expect(header).toHaveTextContent('1 个待办');
-    expect(header).toHaveTextContent('2 个标签');
-    expect(header?.querySelector('button')).toHaveClass(
-      'sm:grid-cols-[36px_minmax(0,1fr)]',
-      'sm:gap-x-8',
+    await screen.findByText('想法');
+    expect(document.querySelectorAll('.cm-editor')).toHaveLength(1);
+    await waitFor(() => {
+      expect(document.querySelector('.cm-journal-ruler-day')).not.toBeNull();
+    });
+    expect(document.querySelector('.cm-journal-ruler-day')).toHaveTextContent(
+      '1/5',
     );
-
-    const entry = document.querySelector('[data-journal-entry]');
-    expect(entry).toHaveClass('sm:grid-cols-[36px_minmax(0,1fr)]', 'sm:gap-x-0');
-    expect(entry?.querySelector('[data-entry-track]')).toHaveClass(
-      'pl-7',
-      'sm:pl-8',
-    );
+    expect(await rulerTimes()).toEqual(['09:15', '09:18', '10:30']);
+    expect(document.querySelector('[data-journal-day-header]')).toBeNull();
   });
 
-  it('shows one clock per moment and no gap row', async () => {
+  it('does not add a second time row or a gap label to the source', async () => {
     useWorkspaceWith(
       bucketOf('2026-01-05', [
         { time: '09:15', content: '第一条' },
@@ -128,25 +141,13 @@ describe('JournalPage day rhythm', () => {
     renderPage();
 
     await screen.findByText('第一条');
-    const clocks = [...document.querySelectorAll('[data-entry-time]')]
-      .map((node) => node.textContent?.trim() ?? '')
-      .filter((text) => text !== '');
-
-    expect(clocks).toHaveLength(2);
-    expect(
-      [...document.querySelectorAll('[data-entry-time-caption]')].map(
-        (node) => node.textContent?.trim(),
-      ),
-    ).toEqual(['09:15', '10:30']);
-
-    const rows = [...document.querySelectorAll('[data-journal-entry]')];
-    expect(rows[1]?.querySelector('[data-entry-time-caption]')).toBeNull();
-    expect(screen.queryByText('2 条')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-entry-time]')).toHaveLength(0);
     expect(document.querySelectorAll('[data-journal-time-gap]')).toHaveLength(0);
     expect(screen.queryByText('1时12分')).not.toBeInTheDocument();
+    expect(await rulerTimes()).toEqual(['09:15', '09:18', '10:30']);
   });
 
-  it('keeps the reading controls on the toolbar and leaves only export on the right', async () => {
+  it('keeps the reading position and export on the toolbar', async () => {
     useWorkspaceWith(
       bucketOf('2026-01-05', [
         { time: '09:15', content: '第一条' },
@@ -158,7 +159,12 @@ describe('JournalPage day rhythm', () => {
     await screen.findByText('第一条');
     const toolbar = document.querySelector<HTMLElement>('[data-page-toolbar]');
     expect(toolbar).not.toBeNull();
-    expect(within(toolbar!).getByRole('button', { name: '选择记录' })).toBeInTheDocument();
+    expect(
+      toolbar!.querySelector('[data-journal-focus-time]'),
+    ).toHaveTextContent(/09:15|10:30/);
+    expect(
+      within(toolbar!).queryByRole('button', { name: '选择记录' }),
+    ).not.toBeInTheDocument();
     expect(within(toolbar!).queryByText('全部')).not.toBeInTheDocument();
     expect(within(toolbar!).queryByText('下一步')).not.toBeInTheDocument();
     expect(within(toolbar!).queryByText('读到这里')).not.toBeInTheDocument();
@@ -170,23 +176,7 @@ describe('JournalPage day rhythm', () => {
     ]);
   });
 
-  it('names the record nearest the reading focus and follows scrolling', async () => {
-    const resizeObservers: Array<{
-      readonly callback: ResizeObserverCallback;
-      readonly observer: ResizeObserver;
-    }> = [];
-    class ResizeObserverStub implements ResizeObserver {
-      constructor(callback: ResizeObserverCallback) {
-        resizeObservers.push({ callback, observer: this });
-      }
-
-      observe(): void {}
-
-      unobserve(): void {}
-
-      disconnect(): void {}
-    }
-    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  it('keeps every clock in the native editor gutter and a reading position on the toolbar', async () => {
     useWorkspaceWith(
       bucketOf('2026-01-05', [
         { time: '09:15', content: '第一条' },
@@ -196,47 +186,11 @@ describe('JournalPage day rhythm', () => {
     renderPage();
 
     await screen.findByText('第一条');
-    const main = document.querySelector('main');
-    expect(main).not.toBeNull();
-    Object.defineProperty(main!, 'clientHeight', { configurable: true, value: 600 });
-    main!.getBoundingClientRect = () =>
-      ({ top: 0, left: 0, right: 900, bottom: 600, width: 900, height: 600, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
-
-    const rows = [...document.querySelectorAll<HTMLElement>('[data-journal-entry]')];
-    expect(rows).toHaveLength(2);
-    rows[0]!.getBoundingClientRect = () =>
-      ({ top: 300, bottom: 380, left: 0, right: 800, width: 800, height: 80, x: 0, y: 300, toJSON: () => ({}) }) as DOMRect;
-    rows[1]!.getBoundingClientRect = () =>
-      ({ top: 100, bottom: 180, left: 0, right: 800, width: 800, height: 80, x: 0, y: 100, toJSON: () => ({}) }) as DOMRect;
-    act(() => {
-      main!.dispatchEvent(new Event('scroll'));
-    });
-
-    await waitFor(() => {
-      expect(document.querySelector('[data-journal-focus-time]')).toHaveTextContent('09:15');
-    });
-
-    rows[0]!.getBoundingClientRect = () =>
-      ({ top: -20, bottom: 60, left: 0, right: 800, width: 800, height: 80, x: 0, y: -20, toJSON: () => ({}) }) as DOMRect;
-    rows[1]!.getBoundingClientRect = () =>
-      ({ top: 160, bottom: 240, left: 0, right: 800, width: 800, height: 80, x: 0, y: 160, toJSON: () => ({}) }) as DOMRect;
-    /*
-     * Entering selection and swapping a row between reading and editing can
-     * move the stream without emitting a scroll event. A resize tick must be
-     * enough for the toolbar clock to follow that layout change.
-     */
-    act(() => {
-      for (const { callback, observer } of resizeObservers) {
-        callback([], observer);
-      }
-    });
-
-    await waitFor(() => {
-      expect(document.querySelector('[data-journal-focus-time]')).toHaveTextContent('10:30');
-    });
+    expect(document.querySelector('[data-journal-focus-time]')).not.toBeNull();
+    expect(await rulerTimes()).toEqual(['09:15', '10:30']);
   });
 
-  it('uses the configured moment window when merging nearby records', async () => {
+  it('keeps nearby captures separate when the moment window is configured', async () => {
     useWorkspaceWith(
       bucketOf('2026-01-05', [
         { time: '09:00', content: '第一条' },
@@ -248,14 +202,13 @@ describe('JournalPage day rhythm', () => {
     renderPage();
 
     await screen.findByText('第一条');
-    const clocks = [...document.querySelectorAll('[data-entry-time]')]
-      .map((node) => node.textContent?.trim() ?? '')
-      .filter((text) => text !== '');
-    expect(clocks).toEqual(['09:00', '09:15']);
+    expect(streamEditor().state.doc.toString()).toContain('第一条');
+    expect(streamEditor().state.doc.toString()).toContain('第二条');
+    expect(streamEditor().state.doc.toString()).toContain('第三条');
+    expect(await rulerTimes()).toEqual(['09:00', '09:05', '09:15']);
   });
 
-  it('carries the caret from one entry into the next', async () => {
-    const user = userEvent.setup();
+  it('places both records in one continuous CodeMirror document', async () => {
     useWorkspaceWith(
       bucketOf('2026-01-05', [
         { time: '09:15', content: '第一条' },
@@ -264,49 +217,16 @@ describe('JournalPage day rhythm', () => {
     );
     renderPage();
 
-    const firstReading = (await screen.findByText('第一条')).closest(
-      '[role="button"]',
-    );
-    const secondReading = screen.getByText('第二条').closest('[role="button"]');
-    if (
-      !(firstReading instanceof HTMLElement) ||
-      !(secondReading instanceof HTMLElement)
-    ) {
-      throw new Error('The entry readings did not mount.');
-    }
-
-    await user.click(firstReading);
-    await user.click(secondReading);
-    const editors = await screen.findAllByLabelText('编辑条目');
-    const first = EditorView.findFromDOM(editors[0] as HTMLElement);
-    const second = EditorView.findFromDOM(editors[1] as HTMLElement);
-    if (first === null || second === null) {
-      throw new Error('Both entry editors did not mount.');
-    }
-
-    act(() => {
-      first.dispatch({ selection: { anchor: first.state.doc.length } });
-      first.focus();
+    await screen.findByText('第一条');
+    expect(document.querySelectorAll('.cm-editor')).toHaveLength(1);
+    const text = streamEditor().state.doc.toString();
+    expect(text.indexOf('第一条')).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf('第一条')).toBeLessThan(text.indexOf('第二条'));
+    await waitFor(() => {
+      expect(
+        document.querySelectorAll('.cm-line[data-journal-entry-id]'),
+      ).toHaveLength(2);
     });
-    await act(async () => {
-      await new Promise((resolve) => window.setTimeout(resolve, 0));
-    });
-    await user.keyboard('{ArrowDown}');
-    await waitFor(() => expect(second.state.selection.main.head).toBe(0));
-    expect(editors[1]).toContain(document.activeElement);
-
-    act(() => {
-      second.dispatch({ selection: { anchor: 0 } });
-      second.focus();
-    });
-    await act(async () => {
-      await new Promise((resolve) => window.setTimeout(resolve, 0));
-    });
-    await user.keyboard('{ArrowUp}');
-    await waitFor(() =>
-      expect(first.state.selection.main.head).toBe(first.state.doc.length),
-    );
-    expect(editors[0]).toContain(document.activeElement);
   });
 
   it('marks the live end with the current clock', async () => {

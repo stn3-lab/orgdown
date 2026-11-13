@@ -1,7 +1,9 @@
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { EditorView } from '@codemirror/view';
 import { appendJournalEntry, createJournalEntry, resolveJournalBucket } from '@orgdown/orgdown-core';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
@@ -77,15 +79,6 @@ const renderWithChat = ({ search = false }: { readonly search?: boolean } = {}) 
 /** The chips the dock is showing. */
 const context = () => screen.findByRole('group', { name: '对话可以读到的东西' });
 
-/** The entry card for one id, so a query cannot land on the navigation rail. */
-const cardOf = (id: string): HTMLElement => {
-  const card = document.querySelector(`[data-entry-id="${id}"]`);
-  if (card === null) {
-    throw new Error(`No entry card for ${id}`);
-  }
-  return card as HTMLElement;
-};
-
 describe('what the timeline offers the chat', () => {
   it('attaches the results a search found', async () => {
     seed();
@@ -105,21 +98,6 @@ describe('what the timeline offers the chat', () => {
     ).toBeInTheDocument();
   });
 
-  it('attaches the entries the user selected, and only those', async () => {
-    seed();
-    const user = userEvent.setup();
-    renderWithChat();
-
-    await user.click(await screen.findByRole('button', { name: '选择记录' }));
-    await screen.findByText('买了燕麦奶');
-    await user.click(within(cardOf('entry-1')).getByRole('button', { name: /买了燕麦奶/ }));
-
-    const chips = await context();
-    expect(
-      await within(chips).findByRole('button', { name: '移除上下文：选中的 1 条' }),
-    ).toBeInTheDocument();
-  });
-
   it('offers nothing while the page has nothing to offer', async () => {
     seed();
     renderWithChat();
@@ -133,15 +111,26 @@ describe('what the timeline offers the chat', () => {
 
   it('offers the text selected while editing an entry', async () => {
     seed();
-    const user = userEvent.setup();
     renderWithChat();
 
-    // Clicking an entry opens its editor in place (`F-CI-001` AC3).
-    await screen.findByText('买了燕麦奶');
-    await user.click(within(cardOf('entry-1')).getByRole('button', { name: /买了燕麦奶/ }));
-    const editor = await screen.findByLabelText('编辑条目');
-    await user.click(editor);
-    await user.keyboard('{Control>}a{/Control}');
+    /*
+     * The stream is one editor, so a selection is reported by CodeMirror rather
+     * than by whichever card happened to hold the DOM range.
+     */
+    const editor = await screen.findByLabelText('随记');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The journal editor did not mount.');
+    }
+    await waitFor(() =>
+      expect(view.state.doc.toString()).toContain('买了燕麦奶'),
+    );
+    await act(async () => {
+      view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => resolve());
+      });
+    });
 
     const chips = await context();
     expect(

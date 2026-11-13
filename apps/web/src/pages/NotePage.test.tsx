@@ -9,7 +9,6 @@ import {
   resolveJournalBucket,
 } from '@orgdown/orgdown-core';
 import { createMemoryStorage, type StoragePort } from '@/shared/lib/storage';
-import { formatJournalDay, toLocalDay } from '@/shared/lib/date/format-captured-at';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { markWorkspaceChanged } from '@/app/providers/use-workspace-repositories';
 import { announceExternalChange } from '@/shared/lib/workspace/external-change';
@@ -262,6 +261,99 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   delete (document as Partial<Document>).elementFromPoint;
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    value: 'visible',
+  });
+});
+
+describe('a note that is still being written', () => {
+  it('writes the editor when the page is left without a blur', async () => {
+    const storage = seed();
+    renderApp();
+
+    const editor = await screen.findByLabelText('文稿正文');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The note editor did not mount.');
+    }
+    replaceEditorDocument(
+      view,
+      '#+TITLE: Reading notes\n\nwritten before the page went away\n',
+    );
+
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    await waitFor(async () => {
+      await expect(storage.readText('notes/reading.org')).resolves.toBe(
+        '#+TITLE: Reading notes\n\nwritten before the page went away\n',
+      );
+    });
+  });
+
+  it('writes the editor when the tab becomes hidden', async () => {
+    const storage = seed();
+    renderApp();
+
+    const editor = await screen.findByLabelText('文稿正文');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The note editor did not mount.');
+    }
+    replaceEditorDocument(
+      view,
+      '#+TITLE: Reading notes\n\nwritten before the tab hid\n',
+    );
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    });
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    await waitFor(async () => {
+      await expect(storage.readText('notes/reading.org')).resolves.toBe(
+        '#+TITLE: Reading notes\n\nwritten before the tab hid\n',
+      );
+    });
+  });
+
+  it('says a write failed, keeps the text, and tries again', async () => {
+    const storage = seed();
+    renderApp();
+
+    const editor = await screen.findByLabelText('文稿正文');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The note editor did not mount.');
+    }
+    vi.spyOn(storage, 'writeText').mockRejectedValueOnce(new Error('disk full'));
+    replaceEditorDocument(
+      view,
+      '#+TITLE: Reading notes\n\nwords that did not reach the disk\n',
+    );
+    saveEditorOnBlur(editor);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('没存上');
+    // A failed write keeps the words where they were typed.
+    expect(editor).toHaveTextContent('words that did not reach the disk');
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    });
+    await waitFor(async () => {
+      await expect(storage.readText('notes/reading.org')).resolves.toBe(
+        '#+TITLE: Reading notes\n\nwords that did not reach the disk\n',
+      );
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    );
+  });
 });
 
 describe('mentions that nobody linked yet', () => {
@@ -934,158 +1026,6 @@ describe('a note and the graph around it', () => {
 
     expect(await screen.findByRole('heading', { name: 'Reading notes' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '被引用' })).not.toBeInTheDocument();
-  });
-
-
-  it('remembers a discovery the user calls irrelevant', async () => {
-    const user = userEvent.setup();
-    const storage = createMemoryStorage({
-      'notes/reading.org': '#+TITLE: Reading notes\n\n* Summary\nspacing things out\n',
-      'notes/interval.org': '#+TITLE: 间隔重复\n\nforgetting is not failure\n',
-    });
-    workspaceRef.current = {
-      storage,
-      status: 'memory',
-      isSovereign: false,
-      canConnectDirectory: false,
-      settings: { journalGranularity: 'weekly' },
-      connectDirectory: async () => false,
-      updateSettings: async () => undefined,
-    };
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        text: async () => JSON.stringify({ text: '1. 讲的是同一件事\n', agent: 'codex' }),
-      })),
-    );
-
-    renderApp('/notes/reading');
-    await screen.findByLabelText('文稿正文');
-    await user.click(await screen.findByRole('button', { name: '让 agent 找一找' }));
-
-    const section = screen.getByRole('region', { name: '相关发现' });
-    await user.click(within(section).getByRole('button', { name: '标为不相关：间隔重复' }));
-
-    /*
-     * The verdict is about this suggestion in this note, and it is written down
-     * where the workspace keeps its aids (`ADR-0009`, `ADR-0074`): the answer
-     * the agent gave is still in memory, and the row goes anyway.
-     */
-    await waitFor(async () => {
-      await expect(storage.readText('.orgdown/ai/feedback.json')).resolves.toContain('discovery');
-    });
-    expect(within(section).queryByText('间隔重复')).not.toBeInTheDocument();
-    expect(await within(section).findByText(/不会再出现在这里/)).toBeInTheDocument();
-  });
-
-  it('keeps what the agent found for this note, so the next visit owes nothing', async () => {
-    /*
-     * `ADR-0170`, and the complaint it answers: the list lived in the page, so
-     * walking away from the note threw it out and coming back spent the user's
-     * agent on the same question. It is written beside the workspace now, and the
-     * second visit shows it **without asking** — dated, because it is a claim
-     * about a workspace that keeps being written in.
-     */
-    const user = userEvent.setup();
-    const storage = createMemoryStorage({
-      'notes/reading.org': '#+TITLE: Reading notes\n\n* Summary\nspacing things out\n',
-      'notes/interval.org': '#+TITLE: 间隔重复\n\nforgetting is not failure\n',
-    });
-    workspaceRef.current = {
-      storage,
-      status: 'memory',
-      isSovereign: false,
-      canConnectDirectory: false,
-      settings: { journalGranularity: 'weekly' },
-      connectDirectory: async () => false,
-      updateSettings: async () => undefined,
-    };
-    const asked = vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify({ text: '1. 讲的是同一件事\n', agent: 'codex' }),
-    }));
-    vi.stubGlobal('fetch', asked);
-
-    const first = renderApp('/notes/reading');
-    await screen.findByLabelText('文稿正文');
-    await user.click(await screen.findByRole('button', { name: '让 agent 找一找' }));
-
-    const section = await screen.findByRole('region', { name: '相关发现' });
-    expect(await within(section).findByText(/按意思找到 1 条/u)).toBeInTheDocument();
-    await waitFor(async () => {
-      await expect(storage.readText('.orgdown/discoveries.json')).resolves.toContain('note:interval');
-    });
-    const calls = asked.mock.calls.length;
-    first.unmount();
-
-    // The same note, opened again.
-    renderApp('/notes/reading');
-    const again = await screen.findByRole('region', { name: '相关发现' });
-
-    expect(await within(again).findByText('间隔重复')).toBeInTheDocument();
-    expect(within(again).getByText(/记下的/u)).toBeInTheDocument();
-    // A list that is already there can still be refreshed.
-    expect(within(again).getByRole('button', { name: '再找一次' })).toBeInTheDocument();
-    expect(asked.mock.calls.length).toBe(calls);
-  });
-
-  it('asks the agent for documents that mean the same thing, not the ones already linked', async () => {
-    const user = userEvent.setup();
-    const storage = createMemoryStorage({
-      'notes/reading.org': '#+TITLE: Reading notes\n\n* Summary\nspacing things out\n',
-      // Linked to, so it is not a discovery: the graph already connects it.
-      'notes/linked.org': '#+TITLE: Linked note\n\nsee [[orgdown://note/reading][reading]]\n',
-      // Not linked, not named — the case only a reader can find.
-      'notes/interval.org': '#+TITLE: 间隔重复\n\nforgetting is not failure\n',
-    });
-    workspaceRef.current = {
-      storage,
-      status: 'memory',
-      isSovereign: false,
-      canConnectDirectory: false,
-      settings: { journalGranularity: 'weekly' },
-      connectDirectory: async () => false,
-      updateSettings: async () => undefined,
-    };
-
-    const prompts: string[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (_url: string, init?: { readonly body?: string }) => {
-        prompts.push(
-          (JSON.parse(init?.body ?? '{}') as { readonly prompt?: string }).prompt ?? '',
-        );
-        return {
-          ok: true,
-          status: 200,
-          text: async () => JSON.stringify({ text: '1. 讲的是同一件事\n', agent: 'codex' }),
-        };
-      }),
-    );
-
-    renderApp('/notes/reading');
-    await screen.findByLabelText('文稿正文');
-
-    await user.click(await screen.findByRole('button', { name: '让 agent 找一找' }));
-
-    expect(await screen.findByText('讲的是同一件事')).toBeInTheDocument();
-    const section = screen.getByRole('region', { name: '相关发现' });
-    expect(within(section).getByText('间隔重复')).toBeInTheDocument();
-    expect(within(section).getByText(/由 codex 判断/)).toBeInTheDocument();
-
-    /*
-     * What was sent is the workspace index minus what the graph already says:
-     * the linked note is not a discovery (`F-IA-005` AC4), and the note itself
-     * is not related to itself.
-     */
-    const prompt = prompts[0] ?? '';
-    expect(prompt).toContain('间隔重复');
-    expect(prompt).toContain('Reading notes');
-    expect(prompt).not.toContain('Linked note');
-    vi.unstubAllGlobals();
   });
 
   it('shows the sentence a backlink comes from', async () => {
@@ -1805,22 +1745,6 @@ describe('a document is an output', () => {
     expect(screen.queryByRole('region', { name: '来源' })).not.toBeInTheDocument();
   });
 
-  it('writes how far along the document is into the file', async () => {
-    const storage = seed('正文。');
-    const user = userEvent.setup();
-    renderApp();
-
-    // Nothing is declared until the user says so: an unstated note is not a
-    // draft, and the file is the only place the answer lives.
-    await user.click(await screen.findByRole('button', { name: '文档状态' }));
-    await user.click(await screen.findByRole('menuitem', { name: '成形中' }));
-
-    await waitFor(async () => {
-      await expect(storage.readText('notes/reading.org')).resolves.toContain('#+STATUS: shaping');
-    });
-    expect(await screen.findByRole('button', { name: '文档状态' })).toHaveTextContent('成形中');
-  });
-
   it('adds who the document is for in the editable file header source', async () => {
     const storage = seed('#+AUTHOR: San\n\n正文。');
     const user = userEvent.setup();
@@ -1897,420 +1821,6 @@ describe('a document is an output', () => {
     await waitFor(() => {
       expect(within(chips).queryByRole('button', { name: /选中的 \d+ 行/ })).not.toBeInTheDocument();
     });
-  });
-});
-
-describe('what this author has done before', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  /**
-   * Seeds a new note and an old entry that shares a tag with it.
-   *
-   * The entry is from January, so it is months old by the rule's clock; the
-   * note being written has no date of its own at all, which is the normal case
-   * for a note somebody just started.
-   *
-   * @returns The storage, for assertions.
-   */
-  const seedWithOldWork = (): StoragePort => {
-    const bucket = resolveJournalBucket(new Date(2026, 0, 5), 'weekly');
-    const draft = createJournalEntry('上一个项目踩过的坑 #工作', {
-      id: 'old-entry',
-      now: new Date(2026, 0, 5, 9, 0).toISOString(),
-    });
-    if (draft === null) {
-      throw new Error('Fixture content must not be empty.');
-    }
-
-    const storage = createMemoryStorage({
-      [bucket.path]: appendJournalEntry('', draft, bucket),
-      'notes/reading.org': '#+TITLE: Reading notes\n\n又要做一次迁移 #工作\n',
-    });
-    workspaceRef.current = {
-      storage,
-      status: 'memory',
-      isSovereign: false,
-      canConnectDirectory: false,
-      settings: { journalGranularity: 'weekly' },
-      connectDirectory: async () => false,
-      updateSettings: async () => undefined,
-    };
-    return storage;
-  };
-
-  it('finds the old record that shares a tag, and says why it is there', async () => {
-    seedWithOldWork();
-    renderApp();
-
-    const section = await screen.findByRole('region', { name: '旧知识' });
-
-    // The program's own reason, and how old it is — never "you have not looked
-    // at this since", which the files cannot say.
-    expect(within(section).getByText(/天前 · 共同标签 #工作/)).toBeInTheDocument();
-    // The title and its opening are both the entry's one line, which is the
-    // point: the row shows the record itself.
-    expect(within(section).getAllByText('上一个项目踩过的坑 #工作')).not.toHaveLength(0);
-  });
-
-  it('says nothing when nothing old shares anything with the note', async () => {
-    seed('a thought with no tags at all');
-    renderApp();
-
-    const section = await screen.findByRole('region', { name: '旧知识' });
-    expect(
-      within(section).getByText(/还没有够旧的、又和这篇有共同标签或引用的记录/),
-    ).toBeInTheDocument();
-  });
-
-  it('asks the agent which of them this new work needs', async () => {
-    const user = userEvent.setup();
-    seedWithOldWork();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        text: async () =>
-          JSON.stringify({
-            text: JSON.stringify({
-              useful: [{ id: 'journal:old-entry', why: '当年就是这一步踩的坑' }],
-            }),
-            agent: 'codex',
-          }),
-      })),
-    );
-    renderApp();
-
-    const section = await screen.findByRole('region', { name: '旧知识' });
-    await user.click(within(section).getByRole('button', { name: '让 agent 挑一挑' }));
-
-    expect(await within(section).findByText('由 codex 挑出 1 条')).toBeInTheDocument();
-    expect(within(section).getByText('当年就是这一步踩的坑')).toBeInTheDocument();
-  });
-
-  it('stops offering what the user has said no to, and can take it back', async () => {
-    const user = userEvent.setup();
-    const storage = seedWithOldWork();
-    renderApp();
-
-    const section = await screen.findByRole('region', { name: '旧知识' });
-    await user.click(
-      within(section).getByRole('button', { name: '标为不相关：上一个项目踩过的坑 #工作' }),
-    );
-
-    /*
-     * The verdict is per surface, per note and per document, and it is written
-     * beside the workspace like every other aid (`ADR-0009`, `ADR-0074`) —
-     * which is what stops every section from offering the same thing again
-     * tomorrow.
-     */
-    await waitFor(async () => {
-      await expect(storage.readText('.orgdown/ai/feedback.json')).resolves.toContain(
-        'old-knowledge',
-      );
-    });
-    expect(await within(section).findByText(/不会再出现在这里/)).toBeInTheDocument();
-    expect(
-      within(section).queryByText('上一个项目踩过的坑 #工作'),
-    ).not.toBeInTheDocument();
-
-    // And a verdict nobody can take back would be a trap.
-    await user.click(within(section).getByRole('button', { name: '撤销' }));
-    // The title and its excerpt are the entry's one line, so both match.
-    await waitFor(() =>
-      expect(
-        within(section).getAllByText('上一个项目踩过的坑 #工作').length,
-      ).toBeGreaterThan(0),
-    );
-  });
-
-  it('cites one into the note, through the ordinary undoable write', async () => {
-    const user = userEvent.setup();
-    const storage = seedWithOldWork();
-    renderApp();
-
-    const section = await screen.findByRole('region', { name: '旧知识' });
-    await user.click(within(section).getByRole('button', { name: '引到正文' }));
-
-    /*
-     * A reference, written into the note: the file is the record of the
-     * connection, so the link graph sees it the moment it is saved, and one
-     * `Cmd+Z` takes it back (`F-OE-016`).
-     */
-    await waitFor(async () => {
-      await expect(storage.readText('notes/reading.org')).resolves.toContain(
-        '[[orgdown://journal/old-entry]',
-      );
-    });
-    /*
-     * And the row is gone, for the honest reason: this note now points at it,
-     * so it is no longer something the graph has to remind anybody of — the
-     * section says that rather than pretending nothing was ever there.
-     */
-    expect(
-      await within(section).findByText('引到正文的那几条，这篇现在已经指着它们了。'),
-    ).toBeInTheDocument();
-  });
-});
-
-describe('the section this note may be missing', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  /**
-   * Seeds this note and two siblings on the same subject.
-   *
-   * The siblings share the tag `#工作`, and both have a 「检查清单」 section the
-   * note being written does not — which is the whole rule: two of your own
-   * documents have a shape this one lacks.
-   *
-   * @returns The storage, for assertions.
-   */
-  const seedWithSiblings = (): StoragePort => {
-    const storage = createMemoryStorage({
-      'notes/reading.org': '#+TITLE: Reading notes\n\n* 目标\n\n* 方法\n\n#工作\n',
-      'notes/plan-a.org': '#+TITLE: Plan A\n\n* 检查清单\n- 谁来验收\n\n#工作\n',
-      'notes/plan-b.org': '#+TITLE: Plan B\n\n* 检查清单\n- 什么时候回看\n\n#工作\n',
-    });
-    workspaceRef.current = {
-      storage,
-      status: 'memory',
-      isSovereign: false,
-      canConnectDirectory: false,
-      settings: { journalGranularity: 'weekly' },
-      connectDirectory: async () => false,
-      updateSettings: async () => undefined,
-    };
-    return storage;
-  };
-
-  it('says which section the note’s siblings share and it lacks', async () => {
-    seedWithSiblings();
-    renderApp();
-
-    const section = await screen.findByRole('region', { name: '可能缺的一节' });
-
-    expect(within(section).getByText('「检查清单」')).toBeInTheDocument();
-    expect(within(section).getByText(/你别的 2 篇里有「检查清单」/)).toBeInTheDocument();
-    // Nothing can be written until the agent has said what to call it.
-    expect(within(section).getByRole('button', { name: '加一节' })).toBeDisabled();
-  });
-
-  it('lets a gap be called irrelevant too, and it stops being compared', async () => {
-    const user = userEvent.setup();
-    seedWithSiblings();
-    renderApp();
-
-    const section = await screen.findByRole('region', { name: '可能缺的一节' });
-    await user.click(within(section).getByRole('button', { name: '标为不相关：检查清单' }));
-
-    // A gap is a title, not a document: the verdict is about this heading, in
-    // this note, and the row does not come back next time.
-    expect(await within(section).findByText(/不会再出现在这里/)).toBeInTheDocument();
-    expect(within(section).queryByText('「检查清单」')).not.toBeInTheDocument();
-  });
-
-  it('draws nothing at all when the note has no siblings to compare with', async () => {
-    seed('a thought with no tags at all');
-    renderApp();
-
-    await screen.findByLabelText('文稿正文');
-    expect(screen.queryByRole('region', { name: '可能缺的一节' })).not.toBeInTheDocument();
-  });
-
-  it('lets the agent phrase the gap, and writes the section it suggests', async () => {
-    const user = userEvent.setup();
-    const storage = seedWithSiblings();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        text: async () =>
-          JSON.stringify({
-            text: JSON.stringify({
-              gaps: [
-                {
-                  id: '检查清单',
-                  topic: '每一步的验收方式',
-                  why: '你别的两篇都是先写清楚谁来验收，才没有再返工',
-                },
-              ],
-            }),
-            agent: 'codex',
-          }),
-      })),
-    );
-    renderApp();
-
-    const section = await screen.findByRole('region', { name: '可能缺的一节' });
-    await user.click(within(section).getByRole('button', { name: '让 agent 看一看' }));
-
-    /*
-     * Dated, because the judgement outlives the page now (`ADR-0174`): the line
-     * says when it was made either way, so this visit's answer and a remembered
-     * one read as the same kind of statement.
-     */
-    const today = formatJournalDay(toLocalDay(new Date()));
-    expect(
-      await within(section).findByText(new RegExp(`由 codex 挑出 1 处 · ${today} 比的`, 'u')),
-    ).toBeInTheDocument();
-    expect(within(section).getByText('每一步的验收方式')).toBeInTheDocument();
-    expect(within(section).getByText(/你别的两篇都是先写清楚谁来验收/)).toBeInTheDocument();
-
-    await user.click(within(section).getByRole('button', { name: '加一节' }));
-
-    // A heading with nothing under it, which is what "I will write this" looks
-    // like in a file — and one `Cmd+Z` takes it back.
-    await waitFor(async () => {
-      await expect(storage.readText('notes/reading.org')).resolves.toContain('* 每一步的验收方式');
-    });
-    expect(await within(section).findByRole('button', { name: '已加进这篇' })).toBeDisabled();
-  });
-
-  it('can put the gap in the task list instead', async () => {
-    const user = userEvent.setup();
-    const storage = seedWithSiblings();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        text: async () =>
-          JSON.stringify({
-            text: JSON.stringify({ gaps: [{ id: '检查清单', topic: '问清谁验收', why: 'R' }] }),
-            agent: 'codex',
-          }),
-      })),
-    );
-    renderApp();
-
-    const section = await screen.findByRole('region', { name: '可能缺的一节' });
-    await user.click(within(section).getByRole('button', { name: '让 agent 看一看' }));
-    await user.click(await within(section).findByRole('button', { name: '记成待办' }));
-
-    await waitFor(async () => {
-      await expect(storage.readText('notes/reading.org')).resolves.toContain('- [ ] 问清谁验收');
-    });
-  });
-
-  it('drops a topic the agent never named', async () => {
-    const user = userEvent.setup();
-    seedWithSiblings();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        text: async () =>
-          JSON.stringify({
-            text: JSON.stringify({ gaps: [{ id: '编的小节', topic: '编的', why: '编的' }] }),
-            agent: 'codex',
-          }),
-      })),
-    );
-    renderApp();
-
-    const section = await screen.findByRole('region', { name: '可能缺的一节' });
-    await user.click(within(section).getByRole('button', { name: '让 agent 看一看' }));
-
-    // A section nobody's notes have is not a gap in this one.
-    expect(
-      await within(section).findByText(new RegExp('由 codex 挑出 0 处', 'u')),
-    ).toBeInTheDocument();
-    expect(within(section).queryByText('编的')).not.toBeInTheDocument();
-  });
-
-  it('shows what a previous visit was told, without asking again', async () => {
-    /*
-     * `ADR-0174`: which absences matter — and the sentence each one would be
-     * written as — used to live in a `useState`. Coming back to the note bought
-     * the same reading a second time; now the note keeps it, keyed by the note,
-     * and the line says when it was judged.
-     *
-     * The day it was judged is counted back from the machine's today rather
-     * than written down: a judgement older than `GAP_MEMORY_DAYS` is dropped on
-     * read, so a fixed date would make this a test that goes red a month after
-     * it was written (`ADR-0254`).
-     */
-    const storage = seedWithSiblings();
-    const judgedAt = new Date();
-    judgedAt.setDate(judgedAt.getDate() - 3);
-    const judgedDay = toLocalDay(judgedAt);
-    await storage.writeText(
-      '.orgdown/gaps.json',
-      `${JSON.stringify({
-        version: 1,
-        entries: {
-          'note:reading': {
-            at: new Date(`${judgedDay}T10:00:00`).toISOString(),
-            agent: 'codex',
-            readCount: 1,
-            rows: [
-              {
-                id: '检查清单',
-                topic: '每一步的验收方式',
-                why: '你别的两篇都是先写清楚谁来验收',
-              },
-            ],
-          },
-        },
-      })}\n`,
-    );
-    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, text: async () => '{}' }));
-    vi.stubGlobal('fetch', fetchMock);
-    renderApp();
-
-    const section = await screen.findByRole('region', { name: '可能缺的一节' });
-    expect(
-      await within(section).findByText(
-        new RegExp(`由 codex 挑出 1 处 · ${formatJournalDay(judgedDay)} 比的`, 'u'),
-      ),
-    ).toBeInTheDocument();
-    expect(within(section).getByText('每一步的验收方式')).toBeInTheDocument();
-    expect(within(section).getByRole('button', { name: '再比一次' })).toBeInTheDocument();
-    // The whole point: nobody was asked.
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('keeps the remembered judgements the rules still find, and drops the rest', async () => {
-    /*
-     * The judgement is kept, the facts are today's (`ADR-0170`'s rule): this
-     * note's siblings may have changed since, and a topic for a section nobody
-     * shares any more would be advice about a different workspace.
-     */
-    const storage = seedWithSiblings();
-    await storage.writeText(
-      '.orgdown/gaps.json',
-      `${JSON.stringify({
-        version: 1,
-        entries: {
-          'note:reading': {
-            at: new Date().toISOString(),
-            agent: 'codex',
-            readCount: 1,
-            rows: [
-              { id: '检查清单', topic: '每一步的验收方式', why: '这条还在' },
-              { id: '早就没有的小节', topic: '旧的说法', why: '那时缺的' },
-            ],
-          },
-        },
-      })}\n`,
-    );
-    renderApp();
-
-    const section = await screen.findByRole('region', { name: '可能缺的一节' });
-    // The one that still holds is shown…
-    expect(await within(section).findByText('每一步的验收方式')).toBeInTheDocument();
-    // …and the one whose section nobody shares any more is not.
-    expect(within(section).queryByText('旧的说法')).not.toBeInTheDocument();
-    expect(within(section).queryByText('那时缺的')).not.toBeInTheDocument();
-    expect(
-      within(section).getByRole('button', { name: '再比一次' }),
-    ).toBeInTheDocument();
   });
 });
 
@@ -2431,73 +1941,6 @@ describe('attachments in a note', () => {
     const viewer = await screen.findByTitle('讲义');
     expect(viewer.tagName).toBe('IFRAME');
     expect(screen.getByText('讲义 · handout.pdf')).toBeInTheDocument();
-  });
-
-  it('keeps a milestone, and finds it again by its name', async () => {
-    /*
-     * `F-OE-012` US-OE-012.1: the automatic versions are taken *before* a
-     * change, and a milestone is taken of what is here now, under a name the
-     * author chose.
-     */
-    const storage = seed('初稿完成的样子\n');
-    const user = userEvent.setup();
-    renderApp();
-
-    await openNoteActions(user);
-    await user.click(screen.getByRole('menuitem', { name: '历史版本' }));
-    await user.type(await screen.findByLabelText('版本名称'), '初稿完成');
-    await user.type(screen.getByLabelText('版本说明'), '三节都写完了。');
-    await user.click(screen.getByRole('button', { name: '保存为版本' }));
-
-    expect(await screen.findByRole('status')).toHaveTextContent('已保存版本：初稿完成');
-    const kept = await storage.list('.orgdown/history/notes/reading.org');
-    // A version and its name: one snapshot, one sidecar, nothing else.
-    expect(kept).toHaveLength(2);
-    await expect(
-      storage.readText(kept.find((path) => path.endsWith('.version')) ?? ''),
-    ).resolves.toContain('初稿完成');
-
-    // And the name is what the history shows, not the time it was taken.
-    expect(within(screen.getByLabelText('版本')).getByText(/初稿完成/)).toBeInTheDocument();
-  });
-
-  it('puts a version back without writing its header into the body', async () => {
-    /*
-     * A snapshot is the whole file; a note's *text* is what is below its header,
-     * and that is what the editor owns and what `save` writes (`ADR-0084`). Going
-     * back must therefore put the writing back, not paste `#+TITLE:` into it.
-     */
-    const storage = seed('原来的正文\n');
-    const user = userEvent.setup();
-    renderApp();
-
-    await openNoteActions(user);
-    await user.click(screen.getByRole('menuitem', { name: '历史版本' }));
-    await user.type(await screen.findByLabelText('版本名称'), '起点');
-    await user.click(screen.getByRole('button', { name: '保存为版本' }));
-    await waitFor(async () => {
-      await expect(storage.list('.orgdown/history/notes/reading.org')).resolves.toHaveLength(2);
-    });
-
-    // Write something else, then ask for the milestone back.
-    const editor = screen.getByLabelText('文稿正文');
-    const view = EditorView.findFromDOM(editor as HTMLElement)!;
-    act(() => {
-      view.dispatch({
-        changes: { from: view.state.doc.length, insert: '改得面目全非' },
-      });
-    });
-    fireEvent.blur(editor);
-    await user.click(screen.getByRole('button', { name: '恢复这一版' }));
-
-    await waitFor(async () => {
-      await expect(storage.readText('notes/reading.org')).resolves.toBe(
-        '#+TITLE: Reading notes\n\n原来的正文\n',
-      );
-    });
-    // The diff is of bodies too, so a version that differs only by its note's
-    // own title line does not look like a change.
-    expect(screen.getByLabelText('文稿正文')).toHaveTextContent('原来的正文');
   });
 
   it('does not carry the draft into the note that replaces it', async () => {
@@ -2668,56 +2111,6 @@ describe('attachments in a note', () => {
     await waitFor(() => {
       expect(view.state.doc.toString()).toContain('粘进来的字');
     });
-  });
-
-  it('records into the note the way the capture box does', async () => {
-    const stopTrack = vi.fn();
-    class FakeRecorder {
-      readonly mimeType = 'audio/webm';
-      readonly state = 'inactive';
-      ondataavailable: ((event: { readonly data: Blob }) => void) | null = null;
-      onstop: (() => void) | null = null;
-      start() {
-        // The test drives the data and the stop by hand.
-      }
-      stop() {
-        this.ondataavailable?.({ data: new Blob(['voice'], { type: 'audio/webm' }) });
-        this.onstop?.();
-      }
-    }
-    Object.defineProperty(globalThis, 'MediaRecorder', { value: FakeRecorder, configurable: true });
-    Object.defineProperty(navigator, 'mediaDevices', {
-      value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: stopTrack }] })) },
-      configurable: true,
-    });
-
-    try {
-      seed('第一段\n');
-      const user = userEvent.setup();
-      renderApp();
-
-      const editor = await screen.findByLabelText('文稿正文');
-      const view = EditorView.findFromDOM(editor as HTMLElement)!;
-      act(() => {
-        view.dispatch({ selection: { anchor: view.state.doc.length } });
-      });
-
-      await openNoteActions(user);
-      await user.click(screen.getByRole('menuitem', { name: '录音' }));
-      await openNoteActions(user);
-      await user.click(screen.getByRole('menuitem', { name: '结束录音' }));
-
-      await waitFor(() => {
-        expect(view.state.doc.toString()).toMatch(
-          /\[\[file:notes\/reading\/assets\/.+\.webm\]\[voice\.webm\]\]/,
-        );
-      });
-      // The microphone is released when the recording ends.
-      expect(stopTrack).toHaveBeenCalled();
-    } finally {
-      Reflect.deleteProperty(globalThis, 'MediaRecorder');
-      Reflect.deleteProperty(navigator, 'mediaDevices');
-    }
   });
 
   it('moves the block the caret is in into another note, as one undoable step', async () => {
@@ -3156,35 +2549,6 @@ const renderWithDocuments = (host: Partial<OpenDocumentsHost> = {}): OpenDocumen
 };
 
 describe('keeping a note at hand', () => {
-  it('pins the note from its own header', async () => {
-    seed();
-    const user = userEvent.setup();
-    const documents = renderWithDocuments();
-
-    await openNoteActions(user);
-    const pin = screen.getByRole('menuitemradio', { name: '固定' });
-    expect(pin).toHaveAttribute('aria-checked', 'false');
-
-    await user.click(pin);
-
-    // The state lives in the workspace's list, not on the tab that happens to be
-    // showing the note.
-    expect(documents.togglePin).toHaveBeenCalledWith('reading');
-  });
-
-  it('says when a note is already pinned, and offers the way out', async () => {
-    seed();
-    const user = userEvent.setup();
-    const documents = renderWithDocuments({ pinned: ['reading'] });
-
-    await openNoteActions(user);
-    const unpin = screen.getByRole('menuitemradio', { name: '取消固定' });
-    expect(unpin).toHaveAttribute('aria-checked', 'true');
-
-    await user.click(unpin);
-    expect(documents.togglePin).toHaveBeenCalledWith('reading');
-  });
-
   it('keeps the tab and pin on the stable note when its display title changes', async () => {
     const storage = seed();
     const user = userEvent.setup();

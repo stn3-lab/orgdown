@@ -8,13 +8,12 @@ import {
   type FocusEvent,
   type ReactNode,
 } from 'react';
-import { useMemoizedFn, useRequest } from 'ahooks';
+import { useLatest, useMemoizedFn, useRequest } from 'ahooks';
 import {
   ArrowUpRight,
   CornerDownRight,
   Download,
   Link2,
-  Sparkles,
   Unlink,
 } from 'lucide-react';
 import { PanelRightClose } from 'lucide-react';
@@ -29,22 +28,16 @@ import {
 } from '@/app/providers/use-workspace-repositories';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { DEFAULT_EDITOR_MODE } from '@/shared/lib/settings/editor-mode';
-import { useInsightLimit } from '@/shared/hooks/use-insight-limit';
 import { blobBytes } from '@/shared/lib/storage/blob-bytes';
 import {
   externalChangeState,
   subscribeToExternalChanges,
 } from '@/shared/lib/workspace/external-change';
-import type {
-  BacklinkSource,
-  DocumentMaterial,
-} from '@/entities/journal-entry/api/journal-repository';
+import type { BacklinkSource } from '@/entities/journal-entry/api/journal-repository';
 import type { Mention } from '@/entities/journal-entry/model/mentions';
 import {
-  documentId,
   footnoteReferencesIn,
   journalReference,
-  NOTE_STATUSES,
   notePath,
   noteReference,
   parseNoteFile,
@@ -52,28 +45,14 @@ import {
   resolveAnchor,
   setNoteMetadata,
   type LineRange,
-  type NoteStatus,
 } from '@orgdown/orgdown-core';
 import { useCommand } from '@/features/commands';
 import { QuickSwitcher, type QuickTarget } from '@/features/quick-switcher';
 import { focusedEditor } from '@/features/org-editor/model/focused-editor';
 import { blockRangeAround, cutRange } from '@orgdown/orgdown-core';
-import { useAiAssist } from '@/features/ai-assist/use-ai-assist';
-import { useDocumentEdit } from '@/features/ai-assist/use-document-edit';
-import DocumentEditPanel from '@/features/ai-assist/components/DocumentEditPanel';
 import { useAttachmentStore } from '@/features/attachment-paste/hooks/use-attachment-store';
 import { refusalSentence } from '@/features/attachment-paste/model/storable-attachment';
-import { useVoiceNote } from '@/features/voice-capture/hooks/use-voice-note';
 import { spacedSnippet } from '@/shared/lib/text/insert-at-caret';
-import NoteHistoryDialog from '@/features/note-history/components/NoteHistoryDialog';
-import { useNoteSnapshots } from '@/features/note-history/hooks/use-note-snapshots';
-import { useMeaningSearch } from '@/features/ai-search/hooks/use-meaning-search';
-import type { MeaningRow } from '@/features/ai-search/hooks/use-meaning-search';
-import {
-  forgetDiscovery,
-  readStoredDiscovery,
-  rememberDiscovery,
-} from '@/features/ai-search/model/discovery-store';
 import ExportPreviewDialog from '@/features/journal-export/components/ExportPreviewDialog';
 import ExportSectionDialog from '@/features/journal-export/components/ExportSectionDialog';
 import LinkMenu from '@/features/link-completion/components/LinkMenu';
@@ -96,7 +75,7 @@ import {
   type ExportDocument,
 } from '@/features/journal-export/model/export-document';
 import { downloadBytes } from '@/shared/lib/dom/download-bytes';
-import { formatJournalDay, toLocalDay } from '@/shared/lib/date/format-captured-at';
+import { formatJournalDay } from '@/shared/lib/date/format-captured-at';
 import { downloadText } from '@/shared/lib/dom/download-text';
 import { useOpenLink } from '@/shared/lib/org/use-open-link';
 import { useNoteNames } from '@/shared/lib/org/note-names';
@@ -105,8 +84,6 @@ import { usePluginStore } from '@/features/plugins/store/plugin-store';
 import { classifyLink } from '@/shared/lib/org/classify-link';
 import { sourcesInBody } from '@/shared/lib/org/note-sources';
 import { useDismissOnOutsidePointer } from '@/shared/hooks/use-dismiss-on-outside-pointer';
-import { saveNamedVersion } from '@/shared/lib/workspace/named-version';
-import { statusLabelOf } from '@/entities/note/model/note-status';
 import { useDeclareChatContext } from '@/features/universal-chat/model/declared-context';
 import { useOpenDocuments } from '@/features/open-documents';
 import { useFileDrop } from '@/features/drag-and-drop/hooks/use-file-drop';
@@ -121,16 +98,6 @@ import {
   noteMaterials,
   type NoteMaterial,
 } from '@/features/note-references/model/note-material';
-import { oldKnowledgeFor } from '@/features/old-knowledge/model/old-knowledge';
-import { useOldKnowledge } from '@/features/old-knowledge/hooks/use-old-knowledge';
-import OldKnowledgeSection from '@/features/old-knowledge/components/OldKnowledgeSection';
-import { withoutRejected } from '@/features/suggestion-feedback/model/feedback';
-import { useSuggestionFeedback } from '@/features/suggestion-feedback/hooks/use-suggestion-feedback';
-import RejectSuggestionButton from '@/features/suggestion-feedback/components/RejectSuggestionButton';
-import RejectedNotice from '@/features/suggestion-feedback/components/RejectedNotice';
-import { contentGapsFor } from '@/features/content-gaps/model/content-gaps';
-import { useContentGaps } from '@/features/content-gaps/hooks/use-content-gaps';
-import ContentGapsSection from '@/features/content-gaps/components/ContentGapsSection';
 import {
   lineOfCaret,
   outlineOf,
@@ -150,13 +117,10 @@ import {
 import OrgText from '@/shared/components/OrgText';
 import OverflowMenu from '@/shared/components/OverflowMenu';
 import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
-import ShareNoteDialog from '@/features/note-sharing/components/ShareNoteDialog';
 import {
   DOCUMENT_IDENTITY_CLASS,
   PAGE_ACTION_CLASS,
   PAGE_ICON_ACTION_CLASS,
-  PAGE_LEDGER_CLASS,
-  PAGE_LEDGER_ROW_CLASS,
   PAGE_SECTION_CLASS,
 } from '@/shared/components/layouts/PageFrame';
 import DocumentSurface from '@/shared/components/layouts/DocumentSurface';
@@ -169,7 +133,7 @@ import { isImeComposing } from '@/shared/lib/dom/ime';
 import DocumentMarginPanel from '@/widgets/document-margin-panel/DocumentMarginPanel';
 import InlineDocumentSource from '@/features/document-metadata/components/InlineDocumentSource';
 
-type SaveState = 'idle' | 'saving' | 'saved';
+type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
 
 /**
  * Places that mention this note without linking to it (`F-OE-009`).
@@ -320,33 +284,10 @@ const ReferenceList = ({
  *
  * @returns The rendered page.
  */
-/**
- * How much of a note is asked about, when asking about the note.
- *
- * A whole long note would be a prompt about a document rather than a question
- * about its subject, and the opening is where the subject is stated. The title
- * leads because it is what the author decided the note is about (`F-IA-005`).
- */
-const MEANING_QUERY_LENGTH = 600;
-
-/**
- * The question a note asks about itself.
- *
- * @param title - The note's title.
- * @param body - Its text.
- * @returns The title, then its opening, flattened for a prompt.
- */
-const meaningQueryOf = (title: string, body: string): string => {
-  const opening = body.replace(/\s+/gu, ' ').trim().slice(0, MEANING_QUERY_LENGTH);
-  return opening === '' ? title : `${title}\n${opening}`;
-};
-
 const NotePage = () => {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
   const { status, settings, storage } = useWorkspace();
-  /** Same rule as everywhere else: nothing is accepted while the carrier is provisional. */
-  const isReady = status !== 'resolving';
   const [searchParams, setSearchParams] = useSearchParams();
   /**
    * The themes the workspace's plugins contribute (`ADR-0160`).
@@ -527,8 +468,6 @@ const NotePage = () => {
   const documents = useOpenDocuments();
   const rememberDocument = documents?.remember;
   const closeDocument = documents?.close;
-  /** Whether this note is one of the workspace's favourites (`US-OE-005.8`). */
-  const isPinned = documents?.pinned.includes(slug) ?? false;
   useEffect(() => {
     if (slug === '') {
       return;
@@ -563,16 +502,6 @@ const NotePage = () => {
    */
   const sources = useMemo(() => sourcesInBody(data?.body ?? ''), [data?.body]);
 
-  /**
-   * Writes how far along the document is, or clears it.
-   * @param status - Status to write, or `null` to say nothing.
-   */
-  const chooseStatus = useMemoizedFn(async (status: NoteStatus | null) => {
-    if (await repository.setStatus(slug, status)) {
-      refresh();
-    }
-  });
-
   /*
    * And the other direction: what this note points at. Without it, the reference
    * the note holds is only visible by reading the raw text — and a note is
@@ -604,16 +533,21 @@ const NotePage = () => {
       (written) => {
         pendingSaves.current -= 1;
         if (pendingSaves.current === 0) {
-          setSaveState(written ? 'saved' : 'idle');
+          setSaveState(written ? 'saved' : 'failed');
         }
         return written;
       },
-      (error: unknown) => {
+      () => {
         pendingSaves.current -= 1;
         if (pendingSaves.current === 0) {
-          setSaveState('idle');
+          setSaveState('failed');
         }
-        throw error;
+        /*
+         * The page says the write failed and keeps the draft on screen. A
+         * rejected promise here would leave every `void save(...)` caller with
+         * an unhandled rejection and no visible answer (`ADR-0344`).
+         */
+        return false;
       },
     );
   });
@@ -630,6 +564,50 @@ const NotePage = () => {
       draft !== null && draft.slug === slug ? draft.source : (data?.source ?? ''),
     [data?.source, draft, slug],
   );
+  const currentSourceLatest = useLatest(currentSource);
+  const savedSourceLatest = useLatest(data?.source ?? '');
+  const noteLatest = useLatest(data);
+  const slugLatest = useLatest(slug);
+
+  /*
+   * A note is written when the page leaves or the tab goes away, not only when
+   * the editor blurs. The blur path still handles the ordinary case; this is
+   * the last chance for a close, a reload or a hidden tab, where the user never
+   * clicked anywhere and waiting for a blur would otherwise be the difference
+   * between a thought and a file (`ADR-0291`, `ADR-0344`).
+   *
+   * The editor is asked for its own text rather than the page's settled draft:
+   * a keystroke that arrived before React rendered is exactly the one this
+   * guard exists to keep.
+   */
+  useEffect(() => {
+    const write = (): void => {
+      const loaded = noteLatest.current;
+      if (
+        loaded === undefined ||
+        loaded === null ||
+        loaded.slug !== slugLatest.current
+      ) {
+        return;
+      }
+      const text = editorRef.current?.text() ?? currentSourceLatest.current;
+      if (text === savedSourceLatest.current) {
+        return;
+      }
+      void save(text);
+    };
+    const onHide = (): void => {
+      if (document.visibilityState === 'hidden') {
+        write();
+      }
+    };
+    window.addEventListener('pagehide', write);
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.removeEventListener('pagehide', write);
+      document.removeEventListener('visibilitychange', onHide);
+    };
+  }, [currentSourceLatest, noteLatest, save, savedSourceLatest, slugLatest]);
   const currentSnapshot =
     draft !== null && draft.slug === slug ? draft.snapshot : null;
   const currentNote = useMemo(
@@ -643,12 +621,6 @@ const NotePage = () => {
   const current = currentNote?.body ?? data?.body ?? '';
   const currentTitle = currentNote?.title ?? data?.title ?? slug;
   const currentSubtitle = currentNote?.subtitle ?? null;
-  const currentStatus = data === undefined ? null : (currentNote?.status ?? null);
-  /** Applies a body edit by replacing only the body inside the complete source. */
-  const sourceWithBody = useMemoizedFn(
-    (nextBody: string): string =>
-      replaceNoteBody(currentSource, notePath(slug), nextBody) ?? currentSource,
-  );
   /**
    * Projects a complete-source line range back onto the note body.
    *
@@ -684,33 +656,6 @@ const NotePage = () => {
     const timeout = window.setTimeout(() => setSaveState('idle'), 1800);
     return () => window.clearTimeout(timeout);
   }, [saveState]);
-
-  /** Whether Agent mode is showing (`F-IA-007` US-IA-007-006). */
-  const [isEditingWithAgent, setIsEditingWithAgent] = useState(false);
-  /** Whether the share dialog is on screen (`F-OI-004`). */
-  const [isSharing, setIsSharing] = useState(false);
-  /** Whether the version list is showing (`F-OE-012`). */
-  const [isShowingHistory, setIsShowingHistory] = useState(false);
-  const versions = useNoteSnapshots(slug, isShowingHistory);
-  const ai = useAiAssist();
-  /*
-   * One pass over the whole document: ask, compare, take the parts worth
-   * taking. The write goes through `save`, which is the same path a manual edit
-   * takes, so one Cmd+Z puts the note back (`F-OE-016`).
-   */
-  const agentEdit = useDocumentEdit({
-    title: currentTitle,
-    read: () => current,
-    run: ai.run,
-    onApply: async (text) => {
-      await save(sourceWithBody(text));
-      setSource(null);
-      refresh();
-      // The panel closes on its own: the change is on the page, which is the
-      // feedback, and leaving the comparison up would invite applying it twice.
-      setIsEditingWithAgent(false);
-    },
-  });
 
   /**
    * Deletes the note and returns to the list (`F-OE-005`).
@@ -927,7 +872,9 @@ const NotePage = () => {
       return;
     }
 
-    await save(text);
+    if (!(await save(text))) {
+      return;
+    }
     /*
      * A copy writes **one** file: the target gains a block and the source keeps
      * its own, which is what Option-drag means (`ADR-0112`). The append goes
@@ -1075,9 +1022,6 @@ const NotePage = () => {
    * Its line numbers describe the saved version until the next save lands.
    */
   const isDirty = draft !== null && draft.slug === slug && currentSource !== (data?.source ?? '');
-  /** Local day, for the rules that ask how long ago something was written. */
-  const today = toLocalDay(new Date());
-
   const external = useSyncExternalStore(subscribeToExternalChanges, externalChangeState);
   useEffect(() => {
     if (external.revision === 0 || external.revision === seenExternal) {
@@ -1153,271 +1097,6 @@ const NotePage = () => {
     [currentSnapshot, currentSource],
   );
 
-  /**
-   * Opens one document a discovery named.
-   *
-   * @param key - `note:<slug>` or `journal:<id>`, the graph's own namespacing.
-   */
-  const openRelated = useMemoizedFn((key: string) => {
-    const [kind, ...rest] = key.split(':');
-    const id = rest.join(':');
-    if (kind === 'note') {
-      navigate(`/notes/${id}`);
-      return;
-    }
-    if (kind === 'journal') {
-      navigate(`/timeline?entry=${encodeURIComponent(id)}`);
-    }
-  });
-
-  /*
-   * What the user has said "not relevant" to (`F-IA-005` AC7, `ADR-0074`). One
-   * list per page, read from `.orgdown/ai/feedback.json`, and every suggestion
-   * on this page filters its candidates through it before anything is shown or
-   * asked.
-   */
-  const feedback = useSuggestionFeedback(storage);
-
-  /*
-   * What the workspace knows about every document, so the "you have done this
-   * before" rules can ask about ages, tags and references (`F-IA-005` US4). Read
-   * on the note page only, and from the same snapshot everything else uses.
-   */
-  const { data: material } = useRequest(() => journalRepository.documentMaterial(), {
-    refreshDeps: [journalRepository, revision],
-  });
-
-  const oldKnowledge = useMemo(() => {
-    const target = material?.find((document) => document.key === `note:${slug}`);
-    const found =
-      target === undefined ? [] : oldKnowledgeFor(target, material ?? [], today);
-    /*
-     * Filtered before the agent is asked, not after: a suggestion the user has
-     * already said no to should not spend an answer being offered again.
-     */
-    return withoutRejected(
-      found,
-      (candidate) => ({
-        surface: 'old-knowledge',
-        target: slug,
-        subject: candidate.document.key,
-      }),
-      feedback.rejected,
-    );
-    // `current` is not a dependency on purpose: the candidates come from the
-    // file's own tags and references, which is what the workspace has, not from
-    // an unsaved draft.
-  }, [material, slug, today, feedback.rejected]);
-
-  const old = useOldKnowledge(
-    oldKnowledge,
-    { title: currentTitle, excerpt: current.slice(0, 300) },
-    today,
-  );
-
-  /** Old documents whose reference has been put into this note, this sitting. */
-  const [citedOld, setCitedOld] = useState<ReadonlySet<string>>(new Set());
-
-  /**
-   * Puts a reference to an old document at the end of the note.
-   *
-   * The end rather than the caret: the caret is wherever the user last typed,
-   * and a citation is a statement about the whole note. It is an ordinary write
-   * through the same path every edit takes, so one `Cmd+Z` takes it back
-   * (`F-OE-016`).
-   *
-   * @param document - The old document to cite.
-   */
-  const citeOldKnowledge = useMemoizedFn(async (document: DocumentMaterial): Promise<void> => {
-    const reference =
-      document.kind === 'note' ? noteReference(document.id) : journalReference(document.id);
-    const line = `[[${reference}][${document.title}]]`;
-    await save(sourceWithBody(`${current.trimEnd()}\n\n${line}\n`));
-    setCitedOld((cited) => new Set(cited).add(document.key));
-  });
-
-  /*
-   * What this note is missing, compared with the user's own other writing on the
-   * same subject (`F-IA-005` US3): a heading two siblings share and this note
-   * does not. Read from the same material the section above uses.
-   */
-  const gaps = useMemo(() => {
-    const target = material?.find((document) => document.key === `note:${slug}`);
-    const found = target === undefined ? [] : contentGapsFor(target, material ?? []);
-    return withoutRejected(
-      found,
-      (gap) => ({ surface: 'content-gaps', target: slug, subject: gap.title }),
-      feedback.rejected,
-    );
-  }, [material, slug, feedback.rejected]);
-
-  const contentGaps = useContentGaps(
-    gaps,
-    {
-      slug,
-      title: currentTitle,
-      headings: outline.map((entry) => entry.title),
-      excerpt: current.slice(0, 300),
-    },
-    storage,
-  );
-
-  /** Gaps whose section or task has been added to this note, this sitting. */
-  const [writtenGaps, setWrittenGaps] = useState<ReadonlySet<string>>(new Set());
-
-  /**
-   * Appends a section for a gap the user chose to fill.
-   *
-   * A heading with nothing under it, which is what "I will write this" looks
-   * like in a file — and one `Cmd+Z` takes it back. The topic the agent wrote
-   * becomes the heading's text, so what was suggested is what is written.
-   *
-   * @param topic - The section's title, from the agent.
-   */
-  const addGapSection = useMemoizedFn(async (topic: string): Promise<void> => {
-    await save(sourceWithBody(`${current.trimEnd()}\n\n* ${topic}\n`));
-    setWrittenGaps((written) => new Set(written).add(topic));
-  });
-
-  /**
-   * Adds a gap to the note as a task instead of a section.
-   *
-   * The same topic, written as a checkbox: the user has said "this is a thing to
-   * do" rather than "this is a thing to write about", and the task list already
-   * reads a note's open checkboxes.
-   *
-   * @param topic - What to do, from the agent.
-   */
-  const addGapTask = useMemoizedFn(async (topic: string): Promise<void> => {
-    await save(sourceWithBody(`${current.trimEnd()}\n\n- [ ] ${topic}\n`));
-    setWrittenGaps((written) => new Set(written).add(topic));
-  });
-
-  /**
-   * Documents that are about the same thing without pointing at this one
-   * (`F-IA-005` US1, `ADR-0068`).
-   *
-   * The graph above answers "what points here" and "what names this note"; this
-   * is the question neither can answer — the note somebody wrote before the
-   * idea had a name. It is asked of the user's own agent, on demand, and nothing
-   * it finds is written back.
-   */
-  /*
-   * What an agent found for *this* note outlives the page (`ADR-0170`): the
-   * answer is written beside the workspace and read back on the next visit, so
-   * opening a note again does not spend the user's agent on the same question.
-   * The rows are resolved against the workspace **as it is now** — a document
-   * that has since been deleted or renamed drops out, and one that changed shows
-   * what it says today rather than a copy from the day it was suggested.
-   */
-  const discoveryMemory = useMemo(
-    () => ({
-      read: async () => {
-        const stored = await readStoredDiscovery(storage, documentId('note', slug), {
-          now: new Date(),
-        });
-        if (stored === null) {
-          return null;
-        }
-        /*
-         * By the keys the answer named, not by the part of the index that fits
-         * in a prompt: an answer keeps its judgement, and resolving it through a
-         * cap would drop a row for a reason that has nothing to do with the
-         * question (`ADR-0170`, `ADR-0176`).
-         */
-        const index = await journalRepository.documentsByKeys(stored.rows.map((row) => row.key));
-        const known = new Map(
-          index.map((entry) => [documentId(entry.kind, entry.id), entry] as const),
-        );
-        const rows = stored.rows.flatMap((row): MeaningRow[] => {
-          const found = known.get(row.key);
-          return found === undefined
-            ? []
-            : [{ key: row.key, title: found.title, snippet: found.snippet, reason: row.why }];
-        });
-        // Nothing of it is still there: the answer has nothing to say.
-        return rows.length === 0
-          ? null
-          : { at: stored.at, agent: stored.agent, readCount: stored.readCount, rows };
-      },
-      write: async (answer: {
-        readonly at: string;
-        readonly agent: string;
-        readonly readCount: number;
-        readonly rows: readonly MeaningRow[];
-      }) => {
-        await rememberDiscovery(
-          storage,
-          documentId('note', slug),
-          {
-            at: answer.at,
-            agent: answer.agent,
-            readCount: answer.readCount,
-            rows: answer.rows.map((row) => ({ key: row.key, why: row.reason })),
-          },
-          { now: new Date() },
-        );
-      },
-      forget: () => forgetDiscovery(storage, documentId('note', slug), { now: new Date() }),
-    }),
-    [storage, slug, journalRepository],
-  );
-  const meaning = useMeaningSearch({ run: ai.run, memory: discoveryMemory });
-  /**
-   * The discoveries still worth showing: a row the user has said no to goes,
-   * even if the answer that named it is still in memory (`ADR-0074`).
-   */
-  /*
-   * How many discoveries this workspace wants (`F-IA-005` AC32): zero means the
-   * section below is not drawn at all, and the ask behind it is never made.
-   */
-  const discoveryLimit = useInsightLimit('discoveries');
-  const discoveries = useMemo(
-    () =>
-      withoutRejected(
-        meaning.rows,
-        (row) => ({ surface: 'discovery', target: slug, subject: row.key }),
-        feedback.rejected,
-      ).slice(0, discoveryLimit),
-    [meaning.rows, slug, feedback.rejected, discoveryLimit],
-  );
-  const findRelated = useMemoizedFn(async () => {
-    /*
-     * What this note is about travels with the request (`ADR-0176`): in a big
-     * workspace the candidates that matter are the ones that mention it, and the
-     * notes layer is never pushed out of the prompt.
-     */
-    const index = await journalRepository.indexDocuments({
-      about: meaningQueryOf(currentTitle, current),
-    });
-    /*
-     * AC4: what the graph already connects is not a discovery. This note itself
-     * is not either — a page that recommends itself is a bug wearing a hat.
-     */
-    const known = new Set<string>([
-      documentId('note', slug),
-      ...(references ?? []).map((item) => documentId(item.kind, item.id)),
-      ...(backlinks ?? []).map((item) => documentId(item.kind, item.id)),
-    ]);
-    const candidates = index
-      .filter((entry) => !known.has(documentId(entry.kind, entry.id)))
-      .map((entry) => ({
-        key: documentId(entry.kind, entry.id),
-        title: entry.title,
-        snippet: entry.snippet,
-      }));
-    // What the user has already said no to is not asked about again
-    // (`ADR-0074`); the verdict is per note, so saying no here does not silence
-    // that document everywhere.
-    meaning.find(
-      meaningQueryOf(currentTitle, current),
-      withoutRejected(
-        candidates,
-        (candidate) => ({ surface: 'discovery', target: slug, subject: candidate.key }),
-        feedback.rejected,
-      ),
-    );
-  });
   /**
    * The line the caret is on, and the section that makes it part of.
    *
@@ -1522,25 +1201,6 @@ const NotePage = () => {
   /** For the export that embeds a picture rather than linking it (`F-DP-006`). */
   const attachments = useAttachmentRepository();
 
-  /**
-   * Recording into the note (`F-CI-005`, `ADR-0080`, `ADR-0093`).
-   *
-   * The same act as recording into the capture box, and the same rule: the
-   * recording is stored first and linked second, so the document never points at
-   * an attachment that is not there. What differs is only where the link lands —
-   * through the editor's own `replaceRange`, so it is one undo step and the caret
-   * stays where the writer left it — which is why the hook hands over a link
-   * rather than a rewritten document.
-   */
-  const voice = useVoiceNote(
-    useMemoizedFn((link: string) => {
-      const { from, to } = caretRef.current;
-      const text = editorRef.current?.text() ?? currentSource;
-      const snippet = spacedSnippet(text.slice(0, from), text.slice(to), link);
-      editorRef.current?.replaceRange(from, to, snippet);
-    }),
-    { noteId: slug },
-  );
   /** The picker `/图片` opens; the command cannot carry a file it has not got. */
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   /** The region the slash menu belongs to: a press outside it puts the menu away. */
@@ -1745,23 +1405,6 @@ const NotePage = () => {
   const attachFiles = useMemoizedFn(async (files: readonly File[]) => {
     setNotice(refusalSentence(await insertAttachments(files)));
   });
-
-  /*
-   * A recording that did not happen says so where every other attachment
-   * refusal is said (`ADR-0093`): a glyph button has no room for a sentence,
-   * and a line the page already has is the right place for one.
-   */
-  useEffect(() => {
-    if (voice.failure === 'microphone') {
-      setNotice('没能打开麦克风');
-    } else if (voice.failure === 'storage') {
-      setNotice('这段录音没能存下来，再试一次？');
-    } else if (voice.failure === 'too-long') {
-      // Retrying cannot help (`ADR-0145`): the recording was past the size limit
-      // the whole attachment rule follows.
-      setNotice('这段录音超过了 25 MB 的上限，没有存下来。');
-    }
-  }, [voice.failure]);
 
   /*
    * A file dropped on the page lands in **this note** (`F-CI-003`, `ADR-0090`),
@@ -2248,36 +1891,23 @@ const NotePage = () => {
       }
       meta={
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-label text-text-disabled">
-          <OverflowMenu
-            label="文档状态"
-            icon={
-              <span className="flex items-center gap-1 px-0.5 text-label">
-                {currentStatus === null
-                  ? '＋ 状态'
-                  : statusLabelOf(currentStatus)}
+          {!isRenaming && saveState === 'failed' && (
+            <>
+              <span role="alert" className="text-functional-error">
+                没存上。
               </span>
-            }
-            items={[
-              ...NOTE_STATUSES.map((value) => ({
-                id: `status-${value}`,
-                label: statusLabelOf(value),
-                disabled: currentStatus === value,
-                onSelect: () => {
-                  void chooseStatus(value);
-                },
-              })),
-              {
-                id: 'status-unstated',
-                label: '不声明',
-                disabled: currentStatus === null,
-                onSelect: () => {
-                  void chooseStatus(null);
-                },
-              },
-            ]}
-          />
-
-          {!isRenaming && saveState !== 'idle' && (
+              <button
+                type="button"
+                onClick={() => {
+                  void save(editorRef.current?.text() ?? currentSource);
+                }}
+                className="underline transition-colors hover:text-text-primary"
+              >
+                重试
+              </button>
+            </>
+          )}
+          {!isRenaming && (saveState === 'saving' || saveState === 'saved') && (
             <span role="status">{saveState === 'saving' ? '保存中…' : '已保存'}</span>
           )}
         </div>
@@ -2429,62 +2059,11 @@ const NotePage = () => {
                     },
                   ]}
                 />
-                {/*
-                  Everything else the document can do, one step away: pinning,
-                  recording, versions, the agent, sharing, deleting, and the way
-                  back to the list. Each row is the same capability it was as a
-                  glyph — nothing is lost but the row of icons (`ADR-0285`).
-                */}
+                {/* Deleting is the only document action left outside export. */}
                 <OverflowMenu
                   label="更多文稿操作"
                   triggerClassName={PAGE_ICON_ACTION_CLASS}
                   items={[
-                    {
-                      id: 'pin',
-                      label: isPinned ? '取消固定' : '固定',
-                      checked: isPinned,
-                      onSelect: () => {
-                        documents?.togglePin(slug);
-                      },
-                    },
-                    ...(voice.isSupported
-                      ? [
-                          {
-                            id: 'record',
-                            label: voice.isRecording ? '结束录音' : '录音',
-                            onSelect: () => {
-                              void voice.toggle();
-                            },
-                          },
-                        ]
-                      : []),
-                    {
-                      id: 'history',
-                      label: '历史版本',
-                      onSelect: () => setIsShowingHistory((showing) => !showing),
-                    },
-                    {
-                      id: 'agent-edit',
-                      label: '让 agent 改一遍',
-                      onSelect: () => {
-                        if (isEditingWithAgent) {
-                          setIsEditingWithAgent(false);
-                          return;
-                        }
-                        agentEdit.reset();
-                        setIsEditingWithAgent(true);
-                      },
-                    },
-                    {
-                      id: 'share',
-                      label: '分享这篇文稿',
-                      onSelect: () => setIsSharing(true),
-                    },
-                    {
-                      id: 'back',
-                      label: '回到文稿列表',
-                      onSelect: () => navigate('/notes'),
-                    },
                     {
                       id: 'delete',
                       label: '删除文稿',
@@ -2680,6 +2259,7 @@ const NotePage = () => {
                     onSave={(text) => {
                       if (text === data?.source) {
                         setSource(null);
+                        setSaveState('idle');
                         return;
                       }
                       setSource(text);
@@ -2877,17 +2457,6 @@ const NotePage = () => {
           </>
         )}
 
-        {isEditingWithAgent && (
-          <DocumentEditPanel
-            edit={agentEdit}
-            disabled={!isReady}
-            onClose={() => {
-              agentEdit.reset();
-              setIsEditingWithAgent(false);
-            }}
-          />
-        )}
-
         {/*
           What points here stays at the foot of the document: an inbound link
           belongs to the whole note, while what the note *quotes* now stands
@@ -2903,133 +2472,6 @@ const NotePage = () => {
           onLink={(mention) => {
             void linkMention(mention);
           }}
-        />
-
-        {/*
-          What the graph cannot say (`F-IA-005` US1, `ADR-0068`). The sections
-          above answer "what points here" and "what names this note"; a note
-          written before the idea had a name is in neither, and only a reader can
-          find it. Asked of the user's own agent, on demand, and nothing it finds
-          is written back.
-        */}
-        {discoveryLimit > 0 && (
-        <section aria-label="相关发现" className="mt-10 border-t border-border-subtle pt-6">
-          <h2 className="flex items-center gap-1.5 text-label font-semibold text-text-secondary">
-            <Sparkles size={14} />
-            相关发现
-          </h2>
-          {discoveries.length === 0 ? (
-            <>
-              <button
-                type="button"
-                disabled={meaning.isSearching || current.trim() === ''}
-                onClick={() => {
-                  void findRelated();
-                }}
-                className="mt-2 ml-2 rounded-control bg-bg-ui px-3 py-1.5 text-small text-text-secondary transition-colors hover:text-text-primary disabled:opacity-60"
-              >
-                {meaning.isSearching ? '正在找…' : '让 agent 找一找'}
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="mt-1 px-2 text-label text-text-disabled">
-                按意思找到 {discoveries.length} 条
-                {meaning.agent === null || meaning.agent === ''
-                  ? ''
-                  : ` · 由 ${meaning.agent} 判断`}
-                {meaning.readCount > 0 && ` · 读过工作区里的 ${meaning.readCount} 篇`}
-                {/*
-                  A remembered answer is dated (`ADR-0170`): the list outlives
-                  the page now, so "these are about the same thing" said a month
-                  ago is a different claim from the same sentence said today.
-                */}
-                {meaning.at === null
-                  ? ''
-                  : ` · ${formatJournalDay(toLocalDay(new Date(meaning.at)))} 记下的`}
-              </p>
-              {/*
-                A list that is already there must not be a list you cannot
-                refresh: the answer is kept, so the way to disagree with it is
-                another question.
-              */}
-              <button
-                type="button"
-                disabled={meaning.isSearching || current.trim() === ''}
-                onClick={() => {
-                  void findRelated();
-                }}
-                className="mt-1 ml-2 rounded-control bg-bg-ui px-3 py-1 text-label text-text-secondary transition-colors hover:text-text-primary disabled:opacity-60"
-              >
-                {meaning.isSearching ? '正在找…' : '再找一次'}
-              </button>
-              <ul className={`mt-4 ${PAGE_LEDGER_CLASS}`}>
-                {discoveries.map((row) => (
-                  <li key={row.key} className={`${PAGE_LEDGER_ROW_CLASS} py-3`}>
-                    {row.reason !== '' && (
-                      <p className="mb-1 px-2 text-label text-text-secondary">{row.reason}</p>
-                    )}
-                    <div className="flex items-start gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openRelated(row.key)}
-                        className="block min-w-0 flex-1 rounded-control px-1 py-1 text-left transition-colors hover:bg-bg-ui-hover"
-                      >
-                        <span className="block truncate text-small text-text-primary">
-                          {row.title}
-                        </span>
-                        {row.snippet !== '' && (
-                          <span className="mt-0.5 block truncate text-label text-text-disabled">
-                            {row.snippet}
-                          </span>
-                        )}
-                      </button>
-                      <RejectSuggestionButton
-                        surface="discovery"
-                        target={slug}
-                        subject={row.key}
-                        label={row.title}
-                        feedback={feedback}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <RejectedNotice surface="discovery" feedback={feedback} />
-        </section>
-        )}
-
-        {/*
-          What this author has done before (`F-IA-005` US4). The section above
-          answers "what is about the same thing"; this one answers "what did I
-          already live through that this new piece of work is walking into",
-          and it is the only one of the three that can put the reference into the
-          note — which is why it is drawn while *writing*: starting something is
-          the moment the old note matters, and the citation it writes goes into
-          the document the user has open.
-        */}
-        <OldKnowledgeSection
-          old={old}
-          onCite={citeOldKnowledge}
-          cited={citedOld}
-          feedback={feedback}
-          target={slug}
-        />
-
-        {/*
-          What the note is missing, judged against the user's own other writing
-          on the same subject (`F-IA-005` US3). It draws itself only when the
-          comparison found something, so most notes never see it.
-        */}
-        <ContentGapsSection
-          gaps={contentGaps}
-          onAddSection={addGapSection}
-          onAddTask={addGapTask}
-          written={writtenGaps}
-          feedback={feedback}
-          target={slug}
         />
 
       {hasReferences && (
@@ -3065,38 +2507,6 @@ const NotePage = () => {
         onClose={() => setPicker(null)}
       />
 
-      <NoteHistoryDialog
-        open={isShowingHistory}
-        snapshots={versions.snapshots}
-        current={current}
-        onRestore={(text) => {
-          /*
-           * Through the ordinary write: a version put back by mistake is one
-           * Cmd+Z away, exactly like a version put back by typing (`F-OE-016`).
-           */
-          setSource(null);
-          void save(sourceWithBody(text)).then(() => {
-            refresh();
-            setIsShowingHistory(false);
-          });
-        }}
-        /*
-         * A milestone is a version of what is on disk **now** (`US-OE-012.1`),
-         * so a draft still being typed is written first: naming a version and
-         * then watching it differ from the screen would be a puzzle, not a
-         * record.
-         */
-        onCreate={async (mark) => {
-          if (draft !== null && draft.slug === slug) {
-            await save(currentSource);
-          }
-          const saved = await saveNamedVersion(storage, notePath(slug), mark);
-          versions.refresh();
-          return saved;
-        }}
-        onClose={() => setIsShowingHistory(false)}
-      />
-
       <ExportPreviewDialog
         open={isPreviewingExport}
         doc={exportDoc}
@@ -3114,16 +2524,6 @@ const NotePage = () => {
         }}
       />
 
-      {/*
-        Sharing is not a mode of the page: it is one act, so it is a dialog that
-        says what the address means and can take it back (`F-OI-004`).
-      */}
-      <ShareNoteDialog
-        open={isSharing}
-        slug={slug}
-        title={currentTitle}
-        onClose={() => setIsSharing(false)}
-      />
     </DocumentSurface>
   );
 };

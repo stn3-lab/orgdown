@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -67,28 +68,32 @@ const renderPage = () =>
     </CommandProvider>,
   );
 
-/** The entry card for one id, so a query cannot land on the navigation rail. */
-const cardOf = (id: string): HTMLElement => {
-  const card = document.querySelector(`[data-entry-id="${id}"]`);
-  if (card === null) {
-    throw new Error(`No entry card for ${id}`);
-  }
-  return card as HTMLElement;
-};
-
 describe('linking to a note from an entry', () => {
   it('offers the notes, writes the reference, and saves it with the entry', async () => {
     const storage = seed();
     const user = userEvent.setup();
     renderPage();
 
-    // Open the block for editing, the way a click on it does.
-    await screen.findByText('读完了那本书');
-    await user.click(within(cardOf('entry-1')).getByRole('button', { name: /读完了那本书/ }));
-    const editor = await screen.findByLabelText('编辑条目');
-    await user.click(editor);
-    await user.keyboard('{Control>}a{/Control}');
-    await user.paste('读完了 [[Reading n');
+    const editor = await screen.findByLabelText('随记');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The journal editor did not mount.');
+    }
+    await waitFor(() =>
+      expect(view.state.doc.toString()).toContain('读完了那本书'),
+    );
+    const from = view.state.doc.toString().indexOf('读完了那本书');
+    act(() => {
+      view.dispatch({
+        changes: {
+          from,
+          to: from + '读完了那本书'.length,
+          insert: '读完了 [[Reading n',
+        },
+        selection: { anchor: from + '读完了 [[Reading n'.length },
+      });
+    });
+    view.focus();
 
     const menu = await screen.findByRole('list', { name: '链接到文稿' });
     expect(
@@ -100,10 +105,8 @@ describe('linking to a note from an entry', () => {
     await waitFor(() => {
       expect(
         EditorView.findFromDOM(editor as HTMLElement)?.state.doc.toString(),
-      ).toBe('读完了 [[orgdown://note/reading][Reading notes]]');
+      ).toBe('** 读完了 [[orgdown://note/reading][Reading notes]]');
     });
-
-    await user.keyboard('{Control>}{Enter}{/Control}');
 
     await waitFor(async () => {
       await expect(storage.readText('journal/2026/2026-01-05.org')).resolves.toContain(

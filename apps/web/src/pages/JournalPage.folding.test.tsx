@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { EditorView } from '@codemirror/view';
 import {
   appendJournalEntry,
   createJournalEntry,
@@ -13,9 +14,9 @@ import { CommandProvider } from '@/features/commands';
 import JournalPage from './JournalPage';
 
 /*
- * Folding only makes sense for a day the user is not writing in, and the
- * composer always captures *now*. Rather than fake the clock, this file seeds a
- * workspace that already holds a past day and points the page at it.
+ * The journal is one virtual document rendered by the same editor as a note.
+ * Day headings and their fold controls belonged to the retired card stream;
+ * the time axis now lives in the CodeMirror gutter.
  */
 const workspaceRef = vi.hoisted(() => ({ current: null as Workspace | null }));
 
@@ -62,13 +63,12 @@ const bucketTextFor = (day: string, times: readonly string[]): string => {
  * @param files - Workspace files by path.
  * @param settings - Workspace settings to override.
  */
-const useWorkspaceWith = async (
+const useWorkspaceWith = (
   files: Record<string, string>,
   settings: Partial<Workspace['settings']> = {},
-): Promise<void> => {
-  const storage = createMemoryStorage(files);
+): void => {
   workspaceRef.current = {
-    storage,
+    storage: createMemoryStorage(files),
     status: 'memory',
     isSovereign: false,
     canConnectDirectory: false,
@@ -81,78 +81,49 @@ const useWorkspaceWith = async (
 const renderPage = () =>
   render(
     <CommandProvider>
-        <MemoryRouter>
-          <JournalPage />
-        </MemoryRouter>
+      <MemoryRouter>
+        <JournalPage />
+      </MemoryRouter>
     </CommandProvider>,
   );
 
-describe('JournalPage folding', () => {
-  it('folds a past day away and still says what it holds', async () => {
-    const user = userEvent.setup();
-    await useWorkspaceWith({
+describe('JournalPage stream', () => {
+  it('renders past records in one editor and leaves time to the gutter', async () => {
+    useWorkspaceWith({
       'journal/2026/2026-01-05.org': bucketTextFor('2026-01-05', ['09:15', '21:40']),
     });
     renderPage();
 
-    // Matched by name as well as state: other controls on the page (the export
-    // menu) also report whether they are expanded.
-    const heading = await screen.findByRole('button', {
-      expanded: true,
-      name: /2026年1月5日/,
-    });
-    expect(heading).toHaveTextContent('2026年1月5日 周一');
-    expect(screen.getByText('note at 09:15')).toBeInTheDocument();
-
-    await user.click(heading);
-
-    // Folded, but the section still describes itself.
-    await waitFor(() => expect(screen.queryByText('note at 09:15')).not.toBeInTheDocument());
-    expect(
-      screen.getByRole('button', { expanded: false, name: /2026年1月5日 周一/ }),
-    ).toHaveTextContent('2 条 · 09:15–21:40');
-  });
-
-  it('unfolds the day again', async () => {
-    const user = userEvent.setup();
-    await useWorkspaceWith({
-      'journal/2026/2026-01-05.org': bucketTextFor('2026-01-05', ['09:15']),
-    });
-    renderPage();
-
-    const heading = await screen.findByRole('button', { expanded: true, name: /2026年1月5日/ });
-    await user.click(heading);
-    await user.click(
-      await screen.findByRole('button', { expanded: false, name: /2026年1月5日/ }),
-    );
-
-    expect(await screen.findByText('note at 09:15')).toBeInTheDocument();
-  });
-
-  it('folds every past day from the command palette', async () => {
-    const user = userEvent.setup();
-    await useWorkspaceWith({
-      'journal/2026/2026-01-05.org': bucketTextFor('2026-01-05', ['09:15']),
-      'journal/2026/2026-01-12.org': bucketTextFor('2026-01-12', ['10:00']),
-    });
-    renderPage();
-
-    const dayHeadings = { expanded: true, name: /年.*月.*日/ } as const;
-    expect(await screen.findAllByRole('button', { ...dayHeadings })).toHaveLength(2);
-
-    await user.keyboard('{Control>}{Shift>}p{/Shift}{/Control}');
-    const paletteSearch = await screen.findByLabelText('搜索命令');
-    await user.type(paletteSearch, '折叠所有过往日期');
-    await user.keyboard('{Enter}');
-
+    const editor = await screen.findByLabelText('随记');
     await waitFor(() => {
-      expect(screen.queryByRole('button', { ...dayHeadings })).not.toBeInTheDocument();
+      expect(editor).toHaveTextContent('note at 09:15');
+      expect(editor).toHaveTextContent('note at 21:40');
     });
-    expect(screen.getAllByRole('button', { ...dayHeadings, expanded: false })).toHaveLength(2);
+    expect(document.querySelectorAll('.cm-editor')).toHaveLength(1);
+    expect(document.querySelectorAll('.cm-scroller')).toHaveLength(1);
+    expect(document.querySelector('[data-journal-day-header]')).toBeNull();
+    await waitFor(() => {
+      expect(document.querySelector('.cm-journalRuler')).not.toBeNull();
+      expect(document.querySelector('[data-journal-entry-ruler]')).not.toBeNull();
+    });
   });
 
-  it('reads the stream by month when the workspace asks for it', async () => {
-    await useWorkspaceWith(
+  it('does not keep the retired day-fold commands in the palette', async () => {
+    const user = userEvent.setup();
+    useWorkspaceWith({
+      'journal/2026/2026-01-05.org': bucketTextFor('2026-01-05', ['09:15']),
+    });
+    renderPage();
+
+    await screen.findByLabelText('随记');
+    await user.keyboard('{Control>}{Shift>}p{/Shift}{/Control}');
+    await user.type(await screen.findByLabelText('搜索命令'), '折叠所有过往日期');
+
+    expect(await screen.findByText('没有匹配的命令。')).toBeInTheDocument();
+  });
+
+  it('keeps the one stream chronological regardless of the legacy grouping setting', async () => {
+    useWorkspaceWith(
       {
         'journal/2026/2026-01-05.org': bucketTextFor('2026-01-05', ['09:15']),
         'journal/2026/2026-01-12.org': bucketTextFor('2026-01-12', ['10:00']),
@@ -161,17 +132,19 @@ describe('JournalPage folding', () => {
     );
     renderPage();
 
-    /*
-     * One section for the month, holding both days' entries. The toggle is
-     * matched by its expanded state as well: the navigation rail names the same
-     * days in its marks, and it is not a section heading.
-     */
-    const heading = await screen.findByRole('button', { expanded: true, name: /2026年1月/ });
-    expect(heading).toBeInTheDocument();
-    expect(
-      screen.getAllByRole('button', { expanded: true, name: /2026年\d+月/ }),
-    ).toHaveLength(1);
-    expect(screen.getByText('note at 09:15')).toBeInTheDocument();
-    expect(screen.getByText('note at 10:00')).toBeInTheDocument();
+    const editor = await screen.findByLabelText('随记');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The journal editor did not mount.');
+    }
+    await waitFor(() => {
+      const text = view.state.doc.toString();
+      expect(text.indexOf('note at 09:15')).toBeGreaterThanOrEqual(0);
+      expect(text.indexOf('note at 10:00')).toBeGreaterThanOrEqual(0);
+      expect(text.indexOf('note at 09:15')).toBeLessThan(
+        text.indexOf('note at 10:00'),
+      );
+    });
+    expect(document.querySelector('[data-journal-day-header]')).toBeNull();
   });
 });

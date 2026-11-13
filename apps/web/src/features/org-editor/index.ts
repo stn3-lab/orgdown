@@ -3,6 +3,8 @@ export { orgDecorations, orgEditorExtensions, type OrgEditorCallbacks } from './
 export {
   default as OrgEditor,
   type OrgCaretContext,
+  type OrgDocumentChange,
+  type OrgDocumentChangeRange,
   type OrgEditorHandle,
 } from './ui/OrgEditor';
 export type {

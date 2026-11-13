@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatCapturedAt,
   formatCardDay,
+  formatCompactDay,
   formatEntryStamp,
   formatJournalDay,
   formatJournalFocusStamp,
@@ -54,6 +55,17 @@ describe('formatCardDay', () => {
 
   it('returns the input unchanged when it is not a day', () => {
     expect(formatCardDay('2026-9-7')).toBe('2026-9-7');
+  });
+});
+
+describe('formatCompactDay', () => {
+  it('writes the month and day for the journal clock gutter', () => {
+    expect(formatCompactDay('2026-09-07')).toBe('9/7');
+    expect(formatCompactDay('2026-12-31')).toBe('12/31');
+  });
+
+  it('leaves an unparseable day as written', () => {
+    expect(formatCompactDay('2026-9-7')).toBe('2026-9-7');
   });
 });
 

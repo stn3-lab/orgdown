@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
 import { formatClockDuration, type OrgClockInterval } from '@orgdown/orgdown-core';
-import type { ActivitySegment } from '@orgdown/orgdown-core';
 import { foldForMatch } from '@orgdown/orgdown-index';
 import type { WorkspaceTask } from '@/entities/journal-entry/api/journal-repository';
-import { appLabelOf } from '@/shared/lib/activity/recorded-activity';
-import { formatTimeOfDay } from '@/shared/lib/date/format-captured-at';
 import Modal from '@/shared/components/Modal';
 import {
   fromDateTimeInput,
@@ -47,16 +44,6 @@ interface ClockRecordsDialogProps {
   readonly onSplit?: ((clockLine: number, middle: Date) => void) | undefined;
   /** What the "补一条" form opens with (`newIntervalDraft`). */
   readonly newInterval: IntervalDraft;
-  /**
-   * What the machine recorded today that nothing accounts for yet (`ADR-0152`).
-   *
-   * Raw material from `.orgdown/activity/`, offered here because this is where a
-   * `CLOCK:` line is written: a row is a suggestion, 「用它」 fills the form
-   * below, and nothing reaches the user's files until they save it.
-   */
-  readonly recorded?: readonly ActivitySegment[] | undefined;
-  /** Sets one stretch aside, so the list stops offering it. */
-  readonly onDismissRecorded?: ((key: string) => void) | undefined;
   /** Dismisses the dialog. */
   readonly onClose: () => void;
 }
@@ -110,8 +97,6 @@ export const ClockRecords = ({
   onSplit,
   emptyHint = '这件任务还没有计时记录。',
   newInterval,
-  recorded,
-  onDismissRecorded,
 }: {
   readonly intervals: readonly OrgClockInterval[];
   readonly isBusy: boolean;
@@ -130,8 +115,6 @@ export const ClockRecords = ({
    * this task (`newIntervalDraft`).
    */
   readonly newInterval: IntervalDraft;
-  readonly recorded?: readonly ActivitySegment[] | undefined;
-  readonly onDismissRecorded?: ((key: string) => void) | undefined;
 }) => {
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [problem, setProblem] = useState<number | null>(null);
@@ -416,66 +399,6 @@ export const ClockRecords = ({
         </ul>
       )}
       {/*
-        The machine's own record, offered where a clock is written (`ADR-0152`).
-
-        It sits between the file's intervals and the "补一条" form because that is
-        the order of the decision: this is what the day looked like, that is the
-        form it would go into, and 「用它」 is the one gesture that connects them.
-        Rows are shown only when something recorded time that no `CLOCK:` line
-        already covers, so the list never asks a question the day has answered.
-      */}
-      {recorded !== undefined && recorded.length > 0 && (
-        <div
-          data-recorded-activity
-          className="mt-3 rounded-control border border-border-subtle px-3 py-2.5"
-        >
-          <p className="text-label text-text-secondary">机器记下的时段（今天）</p>
-          <ul className="mt-1.5 flex flex-col gap-1.5">
-            {recorded.map((segment) => (
-              <li
-                key={segment.key}
-                className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-text-primary"
-              >
-                <span className="tabular-nums text-text-secondary">
-                  {formatTimeOfDay(segment.start)}–{formatTimeOfDay(segment.end)}
-                </span>
-                <span className="min-w-0 truncate">{appLabelOf(segment)}</span>
-                <span className="text-label text-text-disabled">
-                  {formatClockDuration(segment.minutes)}
-                </span>
-                <span className="ml-auto flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    aria-label={`用 ${formatTimeOfDay(segment.start)} 那一段`}
-                    onClick={() => {
-                      setAddProblem(false);
-                      setAdded({
-                        start: toDateTimeInput(new Date(segment.start)),
-                        end: toDateTimeInput(new Date(segment.end)),
-                      });
-                    }}
-                    className="rounded-full border border-border-default px-2.5 py-0.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-50"
-                  >
-                    用它
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    aria-label={`不用 ${formatTimeOfDay(segment.start)} 那一段`}
-                    onClick={() => onDismissRecorded?.(segment.key)}
-                    className="rounded-full px-2 py-0.5 text-label text-text-disabled transition-colors hover:text-functional-error disabled:opacity-50"
-                  >
-                    不用
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/*
         The other half of the form (`ADR-0147`): "I forgot to start the clock".
         It opens with a guess taken from what the file already says — the end of
         the last interval, or the start of a clock still running on this task —
@@ -568,8 +491,6 @@ const ClockRecordsDialog = ({
   moveTargets,
   onSplit,
   newInterval,
-  recorded,
-  onDismissRecorded,
   onClose,
 }: ClockRecordsDialogProps) => (
   <Modal open={open} title="计时记录" onClose={onClose}>
@@ -585,8 +506,6 @@ const ClockRecordsDialog = ({
         moveTargets={moveTargets}
         onSplit={onSplit}
         newInterval={newInterval}
-        recorded={recorded}
-        onDismissRecorded={onDismissRecorded}
       />
     </div>
   </Modal>

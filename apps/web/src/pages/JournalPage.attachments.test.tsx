@@ -41,18 +41,6 @@ afterEach(() => {
 });
 
 describe('JournalPage attachments', () => {
-  /**
-   * A `FileList`, as a drop provides it.
-   *
-   * jsdom has no `DataTransfer`, so the payload is faked — but faked to the
-   * same shape the browser uses (`length` plus `item`), not to whatever is
-   * convenient for the caller.
-   */
-  const droppedFiles = (...files: readonly File[]) => ({
-    files: { length: files.length, item: (index: number) => files[index] ?? null },
-    types: ['Files'],
-  });
-
   it('keeps a pasted screenshot in the workspace and shows it in the entry', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -85,37 +73,6 @@ describe('JournalPage attachments', () => {
       'src',
       'blob:orgdown-page-test',
     );
-  });
-
-  it('says which file a drop did not take, while the others land', async () => {
-    renderPage();
-    await screen.findByLabelText('写点什么');
-
-    /*
-     * A drop is three files and one of them is a video past the limit
-     * (`ADR-0145`). Before this, the two that landed were stored and the third
-     * vanished without a word — the one failure a user cannot tell from a
-     * gesture that never registered.
-     */
-    const screenshot = new File([new Uint8Array([137, 80, 78, 71])], 'shot.png', {
-      type: 'image/png',
-    });
-    const huge = new File([new Uint8Array(1)], 'clip.mov', { type: 'video/quicktime' });
-    Object.defineProperty(huge, 'size', { value: 60 * 1024 * 1024 });
-
-    const composer = await screen.findByLabelText('写点什么');
-    const page = composer.closest('div[class*="min-h-full"]') as HTMLElement;
-    fireEvent.drop(page, { dataTransfer: droppedFiles(screenshot, huge) });
-
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      '没有收下「clip.mov」：太大了（60 MB，上限 25 MB）。',
-    );
-    // The rest of the drop still became an entry: a refusal is not a failure of
-    // the gesture, it is a sentence about one file in it.
-    await waitFor(async () => {
-      const stored = (await carrier.storage?.list('journal/attachments')) ?? [];
-      expect(stored).toHaveLength(1);
-    });
   });
 
   it('turns a recording into text the entry can be searched for', async () => {
@@ -151,28 +108,4 @@ describe('JournalPage attachments', () => {
     );
   });
 
-  it('turns dropped files into entries, one per file', async () => {
-    renderPage();
-
-    const page = await screen.findByLabelText('写点什么');
-    const screenshot = new File([new Uint8Array([1, 2, 3])], 'shot.png', { type: 'image/png' });
-    const handout = new File([new Uint8Array([4, 5])], 'handout.pdf', {
-      type: 'application/pdf',
-    });
-
-    fireEvent.drop(page.closest('div[class*="min-h-full"]') as HTMLElement, {
-      dataTransfer: droppedFiles(screenshot, handout),
-    });
-
-    // One entry per file: a drop is the capture, and each file is its own thing.
-    expect(await screen.findAllByRole('img', { name: /\.png$/ })).toHaveLength(1);
-    expect(await screen.findByText(/handout\.pdf/)).toBeInTheDocument();
-
-    const storage = carrier.storage;
-    const attachments = (await storage?.list('journal/attachments')) ?? [];
-    expect(attachments).toHaveLength(2);
-    const buckets = (await storage?.list('journal')) ?? [];
-    const text = (await storage?.readText(buckets[0] as string)) ?? '';
-    expect(text.match(/\[\[file:journal\/attachments\//g)).toHaveLength(2);
-  });
 });

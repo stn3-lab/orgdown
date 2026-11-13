@@ -28,11 +28,10 @@ export remain available because they are part of the same capture/organise
 loop. `?compose=1` is consumed and removed from the address after focus, so a
 refresh does not unexpectedly steal focus.
 
-After a capture is written, one session-only hand-off says `已记进时间线` and
-offers `成笔记`, `成待办`, `加进今天`, and `这次先留着`. It never copies the
-record's text, because the stream below is already showing it. Choosing a
-destination calls the existing additive promotion writer; leaving it open is
-always valid.
+After a capture is written, the stream stays quiet. There is no success row,
+next-step prompt or immediate promotion strip: storing the thought is the
+completed action. Promotion remains available later from the record's own menu
+and the selected-record margin.
 
 ### Notes and tools
 
@@ -76,7 +75,7 @@ the page's `记一条` composer and the bottom bar's `待办` destination.
    it.
 2. `记一条` is a named control and focuses the timeline composer.
 3. `/timeline?compose=1` focuses once and cleans its query string.
-4. A capture offers note/task/today hand-offs and can be left in the timeline.
+4. A capture completes without a success row or immediate promotion prompt.
 5. The notes toolbar exposes view and file commands through one menu, with
    checked radio semantics for current choices.
 6. Review rows make decisions directly; deferral is reversible and writes no

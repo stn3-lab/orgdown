@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { ExternalLink, X } from 'lucide-react';
 import type { OrgClockInterval, PlanningKind } from '@orgdown/orgdown-core';
-import type { ActivitySegment } from '@orgdown/orgdown-core';
 import { formatClockDuration } from '@orgdown/orgdown-core';
 import type { WorkspaceTask } from '@/entities/journal-entry/api/journal-repository';
 import { ClockRecords } from '@/features/time-tracking/components/ClockRecordsDialog';
@@ -64,10 +63,6 @@ interface TaskPanelProps {
   readonly onSplitClock: (clockLine: number, middle: Date) => void;
   /** What the panel's "补一条" form opens with (`newIntervalDraft`). */
   readonly newClockInterval: IntervalDraft;
-  /** What the machine recorded today that no clock accounts for yet (`ADR-0152`). */
-  readonly recorded?: readonly ActivitySegment[] | undefined;
-  /** Sets one recorded stretch aside. */
-  readonly onDismissRecorded?: ((key: string) => void) | undefined;
   /** Opens the file the task was written in. */
   readonly onOpenSource: () => void;
   /** Puts the panel away. */
@@ -111,8 +106,6 @@ const TaskPanel = ({
   moveClockTargets,
   onSplitClock,
   newClockInterval,
-  recorded,
-  onDismissRecorded,
   onOpenSource,
   onClose,
 }: TaskPanelProps) => {
@@ -215,8 +208,6 @@ const TaskPanel = ({
             moveTargets={moveClockTargets}
             onSplit={onSplitClock}
             newInterval={newClockInterval}
-            recorded={recorded}
-            onDismissRecorded={onDismissRecorded}
             emptyHint="还没有计时。点这一行右边的时钟就开始；忘了的话用下面的「补一条」。"
           />
         </section>

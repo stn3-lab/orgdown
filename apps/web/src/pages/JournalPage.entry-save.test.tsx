@@ -1,7 +1,8 @@
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { EditorView } from '@codemirror/view';
 import {
   appendJournalEntry,
   createJournalEntry,
@@ -66,27 +67,33 @@ const renderPage = () =>
     </CommandProvider>,
   );
 
-/** The card for the seeded entry, so a query cannot land elsewhere. */
-const cardOf = (id: string): HTMLElement => {
-  const card = document.querySelector(`[data-entry-id="${id}"]`);
-  if (card === null) {
-    throw new Error(`No entry card for ${id}`);
+/** Replaces the first occurrence of one string inside the one stream editor. */
+const replaceInStream = async (before: string, after: string): Promise<EditorView> => {
+  const editor = await screen.findByLabelText('随记');
+  const view = EditorView.findFromDOM(editor as HTMLElement);
+  if (view === null) {
+    throw new Error('The journal editor did not mount.');
   }
-  return card as HTMLElement;
+  const from = view.state.doc.toString().indexOf(before);
+  if (from === -1) {
+    throw new Error(`Could not find ${before} in the journal editor.`);
+  }
+  act(() => {
+    view.dispatch({
+      changes: { from, to: from + before.length, insert: after },
+      selection: { anchor: from + after.length },
+    });
+  });
+  return view;
 };
 
 describe('writing an entry', () => {
   it('writes the text as it rests, with no save command', async () => {
     const storage = seed();
-    const user = userEvent.setup();
     renderPage();
 
     await screen.findByText('原来的内容');
-    await user.click(within(cardOf('entry-1')).getByRole('button', { name: /原来的内容/ }));
-    const editor = await screen.findByLabelText('编辑条目');
-    await user.click(editor);
-    await user.keyboard('{Control>}a{/Control}');
-    await user.paste('随手改的内容');
+    await replaceInStream('原来的内容', '随手改的内容');
 
     await waitFor(
       async () => {
@@ -100,16 +107,11 @@ describe('writing an entry', () => {
 
   it('writes when the writer leaves the entry, without waiting for the rest', async () => {
     const storage = seed();
-    const user = userEvent.setup();
     renderPage();
 
     await screen.findByText('原来的内容');
-    await user.click(within(cardOf('entry-1')).getByRole('button', { name: /原来的内容/ }));
-    const editor = await screen.findByLabelText('编辑条目');
-    await user.click(editor);
-    await user.keyboard('{Control>}a{/Control}');
-    await user.paste('离开前写下的');
-    await user.click(document.body);
+    const view = await replaceInStream('原来的内容', '离开前写下的');
+    view.contentDOM.dispatchEvent(new FocusEvent('blur'));
 
     await waitFor(async () => {
       await expect(storage.readText('journal/2026/2026-01-05.org')).resolves.toContain(
@@ -120,21 +122,17 @@ describe('writing an entry', () => {
 
   it('keeps the entry on the page without re-reading the whole journal', async () => {
     seed();
-    const user = userEvent.setup();
     renderPage();
 
     await screen.findByText('原来的内容');
-    await user.click(within(cardOf('entry-1')).getByRole('button', { name: /原来的内容/ }));
-    const editor = await screen.findByLabelText('编辑条目');
-    await user.click(editor);
-    await user.keyboard('{Control>}a{/Control}');
-    await user.paste('就地更新的内容');
+    const view = await replaceInStream('原来的内容', '就地更新的内容');
 
     /*
      * The page's copy follows the entry, so the text stays where it was typed.
      * A full reload would replace every card under the reader (`ADR-0288`).
      */
-    await waitFor(() => expect(editor).toHaveTextContent('就地更新的内容'));
+    await waitFor(() => expect(view.state.doc.toString()).toContain('就地更新的内容'));
     expect(document.querySelectorAll('[data-journal-entry]')).toHaveLength(1);
+    expect(document.querySelectorAll('.cm-editor')).toHaveLength(1);
   });
 });

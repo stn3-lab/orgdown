@@ -1,6 +1,6 @@
 # ADR-0343: The Journal Is One Continuous Writing Surface
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by ADR-0345
 * **Date**: 2026-11-11
 * **Deciders**: OrgDown product owner and maintainers
 * **Supersedes**: The journal review and reminder parts of `ADR-0035` and

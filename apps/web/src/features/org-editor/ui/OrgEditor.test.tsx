@@ -2,7 +2,7 @@ import { act, createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { EditorView } from '@codemirror/view';
+import { Decoration, EditorView } from '@codemirror/view';
 import { EditorSelection } from '@codemirror/state';
 import { CommandProvider, useCommandHost, type CommandHost } from '@/features/commands';
 import EditorCommands from './EditorCommands';
@@ -1147,6 +1147,34 @@ describe('OrgEditor', () => {
     expect(visibleText(editor)).not.toContain('file:');
   });
 
+  it('lets controls inside an attachment receive their own click', async () => {
+    const user = userEvent.setup();
+    const onTranscribe = vi.fn();
+    render(
+      <OrgEditor
+        value={'[[file:journal/attachments/recording.m4a][录音]]'}
+        onChange={vi.fn()}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+        renderAttachment={() => (
+          <button type="button" onClick={onTranscribe}>
+            转文字
+          </button>
+        )}
+        ariaLabel="编辑条目"
+      />,
+    );
+
+    await user.click(await screen.findByRole('button', { name: '转文字' }));
+
+    /*
+     * A media widget belongs to the text, but its controls do not: CodeMirror
+     * must not reinterpret the pointer as a caret gesture before the button's
+     * click handler runs.
+     */
+    expect(onTranscribe).toHaveBeenCalledTimes(1);
+  });
+
   it('names an attachment when the host cannot draw it', async () => {
     // A host that draws nothing must not leave a hole: the name is what is left.
     renderEditor('看这个：\n[[file:journal/attachments/a.png][截图]]');
@@ -2152,5 +2180,94 @@ describe('OrgEditor', () => {
         '开会'.length,
       );
     });
+  });
+
+  it('reports transaction ranges before the settled snapshot', async () => {
+    const onDocumentChange = vi.fn();
+    const ref = createRef<OrgEditorHandle>();
+    render(
+      <OrgEditor
+        ref={ref}
+        value="first"
+        onChange={vi.fn()}
+        onDocumentChange={onDocumentChange}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+        ariaLabel="编辑条目"
+      />,
+    );
+
+    await screen.findByLabelText('编辑条目');
+    ref.current?.replaceRange(0, 5, 'older');
+
+    await waitFor(() => expect(onDocumentChange).toHaveBeenCalled());
+    const change = onDocumentChange.mock.lastCall?.[0] as
+      | {
+          readonly doc: { sliceString: (from: number, to: number) => string };
+          readonly ranges: readonly {
+            readonly fromA: number;
+            readonly toA: number;
+            readonly fromB: number;
+            readonly toB: number;
+          }[];
+        }
+      | undefined;
+    expect(change?.doc.sliceString(0, 5)).toBe('older');
+    expect(change?.ranges).toEqual([
+      { fromA: 0, toA: 5, fromB: 0, toB: 5 },
+    ]);
+  });
+
+  it('applies host changes without rebuilding the editor', async () => {
+    const ref = createRef<OrgEditorHandle>();
+    render(
+      <OrgEditor
+        ref={ref}
+        value="current"
+        onChange={vi.fn()}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+        ariaLabel="编辑条目"
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+
+    ref.current?.applyChanges(
+      [{ from: 0, to: 0, insert: 'older\n\n' }],
+      { preserveViewport: true },
+    );
+
+    await waitFor(() =>
+      expect(documentTextOf(editor)).toBe('older\n\ncurrent'),
+    );
+    expect(EditorView.findFromDOM(editor as HTMLElement)).toBe(view);
+  });
+
+  it('draws host decorations in the editor compartment', async () => {
+    const hostDecoration = EditorView.decorations.of(
+      Decoration.set([
+        Decoration.line({
+          attributes: { 'data-host-decoration': 'true' },
+        }).range(0),
+      ]),
+    );
+    render(
+      <OrgEditor
+        value="* A heading"
+        onChange={vi.fn()}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+        ariaLabel="编辑条目"
+        editorExtensions={hostDecoration}
+      />,
+    );
+    const editor = await screen.findByLabelText('编辑条目');
+
+    await waitFor(() =>
+      expect(
+        editor.querySelector('[data-host-decoration="true"]'),
+      ).not.toBeNull(),
+    );
   });
 });

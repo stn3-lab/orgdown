@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UserEvent } from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -9,18 +9,10 @@ import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
 import JournalPage from './JournalPage';
 
-/**
- * Opens an entry's overflow menu.
- *
- * Commands live one deliberate step away, the way the card's footer is meant to
- * read; the test walks the same path a person does.
- *
- * @param user - User event handle.
- * @param index - Which entry, when the page holds several.
- */
-const openEntryActions = async (user: UserEvent, index = 0): Promise<void> => {
-  const triggers = await screen.findAllByRole('button', { name: '更多操作' });
-  await user.click(triggers[index]);
+/** Opens the stream's compact signal shelf. */
+const openSignals = async (user: UserEvent): Promise<HTMLElement> => {
+  await user.click(await screen.findByRole('button', { name: /随记提示 \d+/ }));
+  return screen.findByRole('dialog', { name: '随记提示' });
 };
 
 const workspaceRef = vi.hoisted(() => ({ current: null as Workspace | null }));
@@ -158,52 +150,16 @@ afterEach(() => {
 });
 
 describe('tag suggestions', () => {
-  it('writes only the tag the user accepts', async () => {
-    const user = userEvent.setup();
-    const storage = seed('["工作","阅读"]');
-    renderPage();
-
-    await openEntryActions(user);
-    await user.click(screen.getByRole('menuitem', { name: '建议标签' }));
-
-    // Both are offered; neither is applied.
-    const chip = await screen.findByRole('button', { name: '#工作' });
-    expect(screen.getByRole('button', { name: '#阅读' })).toBeInTheDocument();
-    await expect(storage.readText(BUCKET_PATH)).resolves.not.toContain(':工作:');
-
-    await user.click(chip);
-
-    await waitFor(async () => {
-      await expect(storage.readText(BUCKET_PATH)).resolves.toContain(':工作:');
-    });
-    // The one not chosen stays out of the user's material.
-    await expect(storage.readText(BUCKET_PATH)).resolves.not.toContain(':阅读:');
-  });
-
-  it('does not offer a tag the entry already carries', async () => {
-    const user = userEvent.setup();
-    // The agent repeats a tag the user already used.
-    seed('["工作"]', '读完《人月神话》 #工作');
-    renderPage();
-
-    await openEntryActions(user);
-    await user.click(screen.getByRole('menuitem', { name: '建议标签' }));
-
-    // Saying "you already have this" is not a suggestion, so no chips appear.
-    await waitFor(() => {
-      expect(screen.queryByText('建议添加')).not.toBeInTheDocument();
-    });
-  });
-
   it('offers tags as soon as the entry lands, when the workspace asks for it', async () => {
     useEmptyWorkspace(true);
     stubBridge({ text: '["工作"]', agent: 'codex' });
     renderPage();
 
-    await capture('写周报');
+    const user = await capture('写周报');
 
     // Nobody pressed 建议标签: the entry landed first, the suggestion followed.
-    expect(await screen.findByRole('button', { name: '#工作' })).toBeInTheDocument();
+    const signals = await openSignals(user);
+    expect(await within(signals).findByRole('button', { name: '#工作' })).toBeInTheDocument();
   });
 
   it('stays quiet unless the workspace asks for it', async () => {
@@ -214,7 +170,7 @@ describe('tag suggestions', () => {
     await capture('写周报');
 
     // Unattended intelligence is asked for, never assumed.
-    expect(screen.queryByText('建议添加')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /随记提示/ })).not.toBeInTheDocument();
   });
 
   it('does not turn a failed background suggestion into a message', async () => {
@@ -226,7 +182,7 @@ describe('tag suggestions', () => {
 
     // The capture succeeded, so nothing about it should look broken.
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(screen.queryByText('建议添加')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /随记提示/ })).not.toBeInTheDocument();
   });
 
   /*
@@ -242,7 +198,8 @@ describe('tag suggestions', () => {
       renderPage();
 
       // Nobody pressed anything: the pass runs when the page is ready.
-      expect(await screen.findByRole('button', { name: '#工作' })).toBeInTheDocument();
+      const signals = await openSignals(userEvent.setup());
+      expect(await within(signals).findByRole('button', { name: '#工作' })).toBeInTheDocument();
 
       // And the answer is remembered beside the workspace, not in the page.
       await waitFor(async () => {
@@ -269,7 +226,8 @@ describe('tag suggestions', () => {
 
       // The remembered suggestion is on screen — that is the memory working —
       // and the agent was not asked about this entry again.
-      expect(await screen.findByRole('button', { name: '#阅读' })).toBeInTheDocument();
+      const signals = await openSignals(userEvent.setup());
+      expect(await within(signals).findByRole('button', { name: '#阅读' })).toBeInTheDocument();
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -280,7 +238,7 @@ describe('tag suggestions', () => {
       renderPage();
 
       await screen.findByLabelText('写点什么');
-      expect(screen.queryByRole('button', { name: '#工作' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /随记提示/ })).not.toBeInTheDocument();
     });
   });
 });

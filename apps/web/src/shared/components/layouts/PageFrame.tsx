@@ -72,6 +72,8 @@ export const DOCUMENT_IDENTITY_CLASS =
 interface PageShellProps extends HTMLAttributes<HTMLDivElement> {
   /** Page content. */
   readonly children: ReactNode;
+  /** Whether the page owns the viewport height instead of growing with content. */
+  readonly fill?: boolean;
 }
 
 /** The width a page asks its toolbar and body to share. */
@@ -124,8 +126,18 @@ export const PageContentColumn = ({
  * It inherits the content card's material; pages do not paint a second
  * dashboard background inside it.
  */
-export const PageShell = ({ children, className = '', ...props }: PageShellProps) => (
-  <div className={`min-h-full text-text-primary ${className}`} {...props}>
+export const PageShell = ({
+  children,
+  className = '',
+  fill = false,
+  ...props
+}: PageShellProps) => (
+  <div
+    className={`${
+      fill ? 'flex h-full min-h-0 flex-col overflow-hidden' : 'min-h-full'
+    } text-text-primary ${className}`}
+    {...props}
+  >
     {children}
   </div>
 );
@@ -183,6 +195,8 @@ interface PageBodyProps extends HTMLAttributes<HTMLDivElement> {
   readonly children: ReactNode;
   /** The width the page needs for its own composition. */
   readonly width?: PageWidth;
+  /** Whether the body takes the remaining height from its page shell. */
+  readonly fill?: boolean;
 }
 
 /** The page's working area, with one shared gutter and width rhythm. */
@@ -190,15 +204,21 @@ export const PageBody = ({
   children,
   className = '',
   width = 'measure',
+  fill = false,
   ...props
 }: PageBodyProps) => (
   <PageContentColumn
     data-page-body
     width={width}
-    className={`py-[var(--app-page-gutter-y)] ${className}`}
+    className={`${fill ? 'flex min-h-0 flex-1 flex-col py-0' : 'py-[var(--app-page-gutter-y)]'} ${className}`}
     {...props}
   >
-    <div data-page-body-content>{children}</div>
+    <div
+      data-page-body-content
+      className={fill ? 'flex min-h-0 flex-1 flex-col' : undefined}
+    >
+      {children}
+    </div>
   </PageContentColumn>
 );
 
@@ -207,8 +227,12 @@ interface PageWithMarginProps extends HTMLAttributes<HTMLDivElement> {
   readonly children: ReactNode;
   /** The second column, drawn only where a window has room for it (`ADR-0283`). */
   readonly margin?: ReactNode;
+  /** Whether the margin currently occupies a column. */
+  readonly marginVisible?: boolean | undefined;
   /** The complete column width, when a page archetype owns the measurement. */
   readonly width?: PageWidth;
+  /** Whether the reading column takes the remaining height from its page shell. */
+  readonly fill?: boolean;
 }
 
 /**
@@ -228,26 +252,44 @@ interface PageWithMarginProps extends HTMLAttributes<HTMLDivElement> {
 export const PageWithMargin = ({
   children,
   margin,
+  marginVisible,
   width,
+  fill = false,
   className = '',
   ...props
-}: PageWithMarginProps) => (
-  <PageContentColumn
-    width={
-      width ?? (margin === undefined || margin === null ? 'measure' : 'with-margin')
-    }
-    className={`flex items-start justify-start gap-8 ${className}`}
-    {...props}
-  >
-    <div
-      data-page-reading-column
-      className="w-full min-w-0 max-w-[var(--app-page-measure)]"
+}: PageWithMarginProps) => {
+  const hasMargin =
+    marginVisible ?? (margin !== undefined && margin !== null);
+  return (
+    <PageContentColumn
+      width={
+        hasMargin
+          ? (width ?? 'with-margin')
+          : width === 'with-margin' || width === undefined
+            ? 'measure'
+            : width
+      }
+      className={`flex items-start gap-8 ${
+        hasMargin ? 'justify-start' : 'justify-center'
+      } ${className}`}
+      {...props}
     >
-      {children}
-    </div>
-    {margin}
-  </PageContentColumn>
-);
+      <div
+        data-page-reading-column
+        className={`w-full min-w-0 max-w-[var(--app-page-measure)] ${
+          fill ? 'flex h-full min-h-0 flex-1 flex-col' : ''
+        }`}
+      >
+        {children}
+      </div>
+      {hasMargin && (
+        <div data-page-context-margin className="shrink-0">
+          {margin}
+        </div>
+      )}
+    </PageContentColumn>
+  );
+};
 
 interface PageIdentityProps {
   /** The destination's accessible name. */

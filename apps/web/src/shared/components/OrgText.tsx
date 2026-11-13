@@ -22,6 +22,7 @@ import {
 import {
   useContext,
   useMemo,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -33,6 +34,7 @@ import { useNoteNames, type ResolveNoteName } from '@/shared/lib/org/note-names'
 import { toLocalDay } from '@/shared/lib/date/format-captured-at';
 import { planningValueOf } from '@/shared/lib/org/planning-value';
 import { spokenStamp } from '@/shared/lib/date/spoken-stamp';
+import { BODY_LINE_PADDING_EM } from '@/shared/lib/style/body-line-height';
 import PropertyList from './PropertyList';
 import CodeBlock from './CodeBlock';
 import CopyButton from './CopyButton';
@@ -42,8 +44,68 @@ import VideoEmbed from './VideoEmbed';
 import { CHECKBOX_BOX_CLASS, CHECKBOX_TARGET_CLASS } from './checkbox-geometry';
 import { DUE_TONE_CLASSES } from './due-tone-classes';
 import { ORG_BLOCK_CLASSES } from './org-block-classes';
-import { headingClassFor } from './org-heading';
+import {
+  headingClassFor,
+  ORG_HEADING_EM,
+  ORG_HEADING_GAP_AFTER_EM,
+  ORG_HEADING_GAP_BEFORE_EM,
+} from './org-heading';
 import { ORG_TOKEN_CLASSES, SPOKEN_TIMESTAMP_CLASSES } from './org-token-classes';
+import { SOURCE_CHIP_CLASS } from './source-chip';
+
+/**
+ * The editor gives every ordinary line the same small vertical inset so a
+ * click target does not sit directly against the line above it. The reading
+ * renderer has to make exactly the same measurement; otherwise a journal row
+ * grows by a few pixels when its reading becomes an editor and the stream has
+ * to correct the scroll position after the swap.
+ */
+const BODY_LINE_PADDING_STYLE = {
+  paddingBlock: `${BODY_LINE_PADDING_EM}em`,
+} as const;
+
+/** A drawer immediately below a heading belongs to that heading. */
+const DRAWER_LINE = /^:([A-Za-z0-9_-]+):$/u;
+
+/**
+ * Reproduces the editor's fallback heading rhythm on the reading surface.
+ *
+ * The source's blank lines are authoritative (`ADR-0334`): the fallback is
+ * only used when a heading has non-empty neighbours. The CSS length is anchored
+ * to the content size because the heading wrapper itself is body-sized while
+ * the heading's own type is scaled by its level.
+ *
+ * @param level - Heading depth from one.
+ * @param previousLine - The line immediately above the heading.
+ * @param nextLine - The line immediately below the heading.
+ * @returns Padding that makes the reading line measure like the editor line.
+ */
+const headingRhythmStyle = (
+  level: number,
+  previousLine: string | undefined,
+  nextLine: string | undefined,
+): CSSProperties => {
+  const index = Math.min(Math.max(Math.trunc(level), 1), ORG_HEADING_EM.length) - 1;
+  const scale = Number.parseFloat(ORG_HEADING_EM[index] ?? '1');
+  const gapBefore = previousLine !== undefined && previousLine.trim() !== '';
+  const gapAfter =
+    nextLine !== undefined &&
+    nextLine.trim() !== '' &&
+    !DRAWER_LINE.test(nextLine.trim());
+
+  return {
+    ...(gapBefore
+      ? {
+          paddingTop: `calc(var(--text-content) * ${scale} * ${ORG_HEADING_GAP_BEFORE_EM})`,
+        }
+      : {}),
+    ...(gapAfter
+      ? {
+          paddingBottom: `calc(var(--text-content) * ${scale} * ${ORG_HEADING_GAP_AFTER_EM})`,
+        }
+      : {}),
+  };
+};
 
 /**
  * Whether an address is a page this application could ask for a title.
@@ -163,6 +225,15 @@ export interface OrgTextProps {
   readonly onActivateLine?: ((lineIndex: number) => void) | undefined;
   /** Lines with a meaningful line-level action, which become keyboard targets. */
   readonly activatableLines?: ReadonlySet<number> | undefined;
+  /**
+   * Draws source drawers as their compact folded form.
+   *
+   * Journal entries use the editor's folded source presentation when they are
+   * far from the viewport. Without the same folded shape, a drawer that becomes
+   * an editor on scroll changes the entry's height and moves every record below
+   * it.
+   */
+  readonly compactSourceBlocks?: boolean | undefined;
 }
 
 /**
@@ -771,16 +842,25 @@ const inlineNodes = ({
  * @param props - The line, its index, and what its tokens may do.
  * @returns The rendered line.
  */
-const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
+const OrgLine = (
+  props: InlineProps & {
+    readonly isHighlighted?: boolean;
+    readonly previousLine?: string | undefined;
+    readonly nextLine?: string | undefined;
+  },
+) => {
   const {
     line,
     lineIndex,
     onActivateLine,
     activatableLines,
     isHighlighted = false,
+    previousLine,
+    nextLine,
   } = props;
   const mark = {
     'data-org-line': lineIndex,
+    'data-org-source-line': lineIndex,
     ...(isHighlighted ? { 'data-highlighted': 'true' as const } : {}),
   };
   const activate = (event: ReactMouseEvent<HTMLElement>): void => {
@@ -804,7 +884,7 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
 
   if (line === '') {
     return (
-      <div {...mark} {...interactions}>
+      <div {...mark} {...interactions} style={BODY_LINE_PADDING_STYLE}>
         {'\u00A0'}
       </div>
     );
@@ -822,6 +902,7 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
       <div
         {...mark}
         {...interactions}
+        style={headingRhythmStyle(facts.level, previousLine, nextLine)}
         className={isHighlighted ? '-mx-2 rounded-[3px] bg-brand-primary/10 px-2' : undefined}
       >
         <span className={headingClassFor(facts.level)}>
@@ -855,6 +936,7 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
       <div
         {...mark}
         {...interactions}
+        style={BODY_LINE_PADDING_STYLE}
         className={`my-1 flex flex-wrap items-center gap-2 text-label ${
           isHighlighted ? '-mx-2 rounded-[3px] bg-brand-primary/10 px-2' : ''
         }`}
@@ -872,6 +954,7 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
     <div
       {...mark}
       {...interactions}
+      style={BODY_LINE_PADDING_STYLE}
       className={isHighlighted ? '-mx-2 rounded-[3px] bg-brand-primary/10 px-2' : undefined}
     >
       {inlineNodes(props)}
@@ -886,7 +969,13 @@ const OrgLine = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
  * the exporter makes, and the same one `org-modern` makes inside Emacs. The
  * indentation is kept as it was written, so nesting still reads as nesting.
  */
-const ListRow = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
+const ListRow = (
+  props: InlineProps & {
+    readonly isHighlighted?: boolean;
+    readonly previousLine?: string | undefined;
+    readonly nextLine?: string | undefined;
+  },
+) => {
   const { line, lineIndex, onActivateLine, activatableLines, isHighlighted = false } = props;
   const item = listItemOf(line);
 
@@ -915,8 +1004,10 @@ const ListRow = (props: InlineProps & { readonly isHighlighted?: boolean }) => {
   return (
     <div
       data-org-line={lineIndex}
+      data-org-source-line={lineIndex}
       {...(isHighlighted ? ({ 'data-highlighted': 'true' } as const) : {})}
       {...interactions}
+      style={BODY_LINE_PADDING_STYLE}
       className={`flex items-start gap-1.5 ${
         isHighlighted ? '-mx-2 rounded-[3px] bg-brand-primary/10 px-2' : ''
       }`}
@@ -967,6 +1058,7 @@ const OrgText = ({
   renderValues = false,
   onActivateLine,
   activatableLines,
+  compactSourceBlocks = false,
 }: OrgTextProps) => {
   /*
    * How a video is drawn before anybody asks for it (`F-OE-006` AC9): the
@@ -1022,7 +1114,9 @@ const OrgText = ({
     <div
       className={`${
         face === 'document' ? 'font-content-serif' : 'font-content'
-      } whitespace-pre-wrap break-words ${textClassName ?? 'text-text-primary'} ${
+      } whitespace-pre-wrap break-words ${
+        textClassName ?? 'text-text-primary dark:text-text-soft'
+      } ${
         scale === 'small' ? 'text-small' : 'text-content'
       }`}
     >
@@ -1042,6 +1136,7 @@ const OrgText = ({
               rows={rows}
               headCount={headCount}
               alignments={alignments}
+              sourceLineStart={block.start}
               renderCell={(cell, row) => inlineNodes(propsFor(block.start + row, cell))}
             />
           );
@@ -1053,7 +1148,47 @@ const OrgText = ({
          * drawn quietly, the way a reader expects to see what a document says
          * about itself (`ADR-0057`). A drawer that is not properties — a
          * `:LOGBOOK:` is a log of what happened — is left as it was written.
+         *
+         * The compact form is the editor's folded source range. It is used by
+         * streamed entries, where the same text is swapped for an editor as it
+         * approaches the viewport; keeping the two renderings at one height is
+         * what prevents the stream from jumping during that swap.
          */
+        if (compactSourceBlocks && block.kind === 'drawer') {
+          const source = lines[block.start] ?? '';
+          const sourceName = source.trim();
+          return (
+            <div
+              key={`drawer-${block.start}`}
+              data-org-line={block.start}
+              data-org-source-line={block.start}
+              /*
+               * The editor's folded drawer line measures just under 1.48rem:
+               * the inline disclosure adds a fraction beyond the chip's own
+               * height. Keep that line box here so a renderer swap cannot shrink
+               * the drawer.
+               */
+              className="min-h-[1.48rem] min-w-0"
+              style={{
+                paddingTop: '0.12rem',
+                paddingBottom: '0.08em',
+                fontSize: 'var(--text-caption)',
+                lineHeight: 0,
+              }}
+            >
+              <span
+                data-org-compact-source
+                className={SOURCE_CHIP_CLASS}
+                title={sourceName}
+              >
+                <span className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">
+                  {sourceName}
+                </span>
+              </span>
+            </div>
+          );
+        }
+
         if (block.kind === 'drawer' && block.name.toUpperCase() === 'PROPERTIES') {
           const properties = drawerProperties(lines, { startLine: block.start, endLine: block.end });
           if (properties.length > 0) {
@@ -1148,6 +1283,8 @@ const OrgText = ({
               key={`${index}:${line}`}
               {...propsFor(index, line)}
               isHighlighted={index === highlightLine}
+              previousLine={lines[index - 1]}
+              nextLine={lines[index + 1]}
             />
           );
         });

@@ -4,9 +4,7 @@ import {
   ArrowDown,
   ChevronDown,
   ChevronRight,
-  ListChecks,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -32,9 +30,7 @@ import type {
   ExportedNote,
 } from '@/features/journal-export/model/export-bundle';
 import { useAiAssist } from '@/features/ai-assist/use-ai-assist';
-import { useEntryConversation } from '@/features/ai-assist/use-entry-conversation';
 import { removeConversation } from '@/features/ai-assist/model/conversation-store';
-import { polishEntryPrompt } from '@/ai/prompts/polish-entry-prompt';
 import { suggestTagsPrompt } from '@/ai/prompts/suggest-tags-prompt';
 import {
   readStoredSuggestions,
@@ -62,8 +58,6 @@ import { useWorkspaceAnswer } from '@/features/ai-search/hooks/use-workspace-ans
 import { useResultRanking } from '@/features/ai-search/hooks/use-result-ranking';
 import { useQueryFromSentence } from '@/features/ai-search/hooks/use-query-from-sentence';
 import { useMeaningSearch } from '@/features/ai-search/hooks/use-meaning-search';
-import { useEntryConsolidation } from '@/features/ai-assist/use-entry-consolidation';
-import ConsolidateDialog from '@/features/ai-assist/components/ConsolidateDialog';
 import WorkspaceAnswerCard from '@/features/ai-search/components/WorkspaceAnswerCard';
 import AppendToNoteDialog from '@/features/ai-search/components/AppendToNoteDialog';
 import { answerNoteOf, answerSectionOf } from '@/features/ai-search/model/answer-note';
@@ -77,8 +71,6 @@ import type {
   SavedQuerySort,
 } from '@/shared/lib/settings/workspace-settings';
 import QuickCaptureDialog from '@/features/quick-capture/components/QuickCaptureDialog';
-import SaveTemplateDialog from '@/features/templates/components/SaveTemplateDialog';
-import { saveTemplate } from '@/features/templates/model/templates';
 import { useQuickCapture } from '@/features/quick-capture/hooks/use-quick-capture';
 import { useCaptureRules } from '@/features/tag-rules/hooks/use-capture-rules';
 import type { AppliedRules } from '@/features/tag-rules/model/tag-rules';
@@ -88,14 +80,7 @@ import {
   type CaptureOrigin,
 } from '@/features/quick-capture/model/capture-seed';
 import { readClipboardText } from '@/shared/lib/clipboard/read-clipboard-text';
-import { useAttachmentRepository } from '@/app/providers/use-workspace-repositories';
-import { useFileDrop } from '@/features/drag-and-drop/hooks/use-file-drop';
-import {
-  refusalFor,
-  refusalSentence,
-  type AttachmentRefusal,
-} from '@/features/attachment-paste/model/storable-attachment';
-import { extensionForFile } from '@/entities/attachment/model/extension-for-file';
+import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
 import {
   formatEntryStamp,
   formatJournalFocusStamp,
@@ -104,7 +89,7 @@ import {
   toLocalDay,
 } from '@/shared/lib/date/format-captured-at';
 import {
-  attachmentLink,
+  appendHeadlineTag,
   documentId,
   extractTagTokens,
   journalReference,
@@ -124,19 +109,28 @@ import { flushJournalEntries } from '@/widgets/journal-stream/model/entry-flush'
 import PromoteDialog, {
   type PromotionTarget,
 } from '@/features/promotion/components/PromoteDialog';
-import CaptureNextStep from '@/features/promotion/components/CaptureNextStep';
 import { promotionTitle } from '@/features/promotion/model/promotion';
 import { promote } from '@/features/promotion/model/promotion-writes';
 import { useMyDay } from '@/features/task-views/store/my-day-context';
+import { useTranscribe } from '@/features/voice-capture/hooks/use-transcribe';
+import { appendTranscript } from '@/features/voice-capture/model/append-transcript';
+import { transcriptIn } from '@/features/voice-capture/model/transcript-in';
 import JournalComposer from '@/widgets/journal-stream/JournalComposer';
+import JournalStreamEditor, {
+  type JournalEntryTextSelection,
+  type JournalStreamEditorHandle,
+} from '@/widgets/journal-stream/JournalStreamEditor';
+import JournalStreamSignals, {
+  type JournalStreamSignal,
+} from '@/widgets/journal-stream/JournalStreamSignals';
 import { useEntrySwapAnchor } from '@/widgets/journal-stream/model/use-entry-swap-anchor';
+import { journalEntriesInTimelineOrder } from '@/widgets/journal-stream/model/journal-virtual-document';
 import { scrollportOf } from '@/shared/lib/dom/scrollport';
 import {
   PAGE_ICON_ACTION_CLASS as TOPBAR_ICON_ACTION_CLASS,
   PAGE_LEDGER_CLASS,
   PAGE_LEDGER_ROW_CLASS,
   PAGE_NOTICE_CLASS,
-  PAGE_PANEL_CLASS,
 } from '@/shared/components/layouts/PageFrame';
 import {
   SystemPageBody,
@@ -172,13 +166,7 @@ const LIVE_END = 'bottom';
 /** How close to the composer still counts as standing at the live end. */
 const LIVE_END_DISTANCE = 120;
 
-/**
- * How far below the top of the viewport the reading focus sits.
- *
- * The toolbar names the moment nearest this line. It is far enough to leave the
- * page's top edge out of the answer, and close enough that the label follows
- * what the reader is actually looking at.
- */
+/** How far below the toolbar the reading focus sits. */
 const JOURNAL_FOCUS_LINE = 120;
 
 /** The direction the reader last asked the stream to move. */
@@ -271,7 +259,7 @@ const JournalPage = () => {
 
   const repository = useJournalRepository();
   const noteRepository = useNoteRepository();
-  const attachments = useAttachmentRepository();
+  const speech = useTranscribe();
   /**
    * The workspace's tagging rules (`F-IA-002` US-IA-002.4), which run on what is
    * captured and never over what is already written.
@@ -291,15 +279,6 @@ const JournalPage = () => {
   /** Whether the "keep this query" dialog is open (`F-OE-014` US14.9). */
   const [isSavingView, setIsSavingView] = useState(false);
   /**
-   * Whether the journal is picking entries rather than being read
-   * (`F-IA-007`): several of them become one note.
-   */
-  const [isSelecting, setIsSelecting] = useState(false);
-  /** Entries the user has chosen, by id. */
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
-  /** Whether the consolidation dialog is open. */
-  const [isConsolidating, setIsConsolidating] = useState(false);
-  /**
    * Documents the last relevance pass reached through the user's own edges
    * (`F-IA-003`), or `null` when it did not look beyond the hits.
    */
@@ -307,14 +286,6 @@ const JournalPage = () => {
     readonly entries: readonly JournalEntryRef[];
     readonly notes: readonly DocumentMatch[];
   } | null>(null);
-  /**
-   * The entry whose text is being kept as a template, or `null`.
-   *
-   * The content travels with the request rather than being looked up again when
-   * the dialog is submitted: the user chose *this* text, and re-reading the file
-   * could keep something else if it changed in between.
-   */
-  const [templateDraft, setTemplateDraft] = useState<string | null>(null);
   /** Whether the "add this answer to a note" picker is open (`F-IA-003`). */
   const [isAppending, setIsAppending] = useState(false);
   /**
@@ -324,6 +295,9 @@ const JournalPage = () => {
   const [notice, setNotice] = useState<string | null>(null);
   /** Entry opened from a link, highlighted until the user looks away. */
   const [highlightedEntryId, setHighlightedEntryId] = useState<string | null>(null);
+  /** A selection inside one record that the chat may read. */
+  const [streamTextSelection, setStreamTextSelection] =
+    useState<JournalEntryTextSelection | null>(null);
   /** Bumped when the toolbar asks for the caret, so the composer reacts. */
   const [composerFocusSignal, setComposerFocusSignal] = useState(0);
   /**
@@ -383,8 +357,6 @@ const JournalPage = () => {
     storage,
     settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT,
     {
-      // A book carries the pictures its entries link to (`ADR-0086`).
-      attachments,
       // And an HTML export renders in a theme a plugin contributed (`ADR-0160`).
       themes: contributedThemesOf(plugins),
     },
@@ -533,6 +505,12 @@ const JournalPage = () => {
   const requestedQuery = searchParams.get('q') ?? '';
   const requestedSearch = searchParams.get('search') === '1';
   const requestedEntry = searchParams.get('entry') ?? '';
+  /**
+   * The normal stream is one editor. Search results remain a result-shaped
+   * renderer because they answer a query rather than claim to be a continuous
+   * diary page (`ADR-0345`).
+   */
+  const useSingleJournalEditor = !search.isOpen;
   /** A rail action that arrives ready to write rather than merely on the page. */
   const requestedCompose = searchParams.get('compose') ?? '';
 
@@ -699,6 +677,12 @@ const JournalPage = () => {
     return () => window.clearTimeout(timer);
   }, [highlightedEntryId]);
 
+  useEffect(() => {
+    if (speech.error !== null) {
+      setNotice(speech.error);
+    }
+  }, [speech.error]);
+
   /*
    * `useMemoizedFn` keeps these handlers stable while still calling the latest
    * closure, which matters because the request objects change identity on every
@@ -709,25 +693,11 @@ const JournalPage = () => {
     search.refresh();
   });
 
-  /** Reads back the entry a capture just wrote, so the hand-off can act on it. */
-  const readEntryRef = useMemoizedFn(
-    async (id: string, path: string): Promise<JournalEntryRef | null> => {
-      const buckets = await repository.listBuckets();
-      const bucket = buckets.find((candidate) => candidate.path === path);
-      if (bucket === undefined) {
-        return null;
-      }
-      const refs = await repository.readEntries([bucket]);
-      return refs.find((ref) => ref.entry.id === id) ?? null;
-    },
-  );
-
   const captureContent = useMemoizedFn(
     async (content: string, context: CaptureContext = {}) => {
       /*
-       * The capture reads the journal again to show what landed. An entry that
-       * is still being written must reach the file first, or the snapshot it
-       * reads is one keystroke behind what the writer sees (`ADR-0291`).
+       * An entry that is still being written must reach the file before the
+       * next capture is appended (`ADR-0291`).
        */
       await flushJournalEntries();
       // The URL is inferred from the text; everything else is what the caller
@@ -754,48 +724,9 @@ const JournalPage = () => {
       } catch {
         // Nothing to say: the entry exists, and the next capture can try again.
       }
-      const ref = await readEntryRef(written.id, written.bucket);
-      if (ref !== null) {
-        setLastCapture(ref);
-      }
       return written;
     },
   );
-
-  /**
-   * Files dropped on the Inbox become entries (`F-CI-003` AC2).
-   *
-   * One entry per file, not one entry with a pile of links: the drop is the
-   * capture, and each file is a separate thing to think about later. The file is
-   * stored first and the entry written second, so an entry never points at
-   * something that is not there.
-   */
-  const handleDroppedFiles = useMemoizedFn(async (files: readonly File[]) => {
-    /*
-     * What it took, and what it did not (`ADR-0145`). The refusal is said even
-     * when the rest landed: a drop of three files where one is a 60 MB video
-     * used to store two and say nothing about the third, which is the one thing
-     * a user cannot tell from a gesture that did not register.
-     */
-    const refused = files
-      .map((file) => refusalFor(file))
-      .filter((refusal): refusal is AttachmentRefusal => refusal !== null);
-    setNotice(refusalSentence(refused));
-
-    for (const file of files) {
-      if (refusalFor(file) !== null) {
-        continue;
-      }
-      const path = await attachments.save(file, extensionForFile(file));
-      await captureContent(attachmentLink(path, file.name));
-    }
-    reload();
-    void suggestForNewest();
-  });
-
-  const dropTarget = useFileDrop((files) => {
-    void handleDroppedFiles(files);
-  });
 
   /**
    * Offers tags for whatever was just captured (`F-IA-002`).
@@ -885,33 +816,6 @@ const JournalPage = () => {
     },
   );
 
-  /**
-   * Consolidating the chosen entries into one note (`F-IA-007`).
-   *
-   * The note is created and opened: a document the user cannot see is a
-   * document they cannot judge, and the consolidation is finished by reading
-   * it. The entries stay where they are — the note cites them.
-   */
-  const consolidation = useEntryConsolidation({
-    run: ai.run,
-    onCreate: async (note) => {
-      const created = await noteRepository.create({ title: note.title, body: note.body });
-      setIsConsolidating(false);
-      setIsSelecting(false);
-      setSelectedIds(new Set());
-      navigate(`/notes/${created.slug}`);
-    },
-  });
-
-  /** The chosen entries, newest first, as the agent and the source list see them. */
-  const selectedEntries = useMemo(
-    () =>
-      [...(journal.data?.entries ?? []), ...search.results].filter((ref) =>
-        selectedIds.has(ref.entry.id),
-      ),
-    [journal.data, search.results, selectedIds],
-  );
-
   /*
    * What the chat may read while this page is open (`F-IA-009`, `ADR-0026`).
    *
@@ -970,20 +874,23 @@ const JournalPage = () => {
       }
     }
 
-    if (selectedEntries.length > 0) {
+    if (
+      streamTextSelection !== null &&
+      streamTextSelection.text.trim() !== ''
+    ) {
+      const text = streamTextSelection.text.trim();
       items.push({
-        id: 'selection',
-        label: `选中的 ${selectedEntries.length} 条`,
-        size: selectedEntries.reduce(
-          (total, ref) => total + ref.entry.content.replace(/\s/gu, '').length,
-          0,
-        ),
-        sources: selectedEntries.map((ref) => ({
-          reference: journalReference(ref.entry.id),
-          label: ref.entry.content.split('\n')[0] ?? '',
-          day: ref.entry.day,
-          text: ref.entry.content,
-        })),
+        id: `stream-selection:${streamTextSelection.ref.entry.id}:${streamTextSelection.from}:${streamTextSelection.to}`,
+        label: `选中的 ${text.split('\n').length} 行`,
+        size: text.replace(/\s/gu, '').length,
+        sources: [
+          {
+            reference: journalReference(streamTextSelection.ref.entry.id),
+            label: `${streamTextSelection.ref.entry.content.split('\n')[0] ?? ''} · 选中的一段`,
+            day: streamTextSelection.ref.entry.day,
+            text,
+          },
+        ],
       });
     }
 
@@ -994,7 +901,7 @@ const JournalPage = () => {
     search.noteResults,
     search.results,
     chatNoteBodies,
-    selectedEntries,
+    streamTextSelection,
   ]);
 
   useDeclareChatContext(chatContext);
@@ -1017,52 +924,6 @@ const JournalPage = () => {
       ),
     [search.results, nearby],
   );
-
-  /** Chooses or unchoses one entry. */
-  const toggleSelected = useMemoizedFn((id: string) => {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  });
-
-  /** Leaves selection mode, and forgets what was chosen. */
-  const stopSelecting = useMemoizedFn(() => {
-    setIsSelecting(false);
-    setSelectedIds(new Set());
-  });
-
-  /**
-   * Keeps an entry's text as a template (`F-OE-011` US-OE-011.2).
-   *
-   * Written as an ordinary Org file in the workspace, so it can be opened and
-   * edited later by anything (`ADR-0019`), and the notice says which of "saved"
-   * and "replaced" just happened — they are different things to have done to
-   * someone's file.
-   *
-   * @param name - What to file the template under.
-   */
-  const handleSaveTemplate = useMemoizedFn(async (name: string) => {
-    const text = templateDraft;
-    setTemplateDraft(null);
-    if (text === null) {
-      return;
-    }
-
-    const saved = await saveTemplate(storage, name, text);
-    setNotice(
-      saved === null
-        ? '这个名字存不成文件，换一个再试。'
-        : saved.replaced
-          ? `已替换模板「${name}」。`
-          : `已存为模板「${name}」，写东西时可以从「模板」里取。`,
-    );
-  });
 
   /**
    * Names the entries a capture can point back to.
@@ -1170,19 +1031,6 @@ const JournalPage = () => {
     reload();
   });
 
-  const handleMove = useMemoizedFn(
-    async (ref: JournalEntryRef, requested: 'up' | 'down') => {
-      /*
-       * The file's `up` means earlier in the file, and the journal draws
-       * earlier rows above, so the screen's up is the file's down
-       * (`ADR-0269`, `ADR-0272`).
-       */
-      const inFile = requested === 'up' ? 'down' : 'up';
-      await repository.move(ref, inFile);
-      reload();
-    },
-  );
-
   /** Follows a link, whether it was written for reading or opened in the editor. */
   const openLink = useOpenLink();
 
@@ -1191,9 +1039,6 @@ const JournalPage = () => {
     readonly ref: JournalEntryRef;
     readonly selection: string | null;
   } | null>(null);
-  /** The capture whose next step is still waiting for a decision. */
-  const [lastCapture, setLastCapture] = useState<JournalEntryRef | null>(null);
-
   /** What the open promotion would name what it creates. */
   const promotionTitleText =
     promotion === null
@@ -1224,13 +1069,6 @@ const JournalPage = () => {
   });
 
   /**
-   * Sends a freshly captured entry to a destination without opening a chooser.
-   *
-   * The row itself is the choice, so this is one deliberate click rather than a
-   * dialog after a dialog. The write still goes through `promote`, which keeps
-   * the original record intact.
-   */
-  /**
    * Sends one record somewhere, whole, without opening the chooser.
    *
    * The margin offers the same three destinations the record's own menu does
@@ -1245,31 +1083,6 @@ const JournalPage = () => {
       openNote: (slug) => navigate(`/notes/${slug}`),
     });
     setNotice(outcome.message);
-    reload();
-  });
-
-  const handleCapturePromotion = useMemoizedFn(async (target: PromotionTarget) => {
-    const ref = lastCapture;
-    if (ref === null) {
-      return;
-    }
-    setLastCapture(null);
-    await promoteRecord(ref, target);
-  });
-
-  /**
-   * Asks the local agent to rewrite an entry, then writes the answer back.
-   *
-   * The write goes through the same repository call as any edit, so an AI
-   * change is undoable exactly like a typed one — an agent that surprises the
-   * user must not be harder to reverse than their own typo.
-   */
-  const handlePolish = useMemoizedFn(async (ref: JournalEntryRef) => {
-    const answer = await ai.run(polishEntryPrompt.build({ content: ref.entry.content }));
-    if (answer === null) {
-      return;
-    }
-    await repository.update(ref, answer.text.trim());
     reload();
   });
 
@@ -1440,33 +1253,6 @@ const JournalPage = () => {
     void runQuietPass();
   }, [isReady, suggestionsLoaded, settings.quietSuggestions, runQuietPass]);
 
-  /**
-   * The one open conversation (`F-IA-007`).
-   *
-   * One at a time on purpose: a conversation is a way of working on a block,
-   * and two open threads would make it ambiguous which entry "replace the entry"
-   * would touch.
-   */
-  const [conversationEntryId, setConversationEntryId] = useState<string | null>(null);
-
-  const conversationEntry = useMemo(() => {
-    if (conversationEntryId === null) {
-      return null;
-    }
-    const candidates = [...(journal.data?.entries ?? []), ...search.results];
-    return candidates.find((ref) => ref.entry.id === conversationEntryId) ?? null;
-  }, [conversationEntryId, journal.data, search.results]);
-
-  const conversation = useEntryConversation({
-    entry: conversationEntry,
-    storage,
-    run: ai.run,
-    onApply: handleSave,
-    onClose: () => {
-      setConversationEntryId(null);
-    },
-  });
-
   const handleUndo = useMemoizedFn(async () => {
     if (await repository.undo()) {
       reload();
@@ -1552,7 +1338,10 @@ const JournalPage = () => {
    * anchor for all of them rather than each entry compensating for itself.
    */
   const entrySwapAnchor = useEntrySwapAnchor({
-    enabled: () => !atLiveEndRef.current,
+    enabled: () =>
+      !useSingleJournalEditor &&
+      !search.isOpen &&
+      !atLiveEndRef.current,
   });
 
   /*
@@ -1568,8 +1357,13 @@ const JournalPage = () => {
     if (olderLoadPendingRef.current) {
       return;
     }
-    const scroller = scrollportOf(layoutRef.current);
-    if (scroller !== null) {
+    const scroller = journalScrollport();
+    /*
+     * The single editor preserves its own scroll snapshot when history is
+     * inserted. The old renderer has independent rows, so only that path needs
+     * the page-level geometry anchor.
+     */
+    if (scroller !== null && !useSingleJournalEditor) {
       const portTop = scroller.getBoundingClientRect().top;
       const anchor = [...scroller.querySelectorAll<HTMLElement>(`[${ENTRY_ID_ATTRIBUTE}]`)].find(
         (row) => row.getBoundingClientRect().bottom > portTop,
@@ -1594,6 +1388,11 @@ const JournalPage = () => {
    * disables it for the live-end growth path (`ADR-0291`).
    */
   useLayoutEffect(() => {
+    if (useSingleJournalEditor) {
+      olderLoadAnchorRef.current = null;
+      olderLoadPendingRef.current = false;
+      return;
+    }
     const mark = olderLoadAnchorRef.current;
     if (mark === null) {
       olderLoadPendingRef.current = false;
@@ -1615,14 +1414,19 @@ const JournalPage = () => {
     }
     olderLoadAnchorRef.current = null;
     olderLoadPendingRef.current = false;
-  }, [journal.data]);
+  }, [journal.data, useSingleJournalEditor]);
 
   // Grow the stream as the user reaches the end, instead of asking them to press
   // a button. Environments without IntersectionObserver fall back to the control
   // below.
   useEffect(() => {
     const sentinel = sentinelRef.current;
-    if (sentinel === null || !hasMore || typeof IntersectionObserver === 'undefined') {
+    if (
+      useSingleJournalEditor ||
+      sentinel === null ||
+      !hasMore ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
       return;
     }
     /*
@@ -1644,7 +1448,7 @@ const JournalPage = () => {
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, loadOlder]);
+  }, [hasMore, loadOlder, useSingleJournalEditor]);
 
   /**
    * Places the reader at the live end.
@@ -1663,6 +1467,71 @@ const JournalPage = () => {
     scroller.scrollTop = scroller.scrollHeight;
   });
 
+  /**
+   * The element that owns the stream's scroll gesture.
+   *
+   * The old renderer scrolled the page column. The single-editor renderer
+   * scrolls its own CodeMirror viewport, so callers that move the reader or
+   * inspect the live end must ask the active renderer rather than the page.
+   */
+  const journalScrollport = useMemoizedFn((): HTMLElement | null => {
+    const root = layoutRef.current;
+    if (root === null) {
+      return null;
+    }
+    if (useSingleJournalEditor) {
+      return root.querySelector<HTMLElement>(
+        '[data-journal-single-editor] .cm-scroller',
+      );
+    }
+    return scrollportOf(root);
+  });
+
+  /*
+   * In the one-editor renderer the sentinel lives outside CodeMirror's own
+   * scrollport, so an IntersectionObserver rooted on the page can never see it.
+   * Load the next batch when the editor reaches its top instead. The insertion
+   * is mapped by CodeMirror itself, so no DOM anchor correction is needed.
+   */
+  useEffect(() => {
+    if (
+      !useSingleJournalEditor ||
+      search.isOpen ||
+      !hasLoadedOnce ||
+      !hasMore
+    ) {
+      return;
+    }
+    const scroller = journalScrollport();
+    if (scroller === null) {
+      return;
+    }
+    let armed = false;
+    const arm = requestAnimationFrame(() => {
+      armed = true;
+    });
+    const loadAtTop = (): void => {
+      if (!armed || olderLoadPendingRef.current) {
+        return;
+      }
+      if (scroller.scrollTop <= 160) {
+        loadOlder();
+      }
+    };
+    scroller.addEventListener('scroll', loadAtTop, { passive: true });
+    return () => {
+      cancelAnimationFrame(arm);
+      scroller.removeEventListener('scroll', loadAtTop);
+    };
+  }, [
+    hasLoadedOnce,
+    hasMore,
+    journalScrollport,
+    loadOlder,
+    search.isOpen,
+    useSingleJournalEditor,
+  ]);
+
   /*
    * The reader's place, read against the scrolling column rather than the
    * window (`shared/lib/dom/scrollport.ts`). Two facts come out of it: whether
@@ -1670,7 +1539,7 @@ const JournalPage = () => {
    * behind at the end of the stream (`ADR-0269`).
    */
   useEffect(() => {
-    const scroller = scrollportOf(layoutRef.current);
+    const scroller = journalScrollport();
     if (scroller === null) {
       return;
     }
@@ -1765,7 +1634,7 @@ const JournalPage = () => {
       scroller.removeEventListener('pointerdown', noteDirectGesture);
       window.removeEventListener('keydown', notePageKey);
     };
-  }, [search.isOpen, hasLoadedOnce, pinToLiveEnd]);
+  }, [hasLoadedOnce, journalScrollport, pinToLiveEnd, search.isOpen]);
 
   /**
    * Takes the reader back to the live end.
@@ -1776,7 +1645,7 @@ const JournalPage = () => {
    * detaches the composer (`ADR-0271`).
    */
   const scrollToLiveEnd = useMemoizedFn(() => {
-    const scroller = scrollportOf(layoutRef.current);
+    const scroller = journalScrollport();
     if (scroller === null) {
       return;
     }
@@ -1803,7 +1672,7 @@ const JournalPage = () => {
       positionKeyRef.current = null;
       return;
     }
-    const scroller = scrollportOf(layoutRef.current);
+    const scroller = journalScrollport();
     if (scroller === null) {
       return;
     }
@@ -1814,7 +1683,7 @@ const JournalPage = () => {
     pinToLiveEnd(scroller);
     readerMovedRef.current = false;
     atLiveEndRef.current = true;
-  }, [search.isOpen, journal.data, pinToLiveEnd]);
+  }, [journal.data, journalScrollport, pinToLiveEnd, search.isOpen]);
 
   /*
    * An editor mounts when its row comes near the window, and a mounted row can
@@ -1825,7 +1694,7 @@ const JournalPage = () => {
    * cleared `atLiveEndRef`.
    */
   useEffect(() => {
-    const scroller = scrollportOf(layoutRef.current);
+    const scroller = journalScrollport();
     const stream =
       layoutRef.current?.querySelector<HTMLElement>('[data-journal-stream]') ?? null;
     if (
@@ -1843,7 +1712,7 @@ const JournalPage = () => {
     });
     observer.observe(stream);
     return () => observer.disconnect();
-  }, [search.isOpen, pinToLiveEnd]);
+  }, [journalScrollport, search.isOpen, pinToLiveEnd]);
 
   /*
    * How the stream is sectioned: a workspace setting, because it is a reading
@@ -1869,35 +1738,49 @@ const JournalPage = () => {
   );
 
   /*
-   * The files hold the newest record first. The journal reads forward, so the
-   * live end — the place the composer stands — is the last row rather than the
-   * first (`ADR-0269`, `ADR-0272`). A search is a ranked answer, not a diary,
-   * so its order never follows this.
+   * A bucket is not a day: one file can hold records captured on several later
+   * days. The reading order therefore comes from `:CREATED:`, not from
+   * reversing the carrier and then reversing each bucket.
    */
   const streamEntries = useMemo(
-    () => [...(journal.data?.entries ?? [])].reverse(),
+    () => journalEntriesInTimelineOrder(journal.data?.entries ?? []),
     [journal.data],
   );
 
-  /*
-   * The record the margin is about (`ADR-0283`): the one the reader has chosen,
-   * and only while they have chosen exactly one — a selection of five is a
-   * question about all five, which the bar at the bottom already asks.
-   */
-  const selectedEntry = useMemo(() => {
-    if (!isSelecting || selectedIds.size !== 1) {
-      return null;
+  const streamSignals = useMemo<readonly JournalStreamSignal[]>(
+    () =>
+      streamEntries.flatMap((ref) => {
+        const suggestedTags = suggestions.get(ref.entry.id)?.tags ?? [];
+        const rule = ruleNotes.get(ref.entry.id);
+        return suggestedTags.length === 0 && rule === undefined
+          ? []
+          : [{ ref, suggestedTags, rule }];
+      }),
+    [ruleNotes, streamEntries, suggestions],
+  );
+
+  /** The record nearest the toolbar's reading line. */
+  const [focusedEntryId, setFocusedEntryId] = useState<string | null>(null);
+  const focusedEntryIdRef = useRef<string | null>(null);
+  const focusedEntry = useMemo(() => {
+    if (focusedEntryId !== null) {
+      const found = streamEntries.find((ref) => ref.entry.id === focusedEntryId);
+      if (found !== undefined) {
+        return found;
+      }
     }
-    const [id] = selectedIds;
-    return streamEntries.find((ref) => ref.entry.id === id) ?? null;
-  }, [isSelecting, selectedIds, streamEntries]);
+    return streamEntries[streamEntries.length - 1] ?? null;
+  }, [focusedEntryId, streamEntries]);
+  const todayDay = toLocalDay(new Date());
+  const focusLabel =
+    focusedEntry === null
+      ? ''
+      : formatJournalFocusStamp(focusedEntry.entry.createdAt, todayDay);
 
   const groups = useMemo(
     () => groupEntries(search.isOpen ? displayedResults : streamEntries, groupPeriod),
     [groupPeriod, search.isOpen, displayedResults, streamEntries],
   );
-
-  const todayDay = toLocalDay(new Date());
   const todayMonth = todayDay.slice(0, 7);
   /** The section today falls in, which needs no heading of its own. */
   const todayKey = groupPeriod === 'month' ? todayMonth : todayDay;
@@ -1930,42 +1813,30 @@ const JournalPage = () => {
       ),
     [groups, settings.journalMomentWindowMinutes],
   );
-  /** The record nearest the reading focus, named by the toolbar. */
-  const [focusedEntryId, setFocusedEntryId] = useState<string | null>(null);
-  const focusedEntryIdRef = useRef<string | null>(null);
   /** Mounted surfaces, by entry id, for keyboard movement between entries. */
   const entrySurfacesRef = useRef(new Map<string, EntrySurfaceHandle>());
-  const focusedEntry = useMemo(() => {
-    if (focusedEntryId !== null) {
-      const found = streamEntries.find((ref) => ref.entry.id === focusedEntryId);
-      if (found !== undefined) {
-        return found;
-      }
-    }
-    return streamEntries[streamEntries.length - 1] ?? null;
-  }, [focusedEntryId, streamEntries]);
-  const focusLabel =
-    focusedEntry === null
-      ? ''
-      : formatJournalFocusStamp(focusedEntry.entry.createdAt, todayDay);
+  /** The normal stream's one editor; search and selection use the fallback. */
+  const journalStreamEditorRef = useRef<JournalStreamEditorHandle>(null);
+  /** The entry whose stream action menu is open. */
   /*
    * A margin is only a column when it has something to show. Reserving its
    * width for a rail that renders null leaves a large inactive strip beside the
-   * stream, so the reading column keeps the whole measure until either the
-   * open-document card or a selected record actually exists.
+   * stream, so the reading column keeps the whole measure until there is a
+   * continuing document to show.
    */
-  const hasContextRail =
-    !search.isOpen && (continued !== null || selectedEntry !== null);
+  const hasContextRail = !search.isOpen && continued !== null;
   const query = search.query.trim();
 
   /*
-   * The toolbar's time is a reading position, not a page title. Reading every
-   * row on every scroll event would make a long journal pay for a label, so the
-   * DOM walk is coalesced into one animation frame and the state only changes
-   * when the focused entry does.
+   * The toolbar's clock follows what the reader is looking at. The DOM walk is
+   * coalesced into one animation frame, and state changes only when the focused
+   * entry changes.
    */
   useEffect(() => {
-    const scroller = scrollportOf(layoutRef.current);
+    if (!useSingleJournalEditor) {
+      return;
+    }
+    const scroller = journalScrollport();
     if (scroller === null) {
       return;
     }
@@ -1980,14 +1851,16 @@ const JournalPage = () => {
         const focusY =
           scroller.getBoundingClientRect().top +
           Math.min(JOURNAL_FOCUS_LINE, scroller.clientHeight * 0.3);
-        const rows = [...scroller.querySelectorAll<HTMLElement>('[data-journal-entry]')];
+        const rows = [
+          ...scroller.querySelectorAll<HTMLElement>('[data-journal-entry]'),
+        ];
         const atFocus = rows.find(
           (row) => row.getBoundingClientRect().bottom >= focusY,
         );
         const last = rows[rows.length - 1];
         const nextId =
-          atFocus?.getAttribute(ENTRY_ID_ATTRIBUTE) ??
-          last?.getAttribute(ENTRY_ID_ATTRIBUTE) ??
+          atFocus?.getAttribute('data-journal-entry-id') ??
+          last?.getAttribute('data-journal-entry-id') ??
           null;
         if (nextId === focusedEntryIdRef.current) {
           return;
@@ -1999,17 +1872,11 @@ const JournalPage = () => {
 
     readFocus();
     scroller.addEventListener('scroll', readFocus, { passive: true });
-    /*
-     * Entering selection or swapping a row between reading and editing changes
-     * the stream's height without necessarily emitting a scroll event. Observe
-     * the content box as well so the clock follows layout-induced movement,
-     * not only wheel or trackpad scrolling.
-     */
-    const content = layoutRef.current;
+    const content = scroller.querySelector('.cm-content');
     const resizeObserver =
-      content === null || typeof ResizeObserver === 'undefined'
-        ? null
-        : new ResizeObserver(readFocus);
+      content !== null && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(readFocus)
+        : null;
     if (content !== null) {
       resizeObserver?.observe(content);
     }
@@ -2020,7 +1887,7 @@ const JournalPage = () => {
         cancelAnimationFrame(frame);
       }
     };
-  }, [foldedDays, groups, search.isOpen]);
+  }, [journalScrollport, streamEntries, useSingleJournalEditor]);
 
   /** Keeps the toolbar's navigation map in step with mounted entry surfaces. */
   const registerEntrySurface = useMemoizedFn(
@@ -2030,6 +1897,104 @@ const JournalPage = () => {
         return;
       }
       entrySurfacesRef.current.set(entryId, surface);
+    },
+  );
+
+  /**
+   * Reads an entry after its pending stream writes have landed.
+   *
+   * A menu action must act on the sentence currently on screen, not the copy
+   * the page received before the last keystroke.
+   */
+  const currentStreamEntry = useMemoizedFn(async (
+    ref: JournalEntryRef,
+  ): Promise<JournalEntryRef> => {
+    await journalStreamEditorRef.current?.flush();
+    const content = journalStreamEditorRef.current?.contentOf(ref);
+    return content === null || content === undefined
+      ? ref
+      : { ...ref, entry: { ...ref.entry, content } };
+  });
+
+  /** Adds one accepted tag to the live text, then retires that suggestion. */
+  const acceptStreamTag = useMemoizedFn(
+    async (ref: JournalEntryRef, tag: string): Promise<void> => {
+      const current = await currentStreamEntry(ref);
+      await handleSave(current, appendHeadlineTag(current.entry.content, tag));
+      dismissSuggestion(current, tag);
+    },
+  );
+
+  /**
+   * Finds the record that owns an attachment path in the live editor text.
+   *
+   * Attachment widgets call back with only the path. Resolving it against the
+   * mapping layer, after pending writes flush, keeps transcription attached to
+   * the record the user actually sees even when its file content changed.
+   */
+  const streamEntryForAttachment = useMemoizedFn(
+    async (path: string): Promise<JournalEntryRef | null> => {
+      await journalStreamEditorRef.current?.flush();
+      const marker = `[[file:${path}`;
+      return (
+        streamEntries.find((ref) => {
+          const content =
+            journalStreamEditorRef.current?.contentOf(ref) ?? ref.entry.content;
+          return content.includes(marker);
+        }) ?? null
+      );
+    },
+  );
+
+  /** Writes a recording's transcript back into the record that links it. */
+  const transcribeStreamAttachment = useMemoizedFn(
+    async (path: string): Promise<void> => {
+      const ref = await streamEntryForAttachment(path);
+      if (ref === null) {
+        return;
+      }
+      const text = await speech.transcribe(path);
+      if (text === null) {
+        return;
+      }
+      const current = await currentStreamEntry(ref);
+      await handleSave(
+        current,
+        appendTranscript(current.entry.content, path, text),
+      );
+    },
+  );
+
+  /*
+   * Media is rendered through the same attachment component as a note. The
+   * source record is resolved by the link it contains, so transcription writes
+   * back to the correct file without introducing a second editor.
+   */
+  const renderStreamAttachment = useMemoizedFn(
+    (path: string, label: string | null) => {
+      const source =
+        streamEntries.find((ref) =>
+          ref.entry.content.includes(`[[file:${path}`),
+        ) ?? null;
+      return (
+        <AttachmentMedia
+          path={path}
+          label={label}
+          captions={
+            source === null
+              ? null
+              : transcriptIn(source.entry.content, path)
+          }
+          onTranscribe={
+            source === null
+              ? undefined
+              : () => {
+                  void transcribeStreamAttachment(path);
+                }
+          }
+          isTranscribing={speech.isRunning}
+        />
+      );
     },
   );
 
@@ -2245,29 +2210,6 @@ const JournalPage = () => {
     run: () => setVisibleBuckets((count) => count + BUCKET_BATCH),
   });
 
-  /*
-   * Today's section stays open: it is the one being written into, and folding
-   * the place you are working is not a convenience.
-   */
-  useCommand({
-    id: 'journal.foldOlder',
-    title: '折叠所有过往日期',
-    keywords: ['fold', 'collapse', '折叠', '收起'],
-    run: () =>
-      setFoldedDays(
-        new Set(
-          groups.filter((group) => group.key !== todayKey).map((group) => group.key),
-        ),
-      ),
-  });
-
-  useCommand({
-    id: 'journal.unfoldAll',
-    title: '展开全部',
-    keywords: ['unfold', 'expand', '展开'],
-    run: () => setFoldedDays(new Set()),
-  });
-
   /**
    * One note result, as the search draws it.
    *
@@ -2312,30 +2254,14 @@ const JournalPage = () => {
       renderValues={settings.renderValues === true}
       onBeforeEntrySwap={entrySwapAnchor.beforeSwap}
       onAfterEntrySwap={entrySwapAnchor.afterSwap}
+      onAfterEntryGeometryChange={entrySwapAnchor.afterLayout}
       entryRef={ref}
       onSave={handleSave}
       onDelete={handleDelete}
-      onMove={handleMove}
-      onPromote={(target, selection) => {
-        setPromotion({ ref: target, selection });
-      }}
-      onSaveAsTemplate={(target) => setTemplateDraft(target.entry.content)}
-      isSelecting={isSelecting}
-      isSelected={selectedIds.has(ref.entry.id)}
-      onToggleSelect={toggleSelected}
-      onPolish={(target) => {
-        void handlePolish(target);
-      }}
-      isPolishing={ai.isRunning}
-      onSuggestTags={(target) => {
-        void offerTagSuggestions(target);
-      }}
       suggestedTags={suggestions.get(ref.entry.id)?.tags}
       ruleTags={ruleNotes.get(ref.entry.id)}
       onTagAccepted={dismissSuggestion}
       isSuggesting={ai.isRunning}
-      onConverse={(target) => setConversationEntryId(target.entry.id)}
-      conversation={ref.entry.id === conversationEntryId ? conversation : undefined}
       onOpenLink={openLink}
       isHighlighted={ref.entry.id === highlightedEntryId}
       backlinkCount={backlinks?.get(documentId('journal', ref.entry.id))}
@@ -2384,87 +2310,14 @@ const JournalPage = () => {
       archetype="stream"
       title="随记"
       mode={search.isOpen || !hasContextRail ? 'compact' : 'default'}
-      shellProps={dropTarget.handlers}
+      fill={useSingleJournalEditor}
     >
-      {/*
-        Dropping is the one moment the Inbox has to say what it will do before
-        the user commits, because a file dropped on a page that ignores it opens
-        in the tab and throws the draft away.
-      */}
-      {/*
-        The selection bar sits at the bottom, the way a bar that follows what you
-        picked does everywhere else: it is a consequence of the choice, not a
-        place in the page, and it must not move the journal around while the user
-        is choosing.
-      */}
-      {isSelecting && (
-        <div
-          data-selection-bar
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-border-content bg-bg-content/95 px-6 py-3 backdrop-blur-xl"
-        >
-          <div className="mx-auto flex w-full max-w-[var(--app-measure)] items-center justify-between gap-3">
-            <p className="text-small text-text-secondary">
-              已选 {selectedIds.size} 条
-              {selectedIds.size === 0 ? '：点记录开始选' : ''}
-            </p>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedIds(
-                    new Set(
-                      groups
-                        .flatMap((group) => group.entries)
-                        .map((ref) => ref.entry.id),
-                    ),
-                  );
-                }}
-                className="rounded-full border border-border-default px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
-              >
-                全选
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedIds(new Set())}
-                disabled={selectedIds.size === 0}
-                className="rounded-full border border-border-default px-3 py-1.5 text-small text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary disabled:opacity-40"
-              >
-                清空
-              </button>
-              <button
-                type="button"
-                disabled={selectedIds.size === 0}
-                onClick={() => {
-                  consolidation.discard();
-                  setIsConsolidating(true);
-                }}
-                className="flex items-center gap-1.5 inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent disabled:opacity-50"
-              >
-                <Sparkles aria-hidden="true" size={14} strokeWidth={1.6} />
-                整理成文稿
-              </button>
-              <button
-                type="button"
-                onClick={stopSelecting}
-                className="inline-flex h-8 items-center rounded-[8px] px-3 text-ui text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
-              >
-                退出选择
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {dropTarget.isDragging && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-bg-base/70 backdrop-blur-sm">
-          <p
-            className={`${PAGE_PANEL_CLASS} border-dashed border-brand-primary px-6 py-4 text-body font-semibold text-text-primary shadow-overlay`}
-          >
-            松手，就把它们记进 Inbox
-          </p>
-        </div>
-      )}
-      <div className="flex min-h-full w-full flex-col">
+      <div
+        data-journal-page-layout={
+          search.isOpen || !hasContextRail ? 'compact' : 'with-context'
+        }
+        className="flex min-h-full w-full flex-col"
+      >
         {/*
           The destination is already named by the rail. This strip carries only
           the controls and live state that belong to the stream (`ADR-0298`).
@@ -2473,32 +2326,16 @@ const JournalPage = () => {
           className="h-[var(--app-toolbar-height)]"
           contentClassName="h-full flex-nowrap gap-2 sm:gap-3"
         >
-          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
-            {!search.isOpen && focusLabel !== '' && (
-              <time
-                dateTime={focusedEntry?.entry.createdAt}
-                data-journal-focus-time
-                className="max-w-44 truncate font-mono text-caption tabular-nums text-text-disabled"
-                title="当前阅读位置"
-              >
-                {focusLabel}
-              </time>
-            )}
-            <PageActionButton
-              selected={isSelecting}
-              aria-label="选择记录"
-              onClick={() => {
-                if (isSelecting) {
-                  stopSelecting();
-                  return;
-                }
-                setIsSelecting(true);
-              }}
+          {!search.isOpen && focusLabel !== '' && (
+            <time
+              dateTime={focusedEntry?.entry.createdAt}
+              data-journal-focus-time
+              className="max-w-44 shrink-0 truncate font-mono text-caption tabular-nums text-text-disabled"
+              title="当前阅读位置"
             >
-              <ListChecks size={13} strokeWidth={1.6} />
-              <span className="hidden sm:inline">选择</span>
-            </PageActionButton>
-          </div>
+              {focusLabel}
+            </time>
+          )}
 
           {search.isOpen && (
             <div className="min-w-0 flex-1">
@@ -2666,9 +2503,10 @@ const JournalPage = () => {
         </SystemPageToolbar>
 
         <SystemPageBody
+          fill={useSingleJournalEditor}
           className={
-            isSelecting
-              ? 'pb-[calc(var(--app-toolbar-height)+3.5rem)] pt-8'
+            useSingleJournalEditor
+              ? 'min-h-0 flex-1 pb-0 pt-0'
               : search.isOpen
                 ? 'pb-24 pt-6'
                 : 'pb-0 pt-8'
@@ -2677,14 +2515,7 @@ const JournalPage = () => {
             search.isOpen ? undefined : hasContextRail ? (
                 <JournalContextRail
                   continued={continued}
-                  selected={
-                    selectedEntry === null
-                      ? null
-                      : {
-                          ref: selectedEntry,
-                          related: related?.get(selectedEntry.entry.id) ?? [],
-                        }
-                  }
+                  selected={null}
                   onDismissContinue={() => setDismissedContinue(continueSlug)}
                   onPromote={(ref, target) => {
                     void promoteRecord(ref, target);
@@ -2706,20 +2537,15 @@ const JournalPage = () => {
                 <></>
               )
           }
+          marginVisible={hasContextRail}
         >
-          <div className="min-w-0" data-journal-layout ref={layoutRef}>
-            {lastCapture !== null && !search.isOpen && (
-              <div className="mb-5 sm:ml-[70px]">
-                <CaptureNextStep
-                  entry={lastCapture}
-                  onPromote={(target) => {
-                    void handleCapturePromotion(target);
-                  }}
-                  onDismiss={() => setLastCapture(null)}
-                />
-              </div>
-            )}
-
+          <div
+            className={`min-w-0 ${
+              useSingleJournalEditor ? 'flex h-full min-h-0 flex-col' : ''
+            }`}
+            data-journal-layout
+            ref={layoutRef}
+          >
         {/*
           AI failures are shown, not swallowed: each one names something the
           user can act on — start the bridge, install an agent — and the wording
@@ -2977,26 +2803,32 @@ const JournalPage = () => {
           nothing should have to answer.
         */}
         {ranking.rows.length === 0 && (
-          <div className="mt-0 flex flex-col">
+          <div
+            className={`mt-0 flex flex-col ${
+              useSingleJournalEditor ? 'min-h-0 flex-1' : ''
+            }`}
+          >
             {/*
               The older end is above the newest record (`ADR-0269`), so the
               control that loads more of it stands there.
             */}
-            <div
-              ref={sentinelRef}
-              data-load-older
-              className={`flex justify-center ${!search.isOpen ? 'order-1 pb-8' : 'order-3 pt-12'}`}
-            >
-              {!search.isOpen && hasMore && (
-                <button
-                  type="button"
-                  onClick={loadOlder}
-                  className="rounded-full px-4 py-1.5 text-small text-text-disabled hover:bg-bg-ui-hover hover:text-text-primary"
-                >
-                  更早的记录
-                </button>
-              )}
-            </div>
+            {!useSingleJournalEditor && (
+              <div
+                ref={sentinelRef}
+                data-load-older
+                className={`flex justify-center ${!search.isOpen ? 'order-1 pb-8' : 'order-3 pt-12'}`}
+              >
+                {!search.isOpen && hasMore && (
+                  <button
+                    type="button"
+                    onClick={loadOlder}
+                    className="rounded-full px-4 py-1.5 text-small text-text-disabled hover:bg-bg-ui-hover hover:text-text-primary"
+                  >
+                    更早的记录
+                  </button>
+                )}
+              </div>
+            )}
 
             {/*
               The stream is one painting layer (`ADR-0276`). A record's own
@@ -3008,8 +2840,44 @@ const JournalPage = () => {
               slot above it — sticky, `z-[4]` — is always the top layer of the
               column.
             */}
-            <div data-journal-stream className="order-2 isolate">
-              {groups.map((group) => {
+            <div
+              data-journal-stream
+              className={
+                useSingleJournalEditor
+                  ? 'isolate min-h-0 flex-1'
+                  : 'order-2 isolate'
+              }
+            >
+              {useSingleJournalEditor ? (
+                <div className="relative h-full min-h-0">
+                  <JournalStreamEditor
+                    ref={journalStreamEditorRef}
+                    entries={streamEntries}
+                    onSave={handleSave}
+                    showGutter={settings.showEditorGutter !== false}
+                    alwaysShowFoldGutter={
+                      settings.alwaysShowFoldGutter === true
+                    }
+                    editorMode={settings.editorMode ?? DEFAULT_EDITOR_MODE}
+                    renderValues={settings.renderValues === true}
+                    renderAttachment={renderStreamAttachment}
+                    onOpenLink={openLink}
+                    highlightedEntryId={highlightedEntryId}
+                    onEntrySelection={setStreamTextSelection}
+                    onTagClick={(tagToken) => {
+                      search.open();
+                      search.setQuery(tagToken);
+                    }}
+                  />
+                  <JournalStreamSignals
+                    signals={streamSignals}
+                    onAcceptTag={(ref, tag) => {
+                      void acceptStreamTag(ref, tag);
+                    }}
+                  />
+                </div>
+              ) : (
+                groups.map((group) => {
               // Folding is a way of reading the journal, so search results — which
               // are a flat answer to a question — are never folded.
               const isFolded = !search.isOpen && foldedDays.has(group.key);
@@ -3099,7 +2967,8 @@ const JournalPage = () => {
                   )}
                   </section>
                 );
-              })}
+                })
+              )}
             </div>
 
             {/*
@@ -3119,8 +2988,10 @@ const JournalPage = () => {
             {!search.isOpen && (
               <div
                 data-composer-slot
-                className={`order-3 sticky z-[4] bg-bg-content pb-2 pt-2 ${
-                  isSelecting ? 'bottom-[56px]' : 'bottom-0'
+                className={`z-[4] bg-bg-content pb-2 pt-2 ${
+                  useSingleJournalEditor
+                    ? 'relative shrink-0'
+                    : 'order-3 sticky bottom-0'
                 }`}
               >
                 {/*
@@ -3231,39 +3102,6 @@ const JournalPage = () => {
         onClose={() => setIsSavingView(false)}
       />
 
-      <ConsolidateDialog
-        open={isConsolidating}
-        count={selectedIds.size}
-        isAsking={consolidation.isAsking}
-        proposal={consolidation.proposal}
-        note={consolidation.note}
-        sourceCount={consolidation.sources.length}
-        agent={consolidation.agent}
-        onAsk={(instruction) => {
-          consolidation.consolidate(
-            selectedEntries.map((ref) => ({
-              id: ref.entry.id,
-              day: ref.entry.day,
-              label: formatEntryStamp(ref.entry.createdAt),
-              text: ref.entry.content,
-            })),
-            instruction,
-          );
-        }}
-        onSave={consolidation.save}
-        onClose={() => {
-          consolidation.discard();
-          setIsConsolidating(false);
-        }}
-      />
-
-      <SaveTemplateDialog
-        open={templateDraft !== null}
-        onSave={(name) => {
-          void handleSaveTemplate(name);
-        }}
-        onClose={() => setTemplateDraft(null)}
-      />
     </SystemPageFrame>
   );
 };

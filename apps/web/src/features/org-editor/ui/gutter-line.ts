@@ -1,7 +1,8 @@
 import { analyzeHeading } from '@orgdown/orgdown-core';
+import { ORG_HEADING_LEVELS } from '@/shared/components/org-heading';
 
 /** The deepest heading level whose type scale the editor draws. */
-const MAX_HEADING_LEVEL = 6;
+const MAX_HEADING_LEVEL = ORG_HEADING_LEVELS;
 
 /**
  * Builds the class list that aligns a gutter marker with its first line.

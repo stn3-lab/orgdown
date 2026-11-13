@@ -190,6 +190,8 @@ describe('the editor’s own theme', () => {
      */
     expect(theme['.cm-org-heading']?.paddingTop).toBe('0');
     expect(theme['.cm-org-heading']?.paddingBottom).toBe('0');
+    expect(theme['.cm-org-heading']?.color).toBe('var(--app-text-primary)');
+    expect(theme['.cm-org-heading']?.fontWeight).toBe('700');
     expect(theme['.cm-org-heading']?.marginTop).toBeUndefined();
     expect(theme['.cm-org-heading']?.marginBottom).toBeUndefined();
     expect(theme['.cm-org-heading-gap-before']?.paddingTop).toBe('0.62em');
@@ -252,14 +254,18 @@ describe('the editor’s own theme', () => {
     );
     expect(
       theme['.cm-org-gutter-line-heading-2']?.['--org-gutter-line-height'],
-    ).toBe('calc(var(--text-content) * 1.62 * 1.529)');
+    ).toBe('calc(var(--text-content) * 1.18 * 1.529)');
     expect(
       theme['.cm-org-gutter-line-heading-2']?.['--org-gutter-padding-top'],
     ).toBe('0px');
     expect(
       theme['.cm-org-gutter-gap-before']?.['--org-gutter-padding-top'],
     ).toBe('calc(var(--org-gutter-heading-size, var(--text-content)) * 0.62)');
-    expect(theme['&[data-org-gutters="false"] .cm-gutters']?.display).toBe('none');
+    expect(
+      theme[
+        '&[data-org-gutters="false"] .cm-foldGutter, &[data-org-gutters="false"] .cm-org-blockGutter'
+      ]?.display,
+    ).toBe('none');
   });
 
   it('gives metadata and block source their own reading scales', () => {

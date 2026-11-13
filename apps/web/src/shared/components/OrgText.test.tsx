@@ -96,8 +96,43 @@ describe('OrgText structure', () => {
     expect(title).toBeInTheDocument();
     expect(container.textContent).not.toContain('**');
     expect(title.parentElement).toHaveClass(...headingClassFor(2).split(' '));
+    expect(container.firstElementChild).toHaveClass('dark:text-text-soft');
+    expect(title.parentElement).toHaveClass('text-text-primary');
     // The line is still one element, so a section link still lands on it.
     expect(screen.getByText('正文')).toBeInTheDocument();
+  });
+
+  it('matches the editor line inset on prose, but not on a heading', () => {
+    const { container } = render(<OrgText content={'** 标题\n\n正文'} />);
+
+    const heading = container.querySelector<HTMLElement>('[data-org-line="0"]');
+    const prose = container.querySelector<HTMLElement>('[data-org-line="2"]');
+
+    expect(heading?.style.paddingBlock).toBe('');
+    expect(prose?.style.paddingBlock).toBe('0.08em');
+  });
+
+  it('uses the editor fallback rhythm around headings without blank lines', () => {
+    const { container } = render(<OrgText content={'前言\n** 标题\n正文'} />);
+
+    const heading = container.querySelector<HTMLElement>('[data-org-line="1"]');
+    expect(heading?.style.paddingTop).toBe(
+      'calc(var(--text-content) * 1.18 * 0.62)',
+    );
+    expect(heading?.style.paddingBottom).toBe(
+      'calc(var(--text-content) * 1.18 * 0.28)',
+    );
+  });
+
+  it('lets authored blank lines and drawers own the heading gap', () => {
+    const { container, rerender } = render(<OrgText content={'** 标题\n\n正文'} />);
+    const blankHeading = container.querySelector<HTMLElement>('[data-org-line="0"]');
+    expect(blankHeading?.style.paddingTop).toBe('');
+    expect(blankHeading?.style.paddingBottom).toBe('');
+
+    rerender(<OrgText content={':PROPERTIES:\n:OWNER: 我\n:END:\n** 标题\n:LOGBOOK:\n:END:'} />);
+    const drawerHeading = container.querySelector<HTMLElement>('[data-org-line="3"]');
+    expect(drawerHeading?.style.paddingBottom).toBe('');
   });
 
   it('draws a property drawer as what it says, not as its own wrapping', () => {
@@ -195,6 +230,21 @@ describe('OrgText structure', () => {
     render(<OrgText content={':LOGBOOK:\nCLOCK: [2026-09-14 Mon 09:00]--[09:30]\n:END:'} />);
 
     expect(screen.getByText(/CLOCK:/)).toBeInTheDocument();
+  });
+
+  it('draws a streamed drawer as the same compact source the editor folds', () => {
+    const { container } = render(
+      <OrgText
+        compactSourceBlocks
+        content={':LOGBOOK:\nCLOCK: [2026-09-14 Mon 09:00]--[09:30]\n:END:'}
+      />,
+    );
+
+    expect(
+      screen.getByText(':LOGBOOK:').closest('[data-org-compact-source]'),
+    ).not.toBeNull();
+    expect(container.textContent).not.toContain('CLOCK:');
+    expect(container.textContent).not.toContain(':END:');
   });
 
   it('draws a source block as the language it names', async () => {

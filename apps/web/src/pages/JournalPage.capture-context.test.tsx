@@ -59,6 +59,10 @@ const renderPage = () =>
 const selectContents = (node: Node): void => {
   const range = document.createRange();
   range.selectNodeContents(node);
+  const action = (node as HTMLElement).querySelector('.cm-journal-entry-actions');
+  if (action !== null) {
+    range.setEndBefore(action);
+  }
   const selection = window.getSelection();
   selection?.removeAllRanges();
   selection?.addRange(range);
@@ -81,17 +85,23 @@ afterEach(() => {
 });
 
 describe('JournalPage context capture', () => {
-  it('remembers the entry a selection came from, and gives a way back to it', async () => {
+  it('remembers the entry a selection came from', async () => {
     const user = userEvent.setup();
     renderPage();
 
     await user.click(await screen.findByLabelText('写点什么'));
     await user.keyboard('间隔重复比死记硬背省时间{Enter}');
 
-    const entryButton = await screen.findByRole('button', {
-      name: '间隔重复比死记硬背省时间',
+    const sourceBlock = await waitFor(() => {
+      const line = document.querySelector(
+        '.cm-line[data-journal-entry-id][data-entry-id]',
+      );
+      if (line === null) {
+        throw new Error('The new record is not inside the journal editor.');
+      }
+      return line;
     });
-    selectContents(entryButton);
+    selectContents(sourceBlock);
     await user.keyboard('{Control>}{Shift>}s{/Shift}{/Control}');
 
     // The box opens with what was selected, and says where it came from.
@@ -113,18 +123,6 @@ describe('JournalPage context capture', () => {
     await waitFor(async () => {
       const text = await storage?.readText(path);
       expect(text).toMatch(/:CAPTURED_FROM: orgdown:\/\/journal\/[0-9a-f-]+/);
-    });
-
-    // The new entry points back at the one it was taken from, and following it
-    // lands on the source entry.
-    const chip = await screen.findByRole('button', { name: /^捕捉自 / });
-    const sourceBlock = entryButton.closest('[data-entry-id]');
-    expect(sourceBlock).not.toBeNull();
-
-    await user.click(chip);
-
-    await waitFor(() => {
-      expect(sourceBlock).toHaveAttribute('data-highlighted', 'true');
     });
   });
 

@@ -137,7 +137,7 @@ const JournalContextRail = ({
             would be showing the file instead of the thought.
           */}
           <div className="mt-2 max-h-[7.5rem] overflow-hidden font-content-serif text-record text-text-primary">
-            <DocumentText content={excerpt} />
+            <DocumentText content={excerpt} compactSourceBlocks />
           </div>
 
           <div className="mt-4 flex flex-col gap-px border-t border-border-subtle pt-2">

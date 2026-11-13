@@ -88,6 +88,17 @@ describe('EntrySurface', () => {
     expect(await screen.findByLabelText('编辑条目')).toBeInTheDocument();
   });
 
+  it('does not add the page minimum height to an entry editor', async () => {
+    const user = userEvent.setup();
+    renderSurface('只有一个标题');
+
+    const editor = await openEditor(user, /只有一个标题/u);
+    const surface = editor.closest<HTMLElement>('[data-org-editor="true"]');
+
+    expect(surface).not.toBeNull();
+    expect(surface?.style.minHeight).toBe('0');
+  });
+
   it('draws an entry with the same heading and list reading as a note', () => {
     renderSurface(['今天', '** 一个标题', '- 一项内容'].join('\n'));
 
@@ -97,6 +108,15 @@ describe('EntrySurface', () => {
     expect(entry).not.toHaveTextContent('**');
     expect(entry).toHaveTextContent('•');
     expect(entry).toHaveTextContent('一项内容');
+  });
+
+  it('folds a drawer in the reading the way the editor will draw it', () => {
+    renderSurface('今天\n:LOGBOOK:\nCLOCK: [2026-09-14 Mon 09:00]--[09:30]\n:END:');
+
+    expect(
+      screen.getByText(':LOGBOOK:').closest('[data-org-compact-source]'),
+    ).not.toBeNull();
+    expect(screen.queryByText(/CLOCK:/u)).not.toBeInTheDocument();
   });
 
   it('draws the entry first line at the heading level stored by its bucket', () => {
@@ -159,6 +179,35 @@ describe('EntrySurface', () => {
     expect(onBeforeSwap.mock.calls[0]?.[0]).toBeInstanceOf(HTMLElement);
     expect(onAfterSwap).toHaveBeenCalledTimes(1);
     expect(events).toEqual(['before', 'after']);
+  });
+
+  it('holds the reading height while CodeMirror revises off-screen estimates', async () => {
+    const user = userEvent.setup();
+    renderSurface();
+
+    const readingButton = reading();
+    const surface = readingButton.parentElement;
+    if (surface === null) {
+      throw new Error('The reading surface has no root.');
+    }
+    surface.getBoundingClientRect = () =>
+      ({
+        x: 0,
+        y: 0,
+        top: 0,
+        right: 800,
+        bottom: 420,
+        left: 0,
+        width: 800,
+        height: 420,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    await user.click(readingButton);
+
+    expect(await screen.findByLabelText('编辑条目')).toBeInTheDocument();
+    expect(surface.style.minHeight).toBe('420px');
+    await waitFor(() => expect(surface.style.minHeight).toBe('420px'));
   });
 
   it('writes once the typing has rested, without a save command', async () => {

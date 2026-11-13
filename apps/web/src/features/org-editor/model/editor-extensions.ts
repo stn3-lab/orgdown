@@ -53,7 +53,14 @@ import {
   headingPrefixCells,
   HeadingPrefixWidget,
 } from '../ui/heading-prefix-widget';
-import { ORG_HEADING_EM, ORG_HEADING_LEADING } from '@/shared/components/org-heading';
+import {
+  ORG_HEADING_EM,
+  ORG_HEADING_GAP_AFTER_EM,
+  ORG_HEADING_GAP_BEFORE_EM,
+  ORG_HEADING_LEADING,
+  ORG_HEADING_LEVELS,
+  ORG_HEADING_WEIGHT,
+} from '@/shared/components/org-heading';
 import { TableWidget } from '../ui/table-widget';
 import { MediaWidget } from '../ui/media-widget';
 import { OrgCheckboxWidget } from '../ui/checkbox-widget';
@@ -451,6 +458,13 @@ export interface EditorDrawing {
   /** Whether metadata and source ranges use inline source disclosures. */
   readonly drawMetadata?: boolean;
   /**
+   * Labels rendered lines with their zero-based source line.
+   *
+   * Journal entries use this to preserve the sentence under the reader while
+   * CodeMirror revises the height estimates of a long entry.
+   */
+  readonly anchorSourceLines?: boolean;
+  /**
    * Opens or closes one inline source range in the document.
    *
    * The source itself stays in CodeMirror. The callback only records the
@@ -702,6 +716,18 @@ const buildDecorations = (
         continue;
       }
       const tokens = cachedLineTokens(tokenCache, line, keywords);
+      if (drawing.anchorSourceLines === true) {
+        lines.push({
+          from: lineFrom,
+          to: lineFrom,
+          decoration: Decoration.line({
+            attributes: {
+              'data-org-source-line': String(lineNumber),
+            },
+          }),
+          rank: 0,
+        });
+      }
       for (const token of tokens) {
         const absolute = { from: lineFrom + token.start, to: lineFrom + token.end };
         marks.push({
@@ -758,7 +784,7 @@ const buildDecorations = (
             decoration: Decoration.line({
               class: [
                 'cm-org-heading',
-                `cm-org-heading-${Math.min(level, 6)}`,
+                `cm-org-heading-${Math.min(level, ORG_HEADING_LEVELS)}`,
                 rhythm,
               ]
                 .filter(Boolean)
@@ -1693,7 +1719,7 @@ const buildBlockPart = (
         block.to,
         Decoration.replace({
           block: true,
-          widget: new TableWidget(block.table, drawing.host),
+          widget: new TableWidget(block.table, drawing.host, block.startLine),
         }),
       );
       cover(block.from, block.to);
@@ -2585,8 +2611,11 @@ export const ORG_EDITOR_THEME: Parameters<typeof EditorView.theme>[0] = {
   /*
    * The gutter is a live view preference. Its CodeMirror extensions stay
    * mounted so folding and drag behavior remain available when it is hidden.
+   * Host-owned gutters, such as the journal clock, are not editor chrome and
+   * must remain visible.
    */
-  '&[data-org-gutters="false"] .cm-gutters': { display: 'none' },
+  '&[data-org-gutters="false"] .cm-foldGutter, &[data-org-gutters="false"] .cm-org-blockGutter':
+    { display: 'none' },
   '.cm-foldGutter': { width: '1rem' },
   /*
    * The handle's gutter, beside the chevrons and drawn the same way: no
@@ -2741,7 +2770,8 @@ export const ORG_EDITOR_THEME: Parameters<typeof EditorView.theme>[0] = {
      * made ordinary Org files read as double-spaced (`ADR-0334`).
      */
     paddingBottom: '0',
-    fontWeight: '600',
+    color: 'var(--app-text-primary)',
+    fontWeight: String(ORG_HEADING_WEIGHT),
   },
   /*
    * A heading's source prefix lives in a slot of its own. The slot stays inside
@@ -2814,10 +2844,10 @@ export const ORG_EDITOR_THEME: Parameters<typeof EditorView.theme>[0] = {
       'calc(var(--org-gutter-heading-size, var(--text-content)) * 0.62)',
   },
   /* A source without blank lines still gets a quiet, bounded fallback. */
-  '.cm-org-heading-gap-before': { paddingTop: '0.62em' },
-  '.cm-org-heading-gap-after': { paddingBottom: '0.28em' },
+  '.cm-org-heading-gap-before': { paddingTop: `${ORG_HEADING_GAP_BEFORE_EM}em` },
+  '.cm-org-heading-gap-after': { paddingBottom: `${ORG_HEADING_GAP_AFTER_EM}em` },
   /*
-   * The same six steps the reading surface draws (`ADR-0057`), taken from one
+   * The same visual steps the reading surface draws (`ADR-0057`), taken from one
    * list: a heading that is 1.32em while written and 1.18em while read would be
    * two answers to what level it is.
    */

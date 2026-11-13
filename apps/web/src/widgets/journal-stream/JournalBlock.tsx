@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ListChecks } from 'lucide-react';
 import { appendHeadlineTag, journalReference } from '@orgdown/orgdown-core';
 import type { RelatedEntry } from '@orgdown/orgdown-index';
-import OverflowMenu, { type OverflowMenuItem } from '@/shared/components/OverflowMenu';
 import {
   formatEntryStamp,
   formatJournalDay,
@@ -16,8 +15,6 @@ import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
 import { useTranscribe } from '@/features/voice-capture/hooks/use-transcribe';
 import { appendTranscript } from '@/features/voice-capture/model/append-transcript';
 import { transcriptIn } from '@/features/voice-capture/model/transcript-in';
-import ConversationThread from '@/features/ai-assist/components/ConversationThread';
-import type { EntryConversation } from '@/features/ai-assist/use-entry-conversation';
 import type { LinkAction } from '@/shared/lib/org/classify-link';
 import { ENTRY_ID_ATTRIBUTE } from '@/features/quick-capture/model/capture-seed';
 import { useDeclareChatContext } from '@/features/universal-chat/model/declared-context';
@@ -37,40 +34,6 @@ interface JournalBlockProps {
    * Called with the raw tag token when a tag is activated.
    */
   readonly onTagClick?: ((tagToken: string) => void) | undefined;
-  /** Moves the entry past its neighbouring sibling. */
-  readonly onMove?: ((ref: JournalEntryRef, direction: 'up' | 'down') => Promise<void>) | undefined;
-  /**
-   * Promotes the entry into a standalone note, keeping the original
-   * (`F-CI-001` AC4).
-   */
-  readonly onPromote?:
-    | ((ref: JournalEntryRef, selection: string | null) => void)
-    | undefined;
-  /**
-   * Keeps this entry as a template to start from (`F-OE-011` US-OE-011.2).
-   *
-   * What gets kept is what is written here: the shape someone arrived at after
-   * writing it once, which is exactly when the thought "I will want this again"
-   * occurs.
-   */
-  readonly onSaveAsTemplate?: ((ref: JournalEntryRef) => void) | undefined;
-  /**
-   * Whether the journal is picking entries instead of being read
-   * (`F-IA-007`: several entries become one note).
-   *
-   * While it is on, the card stops being an editor: clicking it chooses it, and
-   * its own actions step out of the way. A card that could be both edited and
-   * chosen would make every click a question.
-   */
-  readonly isSelecting?: boolean | undefined;
-  /** Whether this entry is among the chosen ones. */
-  readonly isSelected?: boolean | undefined;
-  /** Chooses or unchoses this entry. */
-  readonly onToggleSelect?: ((id: string) => void) | undefined;
-  /** Asks the user's local agent to rewrite the entry (`F-IA-001`). */
-  readonly onPolish?: ((ref: JournalEntryRef) => void) | undefined;
-  /** Whether an agent is working, so the action can be disabled. */
-  readonly isPolishing?: boolean | undefined;
   /** Entries this one is related to, with the reason (`F-IA-005`). */
   readonly related?: readonly RelatedEntry[] | undefined;
   /**
@@ -78,15 +41,6 @@ interface JournalBlockProps {
    * @param entryId - Identifier of the entry to open.
    */
   readonly onOpenRelated?: ((entryId: string) => void) | undefined;
-  /**
-   * Asks for tag suggestions (`F-IA-002`).
-   *
-   * The page owns the suggestions themselves: an unattended one can arrive
-   * after a capture without this block ever being asked.
-   *
-   * @param ref - The entry to look at.
-   */
-  readonly onSuggestTags?: ((ref: JournalEntryRef) => void) | undefined;
   /** Tags the page is currently offering for this entry. */
   readonly suggestedTags?: readonly string[] | undefined;
   /**
@@ -106,18 +60,6 @@ interface JournalBlockProps {
   readonly onTagAccepted?: ((ref: JournalEntryRef, tag: string) => void) | undefined;
   /** Whether an agent is working, so the action can be disabled. */
   readonly isSuggesting?: boolean | undefined;
-  /**
-   * Opens a conversation about this entry (`F-IA-007`).
-   * @param ref - The entry to discuss.
-   */
-  readonly onConverse?: ((ref: JournalEntryRef) => void) | undefined;
-  /**
-   * The open conversation, when this is the block being discussed.
-   *
-   * Owned by the page so that only one conversation is live at a time, and so
-   * that a reply survives the block re-rendering underneath it.
-   */
-  readonly conversation?: EntryConversation | undefined;
   /** How many entries reference this one (`F-OE-009`). */
   readonly backlinkCount?: number | undefined;
   /**
@@ -179,6 +121,8 @@ interface JournalBlockProps {
   readonly onBeforeEntrySwap?: ((surface: HTMLElement) => void) | undefined;
   /** Restores the stream anchor after the swap commits. */
   readonly onAfterEntrySwap?: (() => void) | undefined;
+  /** Restores the stream anchor after an embedded editor finishes measuring. */
+  readonly onAfterEntryGeometryChange?: (() => void) | undefined;
   /**
    * The clock text shared by a burst of records.
    *
@@ -215,23 +159,11 @@ const JournalBlock = ({
   onSave,
   onDelete,
   onTagClick,
-  onMove,
-  onPromote,
-  onSaveAsTemplate,
-  isSelecting = false,
-  isSelected = false,
-  onToggleSelect,
-  onPolish,
-  isPolishing = false,
   related,
   onOpenRelated,
-  onSuggestTags,
   suggestedTags,
   ruleTags,
   onTagAccepted,
-  isSuggesting = false,
-  onConverse,
-  conversation,
   backlinkCount,
   captureSource,
   proposedBy,
@@ -242,6 +174,7 @@ const JournalBlock = ({
   renderValues = false,
   onBeforeEntrySwap,
   onAfterEntrySwap,
+  onAfterEntryGeometryChange,
   timeLabel,
   isClusterMember = false,
   onNavigateBoundary,
@@ -341,16 +274,6 @@ const JournalBlock = ({
   useDeclareChatContext(chatContext);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isRelatedOpen, setIsRelatedOpen] = useState(false);
-  const [copyState, setCopyState] = useState<'idle' | 'copied'>('idle');
-  /** Timer that puts the "copied" label back, so unmounting can cancel it. */
-  const copyReset = useRef<number | undefined>(undefined);
-
-  useEffect(
-    () => () => {
-      window.clearTimeout(copyReset.current);
-    },
-    [],
-  );
   const speech = useTranscribe();
 
   /**
@@ -375,43 +298,6 @@ const JournalBlock = ({
       isTranscribing={speech.isRunning}
     />
   );
-
-  /**
-   * The part of this record the user has highlighted, if any.
-   *
-   * A promotion can be about the whole record or about one sentence inside it
-   * (`F-CI-001` AC3). Only a selection **inside this card** counts: a selection
-   * somewhere else on the page belongs to whatever it is on, and carrying it
-   * into this menu would promote the wrong words.
-   *
-   * @returns The selected text, or `null` when nothing here is selected.
-   */
-  const selectedText = (): string | null => {
-    const selection = window.getSelection?.();
-    const text = selection?.toString().trim() ?? '';
-    if (text === '' || selection === null || selection === undefined) {
-      return null;
-    }
-    const anchor = selection.anchorNode;
-    return anchor !== null && rootRef.current?.contains(anchor) === true ? text : null;
-  };
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(journalReference(entry.id));
-      setCopyState('copied');
-      /*
-       * Remembered so it can be cancelled when the card goes: a timer that
-       * fires after the component is gone writes state nothing is watching,
-       * which is a warning in a test and nothing at all in a browser — but the
-       * warning is about a real leak, so it is cleared either way.
-       */
-      window.clearTimeout(copyReset.current);
-      copyReset.current = window.setTimeout(() => setCopyState('idle'), 2000);
-    } catch {
-      // Clipboard access can be denied; the reference is still stable.
-    }
-  };
 
   /**
    * Turns a recording into text the entry can be searched for (`F-CI-005`).
@@ -453,131 +339,10 @@ const JournalBlock = ({
     onTagAccepted?.(entryRef, tag);
   };
 
-  /**
-   * Everything this card can do, in one list.
-   *
-   * Built here rather than inline in the markup so the menu is data: a caller
-   * that provides no handlers simply offers fewer rows, and no row has to be
-   * written twice.
-   */
-  /*
-   * The entry as it stands now, for an action that reads its text. The page
-   * mutated its copy after a save, but a queued write may still be in flight,
-   * and this is the sentence the user sees.
-   *
-   * @param ref - The entry and the bucket that holds it.
-   * @returns The same entry, with the text on screen.
-   */
   const liveRef = (ref: JournalEntryRef): JournalEntryRef =>
     textRef.current === ref.entry.content
       ? ref
       : { ...ref, entry: { ...ref.entry, content: textRef.current } };
-
-  /*
-   * An action on the entry acts on what the file will hold, so it asks the
-   * surface to finish writing first (`ADR-0291`). Otherwise a move or a
-   * promotion can read the previous sentence while the corrected one is still
-   * in the queue.
-   *
-   * @param action - What to do once the write has landed.
-   * @returns A handler that waits, then acts.
-   */
-  const afterFlush =
-    (action: () => void) =>
-    (): void => {
-      void (async () => {
-        await surfaceRef.current?.flush();
-        action();
-      })();
-    };
-
-  const actions: readonly OverflowMenuItem[] = [
-    ...(onPromote === undefined
-      ? []
-      : [
-          {
-            id: 'promote',
-            label: '提升…',
-            onSelect: afterFlush(() => onPromote(liveRef(entryRef), selectedText())),
-          },
-        ]),
-    ...(onSaveAsTemplate === undefined
-      ? []
-      : [
-          {
-            id: 'save-as-template',
-            label: '存为模板',
-            onSelect: afterFlush(() => onSaveAsTemplate(liveRef(entryRef))),
-          },
-        ]),
-    ...(onPolish === undefined
-      ? []
-      : [
-          {
-            id: 'polish',
-            label: isPolishing ? '润色中…' : 'AI 润色',
-            disabled: isPolishing,
-            onSelect: afterFlush(() => onPolish(liveRef(entryRef))),
-          },
-        ]),
-    ...(onSuggestTags === undefined
-      ? []
-      : [
-          {
-            id: 'suggest-tags',
-            label: isSuggesting ? '分析中…' : '建议标签',
-            disabled: isSuggesting,
-            onSelect: afterFlush(() => onSuggestTags(liveRef(entryRef))),
-          },
-        ]),
-    ...(onConverse === undefined
-      ? []
-      : [
-          {
-            id: 'converse',
-            label: '与 AI 对话',
-            onSelect: afterFlush(() => onConverse(liveRef(entryRef))),
-          },
-        ]),
-    ...(onMove === undefined
-      ? []
-      : [
-          {
-            id: 'move-up',
-            label: '上移',
-            onSelect: afterFlush(() => {
-              void onMove(liveRef(entryRef), 'up');
-            }),
-          },
-          {
-            id: 'move-down',
-            label: '下移',
-            onSelect: afterFlush(() => {
-              void onMove(liveRef(entryRef), 'down');
-            }),
-          },
-        ]),
-    {
-      id: 'reference',
-      label: copyState === 'copied' ? '已复制引用' : '复制引用',
-      onSelect: () => {
-        void copyLink();
-      },
-    },
-    {
-      id: 'delete',
-      label: '删除',
-      tone: 'danger',
-      onSelect: () => setIsConfirmingDelete(true),
-    },
-  ];
-
-  /*
-   * While the journal is picking entries, the row is a choice and not an
-   * editor: the whole reading surface chooses, and its own actions step out of
-   * the way so that nothing on it can be mistaken for a second meaning.
-   */
-  const choose = isSelecting && onToggleSelect !== undefined;
 
   return (
     <div
@@ -601,8 +366,8 @@ const JournalBlock = ({
        * padding moves the background out and leaves the text where it was.
        */
       className={`group relative grid grid-cols-1 gap-0 transition-colors sm:-mx-[var(--app-page-gutter)] sm:grid-cols-[36px_minmax(0,1fr)] sm:gap-x-0 sm:px-[var(--app-page-gutter)] ${
-        isSelected ? 'bg-brand-primary/5' : ''
-      } ${isHighlighted ? 'bg-brand-primary/10' : ''}`}
+        isHighlighted ? 'bg-brand-primary/10' : ''
+      }`}
     >
       <time
         dateTime={entry.createdAt}
@@ -630,11 +395,7 @@ const JournalBlock = ({
           data-entry-node
           className={`absolute top-2 rounded-full ring-4 ring-bg-content transition-colors ${
             isClusterMember ? '-left-[2.5px] size-1' : '-left-[3px] size-1.5'
-          } ${
-            isSelected || isHighlighted
-              ? 'bg-brand-primary'
-              : (entryKind?.node ?? 'bg-text-disabled')
-          }`}
+          } ${isHighlighted ? 'bg-brand-primary' : (entryKind?.node ?? 'bg-text-disabled')}`}
         />
         {timeLabel === null ? (
           <span className="sr-only sm:hidden">{entryLabel}</span>
@@ -647,19 +408,6 @@ const JournalBlock = ({
           >
             {timeLabel}
           </time>
-        )}
-        {choose && (
-          <label className="mb-2 flex min-h-6 cursor-pointer items-center gap-2 text-label text-text-secondary">
-            <input
-              type="checkbox"
-              checked={isSelected}
-              onChange={() => onToggleSelect(entryRef.entry.id)}
-              aria-label={`选择这条记录：${entryLabel}`}
-              data-hit-target
-              className="h-3.5 w-3.5 accent-brand-primary [--hit-ring:-5px]"
-            />
-            {isSelected ? '已选' : '选择'}
-          </label>
         )}
         {entryKind !== null && (
           <div
@@ -707,7 +455,6 @@ const JournalBlock = ({
             onOpenLink={onOpenLink}
             onTagClick={onTagClick}
             onDeleteRequest={() => setIsConfirmingDelete(true)}
-            onChoose={choose ? () => onToggleSelect(entryRef.entry.id) : undefined}
             editorMode={editorMode}
             renderValues={renderValues}
             /* The same lookup the reading surface uses (`ADR-0153`). */
@@ -715,17 +462,11 @@ const JournalBlock = ({
             renderAttachment={renderAttachment}
             onBeforeSwap={onBeforeEntrySwap}
             onAfterSwap={onAfterEntrySwap}
+            onEditorGeometryChange={onAfterEntryGeometryChange}
           />
           {speech.error !== null && (
             <p className="mt-1 text-label text-functional-error">{speech.error}</p>
           )}
-
-        {/*
-          The conversation sits directly under the text it is about, so the
-          material and the discussion never need to be held in one's head at
-          once.
-        */}
-        {conversation !== undefined && <ConversationThread {...conversation} />}
 
         {/*
           Suggestions appear under the block rather than inside it: this is
@@ -843,9 +584,7 @@ const JournalBlock = ({
         */}
         <div
           data-hover-affordance
-          className={`flex shrink-0 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 ${
-            choose ? 'invisible' : ''
-          }`}
+          className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
         >
           {related !== undefined && related.length > 0 && (
             <button
@@ -863,9 +602,12 @@ const JournalBlock = ({
               <span className="text-label text-functional-error">删除这条？</span>
               <button
                 type="button"
-                onClick={afterFlush(() => {
-                  void onDelete(entryRef);
-                })}
+                onClick={() => {
+                  void (async () => {
+                    await surfaceRef.current?.flush();
+                    await onDelete(entryRef);
+                  })();
+                }}
                 className="rounded-[3px] px-1.5 py-0.5 text-label font-medium text-functional-error hover:bg-bg-ui-hover"
               >
                 确认删除
@@ -878,9 +620,7 @@ const JournalBlock = ({
                 取消
               </button>
             </>
-          ) : (
-            <OverflowMenu label="更多操作" items={actions} />
-          )}
+          ) : null}
         </div>
       </div>
       </div>

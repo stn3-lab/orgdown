@@ -1,6 +1,6 @@
 # ADR-0291: An Entry Is Always the Editor
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by ADR-0345
 * **Date**: 2026-10-31
 * **Deciders**: OrgDown product owner and maintainers (raised in use: a record
   changed shape when clicked, and writing it needed a mode and a save key)
@@ -54,12 +54,41 @@ Correcting only the row that swapped does not protect the rest of the stream:
 when the swap happens above the reader, every record below it moves. The page
 therefore marks the record at 42% of the viewport before a batch of swaps and
 restores that record's screen offset after React commits the batch. The mark is
-coalesced across the commit, then re-baselined and checked for three animation
-frames because CodeMirror finishes its own measurements after React paints.
-Several entries mounting together therefore produce one anchored correction
-rather than a tug of war over `scrollTop`. Reader travel during the batch is
-preserved. This is journal-specific: at the live end the page still pins to the
-bottom instead of holding a reading anchor.
+the record whose box crosses the line, including a tall record that began above
+it. The mark is coalesced across the commit, then re-baselined for every later
+size change while CodeMirror finishes its own measurements. A
+`ResizeObserver` owns that convergence rather than a fixed number of animation
+frames: a long entry can finish measuring after an arbitrary frame, and
+correcting only the first three frames showed up as a visible jump. It watches
+the stream and each entry row, because simultaneous swaps can change the
+stream's total height by zero while still moving a row under the reader.
+CodeMirror can also measure in an animation frame after the stream's observer.
+The editor therefore reports the end of a geometry change as well; the journal
+restores its mark there, after CodeMirror's own scroll correction and before
+the frame paints.
+
+A later IntersectionObserver batch starts a fresh mark at the reading line
+instead of reusing an old one. The reader may have scrolled through several
+records while the previous editor settled; holding that old row would stabilize
+the wrong part of the document. The mark stays armed for as long as the reader
+is away from the live end, rather than expiring after a quiet period: a block
+can remain off screen while CodeMirror refines an estimate above it, then become
+real seconds later. Scroll refreshes the mark to the line currently under the
+reader, so a late change is corrected against the sentence being read rather
+than a record the reader has already passed. Environments without
+`ResizeObserver` retain a twelve-frame fallback. Several entries mounting
+together therefore produce one anchored correction rather than a tug of war
+over `scrollTop`. Reader travel during the batch is preserved. This is
+journal-specific: at the live end the page still pins to the bottom instead of
+holding a reading anchor.
+
+The reading and the editor also share the folded shape of source drawers. The
+editor normally draws a `:LOGBOOK:` or another non-property drawer as one source
+chip; if the reading expanded those lines, the same entry could lose dozens of
+pixels when it crossed into the editor. `DocumentText` therefore takes the
+compact source option for streamed entries, and both surfaces use the source
+chip's measurements. A drawer that is folded in the editor is folded in the
+reading too, so the swap only has to correct the small line-measurement delta.
 
 ### 2. The entry writes itself
 
@@ -120,6 +149,15 @@ reading mode.
 * The reading and the editor are still different DOM trees, so a swap can change
   an entry's height by a few pixels. The page holds a visible entry still across
   a batch of swaps, instead of moving every record below the swapped row.
+* A drawer is not a different amount of document depending on whether it is
+  being read or edited: both surfaces draw its folded source chip before the
+  caret enters it.
+* An entry made only of a heading does not inherit the standalone editor's
+  three-rem caret target. Both renderers use the same zero minimum height.
+* The height floor used while CodeMirror makes its first measurement applies
+  only when a reading becomes an editor. A reading is synchronous, so carrying
+  an editor floor into it and releasing that floor three frames later would make
+  a correct height change arrive as a second, delayed scroll jump.
 * A reader parked at the live end stays there while entries mount around them.
   The page treats only a gesture — a wheel, a finger, the scrollbar itself, or a
   page key — as moving the column, because the mount swap and the browser's own

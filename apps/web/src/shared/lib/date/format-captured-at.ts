@@ -157,6 +157,24 @@ export const formatCardDay = (day: string): string => {
 };
 
 /**
+ * Formats a day for the narrow journal clock gutter.
+ *
+ * The gutter is a scale, not a card: a compact month/day leaves enough room
+ * for the clock without competing with the prose. The full day remains
+ * available as the marker's title.
+ *
+ * @param day - Local day, `YYYY-MM-DD`.
+ * @returns e.g. `9/7`, or the input when it cannot be parsed.
+ */
+export const formatCompactDay = (day: string): string => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (match === null) {
+    return day;
+  }
+  return `${Number(match[2])}/${Number(match[3])}`;
+};
+
+/**
  * Formats a journal month, for a stream grouped by month.
  * @param month - Local month, `YYYY-MM`.
  * @returns e.g. `2026年9月`, or the input when it cannot be parsed.

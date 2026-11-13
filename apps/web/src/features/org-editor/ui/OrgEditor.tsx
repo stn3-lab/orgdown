@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -14,6 +15,8 @@ import {
   EditorState,
   StateEffect,
   StateField,
+  type Extension,
+  type Text,
 } from '@codemirror/state';
 import {
   Decoration,
@@ -128,6 +131,33 @@ export interface OrgCaretContext {
   readonly atEnd: boolean;
 }
 
+/** One changed range in CodeMirror's before/after coordinates. */
+export interface OrgDocumentChangeRange {
+  /** Start in the document before the transaction. */
+  readonly fromA: number;
+  /** End in the document before the transaction. */
+  readonly toA: number;
+  /** Start in the document after the transaction. */
+  readonly fromB: number;
+  /** End in the document after the transaction. */
+  readonly toB: number;
+}
+
+/**
+ * A document-changing transaction, reported before the settled change callback.
+ *
+ * A host that owns several logical documents inside one editor needs the
+ * transaction ranges, not only the final text: it must know which segment was
+ * edited in order to write the corresponding file. The ranges use CodeMirror's
+ * normal before/after coordinate contract (`ADR-0345`).
+ */
+export interface OrgDocumentChange {
+  /** Document text after the transaction, read by range when needed. */
+  readonly doc: Text;
+  /** Ranges changed by the transaction. */
+  readonly ranges: readonly OrgDocumentChangeRange[];
+}
+
 /** What a caller can ask the editor to do (`F-OE-009`). */
 export interface OrgEditorHandle {
   /**
@@ -169,6 +199,31 @@ export interface OrgEditorHandle {
     line: number,
     options?: { readonly highlight?: boolean; readonly focus?: boolean; readonly scroll?: boolean },
   ) => void;
+  /**
+   * Reveals an absolute document position.
+   *
+   * A host that owns a wider virtual document knows positions, not the line
+   * numbers of the CodeMirror document that happens to display them. This keeps
+   * the translation inside the editor, where the authoritative line map lives.
+   *
+   * @param position - Absolute position in the current document.
+   * @param options - Whether to focus and where to place the position.
+   */
+  readonly revealPosition: (
+    position: number,
+    options?: {
+      readonly focus?: boolean;
+      readonly y?: 'start' | 'center' | 'end' | 'nearest';
+    },
+  ) => void;
+  /**
+   * Puts the end of the document at the bottom of the scrollport.
+   *
+   * A host that builds one composed document from many records uses this after
+   * an append: the newest record and the writing surface after it should be the
+   * first thing the reader sees, without scrolling to a line's middle.
+   */
+  readonly scrollToEnd: () => void;
   /**
    * Where a line's top edge sits, in coordinates relative to this container.
    *
@@ -212,6 +267,27 @@ export interface OrgEditorHandle {
     options?: {
       /** Keep the current selection and leave focus with the caller. */
       readonly preserveSelection?: boolean;
+    },
+  ) => void;
+  /**
+   * Applies one or more source changes without rebuilding the editor.
+   *
+   * A host that inserts older journal history above the viewport uses this to
+   * keep CodeMirror's own height map, selection and undo history. With
+   * `preserveViewport`, the editor captures and maps a scroll snapshot in the
+   * same transaction (`ADR-0345`).
+   *
+   * @param changes - Ranges to replace in the current document.
+   * @param options - Whether to preserve the viewport.
+   */
+  readonly applyChanges: (
+    changes: readonly {
+      readonly from: number;
+      readonly to: number;
+      readonly insert: string;
+    }[],
+    options?: {
+      readonly preserveViewport?: boolean;
     },
   ) => void;
   /**
@@ -278,6 +354,14 @@ interface OrgEditorProps {
    */
   readonly onChange: (value: string, snapshot: OrgEditorSnapshot) => void;
   /**
+   * Reports the transaction ranges immediately.
+   *
+   * This sits beside `onChange` rather than replacing it: ordinary consumers
+   * want the settled structural snapshot, while a multi-file host also needs to
+   * route the changed range to its owner before the idle snapshot arrives.
+   */
+  readonly onDocumentChange?: ((change: OrgDocumentChange) => void) | undefined;
+  /**
    * Called when the user asks to keep the text.
    *
    * Receives the document from the editor rather than letting the caller read
@@ -313,7 +397,15 @@ interface OrgEditorProps {
    * The editor reports rather than decides: what a `[[` means is a question
    * about links, which belongs to whoever put the link picker on the page.
    */
-  readonly onCaretContext?: (context: OrgCaretContext) => void;
+  readonly onCaretContext?: ((context: OrgCaretContext) => void) | undefined;
+  /**
+   * Reports a completed geometry measurement.
+   *
+   * An editor embedded in a page may be measured after the page's own resize
+   * observer has run. The host can use this point to restore its reading
+   * anchor after CodeMirror has applied any scroll correction.
+   */
+  readonly onGeometryChange?: (() => void) | undefined;
   /** Offers a key to the caller first; see {@link OrgEditorCallbacks}. */
   readonly onMenuKey?: (key: string) => boolean;
   /**
@@ -387,6 +479,14 @@ interface OrgEditorProps {
     | ((information: DocumentInformationSource) => ReactNode)
     | undefined;
   /**
+   * Labels rendered lines with their source-line number.
+   *
+   * A journal entry changes between a complete reading and a viewport-managed
+   * editor. The label lets the stream hold the sentence under the reader still
+   * when CodeMirror later refines its height estimates.
+   */
+  readonly anchorSourceLines?: boolean | undefined;
+  /**
    * Draws an attachment (`F-CI-002`).
    *
    * Passed in rather than imported, for the same reason the reading surface
@@ -423,6 +523,30 @@ interface OrgEditorProps {
    * the setting keeps the caret and undo history.
    */
   readonly alwaysShowFoldGutter?: boolean | undefined;
+  /**
+   * The empty editing surface's minimum height.
+   *
+   * A document opens as a page and keeps a comfortable first target for the
+   * caret. An entry embedded in the journal must instead measure exactly like
+   * the reading it replaces, including an entry whose whole body is one heading.
+   */
+  readonly minimumHeight?: CSSProperties['minHeight'] | undefined;
+  /**
+   * The editing surface's height.
+   *
+   * A page editor follows its document and lets the surrounding page scroll.
+   * A host that makes the editor the scrollport sets this to `100%`, so its
+   * intermediate DOM nodes cannot grow past the available frame.
+   */
+  readonly height?: CSSProperties['height'] | undefined;
+  /**
+   * Host extensions installed in their own compartment.
+   *
+   * The journal uses this for its day and entry decorations. Keeping it
+   * reconfigurable preserves the document, selection and scroll when the
+   * journal adds older history.
+   */
+  readonly editorExtensions?: Extension | readonly Extension[] | undefined;
 }
 
 /**
@@ -443,12 +567,14 @@ const OrgEditor = ({
   editable = true,
   externalRevision,
   onChange,
+  onDocumentChange,
   onSave,
   onCancel,
   onTagClick,
   onOpenLink,
   ariaLabel,
   onCaretContext,
+  onGeometryChange,
   onMenuKey,
   noteSlug,
   notePath,
@@ -458,10 +584,14 @@ const OrgEditor = ({
   mode = 'live',
   renderValues = false,
   renderDocumentInformation,
+  anchorSourceLines = false,
   renderAttachment,
   gutters,
   showGutter = true,
   alwaysShowFoldGutter = false,
+  minimumHeight = '3rem',
+  height,
+  editorExtensions,
 }: OrgEditorProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -478,6 +608,8 @@ const OrgEditor = ({
    * the reader's place or the undo history underneath.
    */
   const editCompartment = useRef(new Compartment()).current;
+  /** Host-owned decorations and views, reconfigured without remounting. */
+  const extensionsCompartment = useRef(new Compartment()).current;
   /** What the view was last configured to allow, so a redundant rebuild is skipped. */
   const builtEditable = useRef(editable);
   /*
@@ -493,6 +625,9 @@ const OrgEditor = ({
   const initialGutters = useRef(gutters);
   const initialAlwaysShowFoldGutter = useRef(alwaysShowFoldGutter);
   const initialShowGutter = useRef(showGutter);
+  /** Host extensions used to build the view; later values reconfigure it. */
+  const initialEditorExtensions = useRef(editorExtensions);
+  const builtEditorExtensions = useRef(editorExtensions);
   /**
    * The value setting as the view was *built* with.
    *
@@ -503,6 +638,7 @@ const OrgEditor = ({
    */
   const initialDrawValues = useRef(renderValues);
   const initialDrawMetadata = useRef(renderDocumentInformation !== undefined);
+  const initialAnchorSourceLines = useRef(anchorSourceLines);
   /**
    * What the live view was built with, so a redundant rebuild is skipped.
    *
@@ -515,6 +651,7 @@ const OrgEditor = ({
     canDrawMedia: renderAttachment !== undefined,
     renderValues,
     drawMetadata: renderDocumentInformation !== undefined,
+    anchorSourceLines,
   });
   /*
    * Where live preview's widgets ask for the application's own media component
@@ -569,11 +706,13 @@ const OrgEditor = ({
   const canDrawMedia = renderAttachment !== undefined;
   const callbacks = useRef({
     onChange,
+    onDocumentChange,
     onSave,
     onCancel,
     onTagClick,
     onOpenLink,
     onCaretContext,
+    onGeometryChange,
     onMenuKey,
     noteSlug,
     notePath,
@@ -585,11 +724,13 @@ const OrgEditor = ({
   useEffect(() => {
     callbacks.current = {
       onChange,
+      onDocumentChange,
       onSave,
       onCancel,
       onTagClick,
       onOpenLink,
       onCaretContext,
+      onGeometryChange,
       onMenuKey,
       noteSlug,
       notePath,
@@ -647,6 +788,54 @@ const OrgEditor = ({
         if (options?.focus === true) {
           view.focus();
         }
+      },
+      revealPosition: (position, options) => {
+        const view = viewRef.current;
+        if (view === null) {
+          return;
+        }
+        const target = Math.max(0, Math.min(position, view.state.doc.length));
+        view.dispatch({
+          ...(options?.focus === true
+            ? { selection: { anchor: target } }
+            : {}),
+          effects: EditorView.scrollIntoView(target, {
+            y: options?.y ?? 'center',
+          }),
+        });
+        if (options?.focus === true) {
+          view.focus();
+        }
+      },
+      scrollToEnd: () => {
+        const view = viewRef.current;
+        if (view === null) {
+          return;
+        }
+        view.dispatch({
+          effects: EditorView.scrollIntoView(view.state.doc.length, { y: 'end' }),
+        });
+      },
+      applyChanges: (changes, options) => {
+        const view = viewRef.current;
+        if (view === null || changes.length === 0) {
+          return;
+        }
+        const changeSet = view.state.changes(
+          changes.map((change) => ({
+            from: change.from,
+            to: change.to,
+            insert: change.insert,
+          })),
+        );
+        const snapshotEffect =
+          options?.preserveViewport === true
+            ? view.scrollSnapshot().map(changeSet)
+            : undefined;
+        view.dispatch({
+          changes: changeSet,
+          effects: snapshotEffect === undefined ? [] : [snapshotEffect],
+        });
       },
       lineTop: (line) => {
         const view = viewRef.current;
@@ -922,11 +1111,13 @@ const OrgEditor = ({
               resolveName: (name) => (callbacks.current.resolveName ?? slugOfName)(name),
               drawValues: initialDrawValues.current,
               drawMetadata: initialDrawMetadata.current,
+              anchorSourceLines: initialAnchorSourceLines.current,
               ...informationDrawing,
             }),
           ),
           { gutters: initialGutters.current },
         ),
+        extensionsCompartment.of(initialEditorExtensions.current ?? []),
         gutterCompartment.of(
           EditorView.editorAttributes.of({
             'data-org-gutters':
@@ -949,8 +1140,36 @@ const OrgEditor = ({
           if (update.focusChanged && update.view.hasFocus) {
             rememberFocusedEditor(update.view);
           }
+          if (update.geometryChanged) {
+            const debugWindow = globalThis.window as
+              | (Window & {
+                  __orgdownJournalAnchorDebug?: boolean;
+                  __orgdownJournalAnchorRecords?: unknown[];
+                })
+              | undefined;
+            if (debugWindow?.__orgdownJournalAnchorDebug === true) {
+              debugWindow.__orgdownJournalAnchorRecords ??= [];
+              debugWindow.__orgdownJournalAnchorRecords.push({
+                event: 'editor-geometry',
+                time: performance.now(),
+                viewportHeight: update.view.scrollDOM.clientHeight,
+                contentHeight: update.view.contentDOM.getBoundingClientRect().height,
+                scrollHeight: update.view.scrollDOM.scrollHeight,
+                scrollTop: update.view.scrollDOM.scrollTop,
+              });
+            }
+            callbacks.current.onGeometryChange?.();
+          }
           if (update.docChanged) {
             if (!adopting.current) {
+              const ranges: OrgDocumentChangeRange[] = [];
+              update.changes.iterChanges((fromA, toA, fromB, toB) => {
+                ranges.push({ fromA, toA, fromB, toB });
+              });
+              callbacks.current.onDocumentChange?.({
+                doc: update.state.doc,
+                ranges,
+              });
               scheduleSnapshot(update.view);
             }
           }
@@ -998,6 +1217,7 @@ const OrgEditor = ({
       canDrawMedia: initialRenderAttachment.current !== undefined,
       renderValues: initialDrawValues.current,
       drawMetadata: initialDrawMetadata.current,
+      anchorSourceLines: initialAnchorSourceLines.current,
     };
     /*
      * Focus on the next frame rather than synchronously.
@@ -1120,6 +1340,7 @@ const OrgEditor = ({
   }, [
     ariaLabel,
     editCompartment,
+    extensionsCompartment,
     gutterCompartment,
     informationDrawing,
     mediaHost,
@@ -1187,6 +1408,21 @@ const OrgEditor = ({
   }, [editable, editCompartment]);
 
   /*
+   * Host extensions carry the journal's logical segmentation. Reconfigure them
+   * rather than remounting when older entries arrive, so the one editor keeps
+   * its document, selection and native scroll snapshot.
+   */
+  useEffect(() => {
+    if (builtEditorExtensions.current === editorExtensions) {
+      return;
+    }
+    builtEditorExtensions.current = editorExtensions;
+    viewRef.current?.dispatch({
+      effects: extensionsCompartment.reconfigure(editorExtensions ?? []),
+    });
+  }, [editorExtensions, extensionsCompartment]);
+
+  /*
    * Follow the mode setting while the editor stays open. Reconfiguring rather
    * than remounting is what keeps this a change of view instead of a loss of
    * place.
@@ -1202,7 +1438,8 @@ const OrgEditor = ({
       builtWith.current.mode === mode &&
       builtWith.current.canDrawMedia === canDrawMedia &&
       builtWith.current.renderValues === renderValues &&
-      builtWith.current.drawMetadata === (renderDocumentInformation !== undefined)
+      builtWith.current.drawMetadata === (renderDocumentInformation !== undefined) &&
+      builtWith.current.anchorSourceLines === anchorSourceLines
     ) {
       return;
     }
@@ -1211,6 +1448,7 @@ const OrgEditor = ({
       canDrawMedia,
       renderValues,
       drawMetadata: renderDocumentInformation !== undefined,
+      anchorSourceLines,
     };
     viewRef.current?.dispatch({
       effects: modeCompartment.reconfigure(
@@ -1219,6 +1457,7 @@ const OrgEditor = ({
           canDrawAttachments: canDrawMedia,
           drawValues: renderValues,
           drawMetadata: renderDocumentInformation !== undefined,
+          anchorSourceLines,
           resolveName: (name) => (callbacks.current.resolveName ?? slugOfName)(name),
           ...informationDrawing,
         }),
@@ -1229,6 +1468,7 @@ const OrgEditor = ({
     canDrawMedia,
     renderValues,
     renderDocumentInformation,
+    anchorSourceLines,
     mediaHost,
     informationDrawing,
     modeCompartment,
@@ -1281,6 +1521,13 @@ const OrgEditor = ({
     for (const request of media) {
       observer?.observe(request.node, { box: 'border-box' });
     }
+    /*
+     * Re-measure before this layout pass reaches paint. Waiting for the next
+     * animation frame lets a measured table or image become visible first and
+     * moves every following line afterwards, which is exactly the late jump
+     * the stream anchor has to undo.
+     */
+    view.requestMeasure();
     const frame = requestAnimationFrame(() => {
       view.requestMeasure();
     });
@@ -1300,7 +1547,8 @@ const OrgEditor = ({
          * journal's.
          */
         data-org-editor="true"
-        className="font-content-serif min-h-[3rem] text-text-primary"
+        className="font-content-serif text-text-primary dark:text-text-soft"
+        style={{ minHeight: minimumHeight, height }}
       />
       {/*
         Attachments, drawn by the host into the elements the widgets left for
@@ -1350,6 +1598,7 @@ const OrgEditor = ({
                 rows={request.rows}
                 headCount={request.headCount}
                 alignments={request.alignments}
+                sourceLineStart={request.sourceLineStart}
                 /*
                  * A cell is Org text, so it is drawn by the same reader that
                  * draws a line of prose — a link in a cell is a link here too.

@@ -3,6 +3,59 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * CJK glyphs fill more of the em box than Latin lowercase at the same font
+ * size. Keep the Latin metrics readers already chose, and optically reduce only
+ * the CJK subset of the document face. The interface face is untouched.
+ */
+@font-face {
+  font-family: 'OrgDown Document CJK';
+  font-style: normal;
+  font-weight: 400;
+  src:
+    local('Alibaba PuHuiTi 3.0 55 Regular L3'),
+    local('Alibaba PuHuiTi 3.0');
+  size-adjust: 92%;
+  unicode-range: U+2E80-2FFF, U+3000-303F, U+3040-30FF, U+3400-4DBF,
+    U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}
+
+@font-face {
+  font-family: 'OrgDown Document CJK';
+  font-style: normal;
+  font-weight: 500;
+  src:
+    local('Alibaba PuHuiTi 3.0 65 Medium'),
+    local('Alibaba PuHuiTi 3.0');
+  size-adjust: 92%;
+  unicode-range: U+2E80-2FFF, U+3000-303F, U+3040-30FF, U+3400-4DBF,
+    U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}
+
+@font-face {
+  font-family: 'OrgDown Document CJK';
+  font-style: normal;
+  font-weight: 600;
+  src:
+    local('Alibaba PuHuiTi 3.0 75 SemiBold'),
+    local('Alibaba PuHuiTi 3.0');
+  size-adjust: 92%;
+  unicode-range: U+2E80-2FFF, U+3000-303F, U+3040-30FF, U+3400-4DBF,
+    U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}
+
+@font-face {
+  font-family: 'OrgDown Document CJK';
+  font-style: normal;
+  font-weight: 700;
+  src:
+    local('Alibaba PuHuiTi 3.0 85 Bold'),
+    local('Alibaba PuHuiTi 3.0');
+  size-adjust: 92%;
+  unicode-range: U+2E80-2FFF, U+3000-303F, U+3040-30FF, U+3400-4DBF,
+    U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}
+
 html {
   min-height: 100%;
   --app-chrome-traffic-reserve: 0px;
@@ -75,6 +128,153 @@ body {
     background-color var(--app-motion-layout),
     color var(--app-motion-layout);
   transition-timing-function: var(--app-ease-standard);
+}
+
+/*
+ * The journal's text box owns the reading width; its controls sit in the
+ * margin instead of consuming a column from that box. A narrow editor drops
+ * the margin entirely so the prose keeps the available width.
+ */
+[data-journal-page-layout] {
+  --journal-ruler-width: 3.5rem;
+  --journal-fold-width: 1rem;
+  --journal-content-inset: 1.25rem;
+  --journal-gutter-width: calc(
+    var(--journal-ruler-width) + var(--journal-fold-width)
+  );
+  /*
+   * The time rail and the prose are one left-anchored composition. The page
+   * toolbar starts on the same axis, so a viewport-width change cannot move
+   * the gap between the clock and the writing.
+   */
+  --journal-axis-width: var(--journal-gutter-width);
+}
+
+[data-journal-editor-surface] {
+  container-type: inline-size;
+}
+
+[data-journal-editor-surface] .cm-gutters {
+  margin-right: calc(-1 * var(--journal-gutter-width));
+}
+
+/*
+ * Keep the writing locked to the same left-to-right column at every width.
+ * CodeMirror injects its base `.cm-content` rules at runtime, so this host
+ * layout is stated explicitly rather than relying on theme-rule ordering.
+ */
+[data-journal-editor-surface] .cm-content {
+  width: 100% !important;
+  max-width: calc(
+    var(--app-measure) + var(--journal-axis-width) +
+      var(--journal-content-inset) + var(--journal-content-inset)
+  ) !important;
+  box-sizing: border-box !important;
+  margin-left: 0 !important;
+  margin-right: auto !important;
+  padding: 2.75rem var(--journal-content-inset) 4rem
+    calc(var(--journal-axis-width) + var(--journal-content-inset)) !important;
+}
+
+/*
+ * Without a context rail the toolbar and editor share one capped column. Centre
+ * the rail-plus-prose composition only after it has reached its measure, and
+ * move the toolbar's reading stamp with it so the left axis stays exact.
+ */
+[data-journal-page-layout='compact'] [data-page-toolbar-content] {
+  container-type: inline-size;
+}
+
+[data-journal-page-layout='compact'] [data-journal-focus-time] {
+  margin-left: max(
+    0px,
+    calc(
+      (
+          100cqw - var(--app-measure) - var(--journal-axis-width) -
+            var(--journal-content-inset) - var(--journal-content-inset)
+        ) /
+        2
+    )
+  );
+}
+
+[data-journal-page-layout='compact'] [data-journal-editor-surface] .cm-gutters {
+  transform: translateX(
+    max(
+      0px,
+      calc(
+        (
+            100cqw - var(--app-measure) - var(--journal-axis-width) -
+              var(--journal-content-inset) - var(--journal-content-inset)
+          ) /
+          2
+      )
+    )
+  );
+}
+
+[data-journal-page-layout='compact']
+  [data-journal-editor-surface]
+  .cm-content {
+  margin-left: max(
+    0px,
+    calc(
+      (
+          100cqw - var(--app-measure) - var(--journal-axis-width) -
+            var(--journal-content-inset) - var(--journal-content-inset)
+        ) /
+        2
+    )
+  ) !important;
+}
+
+/*
+ * The journal does not rearrange blocks by dragging. Its block gutter would
+ * otherwise consume space between the clock and the prose, so only the clock
+ * and heading folds remain part of this surface.
+ */
+[data-journal-editor-surface] .cm-org-blockGutter {
+  display: none !important;
+}
+
+/*
+ * The reading-plus-margin composition is responsive to the work card, not the
+ * window. Toolbars and bodies therefore change width at the same point, even
+ * when a docked sidebar has already taken space from the page.
+ */
+[data-system-page] {
+  container-name: system-page;
+  container-type: inline-size;
+}
+
+@container system-page (width < 75.25rem) {
+  [data-page-column='with-margin'] {
+    max-width: var(--app-page-measure);
+  }
+
+  [data-page-body] {
+    justify-content: center;
+  }
+
+  [data-page-context-margin] {
+    display: none;
+  }
+}
+
+@container (max-width: 40rem) {
+  [data-journal-editor-surface] {
+    --journal-axis-width: var(--journal-fold-width);
+  }
+
+  [data-journal-editor-surface] .cm-journalRuler {
+    /* CodeMirror's injected gutter theme also sets display, so this rule must
+     * win explicitly when the work card is too narrow for the clock rail. */
+    display: none !important;
+  }
+
+  [data-journal-editor-surface] .cm-gutters {
+    margin-right: calc(-1 * var(--journal-fold-width));
+  }
 }
 
 /*

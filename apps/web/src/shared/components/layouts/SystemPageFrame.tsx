@@ -105,6 +105,8 @@ interface SystemPageFrameProps {
   readonly title: string;
   /** A named variation such as the journal's search state or a task board. */
   readonly mode?: SystemPageMode;
+  /** Whether the page owns the available height instead of growing with content. */
+  readonly fill?: boolean;
   /** Page content. */
   readonly children: ReactNode;
   /** Native behaviour and data attributes for the page root. */
@@ -125,6 +127,7 @@ export const SystemPageFrame = ({
   archetype,
   title,
   mode = 'default',
+  fill = false,
   children,
   shellProps,
 }: SystemPageFrameProps) => {
@@ -134,7 +137,12 @@ export const SystemPageFrame = ({
   }
   return (
     <SystemPageContext.Provider value={presentation}>
-      <PageShell className={presentation.shellClassName} {...shellProps}>
+      <PageShell
+        data-system-page
+        className={presentation.shellClassName}
+        fill={fill}
+        {...shellProps}
+      >
         <PageIdentity title={title} />
         {children}
       </PageShell>
@@ -184,6 +192,16 @@ interface SystemPageBodyProps
   readonly children: ReactNode;
   /** The stream's contextual margin, when it has one. */
   readonly margin?: ReactNode;
+  /**
+   * Whether the supplied margin currently occupies a column.
+   *
+   * A page may keep an empty margin mounted to preserve the reading surface
+   * across later selections. That placeholder must not keep the body aligned
+   * as if a second column were visible.
+   */
+  readonly marginVisible?: boolean | undefined;
+  /** Whether the body takes the remaining height from its page shell. */
+  readonly fill?: boolean;
 }
 
 /**
@@ -199,6 +217,8 @@ interface SystemPageBodyProps
 export const SystemPageBody = ({
   children,
   margin,
+  marginVisible,
+  fill = false,
   className = '',
   ...props
 }: SystemPageBodyProps) => {
@@ -209,7 +229,9 @@ export const SystemPageBody = ({
         data-page-body
         width={presentation.width}
         margin={margin}
-        className={className}
+        marginVisible={marginVisible}
+        fill={fill}
+        className={`${fill ? 'min-h-0 flex-1' : ''} ${className}`}
         {...props}
       >
         {children}
@@ -217,7 +239,12 @@ export const SystemPageBody = ({
     );
   }
   return (
-    <PageBody width={presentation.width} className={className} {...props}>
+    <PageBody
+      width={presentation.width}
+      fill={fill}
+      className={className}
+      {...props}
+    >
       {children}
     </PageBody>
   );

@@ -351,6 +351,9 @@ supersedes the old one.
 | [0341](0341-interaction-states-are-shared-recipes-not-local-choices.md) | Interaction States Are Shared Recipes, Not Local Choices | Accepted |
 | [0342](0342-system-destinations-and-page-archetypes-own-navigation-and-layout.md) | System Destinations and Page Archetypes Own Navigation and Layout | Accepted |
 | [0343](0343-the-journal-is-one-continuous-writing-surface.md) | The Journal Is One Continuous Writing Surface | Accepted |
+| [0344](0344-a-note-write-that-does-not-land-says-so.md) | A Note Is Written When the Page Leaves, and a Failed Write Says So | Accepted |
+| [0345](0345-the-journal-stream-is-one-codemirror-document.md) | The Journal Stream Is One CodeMirror Document Over Many Files | Accepted |
+| [0346](0346-the-journal-separates-mapping-from-presentation.md) | The Journal Separates Mapping From Presentation | Accepted |
 
 ## Pending
 

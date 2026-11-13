@@ -61,10 +61,19 @@ export class MediaWidget extends WidgetType {
   /**
    * Whether CodeMirror should ignore events aimed at this element.
    *
-   * @returns `false`: a click on a picture is a click in the text, so the caret
-   *   lands where the link is and the source comes back.
+   * A picture belongs to the text and should place the caret where the link is.
+   * The controls rendered inside it do not: a media player or a transcribed
+   * action must receive its own pointer event instead of being treated as a
+   * document gesture.
+   *
+   * @param event - Pointer event targeting the widget.
+   * @returns `true` for native widget controls, `false` for the media surface.
    */
-  override ignoreEvent(): boolean {
-    return false;
+  override ignoreEvent(event: Event): boolean {
+    const target = event.target;
+    return (
+      target instanceof Element &&
+      target.closest('button, a, audio, video, input, select, textarea') !== null
+    );
   }
 }

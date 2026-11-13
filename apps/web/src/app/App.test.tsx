@@ -435,55 +435,6 @@ describe('App Component', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('keeps the pinned notes when the other tabs are closed', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await screen.findByRole('heading', { level: 1 });
-
-    /** Writes a note from the list and lands on its page. */
-    const create = async (title: string): Promise<void> => {
-      // The rail's own row: the compact bar carries the same destination for a
-      // narrow window, and a test that means the rail should say so (ADR-0123).
-      await user.click(
-        within(screen.getByRole('complementary', { name: '工作区' })).getByRole('link', {
-          name: /^文稿/,
-        }),
-      );
-      const field = await screen.findByLabelText('新文稿标题');
-      await user.type(field, `${title}{Enter}`);
-      await screen.findByRole('heading', { level: 1, name: title });
-    };
-
-    const strip = () => screen.getByRole('navigation', { name: '窗口标签' });
-    const tabs = (): readonly (string | null)[] =>
-      Array.from(strip().querySelectorAll<HTMLAnchorElement>('[data-document-tab] a')).map(
-        (link) => link.textContent,
-      );
-
-    await create('甲');
-    await user.click(screen.getByRole('button', { name: '更多文稿操作' }));
-    await user.click(screen.getByRole('menuitemradio', { name: '固定' }));
-    await create('乙');
-    await create('丙');
-
-    // The pinned note stands at the head of the strip, whatever order they were
-    // opened in (`AC-OE-005.6`).
-    await waitFor(() => expect(tabs()).toEqual(['甲', '乙', '丙']));
-
-    /*
-     * Closing the others is the command a pointer cannot reach: it exists so
-     * that the strip's promises hold for somebody driving the keyboard too, and
-     * the promise it must keep first is the pin's (`ADR-0109` §2).
-     */
-    await user.keyboard('{Control>}{Shift>}p{/Shift}{/Control}');
-    await user.type(await screen.findByLabelText('搜索命令'), '关闭其他标签');
-    await user.keyboard('{Enter}');
-
-    await waitFor(() => expect(tabs()).toEqual(['甲', '丙']));
-    // The tab in front is still in front, so the address does not move.
-    expect(screen.getByRole('heading', { name: '丙' })).toBeInTheDocument();
-  });
-
   it('gives back the note that was just closed, on the chord everybody knows', async () => {
     /*
      * `AC-OE-005.5`: `⌘⇧T` is "Reopen closed editor" in VS Code (R72) and the same

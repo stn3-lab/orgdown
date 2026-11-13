@@ -1,7 +1,8 @@
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { EditorView } from '@codemirror/view';
 import {
   appendJournalEntry,
   createJournalEntry,
@@ -89,23 +90,57 @@ const renderApp = () =>
     </CommandProvider>,
   );
 
+/**
+ * Puts a meaningful position under the pointer for jsdom.
+ *
+ * The editor's modifier-click handler asks CodeMirror for the document offset
+ * under the pointer. jsdom has no layout, so the test supplies the answer and
+ * exercises the application's own navigation decision.
+ */
+const modifierClick = (view: EditorView, position: number): void => {
+  (view as unknown as { posAtCoords: () => number }).posAtCoords = () => position;
+  act(() => {
+    view.contentDOM.dispatchEvent(
+      new MouseEvent('mousedown', {
+        bubbles: true,
+        button: 0,
+        ctrlKey: true,
+      }),
+    );
+  });
+};
+
+/** The one journal editor and its CodeMirror view. */
+const streamView = async (): Promise<EditorView> => {
+  const editor = await screen.findByLabelText('随记');
+  const view = EditorView.findFromDOM(editor as HTMLElement);
+  if (view === null) {
+    throw new Error('The journal editor did not mount.');
+  }
+  return view;
+};
+
 describe('references written in an entry', () => {
   it('opens a note the entry points at', async () => {
     seed('as noted in [[orgdown://note/reading][Reading notes]]');
-    const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: 'Reading notes' }));
+    await screen.findByText('Reading notes');
+    const view = await streamView();
+    const position = view.state.doc.toString().indexOf('[[orgdown://note/reading');
+    modifierClick(view, position + 2);
 
     expect(await screen.findByRole('heading', { name: 'Reading notes' })).toBeInTheDocument();
   });
 
   it('brings an entry back into view, however far down it lives', async () => {
     seed('see [[orgdown://journal/older-entry][the original]]');
-    const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: 'the original' }));
+    await screen.findByText('the original');
+    const view = await streamView();
+    const position = view.state.doc.toString().indexOf('[[orgdown://journal/older-entry');
+    modifierClick(view, position + 2);
 
     // The target is in the oldest bucket, outside the first page; the page grows
     // to include it and marks it.
@@ -120,10 +155,12 @@ describe('references written in an entry', () => {
 
   it('says so when the target is gone', async () => {
     seed('see [[orgdown://journal/deleted-entry][a deleted thought]]');
-    const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole('button', { name: 'a deleted thought' }));
+    await screen.findByText('a deleted thought');
+    const view = await streamView();
+    const position = view.state.doc.toString().indexOf('[[orgdown://journal/deleted-entry');
+    modifierClick(view, position + 2);
 
     expect(await screen.findByRole('status')).toHaveTextContent('这条记录已经不在了');
   });
@@ -132,8 +169,16 @@ describe('references written in an entry', () => {
     seed('source [[https://example.com][example]]');
     renderApp();
 
-    const link = await screen.findByRole('link', { name: 'example' });
-    expect(link).toHaveAttribute('href', 'https://example.com');
-    expect(link).toHaveAttribute('target', '_blank');
+    const opened = vi.spyOn(window, 'open').mockImplementation(() => null);
+    await screen.findByText('example');
+    const view = await streamView();
+    const position = view.state.doc.toString().indexOf('[[https://example.com');
+    modifierClick(view, position + 2);
+
+    expect(opened).toHaveBeenCalledWith(
+      'https://example.com',
+      '_blank',
+      'noopener,noreferrer',
+    );
   });
 });

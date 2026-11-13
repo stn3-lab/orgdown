@@ -56,6 +56,8 @@ export type WidgetRequest =
       readonly headCount: number;
       /** The alignments the rule declared, when it declared any. */
       readonly alignments: readonly ColumnAlignment[] | null;
+      /** Zero-based source line where the table begins. */
+      readonly sourceLineStart: number;
     }
   /**
    * An `#+INCLUDE:` line, drawn as the passage it names (`F-OE-006` US5).
@@ -150,6 +152,7 @@ const drawingOf = (id: number, node: HTMLElement, request: WidgetRequest): Widge
         rows: request.rows,
         headCount: request.headCount,
         alignments: request.alignments,
+        sourceLineStart: request.sourceLineStart,
       };
     case 'include':
       return {

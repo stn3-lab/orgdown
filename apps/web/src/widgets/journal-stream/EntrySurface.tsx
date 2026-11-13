@@ -108,10 +108,12 @@ interface EntrySurfaceProps {
    */
   readonly onBeforeSwap?: ((surface: HTMLElement) => void) | undefined;
   /**
-   * Restores the page's reading anchor after React commits the swap and during
-   * the following frames while CodeMirror finishes measuring itself.
+   * Restores the page's reading anchor after React commits the swap and after
+   * later size changes while CodeMirror finishes measuring itself.
    */
   readonly onAfterSwap?: (() => void) | undefined;
+  /** Reports that the embedded editor finished measuring its geometry. */
+  readonly onEditorGeometryChange?: (() => void) | undefined;
 }
 
 /**
@@ -150,6 +152,7 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
       renderAttachment,
       onBeforeSwap,
       onAfterSwap,
+      onEditorGeometryChange,
     },
     ref,
   ) => {
@@ -161,6 +164,17 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
     const [isNear, setIsNear] = useState(false);
     /** Whether a click asked for the editor while the entry was far away. */
     const [isOpened, setIsOpened] = useState(false);
+    /**
+     * The height the surface had before its last reading/editor swap.
+     *
+     * CodeMirror has a short first frame before it measures a long document.
+     * Replacing a tall reading with that frame collapses every row below it
+     * for one paint, then grows again when CodeMirror measures. Keeping the
+     * old height as a floor makes the swap height-preserving from the first
+     * frame; the stream's scroll anchor then handles only the real few-pixel
+     * difference between the two renderings.
+     */
+    const [surfaceFloor, setSurfaceFloor] = useState<number | null>(null);
     /** The text as the writer has it, which may be ahead of the file. */
     const [draft, setDraft] = useState(entryDocument);
     /** An emptied entry says so instead of writing a blank line. */
@@ -193,6 +207,12 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
     const onChange = useMemoizedFn((text: string) => onTextChange?.(text));
     const onSavedNow = useMemoizedFn((text: string) => onSaved?.(text));
     const saveNow = useMemoizedFn((text: string) => onSave(text));
+    const holdSurfaceHeight = useMemoizedFn((surface: HTMLElement) => {
+      const height = surface.getBoundingClientRect().height;
+      if (height > 0) {
+        setSurfaceFloor(height);
+      }
+    });
 
     const choosing = onChoose !== undefined;
 
@@ -214,6 +234,7 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
               return;
             }
             isNearRef.current = true;
+            holdSurfaceHeight(node);
             onBeforeSwap?.(node);
             setIsNear(true);
           }
@@ -231,6 +252,14 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
           }
           isNearRef.current = false;
           isOpenedRef.current = false;
+          /*
+           * Reading is rendered synchronously. Keeping the editor's height as
+           * a floor here only postpones any real difference for a few frames
+           * and then releases it while the reader is moving, which reads as a
+           * second, delayed jump. Only the reading-to-editor direction needs a
+           * floor while CodeMirror measures its first frame.
+           */
+          setSurfaceFloor(null);
           onBeforeSwap?.(node);
           setIsOpened(false);
           setIsNear(false);
@@ -243,7 +272,7 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
         near.disconnect();
         far.disconnect();
       };
-    }, [onBeforeSwap]);
+    }, [holdSurfaceHeight, onBeforeSwap]);
 
     const flush = useMemoizedFn(async (): Promise<void> => {
       window.clearTimeout(timer.current);
@@ -554,6 +583,7 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
         return;
       }
       if (rootRef.current !== null) {
+        holdSurfaceHeight(rootRef.current);
         onBeforeSwap?.(rootRef.current);
       }
       if ('clientX' in event) {
@@ -572,6 +602,7 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
     return (
       <div
         ref={rootRef}
+        style={surfaceFloor === null ? undefined : { minHeight: surfaceFloor }}
         onKeyDownCapture={handleBoundaryKeyDown}
         onFocus={() => {
           focusedRef.current = true;
@@ -598,6 +629,11 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
                * it replaced (`ADR-0121`).
                */
               gutters={false}
+              // Keep a heading-only entry exactly as tall as its reading.
+              minimumHeight={0}
+              // Let the stream anchor the sentence under the reader when
+              // CodeMirror refines a long entry's height estimates.
+              anchorSourceLines
               focusOnMount={false}
               renderAttachment={renderAttachment}
               value={draft}
@@ -616,6 +652,7 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
                 link.onCaretContext(context);
                 onCaretContext?.(context);
               }}
+              onGeometryChange={onEditorGeometryChange}
               onMenuKey={link.onMenuKey}
               ariaLabel="编辑条目"
             />
@@ -642,6 +679,7 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
           <div
             role="button"
             tabIndex={0}
+            data-org-reading="true"
             onClick={open}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {
@@ -658,6 +696,7 @@ const EntrySurface = forwardRef<EntrySurfaceHandle, EntrySurfaceProps>(
             */}
             <DocumentText
               content={draft}
+              compactSourceBlocks
               renderValues={renderValues}
               face="document"
               /* Choosing an entry is not a moment for following a tag. */

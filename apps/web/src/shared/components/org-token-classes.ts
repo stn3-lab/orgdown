@@ -9,7 +9,7 @@ import type { OrgTokenKind } from '@orgdown/orgdown-core';
  * by scanning source files.
  */
 export const ORG_TOKEN_CLASSES: Readonly<Record<OrgTokenKind, string>> = {
-  heading: 'font-semibold text-text-primary',
+  heading: 'font-bold text-text-primary',
   /*
    * A keyword, a priority and a tag are **values**, and a value reads as one:
    * a small chip in the grouped-background material, in the colour that says

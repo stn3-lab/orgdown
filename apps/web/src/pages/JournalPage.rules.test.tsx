@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { resolveJournalBucket } from '@orgdown/orgdown-core';
@@ -88,6 +88,14 @@ const capture = async (user: ReturnType<typeof userEvent.setup>, text: string): 
   await user.keyboard('{Enter}');
 };
 
+/** Opens the compact stream signal shelf. */
+const openSignals = async (
+  user: ReturnType<typeof userEvent.setup>,
+): Promise<HTMLElement> => {
+  await user.click(await screen.findByRole('button', { name: /随记提示 \d+/ }));
+  return screen.findByRole('dialog', { name: '随记提示' });
+};
+
 afterEach(() => {
   workspaceRef.current = null;
   vi.unstubAllGlobals();
@@ -107,10 +115,11 @@ describe('tagging rules on a capture', () => {
      * came from — a word that appeared without being typed has to be able to
      * explain itself (`F-IA-002` AC23).
      */
+    const signals = await openSignals(user);
     await waitFor(() =>
-      expect(screen.getByText(/规则「会议跟进」加了/)).toBeInTheDocument(),
+      expect(within(signals).getByText(/规则「会议跟进」加了/)).toBeInTheDocument(),
     );
-    expect(screen.getByRole('button', { name: '#待跟进' })).toBeInTheDocument();
+    expect(within(signals).getByText(/#待跟进/)).toBeInTheDocument();
 
     const bucket = (await storage.readText(bucketPath())) ?? '';
     expect(bucket).toContain('和客户对了一遍需求 #会议 :待跟进:');
@@ -123,8 +132,8 @@ describe('tagging rules on a capture', () => {
 
     await capture(user, '买燕麦奶 #购物');
 
-    // The tag is a chip in the reading surface, as every `#tag` is.
-    await waitFor(() => expect(screen.getByRole('button', { name: '#购物' })).toBeInTheDocument());
+    // The tag stays in the one editor, drawn by the same live preview as a note.
+    await waitFor(() => expect(screen.getByText('#购物')).toBeInTheDocument());
     expect(screen.queryByText(/规则「/)).not.toBeInTheDocument();
     // The file is byte for byte what was typed.
     await expect(storage.readText(bucketPath())).resolves.toContain('买燕麦奶 #购物\n');
@@ -168,8 +177,11 @@ describe('tagging rules on a capture', () => {
 
     await capture(user, '和客户对了一遍需求 #会议');
 
+    const signals = await openSignals(user);
     await waitFor(() =>
-      expect(screen.getByText('规则「会议跟进」「客户」加了 #待跟进、#客户/接触')).toBeInTheDocument(),
+      expect(
+        within(signals).getByText('规则「会议跟进」「客户」加了 #待跟进、#客户/接触'),
+      ).toBeInTheDocument(),
     );
     // The tag both rules asked for is written once, and the words are in the
     // order the rules were written.

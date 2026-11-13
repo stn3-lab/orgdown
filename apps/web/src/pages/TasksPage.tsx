@@ -322,9 +322,6 @@ const TasksPage = () => {
   const openClockRecords = useMemoizedFn(async (task: WorkspaceTask) => {
     setRecordsFor(task);
     setRecords([]);
-    // The day's machine record is read when the dialog opens: it is about *now*,
-    // and a list read when the page loaded would be missing the hour since.
-    clock.refreshRecorded();
     await readRecords(task);
   });
   const closeClockRecords = useMemoizedFn(() => {
@@ -651,9 +648,6 @@ const TasksPage = () => {
     setPanelFor(item);
     setPanelDates(null);
     setPanelRecords([]);
-    // Same rule as the dialog: the day's record is read when the panel opens,
-    // because it is about now rather than about the moment the page loaded.
-    clock.refreshRecorded();
     const [dates, intervals] = await Promise.all([readDates(item), clock.intervalsOf(item)]);
     setPanelRecords(intervals);
     if (dates !== null) {
@@ -1390,8 +1384,6 @@ const TasksPage = () => {
             });
           }}
           newClockInterval={newClockInterval(panelFor, panelRecords)}
-          recorded={clock.recorded}
-          onDismissRecorded={(key) => void clock.dismissRecorded(key)}
           onOpenSource={() => navigate(documentHref(panelFor.kind, panelFor.id))}
           onClose={closePanel}
         />
@@ -1454,8 +1446,6 @@ const TasksPage = () => {
           void clock.split(task, clockLine, middle).then(() => readRecords(task));
         }}
         newInterval={newClockInterval(recordsFor, records)}
-        recorded={clock.recorded}
-        onDismissRecorded={(key) => void clock.dismissRecorded(key)}
         onClose={closeClockRecords}
       />
     </SystemPageFrame>

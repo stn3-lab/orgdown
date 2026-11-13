@@ -12,6 +12,7 @@ const renderPage = (
   archetype: SystemPageArchetype,
   mode?: 'default' | 'compact' | 'wide',
   margin?: ReactNode,
+  marginVisible?: boolean,
 ) =>
   render(
     <SystemPageFrame
@@ -22,7 +23,12 @@ const renderPage = (
       <SystemPageToolbar>
         <span>controls</span>
       </SystemPageToolbar>
-      <SystemPageBody margin={margin}>body</SystemPageBody>
+      <SystemPageBody
+        margin={margin}
+        {...(marginVisible === undefined ? {} : { marginVisible })}
+      >
+        body
+      </SystemPageBody>
     </SystemPageFrame>,
   );
 
@@ -115,6 +121,14 @@ describe('SystemPageFrame', () => {
     expect(screen.getByText('margin').closest('[data-page-reading-column]')).toBeNull();
     expect(body).toContainElement(screen.getByText('body'));
     expect(body).toContainElement(screen.getByText('margin'));
+  });
+
+  it('centres the reading column while an empty margin is kept mounted', () => {
+    renderPage('stream', 'default', <></>, false);
+
+    const body = document.querySelector('[data-page-body]');
+    expect(body).toHaveAttribute('data-page-column', 'measure');
+    expect(body).toHaveClass('justify-center');
   });
 
   it('rejects a mode the archetype does not own', () => {

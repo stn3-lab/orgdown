@@ -13,6 +13,7 @@ import type { WidgetHost } from '../model/widget-host';
 export class TableWidget extends WidgetType {
   private readonly table: TableContent;
   private readonly host: WidgetHost;
+  private readonly sourceLineStart: number;
   /** Identity for `eq`: two widgets drawing the same table are the same. */
   private readonly contentSignature: string;
   /** Approximate height before React has drawn the table. */
@@ -22,10 +23,11 @@ export class TableWidget extends WidgetType {
    * @param table - Rows, header and alignments, from `tableContent`.
    * @param host - Where the editor picks the element up.
    */
-  constructor(table: TableContent, host: WidgetHost) {
+  constructor(table: TableContent, host: WidgetHost, sourceLineStart: number) {
     super();
     this.table = table;
     this.host = host;
+    this.sourceLineStart = sourceLineStart;
     this.contentSignature = JSON.stringify([
       table.rows,
       table.headCount,
@@ -63,6 +65,7 @@ export class TableWidget extends WidgetType {
   override toDOM(): HTMLElement {
     const wrapper = document.createElement('div');
     wrapper.className = 'cm-org-table cm-org-portal-block relative';
+    wrapper.dataset.orgSourceLine = String(this.sourceLineStart);
     const content = document.createElement('div');
     content.dataset.tableWidgetContent = 'true';
     this.host.attach(content, {
@@ -70,6 +73,7 @@ export class TableWidget extends WidgetType {
       rows: this.table.rows,
       headCount: this.table.headCount,
       alignments: this.table.alignments,
+      sourceLineStart: this.sourceLineStart,
     });
     wrapper.append(content);
     return wrapper;
