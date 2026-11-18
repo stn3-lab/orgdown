@@ -74,8 +74,8 @@ supersedes the old one.
 | [0064](0064-one-engine-for-code-everywhere.md) | One Engine for Code, Wherever It Is Drawn | Accepted |
 | [0065](0065-enabling-a-plugin-is-the-users-answer.md) | Enabling a Plugin Is the User's Answer | Accepted |
 | [0066](0066-a-published-page-may-be-found-only-if-asked.md) | A Published Page May Be Found Only If Asked | Accepted |
-| [0067](0067-by-meaning-when-no-word-matched.md) | By Meaning, When No Word Matched | Accepted |
-| [0068](0068-a-discovery-is-what-the-graph-cannot-say.md) | A Discovery Is What the Graph Cannot Say | Accepted |
+| [0067](0067-by-meaning-when-no-word-matched.md) | By Meaning, When No Word Matched | Superseded by ADR-0347 |
+| [0068](0068-a-discovery-is-what-the-graph-cannot-say.md) | A Discovery Is What the Graph Cannot Say | Superseded by ADR-0347 |
 | [0069](0069-an-outline-is-a-tree-in-a-pane.md) | An Outline Is a Tree in a Pane | Accepted |
 | [0070](0070-a-revisit-is-a-rule-and-a-judgement.md) | A Revisit Is a Rule and a Judgement | Accepted |
 | [0071](0071-a-theme-is-counted-then-named.md) | A Theme Is Counted, Then Named | Accepted |
@@ -109,7 +109,7 @@ supersedes the old one.
 | [0099](0099-a-block-travels-to-another-note.md) | A Block Travels to Another Note | Accepted |
 | [0100](0100-two-versions-can-be-compared.md) | Two Versions Can Be Compared | Accepted |
 | [0101](0101-a-library-is-a-book.md) | A Library Is a Book | Accepted |
-| [0102](0102-a-sentence-becomes-a-query.md) | A Sentence Becomes a Query | Accepted |
+| [0102](0102-a-sentence-becomes-a-query.md) | A Sentence Becomes a Query | Superseded by ADR-0347 |
 | [0103](0103-a-suggestion-becomes-a-task.md) | A Suggestion Becomes a Task | Accepted |
 | [0104](0104-a-second-column-to-look-at.md) | A Second Column to Look At | Accepted |
 | [0105](0105-a-notebook-is-many-notes.md) | A Notebook Is Many Notes | Accepted |
@@ -352,8 +352,10 @@ supersedes the old one.
 | [0342](0342-system-destinations-and-page-archetypes-own-navigation-and-layout.md) | System Destinations and Page Archetypes Own Navigation and Layout | Accepted |
 | [0343](0343-the-journal-is-one-continuous-writing-surface.md) | The Journal Is One Continuous Writing Surface | Accepted |
 | [0344](0344-a-note-write-that-does-not-land-says-so.md) | A Note Is Written When the Page Leaves, and a Failed Write Says So | Accepted |
-| [0345](0345-the-journal-stream-is-one-codemirror-document.md) | The Journal Stream Is One CodeMirror Document Over Many Files | Accepted |
-| [0346](0346-the-journal-separates-mapping-from-presentation.md) | The Journal Separates Mapping From Presentation | Accepted |
+| [0345](0345-the-journal-stream-is-one-codemirror-document.md) | The Journal Stream Is One CodeMirror Document Over Many Files | Accepted, revised by ADR-0346 and ADR-0347 |
+| [0346](0346-the-journal-separates-mapping-from-presentation.md) | The Journal Separates Mapping From Presentation | Accepted, revised by ADR-0347 and ADR-0348 |
+| [0347](0347-the-journal-projects-source-and-updates-structure-by-effect.md) | The Journal Projects Source and Updates Structure by Effect | Accepted |
+| [0348](0348-the-journal-keeps-time-and-appending-on-one-axis.md) | The Journal Keeps Time and Appending on One Axis | Accepted |
 
 ## Pending
 

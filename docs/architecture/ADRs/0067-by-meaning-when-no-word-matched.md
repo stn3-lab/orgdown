@@ -1,6 +1,6 @@
 # ADR-0067: By Meaning, When No Word Matched
 
-* **Status**: Accepted
+* **Status**: Superseded by ADR-0347
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`ai/prompts/search-by-meaning-prompt.ts`,

@@ -1,6 +1,6 @@
 # ADR-0346: The Journal Separates Mapping From Presentation
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by ADR-0347 and ADR-0348
 * **Date**: 2026-11-12
 * **Deciders**: OrgDown product owner and maintainers
 * **Revises**: `ADR-0345` §3 and §7
@@ -76,16 +76,14 @@ entry of a day carries the date; every entry carries its local capture time.
 Gutter markers move with their source lines and are outside the document text
 and height map.
 
-The date is drawn on an annotation line above the clock. It is positioned out
-of flow so the clock remains on the entry's first source line without changing
-CodeMirror's measured line height. Every entry is composed under the same
-visual heading level; a bucket's stored heading depth is storage structure, not
-a hierarchy the writer authored in the journal. Both labels start on the page
-toolbar's left axis, and the writing starts after a fixed rail-and-inset
-width. That keeps the clock-to-prose gap independent of the work card's width
-without measuring lines or adding geometry to CodeMirror's height map. In the
-compact page layout, the whole rail-plus-prose composition and the toolbar
-stamp centre together after the composition reaches its measure.
+The date is drawn on the entry's first source line and the clock is positioned
+under it without changing CodeMirror's measured line height. Every entry is
+composed under the same visual heading level; a bucket's stored heading depth
+is storage structure, not a hierarchy the writer authored in the journal. Both
+labels start on the page toolbar's left axis, and the writing starts after a
+fixed rail-and-inset width. That keeps the clock-to-prose gap independent of
+the work card's width without measuring lines or adding geometry to
+CodeMirror's height map. `ADR-0348` revises the date/clock arrangement.
 
 The gutter's per-entry action button is an inline widget. It has no block height
 and exists only as a hover/focus affordance. Date and time themselves remain

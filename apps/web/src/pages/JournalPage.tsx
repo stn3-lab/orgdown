@@ -1,13 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDebounceFn, useInterval, useMemoizedFn, useRequest } from 'ahooks';
-import {
-  ArrowDown,
-  ChevronDown,
-  ChevronRight,
-  Search,
-  X,
-} from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowDown } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
 import { contributedThemesOf } from '@/features/journal-export/model/contributed-themes';
 import { usePluginStore } from '@/features/plugins/store/plugin-store';
@@ -22,15 +16,10 @@ import type {
   CaptureContext,
   JournalEntryRef,
 } from '@/entities/journal-entry/api/journal-repository';
-import type { DocumentMatch } from '@orgdown/orgdown-index';
 import { useJournalExport } from '@/features/journal-export/use-journal-export';
 import ExportMenu from '@/features/journal-export/components/ExportMenu';
-import type {
-  ExportBundle,
-  ExportedNote,
-} from '@/features/journal-export/model/export-bundle';
+import type { ExportBundle } from '@/features/journal-export/model/export-bundle';
 import { useAiAssist } from '@/features/ai-assist/use-ai-assist';
-import { removeConversation } from '@/features/ai-assist/model/conversation-store';
 import { suggestTagsPrompt } from '@/ai/prompts/suggest-tags-prompt';
 import {
   readStoredSuggestions,
@@ -38,38 +27,10 @@ import {
   type StoredSuggestion,
 } from '@/features/ai-assist/model/suggestion-store';
 import { parseSuggestedTags } from '@/features/ai-assist/model/parse-suggested-tags';
-import { useJournalSearch } from '@/features/journal-search/use-journal-search';
-import TagSuggestions from '@/features/journal-search/components/TagSuggestions';
-import SearchSuggestions from '@/features/journal-search/components/SearchSuggestions';
-import { useQuerySuggestions } from '@/features/journal-search/hooks/use-query-suggestions';
-import {
-  groupEntries,
-  journalDayFacts,
-  journalDayRhythm,
-  summariseDay,
-} from '@/features/journal-outline/model/group-entries-by-day';
 import { useCommand } from '@/features/commands';
 import { useDeclareChatContext } from '@/features/universal-chat/model/declared-context';
 import type { ChatContextItem } from '@/features/universal-chat/model/context';
-import { useOptionalChatPanel } from '@/features/universal-chat/store/chat-panel-context';
-import { MAX_ANSWER_SOURCES } from '@/ai/prompts/workspace-answer-prompt';
 import UnreadableFilesNotice from '@/shared/components/UnreadableFilesNotice';
-import { useWorkspaceAnswer } from '@/features/ai-search/hooks/use-workspace-answer';
-import { useResultRanking } from '@/features/ai-search/hooks/use-result-ranking';
-import { useQueryFromSentence } from '@/features/ai-search/hooks/use-query-from-sentence';
-import { useMeaningSearch } from '@/features/ai-search/hooks/use-meaning-search';
-import WorkspaceAnswerCard from '@/features/ai-search/components/WorkspaceAnswerCard';
-import AppendToNoteDialog from '@/features/ai-search/components/AppendToNoteDialog';
-import { answerNoteOf, answerSectionOf } from '@/features/ai-search/model/answer-note';
-import SaveQueryDialog from '@/features/journal-search/components/SaveQueryDialog';
-import {
-  findSavedQuery,
-  upsertSavedQuery,
-} from '@/features/journal-search/model/saved-queries';
-import type {
-  SavedQueryGroup,
-  SavedQuerySort,
-} from '@/shared/lib/settings/workspace-settings';
 import QuickCaptureDialog from '@/features/quick-capture/components/QuickCaptureDialog';
 import { useQuickCapture } from '@/features/quick-capture/hooks/use-quick-capture';
 import { useCaptureRules } from '@/features/tag-rules/hooks/use-capture-rules';
@@ -84,27 +45,15 @@ import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
 import {
   formatEntryStamp,
   formatJournalFocusStamp,
-  formatJournalDay,
-  formatJournalMonth,
   toLocalDay,
 } from '@/shared/lib/date/format-captured-at';
 import {
   appendHeadlineTag,
-  documentId,
   extractTagTokens,
   journalReference,
-  noteReference,
-  parseReference,
 } from '@orgdown/orgdown-core';
 import { findFirstUrl } from '@/shared/lib/text/find-first-url';
 import { useOpenLink } from '@/shared/lib/org/use-open-link';
-import {
-  sortEntryResults,
-  sortNoteResults,
-} from '@/features/journal-search/model/view-order';
-import JournalBlock from '@/widgets/journal-stream/JournalBlock';
-import JournalDayHeader from '@/widgets/journal-stream/JournalDayHeader';
-import type { EntrySurfaceHandle } from '@/widgets/journal-stream/EntrySurface';
 import { flushJournalEntries } from '@/widgets/journal-stream/model/entry-flush';
 import PromoteDialog, {
   type PromotionTarget,
@@ -123,13 +72,9 @@ import JournalStreamEditor, {
 import JournalStreamSignals, {
   type JournalStreamSignal,
 } from '@/widgets/journal-stream/JournalStreamSignals';
-import { useEntrySwapAnchor } from '@/widgets/journal-stream/model/use-entry-swap-anchor';
 import { journalEntriesInTimelineOrder } from '@/widgets/journal-stream/model/journal-virtual-document';
-import { scrollportOf } from '@/shared/lib/dom/scrollport';
 import {
   PAGE_ICON_ACTION_CLASS as TOPBAR_ICON_ACTION_CLASS,
-  PAGE_LEDGER_CLASS,
-  PAGE_LEDGER_ROW_CLASS,
   PAGE_NOTICE_CLASS,
 } from '@/shared/components/layouts/PageFrame';
 import {
@@ -137,19 +82,17 @@ import {
   SystemPageFrame,
   SystemPageToolbar,
 } from '@/shared/components/layouts/SystemPageFrame';
-import PageField from '@/shared/components/ui/PageField';
-import PageActionButton from '@/shared/components/ui/PageActionButton';
 import { useOpenDocuments } from '@/features/open-documents';
-import { ENTRY_ID_ATTRIBUTE } from '@/features/quick-capture/model/capture-seed';
 import JournalContextRail from '@/widgets/journal-stream/JournalContextRail';
-import { isImeComposing } from '@/shared/lib/dom/ime';
-import { DEFAULT_JOURNAL_MOMENT_WINDOW_MINUTES } from '@/shared/lib/settings/journal-moment-window';
 
 /** Buckets read for the first paint. */
 const INITIAL_BUCKETS = 4;
 
 /** Buckets appended when the user scrolls past the end of what is loaded. */
 const BUCKET_BATCH = 4;
+
+/** How near the top edge keeps the reader inside the older-history loading zone. */
+const OLDER_LOAD_EDGE = 160;
 
 /** How many recently written lines the capture box shows (`ADR-0286`). */
 const RECENT_CAPTURE_LIMIT = 3;
@@ -188,6 +131,18 @@ const SCROLLING_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Keys that ask for history when the stream is already at its loaded top.
+ *
+ * A scroll key at a real scroll boundary produces no `scroll` event, so the
+ * boundary alone cannot re-arm history loading. These are the keys that still
+ * mean "there should be something above this".
+ */
+const OLDER_INTENT_KEYS: ReadonlySet<string> = new Set([
+  'PageUp',
+  'Home',
+]);
+
+/**
  * A one-line explanation of something the user can act on.
  *
  * Both notices on this page — the agent failing and a print window being
@@ -219,32 +174,18 @@ const PageNotice = ({
 );
 
 /**
- * What an agent is shown of one entry when ranking search results.
- *
- * Longer than a search snippet, shorter than a document: enough to tell whether
- * the entry is *about* the query rather than merely mentioning it.
- *
- * @param content - Entry text.
- * @returns One line, capped.
- */
-const snippetOf = (content: string): string => {
-  const text = content.replace(/\s+/g, ' ').trim();
-  return text.length <= 400 ? text : `${text.slice(0, 400)}…`;
-};
-
-/**
  * The journal page.
  *
  * This file is composition only. Each responsibility lives in its own slice:
- * capture in `features/quick-capture` and `widgets/journal-stream`, search in
- * `features/journal-search`, output in `features/journal-export`, configuration
- * in `features/journal-settings`, and storage in the workspace provider. See
- * `docs/architecture/module-map.md` for how the rest of the product is laid out.
+ * capture in `features/quick-capture` and `widgets/journal-stream`, output in
+ * `features/journal-export`, configuration in `features/journal-settings`, and
+ * storage in the workspace provider. See `docs/architecture/module-map.md` for
+ * how the rest of the product is laid out.
  *
  * @returns The rendered page.
  */
 const JournalPage = () => {
-  const { storage, status, settings, updateSettings } = useWorkspace();
+  const { storage, status, settings } = useWorkspace();
   const navigate = useNavigate();
   /** Today's list, so a promotion can put something on it (`F-TPM-001`). */
   const myDay = useMyDay();
@@ -276,18 +217,12 @@ const JournalPage = () => {
   const [ruleNotes, setRuleNotes] = useState<ReadonlyMap<string, AppliedRules>>(new Map());
 
   const [visibleBuckets, setVisibleBuckets] = useState(INITIAL_BUCKETS);
-  /** Whether the "keep this query" dialog is open (`F-OE-014` US14.9). */
-  const [isSavingView, setIsSavingView] = useState(false);
-  /**
-   * Documents the last relevance pass reached through the user's own edges
-   * (`F-IA-003`), or `null` when it did not look beyond the hits.
-   */
-  const [nearby, setNearby] = useState<{
-    readonly entries: readonly JournalEntryRef[];
-    readonly notes: readonly DocumentMatch[];
-  } | null>(null);
-  /** Whether the "add this answer to a note" picker is open (`F-IA-003`). */
-  const [isAppending, setIsAppending] = useState(false);
+  /** The reader's local day, shared by the toolbar and the stream gutter. */
+  const [todayDay, setTodayDay] = useState(() => toLocalDay(new Date()));
+  useInterval(() => {
+    const next = toLocalDay(new Date());
+    setTodayDay((current) => (current === next ? current : next));
+  }, 60_000);
   /**
    * Something the user should know and can act on: a blocked print window, a
    * link whose target is gone.
@@ -300,11 +235,6 @@ const JournalPage = () => {
     useState<JournalEntryTextSelection | null>(null);
   /** Bumped when the toolbar asks for the caret, so the composer reacts. */
   const [composerFocusSignal, setComposerFocusSignal] = useState(0);
-  /**
-   * Days the user has folded shut. Ephemeral on purpose: like the undo history,
-   * it is a way of looking at the journal, not something about it (ADR-0002).
-   */
-  const [foldedDays, setFoldedDays] = useState<ReadonlySet<string>>(new Set());
 
   /*
    * The revision is what makes an edit made elsewhere visible (`F-DP-005`): a
@@ -324,10 +254,14 @@ const JournalPage = () => {
       // (`ADR-0188`).
       const unreadable = await repository.unreadableFiles();
       // One snapshot backs all of these, so the journal is read once per change.
-      const backlinks = await repository.backlinkCounts();
       const tags = await repository.tags();
-      const related = await repository.related();
-      return { buckets, entries, backlinks, tags, related, unreadable };
+      return {
+        buckets,
+        entries,
+        tags,
+        unreadable,
+        readBucketCount: Math.min(visibleBuckets, buckets.length),
+      };
     },
     { refreshDeps: [repository, visibleBuckets, isReady, revision] },
   );
@@ -352,7 +286,6 @@ const JournalPage = () => {
 
   /** The themes the workspace's plugins contribute (`ADR-0160`). */
   const { plugins } = usePluginStore();
-  const search = useJournalSearch(repository, isReady);
   const exporter = useJournalExport(
     storage,
     settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT,
@@ -362,259 +295,15 @@ const JournalPage = () => {
     },
   );
   const ai = useAiAssist();
-  /** Answers a question from the search results, through the local agent. */
-  const answer = useWorkspaceAnswer(ai.run);
-
-  /** The relevance order of the current search, or none (`F-IA-003`). */
-  const ranking = useResultRanking({ run: ai.run });
 
   /**
-   * What no word matched, answered by meaning (`F-IA-003`).
-   *
-   * The scan finds documents that spell what was asked; this is for the query
-   * that spelled nothing — a note about the same thing in other words is exactly
-   * what a second brain is for, and exactly what a substring cannot find.
-   */
-  const meaning = useMeaningSearch({ run: ai.run });
-
-  /**
-   * A sentence turned into this application's own filters (`F-IA-003` AC2).
-   *
-   * The reader does not know the filter grammar and should not have to: the
-   * agent writes it, the surface shows what it wrote, and the reader presses a
-   * button. Nothing runs from the answer alone.
-   */
-  const translate = useQueryFromSentence({ run: ai.run });
-
-  /**
-   * Hands the workspace index to the agent and asks what is about the query.
-   *
-   * Read, never written: this finds documents, and the user is the one who
-   * writes (`ADR-0036`).
-   */
-  /**
-   * Whether asking is worth offering at all.
-   *
-   * A query that is one character long, or a workspace nobody has written in,
-   * would spend a model call to answer "nothing" — and the honest place for this
-   * button is *after* the scan has failed, never instead of it.
-   */
-  const canAskForMeaning = search.query.trim().length >= 2;
-
-  /**
-   * Opens a document a search found, by the key the graph uses.
-   *
-   * The same two destinations the rest of the search uses: a note is a route,
-   * and an entry is a place in the waterfall which only this page can find.
-   *
-   * @param key - `note:<slug>` or `journal:<id>`.
-   */
-  const openSearchResult = useMemoizedFn((key: string) => {
-    const [kind, ...rest] = key.split(':');
-    const id = rest.join(':');
-    if (kind === 'note') {
-      navigate(`/notes/${id}`);
-      return;
-    }
-    if (kind === 'journal') {
-      search.setQuery(id);
-    }
-  });
-
-  const findMeaning = useMemoizedFn(async () => {
-    /*
-     * The question travels with the request (`ADR-0176`): what matters in a big
-     * workspace is the part that mentions it, not the last two hundred things
-     * somebody wrote.
-     */
-    const index = await repository.indexDocuments({ about: search.query });
-    meaning.find(search.query, index.map((entry) => ({
-      key: documentId(entry.kind, entry.id),
-      title: entry.title,
-      snippet: entry.snippet,
-    })));
-  });
-
-  /**
-   * Orders the hits by relevance, looking one hop beyond them.
-   *
-   * The hits are what spells the query; the neighbourhood is what the user's own
-   * tags and links connect to them. Both go to the agent, because "which of
-   * these is about it" is a question a substring cannot answer — and a note that
-   * says the same thing in different words is exactly what a second brain is
-   * for.
-   *
-   * @param query - What was searched for.
-   */
-  const rankResults = useMemoizedFn(async (query: string) => {
-    const seeds = [
-      ...search.noteResults.map((note) => ({ kind: 'note' as const, id: note.id })),
-      ...search.results.map((ref) => ({ kind: 'journal' as const, id: ref.entry.id })),
-    ];
-    const reached = await repository.neighbourhood(seeds);
-    setNearby(reached);
-
-    ranking.rank(query, [
-      ...search.noteResults.map((note) => ({
-        key: documentId('note', note.id),
-        title: note.title,
-        snippet: note.snippet,
-      })),
-      ...search.results.map((ref) => ({
-        key: documentId('journal', ref.entry.id),
-        title: ref.entry.content.split('\n')[0] ?? '',
-        // The whole entry, capped: judging relevance needs more than the line
-        // that happened to match, and a long entry must not flood the prompt.
-        snippet: snippetOf(ref.entry.content),
-      })),
-      ...reached.notes.map((note) => ({
-        key: documentId('note', note.id),
-        title: note.title,
-        snippet: note.snippet,
-      })),
-      ...reached.entries.map((ref) => ({
-        key: documentId('journal', ref.entry.id),
-        title: ref.entry.content.split('\n')[0] ?? '',
-        snippet: snippetOf(ref.entry.content),
-      })),
-    ]);
-  });
-  /*
-   * A ranking belongs to the query it was made for. Keeping it while the query
-   * changes would show an order for a question nobody is asking, with rows whose
-   * documents are no longer in the results.
-   */
-  const clearRanking = ranking.clear;
-  const clearMeaning = meaning.clear;
-  useEffect(() => {
-    clearRanking();
-    clearMeaning();
-    setNearby(null);
-  }, [search.query, search.isOpen, clearRanking, clearMeaning]);
-  const canAsk =
-    search.query.trim() !== '' &&
-    (search.results.length > 0 || search.noteResults.length > 0) &&
-    !answer.isAsking;
-
-  /**
-   * Opens the search from a link elsewhere in the workspace, e.g. the backlinks
-   * listed on a note. The query is consumed rather than kept in the address, so
-   * closing the search does not bring it back on the next render.
+   * One-shot page requests carried in the address. Entry navigation and compose
+   * focus remain; query parameters belong to the retired journal search.
    */
   const [searchParams, setSearchParams] = useSearchParams();
-  const requestedQuery = searchParams.get('q') ?? '';
-  const requestedSearch = searchParams.get('search') === '1';
   const requestedEntry = searchParams.get('entry') ?? '';
-  /**
-   * The normal stream is one editor. Search results remain a result-shaped
-   * renderer because they answer a query rather than claim to be a continuous
-   * diary page (`ADR-0345`).
-   */
-  const useSingleJournalEditor = !search.isOpen;
   /** A rail action that arrives ready to write rather than merely on the page. */
   const requestedCompose = searchParams.get('compose') ?? '';
-
-  const openSearchWith = useMemoizedFn((next: string) => {
-    search.open();
-    search.setQuery(next);
-  });
-
-  /*
-   * An answer belongs to the question that produced it, so a new query clears
-   * it. The dependency is the stable `clear`, not the state object: that object
-   * is new on every render, and depending on it would wipe the answer the
-   * moment it arrived.
-   */
-  const clearAnswer = answer.clear;
-  useEffect(() => {
-    clearAnswer();
-  }, [search.query, clearAnswer]);
-
-  /**
-   * Answers a question from what the search found (`F-IA-003`).
-   *
-   * The material is read here rather than fetched again inside the hook,
-   * because the page is the only place that knows which results are on screen —
-   * and what was sent is what the answer card lists as its sources.
-   */
-  const askWorkspace = useMemoizedFn(async () => {
-    const question = search.query.trim();
-    if (question === '') {
-      return;
-    }
-
-    const notes = await Promise.all(
-      search.noteResults.map(async (note) => {
-        const full = await noteRepository.read(note.id);
-        return {
-          reference: noteReference(note.id),
-          label: note.title,
-          day: '',
-          text: full?.body ?? note.snippet,
-        };
-      }),
-    );
-    const entries = search.results.map((ref) => ({
-      reference: journalReference(ref.entry.id),
-      label: ref.entry.content.split('\n')[0] ?? '',
-      day: ref.entry.day,
-      text: ref.entry.content,
-    }));
-
-    await answer.ask(question, [...notes, ...entries]);
-  });
-
-  /**
-   * Writes an answer into the workspace as a note (`F-IA-003`).
-   *
-   * The note keeps the answer and links to the documents it was based on, so
-   * what was found today is still connected tomorrow. The user asked for it —
-   * an answer never lands in the notes on its own.
-   */
-  const saveAnswer = useMemoizedFn(async () => {
-    const current = answer.turns;
-    if (current.length === 0) {
-      return;
-    }
-
-    const note = await noteRepository.create(answerNoteOf(current));
-    answer.clear();
-    navigate(`/notes/${note.slug}`);
-  });
-
-  /**
-   * Adds the answer to a note the user picked (`F-IA-003`).
-   *
-   * The same exchange as "存成文稿" writes, as a section instead of a file: the
-   * note is where the subject lives, and the answer belongs to it.
-   */
-  const appendAnswer = useMemoizedFn(async (slug: string, title: string) => {
-    const section = answerSectionOf(answer.turns);
-    setIsAppending(false);
-    if (section === '' || !(await noteRepository.append(slug, section))) {
-      return;
-    }
-
-    setNotice(`已把这${answer.turns.length > 1 ? '段对话' : '条回答'}追加到《${title}》。`);
-  });
-
-  useEffect(() => {
-    if (requestedQuery === '') {
-      return;
-    }
-    openSearchWith(requestedQuery);
-    setSearchParams({}, { replace: true });
-  }, [requestedQuery, openSearchWith, setSearchParams]);
-
-  useEffect(() => {
-    if (!requestedSearch) {
-      return;
-    }
-    openSearchWith('');
-    const next = new URLSearchParams(searchParams);
-    next.delete('search');
-    setSearchParams(next, { replace: true });
-  }, [openSearchWith, requestedSearch, searchParams, setSearchParams]);
 
   /*
    * `?compose=1` is a one-shot request, not part of the page's state. The
@@ -690,7 +379,6 @@ const JournalPage = () => {
    */
   const reload = useMemoizedFn(() => {
     void journal.refresh();
-    search.refresh();
   });
 
   const captureContent = useMemoizedFn(
@@ -776,103 +464,8 @@ const JournalPage = () => {
   // with `Cmd/Ctrl+Shift+I` (F-CI-001 AC1).
   const quickCapture = useQuickCapture(reload, captureThenSuggest);
 
-  /**
-   * What the search box offers while typing (`F-IA-003` AC5): the query
-   * language's own fields and values, and the tags this workspace actually has.
-   * The vocabulary comes from the snapshot the results already came from.
-   */
-  const querySuggestions = useQuerySuggestions({
-    query: search.query,
-    setQuery: search.setQuery,
-    inputRef: search.inputRef,
-    tags: useMemo(() => (journal.data?.tags ?? []).map((tag) => tag.name), [journal.data]),
-    today: toLocalDay(new Date()),
-  });
-
-  /** The view this query already is, so saving again replaces it (`US14.9`). */
-  const savedQueries = settings.savedQueries ?? [];
-  const activeView = findSavedQuery(savedQueries, search.query);
-
-  /**
-   * Keeps the current query under a name.
-   *
-   * The view is stored with the workspace rather than in the browser: it is a
-   * way of looking at *these* notes, and it should travel with them.
-   *
-   * @param name - What the rail will show.
-   */
-  const handleSaveView = useMemoizedFn(
-    async (name: string, sort: SavedQuerySort, group: SavedQueryGroup) => {
-      await updateSettings({
-        savedQueries: upsertSavedQuery(savedQueries, {
-          name,
-          query: search.query.trim(),
-          sort,
-          group,
-        }),
-      });
-      setIsSavingView(false);
-      setNotice(`已保存视图「${name}」。`);
-    },
-  );
-
-  /*
-   * What the chat may read while this page is open (`F-IA-009`, `ADR-0026`).
-   *
-   * Two things only this page knows: the results a search found, and the entries
-   * the user selected. Note bodies are read **only while the dock is open** —
-   * the search itself is happy with a snippet, and reading eight files on every
-   * keystroke would be a cost nobody asked for.
-   */
-  const chat = useOptionalChatPanel();
-  const { data: chatNoteBodies } = useRequest(
-    async () => {
-      if (chat?.isOpen !== true || !search.isOpen || search.noteResults.length === 0) {
-        return new Map<string, string>();
-      }
-      const bodies = await Promise.all(
-        search.noteResults.map(
-          async (match) =>
-            [
-              match.id,
-              (await noteRepository.read(match.id))?.body ?? match.snippet,
-            ] as const,
-        ),
-      );
-      return new Map(bodies);
-    },
-    { refreshDeps: [chat?.isOpen, search.isOpen, search.query, noteRepository, revision] },
-  );
-
   const chatContext = useMemo<readonly ChatContextItem[]>(() => {
     const items: ChatContextItem[] = [];
-    const question = search.query.trim();
-
-    if (search.isOpen && question !== '') {
-      const sources = [
-        ...search.noteResults.map((match) => ({
-          reference: noteReference(match.id),
-          label: match.title,
-          day: '',
-          text: chatNoteBodies?.get(match.id) ?? match.snippet,
-        })),
-        ...search.results.map((ref) => ({
-          reference: journalReference(ref.entry.id),
-          label: ref.entry.content.split('\n')[0] ?? '',
-          day: ref.entry.day,
-          text: ref.entry.content,
-        })),
-      ];
-
-      if (sources.length > 0) {
-        items.push({
-          id: `search:${question}`,
-          label: `检索结果：${question}（${sources.length} 条）`,
-          size: sources.reduce((total, source) => total + source.text.replace(/\s/gu, '').length, 0),
-          sources: sources.slice(0, MAX_ANSWER_SOURCES),
-        });
-      }
-    }
 
     if (
       streamTextSelection !== null &&
@@ -895,35 +488,9 @@ const JournalPage = () => {
     }
 
     return items;
-  }, [
-    search.isOpen,
-    search.query,
-    search.noteResults,
-    search.results,
-    chatNoteBodies,
-    streamTextSelection,
-  ]);
+  }, [streamTextSelection]);
 
   useDeclareChatContext(chatContext);
-
-  /**
-   * Everything a ranked row can point at: the hits, and what the last pass
-   * reached beyond them.
-   */
-  const rankedNotes = useMemo(
-    () => new Map([...search.noteResults, ...(nearby?.notes ?? [])].map((note) => [documentId('note', note.id), note])),
-    [search.noteResults, nearby],
-  );
-  const rankedEntries = useMemo(
-    () =>
-      new Map(
-        [...search.results, ...(nearby?.entries ?? [])].map((ref) => [
-          documentId('journal', ref.entry.id),
-          ref,
-        ]),
-      ),
-    [search.results, nearby],
-  );
 
   /**
    * Names the entries a capture can point back to.
@@ -932,20 +499,6 @@ const JournalPage = () => {
    * resolved from the entries on screen; one that is not loaded yet still has a
    * reference, and the card falls back to saying so.
    */
-  /**
-   * What to call the plugin that proposed an entry (`ADR-0161`).
-   *
-   * The file stores the id; a card shows the name while the plugin is installed
-   * and the id once it is not — a name somebody uninstalled is a name the
-   * application cannot know, and saying the id is better than saying nothing.
-   */
-  const proposedByLabel = useMemoizedFn((id: string | null): string | undefined => {
-    if (id === null || id === '') {
-      return undefined;
-    }
-    return plugins.find((plugin) => plugin.id === id)?.name ?? id;
-  });
-
   const captureSourceLabels = useMemo(() => {
     const labels = new Map<string, string>();
     for (const ref of journal.data?.entries ?? []) {
@@ -1018,17 +571,6 @@ const JournalPage = () => {
       };
     });
     refreshDerived.run();
-  });
-
-  const handleDelete = useMemoizedFn(async (ref: JournalEntryRef) => {
-    await repository.remove(ref);
-    try {
-      // ADR-0009: a transcript whose entry is gone is litter, not history.
-      await removeConversation(storage, ref.entry.id);
-    } catch {
-      // Litter is a worse-looking outcome than a failed delete.
-    }
-    reload();
   });
 
   /** Follows a link, whether it was written for reading or opened in the editor. */
@@ -1279,29 +821,21 @@ const JournalPage = () => {
   }, [journal.data]);
 
   const buckets = journal.data?.buckets ?? [];
-  const backlinks = journal.data?.backlinks;
-  const tags = journal.data?.tags ?? [];
-  const related = journal.data?.related;
   const unreadable = journal.data?.unreadable ?? [];
   const hasMore = buckets.length > visibleBuckets;
-  const sentinelRef = useRef<HTMLDivElement>(null);
   /** The page's own box, from which the scrolling column is found. */
   const layoutRef = useRef<HTMLDivElement>(null);
-  /**
-   * The row under the reader when older buckets start loading.
-   *
-   * Loading prepends records to the stream. Keeping the same row at the same
-   * screen position makes that read as history arriving above the reader,
-   * rather than the viewport jumping backwards through new content.
-   */
-  const olderLoadAnchorRef = useRef<{
-    readonly entryId: string;
-    readonly scrollTop: number;
-    readonly top: number;
-    readonly scroller: HTMLElement;
-  } | null>(null);
   /** Prevents one sentinel crossing from asking for several batches at once. */
   const olderLoadPendingRef = useRef(false);
+  /**
+   * Whether the reader is filling history from the loaded top edge.
+   *
+   * This is intent, not the current `scrollTop`. Prepending history with
+   * `preserveViewport` deliberately moves `scrollTop` down by the inserted
+   * height; checking the physical offset immediately afterwards would therefore
+   * stop a reader who is still moving upward on the previous page boundary.
+   */
+  const olderAutoLoadRef = useRef(false);
   /**
    * Whether the reader stands at the live end.
    *
@@ -1312,8 +846,8 @@ const JournalPage = () => {
   const atLiveEndRef = useRef(true);
   /** Whether the page has already placed the reader at the live end. */
   const positionKeyRef = useRef<string | null>(null);
-  /** Whether the composer has detached from the live end. */
-  const [isFloating, setIsFloating] = useState(false);
+  /** Whether the reader is far enough back to offer a return to the live end. */
+  const [isAwayFromLiveEnd, setIsAwayFromLiveEnd] = useState(false);
   /**
    * Whether the reader has moved the column since the page last placed them.
    *
@@ -1333,16 +867,6 @@ const JournalPage = () => {
   const readerDirectionRef = useRef<ReaderDirection | null>(null);
   /** The last observed offset, used when a pointer drag has no direction hint. */
   const lastScrollTopRef = useRef<number | null>(null);
-  /**
-   * Reading/editor swaps are a stream-wide layout change, so the page holds one
-   * anchor for all of them rather than each entry compensating for itself.
-   */
-  const entrySwapAnchor = useEntrySwapAnchor({
-    enabled: () =>
-      !useSingleJournalEditor &&
-      !search.isOpen &&
-      !atLiveEndRef.current,
-  });
 
   /*
    * `useRequest` reports `loading: false` for the very first render, before its
@@ -1352,103 +876,78 @@ const JournalPage = () => {
    */
   const hasLoadedOnce = journal.data !== undefined;
 
-  /** Loads older buckets while keeping the row under the reader stationary. */
+  /** The CodeMirror element that owns the stream's scroll gesture. */
+  const journalScrollport = useMemoizedFn((): HTMLElement | null => {
+    const root = layoutRef.current;
+    if (root === null) {
+      return null;
+    }
+    return root.querySelector<HTMLElement>(
+      '[data-journal-single-editor] .cm-scroller',
+    );
+  });
+
+  /** Loads older buckets while preserving CodeMirror's scroll snapshot. */
   const loadOlder = useMemoizedFn(() => {
-    if (olderLoadPendingRef.current) {
+    if (olderLoadPendingRef.current || !hasMore) {
       return;
     }
     const scroller = journalScrollport();
     /*
-     * The single editor preserves its own scroll snapshot when history is
-     * inserted. The old renderer has independent rows, so only that path needs
-     * the page-level geometry anchor.
+     * A continued request keeps the intent from the request that put the
+     * reader at the edge. The first request arms it from the actual offset.
      */
-    if (scroller !== null && !useSingleJournalEditor) {
-      const portTop = scroller.getBoundingClientRect().top;
-      const anchor = [...scroller.querySelectorAll<HTMLElement>(`[${ENTRY_ID_ATTRIBUTE}]`)].find(
-        (row) => row.getBoundingClientRect().bottom > portTop,
-      );
-      const entryId = anchor?.getAttribute(ENTRY_ID_ATTRIBUTE);
-      if (anchor !== undefined && entryId !== undefined && entryId !== null) {
-        olderLoadAnchorRef.current = {
-          entryId,
-          scrollTop: scroller.scrollTop,
-          top: anchor.getBoundingClientRect().top - portTop,
-          scroller,
-        };
-      }
+    if (!olderAutoLoadRef.current) {
+      olderAutoLoadRef.current =
+        scroller !== null && scroller.scrollTop <= OLDER_LOAD_EDGE;
     }
     olderLoadPendingRef.current = true;
     setVisibleBuckets((count) => count + BUCKET_BATCH);
   });
 
   /*
-   * Restore the anchor once React has inserted the older groups. A native
-   * scroll anchor cannot do this job here because the journal deliberately
-   * disables it for the live-end growth path (`ADR-0291`).
+   * The completed request releases the gate. Keeping this tied to the snapshot
+   * rather than the scroll event means a failed or superseded render cannot
+   * permanently stop history at the first batch boundary.
    */
-  useLayoutEffect(() => {
-    if (useSingleJournalEditor) {
-      olderLoadAnchorRef.current = null;
-      olderLoadPendingRef.current = false;
-      return;
-    }
-    const mark = olderLoadAnchorRef.current;
-    if (mark === null) {
-      olderLoadPendingRef.current = false;
-      return;
-    }
-    const next = [
-      ...mark.scroller.querySelectorAll<HTMLElement>(`[${ENTRY_ID_ATTRIBUTE}]`),
-    ].find((row) => row.getAttribute(ENTRY_ID_ATTRIBUTE) === mark.entryId);
-    if (next !== undefined) {
-      const nextTop =
-        next.getBoundingClientRect().top - mark.scroller.getBoundingClientRect().top;
-      /*
-       * The reader may keep scrolling while the batch is reading. Remove that
-       * movement from the measured shift so only the prepended height moves
-       * the column, and the reader keeps the extra distance they travelled.
-       */
-      const readerTravel = mark.scroller.scrollTop - mark.scrollTop;
-      mark.scroller.scrollTop += nextTop - mark.top + readerTravel;
-    }
-    olderLoadAnchorRef.current = null;
-    olderLoadPendingRef.current = false;
-  }, [journal.data, useSingleJournalEditor]);
-
-  // Grow the stream as the user reaches the end, instead of asking them to press
-  // a button. Environments without IntersectionObserver fall back to the control
-  // below.
   useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (
-      useSingleJournalEditor ||
-      sentinel === null ||
-      !hasMore ||
-      typeof IntersectionObserver === 'undefined'
-    ) {
+    const snapshot = journal.data;
+    if (snapshot === undefined) {
       return;
     }
-    /*
-     * The root is the column that scrolls rather than the window: the window is
-     * a fixed frame (`Layout`), so a margin measured against the viewport would
-     * never be reached and the stream would only grow once the reader had
-     * already arrived at the end of it.
-     */
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+    const requested = Math.min(visibleBuckets, snapshot.buckets.length);
+    if (snapshot.readBucketCount >= requested) {
+      olderLoadPendingRef.current = false;
+      if (!olderAutoLoadRef.current || !hasMore) {
+        olderAutoLoadRef.current = false;
+        return;
+      }
+      /*
+       * Prepending content changes the height map but does not necessarily
+       * produce another scroll event. The reader asked for history, so keep
+       * filling until either the history ends or they move back down.
+       */
+      const frame = requestAnimationFrame(() => {
+        if (olderAutoLoadRef.current) {
           loadOlder();
         }
-      },
-      {
-        root: sentinel.closest('[data-main-scroll]') ?? sentinel.closest('main'),
-        rootMargin: '600px',
-      },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasMore, loadOlder, useSingleJournalEditor]);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [
+    hasMore,
+    journal.data,
+    journalScrollport,
+    loadOlder,
+    visibleBuckets,
+  ]);
+
+  useEffect(() => {
+    if (journal.error !== undefined) {
+      olderLoadPendingRef.current = false;
+      olderAutoLoadRef.current = false;
+    }
+  }, [journal.error]);
 
   /**
    * Places the reader at the live end.
@@ -1467,26 +966,6 @@ const JournalPage = () => {
     scroller.scrollTop = scroller.scrollHeight;
   });
 
-  /**
-   * The element that owns the stream's scroll gesture.
-   *
-   * The old renderer scrolled the page column. The single-editor renderer
-   * scrolls its own CodeMirror viewport, so callers that move the reader or
-   * inspect the live end must ask the active renderer rather than the page.
-   */
-  const journalScrollport = useMemoizedFn((): HTMLElement | null => {
-    const root = layoutRef.current;
-    if (root === null) {
-      return null;
-    }
-    if (useSingleJournalEditor) {
-      return root.querySelector<HTMLElement>(
-        '[data-journal-single-editor] .cm-scroller',
-      );
-    }
-    return scrollportOf(root);
-  });
-
   /*
    * In the one-editor renderer the sentinel lives outside CodeMirror's own
    * scrollport, so an IntersectionObserver rooted on the page can never see it.
@@ -1494,12 +973,7 @@ const JournalPage = () => {
    * is mapped by CodeMirror itself, so no DOM anchor correction is needed.
    */
   useEffect(() => {
-    if (
-      !useSingleJournalEditor ||
-      search.isOpen ||
-      !hasLoadedOnce ||
-      !hasMore
-    ) {
+    if (!hasLoadedOnce || !hasMore) {
       return;
     }
     const scroller = journalScrollport();
@@ -1514,22 +988,42 @@ const JournalPage = () => {
       if (!armed || olderLoadPendingRef.current) {
         return;
       }
-      if (scroller.scrollTop <= 160) {
+      if (scroller.scrollTop <= OLDER_LOAD_EDGE) {
         loadOlder();
       }
     };
+    const loadOnIntent = (event: WheelEvent | KeyboardEvent): void => {
+      if (!armed || olderLoadPendingRef.current || scroller.scrollTop > OLDER_LOAD_EDGE) {
+        return;
+      }
+      if (event instanceof WheelEvent) {
+        if (event.deltaY >= 0) {
+          return;
+        }
+      } else if (!OLDER_INTENT_KEYS.has(event.key)) {
+        return;
+      }
+      loadOlder();
+    };
     scroller.addEventListener('scroll', loadAtTop, { passive: true });
+    /*
+     * At `scrollTop = 0` the browser has nowhere to move and emits no scroll
+     * event. Wheel and PageUp/Home are still an explicit request for what is
+     * above the loaded prefix, so they can open the next batch themselves.
+     */
+    scroller.addEventListener('wheel', loadOnIntent, { passive: true });
+    scroller.addEventListener('keydown', loadOnIntent);
     return () => {
       cancelAnimationFrame(arm);
       scroller.removeEventListener('scroll', loadAtTop);
+      scroller.removeEventListener('wheel', loadOnIntent);
+      scroller.removeEventListener('keydown', loadOnIntent);
     };
   }, [
     hasLoadedOnce,
     hasMore,
     journalScrollport,
     loadOlder,
-    search.isOpen,
-    useSingleJournalEditor,
   ]);
 
   /*
@@ -1567,10 +1061,18 @@ const JournalPage = () => {
         } else if (direction === 'toward-live-end' && distance < LIVE_END_DISTANCE) {
           atLiveEndRef.current = true;
         }
+        /*
+         * Going back down is the one gesture that ends a history fill. The
+         * inserted content stays loaded; only the automatic continuation
+         * stops.
+         */
+        if (direction === 'toward-live-end') {
+          olderAutoLoadRef.current = false;
+        }
         readerMovedRef.current = false;
       }
 
-      setIsFloating(!search.isOpen && distance > LIVE_END_DISTANCE);
+      setIsAwayFromLiveEnd(distance > LIVE_END_DISTANCE);
     };
     /*
      * What counts as a gesture: a wheel, a finger, a drag on the scrollbar
@@ -1589,6 +1091,7 @@ const JournalPage = () => {
         atLiveEndRef.current = false;
       } else if (event.deltaY > 0) {
         readerDirectionRef.current = 'toward-live-end';
+        olderAutoLoadRef.current = false;
       }
     };
     const noteDirectGesture = (event: Event) => {
@@ -1620,6 +1123,9 @@ const JournalPage = () => {
       readerDirectionRef.current = towardLiveEnd
         ? 'toward-live-end'
         : 'away-from-live-end';
+      if (towardLiveEnd) {
+        olderAutoLoadRef.current = false;
+      }
     };
     read();
     scroller.addEventListener('scroll', read, { passive: true });
@@ -1634,7 +1140,7 @@ const JournalPage = () => {
       scroller.removeEventListener('pointerdown', noteDirectGesture);
       window.removeEventListener('keydown', notePageKey);
     };
-  }, [hasLoadedOnce, journalScrollport, pinToLiveEnd, search.isOpen]);
+  }, [hasLoadedOnce, journalScrollport]);
 
   /**
    * Takes the reader back to the live end.
@@ -1651,6 +1157,7 @@ const JournalPage = () => {
     }
     readerMovedRef.current = true;
     readerDirectionRef.current = 'toward-live-end';
+    olderAutoLoadRef.current = false;
     /*
      * The control names its destination, so following may resume immediately.
      * Entry surfaces can change height while the smooth scroll is travelling;
@@ -1668,10 +1175,6 @@ const JournalPage = () => {
    * follows only if the reader was already there.
    */
   useLayoutEffect(() => {
-    if (search.isOpen) {
-      positionKeyRef.current = null;
-      return;
-    }
     const scroller = journalScrollport();
     if (scroller === null) {
       return;
@@ -1683,7 +1186,7 @@ const JournalPage = () => {
     pinToLiveEnd(scroller);
     readerMovedRef.current = false;
     atLiveEndRef.current = true;
-  }, [journal.data, journalScrollport, pinToLiveEnd, search.isOpen]);
+  }, [journal.data, journalScrollport, pinToLiveEnd]);
 
   /*
    * An editor mounts when its row comes near the window, and a mounted row can
@@ -1705,37 +1208,14 @@ const JournalPage = () => {
       return;
     }
     const observer = new ResizeObserver(() => {
-      if (search.isOpen || positionKeyRef.current !== LIVE_END || !atLiveEndRef.current) {
+      if (positionKeyRef.current !== LIVE_END || !atLiveEndRef.current) {
         return;
       }
       pinToLiveEnd(scroller);
     });
     observer.observe(stream);
     return () => observer.disconnect();
-  }, [journalScrollport, search.isOpen, pinToLiveEnd]);
-
-  /*
-   * How the stream is sectioned: a workspace setting, because it is a reading
-   * habit — unless a **view** is open, which may carry its own (`ADR-0117`). A
-   * view is a question somebody asks often, and how its answers are read is part
-   * of the question.
-   */
-  const groupPeriod = activeView?.group ?? settings.groupEntriesBy ?? 'day';
-
-  /*
-   * A view's order, applied to what is drawn and to what an export carries
-   * (`F-OE-014`: the order is part of what is on screen). The search's own list
-   * is left alone — it is what the ranking, the selection and the chat context
-   * were built from.
-   */
-  const displayedResults = useMemo(
-    () => sortEntryResults(search.results, activeView?.sort),
-    [search.results, activeView],
-  );
-  const displayedNotes = useMemo(
-    () => sortNoteResults(search.noteResults, activeView?.sort),
-    [search.noteResults, activeView],
-  );
+  }, [journalScrollport, pinToLiveEnd]);
 
   /*
    * A bucket is not a day: one file can hold records captured on several later
@@ -1771,61 +1251,20 @@ const JournalPage = () => {
     }
     return streamEntries[streamEntries.length - 1] ?? null;
   }, [focusedEntryId, streamEntries]);
-  const todayDay = toLocalDay(new Date());
   const focusLabel =
     focusedEntry === null
       ? ''
       : formatJournalFocusStamp(focusedEntry.entry.createdAt, todayDay);
 
-  const groups = useMemo(
-    () => groupEntries(search.isOpen ? displayedResults : streamEntries, groupPeriod),
-    [groupPeriod, search.isOpen, displayedResults, streamEntries],
-  );
-  const todayMonth = todayDay.slice(0, 7);
-  /** The section today falls in, which needs no heading of its own. */
-  const todayKey = groupPeriod === 'month' ? todayMonth : todayDay;
-  /*
-   * Day chapters are pure projections of the loaded records. Keeping them in
-   * maps means every render reads the same summary the fold control names, and
-   * a long stream does not re-count tags while the pointer moves.
-   */
-  const dayFacts = useMemo(
-    () =>
-      new Map(
-        groups.map((group) => [group.key, journalDayFacts(group)] as const),
-      ),
-    [groups],
-  );
-  const dayRhythms = useMemo(
-    () =>
-      new Map(
-        groups.map(
-          (group) =>
-            [
-              group.key,
-              journalDayRhythm(
-                group.entries,
-                settings.journalMomentWindowMinutes ??
-                  DEFAULT_JOURNAL_MOMENT_WINDOW_MINUTES,
-              ),
-            ] as const,
-        ),
-      ),
-    [groups, settings.journalMomentWindowMinutes],
-  );
-  /** Mounted surfaces, by entry id, for keyboard movement between entries. */
-  const entrySurfacesRef = useRef(new Map<string, EntrySurfaceHandle>());
-  /** The normal stream's one editor; search and selection use the fallback. */
+  /** The stream's one editor. */
   const journalStreamEditorRef = useRef<JournalStreamEditorHandle>(null);
-  /** The entry whose stream action menu is open. */
   /*
    * A margin is only a column when it has something to show. Reserving its
    * width for a rail that renders null leaves a large inactive strip beside the
    * stream, so the reading column keeps the whole measure until there is a
    * continuing document to show.
    */
-  const hasContextRail = !search.isOpen && continued !== null;
-  const query = search.query.trim();
+  const hasContextRail = continued !== null;
 
   /*
    * The toolbar's clock follows what the reader is looking at. The DOM walk is
@@ -1833,9 +1272,6 @@ const JournalPage = () => {
    * entry changes.
    */
   useEffect(() => {
-    if (!useSingleJournalEditor) {
-      return;
-    }
     const scroller = journalScrollport();
     if (scroller === null) {
       return;
@@ -1887,18 +1323,7 @@ const JournalPage = () => {
         cancelAnimationFrame(frame);
       }
     };
-  }, [journalScrollport, streamEntries, useSingleJournalEditor]);
-
-  /** Keeps the toolbar's navigation map in step with mounted entry surfaces. */
-  const registerEntrySurface = useMemoizedFn(
-    (entryId: string, surface: EntrySurfaceHandle | null): void => {
-      if (surface === null) {
-        entrySurfacesRef.current.delete(entryId);
-        return;
-      }
-      entrySurfacesRef.current.set(entryId, surface);
-    },
-  );
+  }, [journalScrollport, streamEntries]);
 
   /**
    * Reads an entry after its pending stream writes have landed.
@@ -1998,86 +1423,13 @@ const JournalPage = () => {
     },
   );
 
-  /** Entries the reader can reach with the keyboard in the current view. */
-  const navigableEntryIds = useMemo(
-    () =>
-      groups.flatMap((group) =>
-        !search.isOpen && foldedDays.has(group.key)
-          ? []
-          : group.entries.map((ref) => ref.entry.id),
-      ),
-    [foldedDays, groups, search.isOpen],
-  );
+  const exportTitle = 'OrgDown 随记';
 
-  /**
-   * Moves the caret from one entry into its neighbour.
-   *
-   * The neighbour is looked up in reading order, not by timestamp: a manually
-   * moved entry is where the reader sees it. A target outside the rendered rows
-   * is ignored rather than scrolling the document from underneath them.
-   *
-   * @param entryId - Entry the caret is leaving.
-   * @param direction - Neighbour before or after this one.
-   */
-  const navigateEntryBoundary = useMemoizedFn(
-    (entryId: string, direction: 'before' | 'after'): void => {
-      const index = navigableEntryIds.indexOf(entryId);
-      if (index === -1) {
-        return;
-      }
-      const targetId =
-        navigableEntryIds[direction === 'before' ? index - 1 : index + 1];
-      if (targetId === undefined) {
-        return;
-      }
-      const target = entrySurfacesRef.current.get(targetId);
-      target?.focusBoundary(direction === 'before' ? 'end' : 'start');
-    },
-  );
-
-  const toggleDay = useMemoizedFn((day: string) => {
-    setFoldedDays((current) => {
-      const next = new Set(current);
-      if (next.has(day)) {
-        next.delete(day);
-      } else {
-        next.add(day);
-      }
-      return next;
-    });
-  });
-
-  /*
-   * Exporting follows what is on screen: the search results are the document
-   * the user curated, and the journal is everything else.
-   */
-  const exportTitle = search.isOpen && query !== '' ? `搜索：${query}` : 'OrgDown 随记';
-
-  /**
-   * Gathers what is on screen into one document.
-   *
-   * A search result holds two kinds of row, so an export of it holds both: the
-   * notes are read here rather than inside the exporters, which have no
-   * repository and no business having one.
-   */
+  /** Gathers every journal bucket into one export document. */
   const collectExportBundle = useMemoizedFn(async (): Promise<ExportBundle> => {
-    if (!search.isOpen) {
-      return {
-        entries: await repository.readEntries(await repository.listBuckets()),
-        notes: [],
-      };
-    }
-
-    const notes = await Promise.all(
-      search.noteResults.map(async (match): Promise<ExportedNote | null> => {
-        const note = await noteRepository.read(match.id);
-        return note === null ? null : { slug: note.slug, title: note.title, body: note.body };
-      }),
-    );
     return {
-      // The order on screen, which is the order an export is read in.
-      entries: displayedResults,
-      notes: notes.filter((note): note is ExportedNote => note !== null),
+      entries: await repository.readEntries(await repository.listBuckets()),
+      notes: [],
     };
   });
 
@@ -2207,115 +1559,18 @@ const JournalPage = () => {
     id: 'journal.loadOlder',
     title: '加载更早的记录',
     keywords: ['older', 'more', '更早'],
-    run: () => setVisibleBuckets((count) => count + BUCKET_BATCH),
+    run: () => loadOlder(),
   });
-
-  /**
-   * One note result, as the search draws it.
-   *
-   * Shared by the grouped results and the relevance order, so a note looks the
-   * same in both.
-   *
-   * @param note - Matching note and the line that matched.
-   * @returns The rendered row.
-   */
-  const noteRow = (note: DocumentMatch) => (
-    <Link
-      to={`/notes/${note.id}`}
-      className="flex flex-wrap items-baseline gap-x-2 rounded-[8px] px-2 py-1.5 transition-colors hover:bg-bg-ui-hover"
-    >
-      <span className="text-body text-text-primary">{note.title}</span>
-      {note.snippet !== '' && (
-        <span className="text-label text-text-disabled">{note.snippet}</span>
-      )}
-    </Link>
-  );
-
-  /**
-   * One entry, as the journal draws it.
-   *
-   * Shared by the day groups and by the relevance order (`F-IA-003`), so the two
-   * views of the same entry cannot drift apart: there is one card, and what
-   * changes around it is the order.
-   *
-   * @param ref - Entry and the bucket it lives in.
-   * @returns The rendered card.
-   */
-  const entryCard = (
-    ref: JournalEntryRef,
-    display: {
-      readonly timeLabel?: string | null;
-      readonly isClusterMember?: boolean | undefined;
-    } = {},
-  ) => (
-    <JournalBlock
-      key={ref.entry.id}
-      editorMode={settings.editorMode ?? DEFAULT_EDITOR_MODE}
-      renderValues={settings.renderValues === true}
-      onBeforeEntrySwap={entrySwapAnchor.beforeSwap}
-      onAfterEntrySwap={entrySwapAnchor.afterSwap}
-      onAfterEntryGeometryChange={entrySwapAnchor.afterLayout}
-      entryRef={ref}
-      onSave={handleSave}
-      onDelete={handleDelete}
-      suggestedTags={suggestions.get(ref.entry.id)?.tags}
-      ruleTags={ruleNotes.get(ref.entry.id)}
-      onTagAccepted={dismissSuggestion}
-      isSuggesting={ai.isRunning}
-      onOpenLink={openLink}
-      isHighlighted={ref.entry.id === highlightedEntryId}
-      backlinkCount={backlinks?.get(documentId('journal', ref.entry.id))}
-      proposedBy={proposedByLabel(ref.entry.proposedBy)}
-      captureSource={
-        ref.entry.capturedFrom === null
-          ? undefined
-          : {
-              reference: ref.entry.capturedFrom,
-              label:
-                captureSourceLabels.get(parseReference(ref.entry.capturedFrom)?.id ?? '') ??
-                '其他文档',
-            }
-      }
-      related={related?.get(ref.entry.id)}
-      onOpenRelated={(entryId) => {
-        // Entries are addressable by id, so a suggestion can open exactly one
-        // entry without a block-reference scheme.
-        search.open();
-        search.setQuery(entryId);
-      }}
-      onShowBacklinks={(id) => {
-        // Searching the reference is exactly "show me what points here": the
-        // reference is what those entries contain.
-        search.open();
-        search.setQuery(journalReference(id));
-      }}
-      onTagClick={(tagToken) => {
-        search.open();
-        search.setQuery(tagToken);
-      }}
-      onNavigateBoundary={(direction) => {
-        navigateEntryBoundary(ref.entry.id, direction);
-      }}
-      onRegisterSurface={registerEntrySurface}
-      timeLabel={display.timeLabel}
-      isClusterMember={display.isClusterMember}
-    />
-  );
-
-  /** How many documents the last pass reached beyond the hits. */
-  const nearbyCount = (nearby?.entries.length ?? 0) + (nearby?.notes.length ?? 0);
 
   return (
     <SystemPageFrame
       archetype="stream"
       title="随记"
-      mode={search.isOpen || !hasContextRail ? 'compact' : 'default'}
-      fill={useSingleJournalEditor}
+      mode={hasContextRail ? 'default' : 'compact'}
+      fill
     >
       <div
-        data-journal-page-layout={
-          search.isOpen || !hasContextRail ? 'compact' : 'with-context'
-        }
+        data-journal-page-layout={hasContextRail ? 'with-context' : 'compact'}
         className="flex min-h-full w-full flex-col"
       >
         {/*
@@ -2326,7 +1581,7 @@ const JournalPage = () => {
           className="h-[var(--app-toolbar-height)]"
           contentClassName="h-full flex-nowrap gap-2 sm:gap-3"
         >
-          {!search.isOpen && focusLabel !== '' && (
+          {focusLabel !== '' && (
             <time
               dateTime={focusedEntry?.entry.createdAt}
               data-journal-focus-time
@@ -2337,182 +1592,25 @@ const JournalPage = () => {
             </time>
           )}
 
-          {search.isOpen && (
-            <div className="min-w-0 flex-1">
-              <PageField
-                variant="inline"
-                leading={<Search size={18} className="shrink-0 text-text-disabled" />}
-              >
-                <input
-                  ref={search.inputRef}
-                  value={search.query}
-                  onChange={(event) => {
-                    search.setQuery(event.target.value);
-                    querySuggestions.onCaret(event.target.selectionStart ?? 0);
-                  }}
-                  // The caret moves without the text changing, and the token under
-                  // it is what suggestions are about.
-                  onKeyUp={(event) =>
-                    querySuggestions.onCaret(event.currentTarget.selectionStart ?? 0)
-                  }
-                  onClick={(event) =>
-                    querySuggestions.onCaret(event.currentTarget.selectionStart ?? 0)
-                  }
-                  onKeyDown={(event) => {
-                    if (isImeComposing(event)) {
-                      return;
-                    }
-                    /*
-                     * The menu gets the keys it asks for first: someone looking at
-                     * a list of suggestions and pressing Enter means "take this
-                     * one", not "ask a question".
-                     */
-                    if (querySuggestions.onKey(event.key)) {
-                      event.preventDefault();
-                      return;
-                    }
-                    if (event.key === 'Escape') {
-                      search.close();
-                      return;
-                    }
-                    // Enter asks the question, which is what a question box is
-                    // for; the results are already on screen either way.
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      void askWorkspace();
-                    }
-                  }}
-                  aria-label="搜索工作区"
-                  placeholder="搜索随记与文稿…"
-                  /* The toolbar field is a line of type, with no focus surface. */
-                  className="w-full rounded-control bg-transparent text-h2-d font-semibold text-text-primary outline-none placeholder:text-text-disabled"
-                />
-                <SearchSuggestions
-                  rows={querySuggestions.rows}
-                  activeIndex={querySuggestions.activeIndex}
-                  onSelect={querySuggestions.accept}
-                  onHover={querySuggestions.hover}
-                />
-              </PageField>
-            </div>
-          )}
-
           <div
             data-topbar-actions
             className="ml-auto flex shrink-0 items-center gap-[2px] sm:gap-[7px]"
           >
-            {search.isOpen ? (
-              <>
-                {/*
-                  Exporting what you just narrowed down is the point of the
-                  search: the results are the document you curated.
-                */}
-                <ExportMenu
-                  onMarkdown={() => void handleExportMarkdown()}
-                  onHtml={() => void handleExportHtml()}
-                  onBook={() => void handleExportBook()}
-                  onPdf={() => void handleExportPdf()}
-                  triggerClassName={`${TOPBAR_ICON_ACTION_CLASS} hidden sm:grid`}
-                />
-                {/*
-                  Asking is a separate act from searching: it costs a request to
-                  the user's own agent and sends them the material, so it is a
-                  button rather than something that happens while typing.
-                */}
-                <PageActionButton
-                  className="hidden sm:inline-flex"
-                  disabled={!canAsk}
-                  onClick={() => {
-                    void askWorkspace();
-                  }}
-                >
-                  {answer.isAsking ? '正在回答…' : '问一问'}
-                </PageActionButton>
-                {/*
-                  The scan answers "which documents contain these words"; the
-                  agent answers "which of them are about it" (`F-IA-003`). It is
-                  a button because it costs a request to the user's own agent,
-                  and it is offered only when there is something to rank.
-                */}
-                {query.trim() !== '' && search.results.length + search.noteResults.length > 0 && (
-                  <PageActionButton
-                    className="hidden xl:inline-flex"
-                    selected={ranking.rows.length > 0}
-                    onClick={() => {
-                      if (ranking.rows.length > 0) {
-                        ranking.clear();
-                        setNearby(null);
-                        return;
-                      }
-                      void rankResults(query);
-                    }}
-                    disabled={ranking.isRanking}
-                  >
-                    {ranking.isRanking
-                      ? '正在排序…'
-                      : ranking.rows.length > 0
-                        ? '取消排序'
-                        : '按相关度排'}
-                  </PageActionButton>
-                )}
-                {/*
-                  The sentence in the box, said in the application's own words
-                  (`F-IA-003` AC2): the reader types what they mean and gets
-                  filters they can read, edit and keep.
-                */}
-                {search.query.trim() !== '' && (
-                  <PageActionButton
-                    className="hidden xl:inline-flex"
-                    onClick={() => translate.ask(search.query, todayDay)}
-                    disabled={translate.isParsing}
-                  >
-                    {translate.isParsing ? '正在翻…' : '翻成筛选'}
-                  </PageActionButton>
-                )}
-                {/*
-                  A query worth asking twice is worth keeping (`US14.9`), and the
-                  rail is where it goes. The label says when this query already
-                  is a view, so the same one is not saved under two names.
-                */}
-                {search.query.trim() !== '' && (
-                  <PageActionButton
-                    className="hidden lg:inline-flex"
-                    onClick={() => setIsSavingView(true)}
-                  >
-                    {activeView === null ? '保存为视图' : `视图「${activeView.name}」`}
-                  </PageActionButton>
-                )}
-                <PageActionButton
-                  shape="icon"
-                  aria-label="关闭搜索"
-                  onClick={search.close}
-                >
-                  <X size={16} />
-                </PageActionButton>
-              </>
-            ) : (
-              <ExportMenu
-                onMarkdown={() => void handleExportMarkdown()}
-                onHtml={() => void handleExportHtml()}
-                onBook={() => void handleExportBook()}
-                onPdf={() => void handleExportPdf()}
-                triggerClassName={TOPBAR_ICON_ACTION_CLASS}
-              />
-            )}
+            <ExportMenu
+              onMarkdown={() => void handleExportMarkdown()}
+              onHtml={() => void handleExportHtml()}
+              onBook={() => void handleExportBook()}
+              onPdf={() => void handleExportPdf()}
+              triggerClassName={TOPBAR_ICON_ACTION_CLASS}
+            />
           </div>
         </SystemPageToolbar>
 
         <SystemPageBody
-          fill={useSingleJournalEditor}
-          className={
-            useSingleJournalEditor
-              ? 'min-h-0 flex-1 pb-0 pt-0'
-              : search.isOpen
-                ? 'pb-24 pt-6'
-                : 'pb-0 pt-8'
-          }
+          fill
+          className="min-h-0 flex-1 pb-0 pt-0"
           margin={
-            search.isOpen ? undefined : hasContextRail ? (
+            hasContextRail ? (
                 <JournalContextRail
                   continued={continued}
                   selected={null}
@@ -2527,7 +1625,7 @@ const JournalPage = () => {
                     setSearchParams(next);
                   }}
                 />
-              ) : (
+            ) : (
                 /*
                  * Keep the reading-plus-margin composition mounted even while
                  * the rail is empty. Switching component branches after the
@@ -2535,14 +1633,12 @@ const JournalPage = () => {
                  * and discard the user's second click.
                  */
                 <></>
-              )
+            )
           }
           marginVisible={hasContextRail}
         >
           <div
-            className={`min-w-0 ${
-              useSingleJournalEditor ? 'flex h-full min-h-0 flex-col' : ''
-            }`}
+            className="flex h-full min-h-0 min-w-0 flex-col"
             data-journal-layout
             ref={layoutRef}
           >
@@ -2555,517 +1651,89 @@ const JournalPage = () => {
 
         {notice !== null && <PageNotice message={notice} onDismiss={() => setNotice(null)} />}
 
-        {/*
-          An answer belongs to the page, not to the search panel: an answer
-          nobody can see is worse than no answer.
-        */}
-        {answer.answer !== null && (
-          <WorkspaceAnswerCard
-            turns={answer.turns}
-            isAsking={answer.isAsking}
-            onFollowUp={(question) => {
-              void answer.followUp(question);
-            }}
-            onSave={() => {
-              void saveAnswer();
-            }}
-            onAppend={() => setIsAppending(true)}
-            onDismiss={answer.clear}
-          />
-        )}
-
-        {search.isOpen && (
-          <>
-            {query !== '' && (
-              <p className="mb-4 text-small text-text-disabled">
-                找到 {search.results.length} 条
-              </p>
-            )}
-            {query === '' && tags.length > 0 && (
-              <TagSuggestions tags={tags} onSelect={search.setQuery} />
-            )}
-            {/*
-              Notes come first because they are whole documents: a page that
-              answers the query is a better starting point than a line that
-              mentions it. Entries follow, in the waterfall they live in.
-            */}
-            {/*
-              The note section steps aside while a ranking is showing: the ranked
-              list holds the notes too, and a note that appeared twice would make
-              "which one is first" a question with two answers.
-            */}
-            {ranking.rows.length === 0 && displayedNotes.length > 0 && (
-              <section className="mb-10" aria-label="文稿结果">
-                <h2 className="text-label font-semibold text-text-secondary">
-                  文稿 {displayedNotes.length} 篇
-                </h2>
-                <ul className="mt-2 space-y-0.5">
-                  {displayedNotes.map((note) => (
-                    <li key={note.id}>
-                      {noteRow(note)}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </>
-        )}
-
-        {!search.isOpen && !hasLoadedOnce && (
+        {!hasLoadedOnce && (
           <p className="mt-8 text-small text-text-disabled">正在读取…</p>
         )}
 
-        {journal.error !== undefined && !search.isOpen && (
+        {journal.error !== undefined && (
           <p role="alert" className="mt-8 text-small text-functional-error">
             读取失败：{journal.error.message}
           </p>
         )}
 
-        {search.error !== undefined && search.isOpen && (
-          <p role="alert" className="mt-8 text-small text-functional-error">
-            搜索失败：{search.error.message}
-          </p>
-        )}
-
-        {!search.isOpen && hasLoadedOnce && groups.length === 0 && (
+        {hasLoadedOnce && streamEntries.length === 0 && (
           <p className="mt-10 text-small text-text-secondary">
             还没有记录。
           </p>
         )}
 
-        {/*
-          What the sentence became. Shown rather than run: a translation the
-          reader cannot inspect is a search they cannot correct, and the filters
-          are editable text the moment they are in the box.
-        */}
-        {search.isOpen && (translate.suggestion !== null || translate.problem !== '') && (
-          <div className="mb-4 flex flex-wrap items-center gap-2 text-small text-text-secondary">
-            {translate.suggestion === null ? (
-              <span role="status" className="text-text-disabled">
-                {translate.problem === 'refused'
-                  ? '这句话不像是在找文稿，没有翻。'
-                  : `agent 写的是「${translate.problemText}」，不是这个应用认识的筛选，没有采用。`}
-              </span>
-            ) : (
-              <>
-                <span>理解为</span>
-                <code className="rounded-control bg-bg-ui px-2 py-1 font-mono text-label text-text-primary">
-                  {translate.suggestion}
-                </code>
-                <button
-                  type="button"
-                  onClick={() => {
-                    search.setQuery(translate.suggestion ?? '');
-                    translate.clear();
-                  }}
-                  className="inline-flex h-8 items-center justify-center rounded-[8px] bg-brand-primary px-4 text-ui font-medium text-on-accent"
-                >
-                  按这个找
-                </button>
-                <button
-                  type="button"
-                  onClick={translate.clear}
-                  className="rounded-full px-3 py-1 text-label text-text-secondary hover:bg-bg-ui-hover hover:text-text-primary"
-                >
-                  不用了
-                </button>
-              </>
-            )}
+        <div className="mt-0 flex min-h-0 flex-1 flex-col">
+          <div data-journal-stream className="isolate min-h-0 flex-1">
+            <div className="relative h-full min-h-0">
+              <JournalStreamEditor
+                ref={journalStreamEditorRef}
+                entries={streamEntries}
+                onSave={handleSave}
+                showGutter={settings.showEditorGutter !== false}
+                alwaysShowFoldGutter={
+                  settings.alwaysShowFoldGutter === true
+                }
+                editorMode={settings.editorMode ?? DEFAULT_EDITOR_MODE}
+                renderValues={settings.renderValues === true}
+                renderAttachment={renderStreamAttachment}
+                onOpenLink={openLink}
+                highlightedEntryId={highlightedEntryId}
+                todayDay={todayDay}
+                onEntrySelection={setStreamTextSelection}
+              />
+              <JournalStreamSignals
+                signals={streamSignals}
+                onAcceptTag={(ref, tag) => {
+                  void acceptStreamTag(ref, tag);
+                }}
+              />
+            </div>
           </div>
-        )}
 
-        {search.isOpen &&
-          query !== '' &&
-          groups.length === 0 &&
-          search.noteResults.length === 0 &&
-          meaning.rows.length === 0 && (
-            <div>
-              <p className="text-small text-text-secondary">没有找到匹配的记录。</p>
-              {/*
-                The words are what a scan needs. When there are none to match, the
-                question is still a good one — "which of my notes is *about*
-                this" — and the only thing that can answer it is a reader. The
-                user's own agent is one, it costs a button rather than a
-                subscription, and this is where the button goes (`F-IA-003`).
-              */}
+          <div
+            data-composer-slot
+            className="relative z-[4] shrink-0 bg-bg-content pb-2 pt-0"
+          >
+            {isAwayFromLiveEnd && (
               <button
                 type="button"
-                disabled={meaning.isSearching || !canAskForMeaning}
-                onClick={() => {
-                  void findMeaning();
+                aria-label="回到最新"
+                title="回到最新"
+                data-return-to-live-end
+                onClick={(event) => {
+                  scrollToLiveEnd();
+                  if (event.detail === 0) {
+                    setComposerFocusSignal((token) => token + 1);
+                  }
                 }}
-                className="mt-2 rounded-control bg-bg-ui px-3 py-1.5 text-small text-text-secondary transition-colors hover:text-text-primary disabled:opacity-60"
+                className="absolute bottom-full left-1/2 mb-2.5 flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-border-subtle bg-bg-content pl-2.5 pr-3.5 text-label text-text-primary shadow-floating transition-colors hover:bg-bg-ui-hover"
               >
-                {meaning.isSearching ? '正在按意思找…' : '让 agent 按意思找找看'}
+                <ArrowDown size={16} strokeWidth={1.6} aria-hidden="true" className="opacity-70" />
+                回到最新
               </button>
-            </div>
-          )}
-
-        {/*
-          What the agent kept. Only what it named: the candidates were the whole
-          index, so anything it did not mention is not "less relevant", it is
-          everything else (`F-IA-003`).
-        */}
-        {search.isOpen && meaning.rows.length > 0 && (
-          <section className="mt-6" aria-label="按意思找到">
-            <p className="mb-3 text-label text-text-disabled">
-              按意思找到 {meaning.rows.length} 条
-              {meaning.agent === null || meaning.agent === ''
-                ? ''
-                : ` · 由 ${meaning.agent} 判断`}
-              {meaning.readCount > 0 && ` · 读过工作区里的 ${meaning.readCount} 篇`}
-            </p>
-            <ul className={PAGE_LEDGER_CLASS}>
-              {meaning.rows.map((row) => (
-                <li key={row.key} className={`${PAGE_LEDGER_ROW_CLASS} py-3`}>
-                  {row.reason !== '' && (
-                    <p className="mb-1 text-label text-text-secondary">{row.reason}</p>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => openSearchResult(row.key)}
-                    className="block w-full rounded-control px-1 py-1 text-left transition-colors hover:bg-bg-ui-hover"
-                  >
-                    <span className="block truncate text-small text-text-primary">
-                      {row.title}
-                    </span>
-                    {row.snippet !== '' && (
-                      <span className="mt-0.5 block truncate text-label text-text-disabled">
-                        {row.snippet}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {/*
-          A ranked list replaces the day groups while it is showing: a relevance
-          order and a date order are two different answers to "what is here",
-          and interleaving them would say neither. Notes and entries are mixed
-          because the ranking is about the query, not about the file kind.
-        */}
-        {search.isOpen && ranking.rows.length > 0 && (
-          <>
-            <p className="mb-3 text-label text-text-disabled">
-              按相关度排列
-              {ranking.agent === null || ranking.agent === '' ? '' : ` · 由 ${ranking.agent} 判断`}
-              {/*
-                Said out loud, because a document that never spelled the query
-                arriving in the results is exactly the kind of help that looks
-                like a mistake when it is unexplained.
-              */}
-              {nearbyCount > 0 && ` · 还看了 ${nearbyCount} 条与它们相邻的记录`}
-            </p>
-            <div className="space-y-3">
-              {ranking.rows.map((row) => {
-                const note = rankedNotes.get(row.key);
-                const entry = rankedEntries.get(row.key);
-
-                return (
-                  <div key={row.key}>
-                    {row.reason !== '' && (
-                      <p className="mb-1 text-label text-text-secondary">{row.reason}</p>
-                    )}
-                    {note !== undefined && (
-                      <ul>
-                        {noteRow(note)}
-                        {!search.noteResults.some((hit) => hit.id === note.id) && (
-                          <li className="px-2 text-label text-text-disabled">
-                            没有出现「{query}」，是相邻的记录
-                          </li>
-                        )}
-                      </ul>
-                    )}
-                    {entry !== undefined && (
-                      <>
-                        {!search.results.some((hit) => hit.entry.id === entry.entry.id) && (
-                          <p className="mb-1 text-label text-text-disabled">
-                            没有出现「{query}」，是相邻的记录
-                          </p>
-                        )}
-                        {entryCard(entry)}
-                      </>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-
-        {/*
-          Not rendered at all while a ranking is showing: hiding it in CSS would
-          leave a second copy of every card in the document, and a card carries
-          the entry's identity in an attribute — two of them is a question
-          nothing should have to answer.
-        */}
-        {ranking.rows.length === 0 && (
-          <div
-            className={`mt-0 flex flex-col ${
-              useSingleJournalEditor ? 'min-h-0 flex-1' : ''
-            }`}
-          >
-            {/*
-              The older end is above the newest record (`ADR-0269`), so the
-              control that loads more of it stands there.
-            */}
-            {!useSingleJournalEditor && (
-              <div
-                ref={sentinelRef}
-                data-load-older
-                className={`flex justify-center ${!search.isOpen ? 'order-1 pb-8' : 'order-3 pt-12'}`}
-              >
-                {!search.isOpen && hasMore && (
-                  <button
-                    type="button"
-                    onClick={loadOlder}
-                    className="rounded-full px-4 py-1.5 text-small text-text-disabled hover:bg-bg-ui-hover hover:text-text-primary"
-                  >
-                    更早的记录
-                  </button>
-                )}
-              </div>
             )}
-
-            {/*
-              The stream is one painting layer (`ADR-0276`). A record's own
-              controls carry `z-10` to lift a 24px hit target over its text, and
-              a z-index inside an entry used to compete with the composer's slot
-              directly: a checkbox from the record above was painted **over** the
-              detached panel instead of being covered by it. Isolating the
-              content makes every z-index in an entry local to the stream, so the
-              slot above it — sticky, `z-[4]` — is always the top layer of the
-              column.
-            */}
-            <div
-              data-journal-stream
-              className={
-                useSingleJournalEditor
-                  ? 'isolate min-h-0 flex-1'
-                  : 'order-2 isolate'
-              }
-            >
-              {useSingleJournalEditor ? (
-                <div className="relative h-full min-h-0">
-                  <JournalStreamEditor
-                    ref={journalStreamEditorRef}
-                    entries={streamEntries}
-                    onSave={handleSave}
-                    showGutter={settings.showEditorGutter !== false}
-                    alwaysShowFoldGutter={
-                      settings.alwaysShowFoldGutter === true
-                    }
-                    editorMode={settings.editorMode ?? DEFAULT_EDITOR_MODE}
-                    renderValues={settings.renderValues === true}
-                    renderAttachment={renderStreamAttachment}
-                    onOpenLink={openLink}
-                    highlightedEntryId={highlightedEntryId}
-                    onEntrySelection={setStreamTextSelection}
-                    onTagClick={(tagToken) => {
-                      search.open();
-                      search.setQuery(tagToken);
-                    }}
-                  />
-                  <JournalStreamSignals
-                    signals={streamSignals}
-                    onAcceptTag={(ref, tag) => {
-                      void acceptStreamTag(ref, tag);
-                    }}
-                  />
-                </div>
-              ) : (
-                groups.map((group) => {
-              // Folding is a way of reading the journal, so search results — which
-              // are a flat answer to a question — are never folded.
-              const isFolded = !search.isOpen && foldedDays.has(group.key);
-              const heading =
-                group.key === todayKey && !search.isOpen
-                  ? `今天 · ${group.entries.length} 条随记`
-                  : groupPeriod === 'month'
-                    ? formatJournalMonth(group.key)
-                    : formatJournalDay(group.key);
-              const isChapter = groupPeriod === 'day' && !search.isOpen;
-              const facts = dayFacts.get(group.key);
-              const detail =
-                facts === undefined
-                  ? ''
-                  : [
-                      facts.openTasks > 0 ? `${facts.openTasks} 个待办` : '',
-                      facts.sources > 0 ? `${facts.sources} 条来源` : '',
-                      facts.tags.length > 0 ? `${facts.tags.length} 个标签` : '',
-                    ]
-                      .filter((part) => part !== '')
-                      .join(' · ');
-
-              return (
-                <section
-                  key={group.key}
-                  data-journal-day-section
-                  className={isChapter ? 'mb-8' : group.key === todayKey ? '' : 'mb-5'}
-                >
-                  {/*
-                    Today has a heading of its own like every other day: the
-                    stream grows upward from its live end, so there is no page
-                    title above today to carry the date instead.
-                  */}
-                  {isChapter ? (
-                    <JournalDayHeader
-                      label={group.key === todayKey ? '今天' : formatJournalDay(group.key)}
-                      date={group.key === todayKey ? formatJournalDay(group.key) : undefined}
-                      summary={summariseDay(group)}
-                      detail={detail}
-                      isFolded={isFolded}
-                      onToggle={() => toggleDay(group.key)}
-                    />
-                  ) : (
-                    <h2 className="mb-3 sm:ml-[68px]">
-                      <button
-                        type="button"
-                        aria-expanded={!isFolded}
-                        onClick={() => toggleDay(group.key)}
-                        data-hit-target
-                        className="group/day flex items-center gap-2 text-caption font-medium uppercase tracking-[0.08em] text-text-secondary [--hit-ring:-4px] hover:text-text-primary"
-                      >
-                        <span
-                          data-hover-affordance
-                          className="grid size-4 shrink-0 place-items-center text-text-disabled opacity-0 transition-opacity group-hover/day:opacity-100 group-focus-visible/day:opacity-100"
-                        >
-                          {isFolded ? (
-                            <ChevronRight size={16} />
-                          ) : (
-                            <ChevronDown size={16} />
-                          )}
-                        </span>
-                        <span>{heading}</span>
-                        {isFolded && (
-                          <span className="text-caption font-normal normal-case tracking-normal text-text-disabled">
-                            {summariseDay(group)}
-                          </span>
-                        )}
-                      </button>
-                    </h2>
-                  )}
-
-                  {!isFolded && (
-                    // The stream supplies its own vertical rhythm: each entry
-                    // carries a time rail, dashed track and whitespace.
-                    <div className="flex flex-col">
-                      {isChapter
-                        ? (dayRhythms.get(group.key) ?? []).map((moment) =>
-                            moment.entries.map((ref, entryIndex) =>
-                              entryCard(ref, {
-                                timeLabel: entryIndex === 0 ? moment.label : null,
-                                isClusterMember: entryIndex > 0,
-                              }),
-                            ),
-                          )
-                        : group.entries.map((ref) => entryCard(ref))}
-                    </div>
-                  )}
-                  </section>
-                );
-                })
-              )}
-            </div>
-
-            {/*
-              One composer, at the live end (`ADR-0269`). It sticks to the
-              bottom of the column and detaches into a panel of its own once the
-              reader has scrolled away from it (`ADR-0271`).
-
-              The slot is the card's own paper (`bg-bg-content`) and its spacing
-              is inside it (`pt-2`, not `mt-2`), because a sticky row that
-              paints nothing is a window onto whatever scrolls behind it: at
-              fifty pixels from the live end the composer is still the inline
-              row, and the record under it — a checkbox, usually — showed through
-              the box it was writing in. The paper is invisible at the live end,
-              where there is nothing underneath, and opaque everywhere a row can
-              travel under it (`ADR-0276`).
-            */}
-            {!search.isOpen && (
-              <div
-                data-composer-slot
-                className={`z-[4] bg-bg-content pb-2 pt-2 ${
-                  useSingleJournalEditor
-                    ? 'relative shrink-0'
-                    : 'order-3 sticky bottom-0'
-                }`}
-              >
-                {/*
-                  The way back, offered only while it is needed: the reader has
-                  left the live end, so the composer is already detached, and
-                  the end of the journal is somewhere off screen (`ADR-0271`).
-                  It stands over the composer rather than in a corner, because
-                  what it returns to is the composer.
-                */}
-                {isFloating && (
-                  <button
-                    type="button"
-                    aria-label="回到最新"
-                    title="回到最新"
-                    data-return-to-live-end
-                    onClick={(event) => {
-                      scrollToLiveEnd();
-                      /*
-                       * A pointer press must not pull the phone's keyboard up;
-                       * a key press should land the caret where the reader has
-                       * just arrived.
-                       */
-                      if (event.detail === 0) {
-                        setComposerFocusSignal((token) => token + 1);
-                      }
-                    }}
-                    /*
-                     * A pill with a word rather than a bare arrow (`ADR-0273`):
-                     * a circle over a panel is a mystery until it is pressed,
-                     * and this is the one control on the page that moves the
-                     * reader somewhere they cannot see. It sits on the composer
-                     * it belongs to, as light as a chip — a hairline and one
-                     * shadow, no surface of its own.
-                     */
-                    className="absolute bottom-full left-1/2 mb-2.5 flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-border-subtle bg-bg-content pl-2.5 pr-3.5 text-label text-text-primary shadow-floating transition-colors hover:bg-bg-ui-hover"
-                  >
-                    <ArrowDown size={16} strokeWidth={1.6} aria-hidden="true" className="opacity-70" />
-                    回到最新
-                  </button>
-                )}
-                <JournalComposer
-                  variant="inline"
-                  isFloating={isFloating}
-                  onSubmit={handleCompose}
-                  isSaving={false}
-                  disabled={!isReady}
-                  focusSignal={composerFocusSignal}
-                />
-              </div>
-            )}
-
-            {/*
-              The end of the journal's text, which is where somebody looking for a
-              file that did not show up will arrive (`ADR-0188`).
-            */}
-            {!search.isOpen && (
-              <div className="order-4">
-                <UnreadableFilesNotice folder="journal" files={unreadable} />
-              </div>
-            )}
+            <JournalComposer
+              onSubmit={handleCompose}
+              isSaving={false}
+              disabled={!isReady}
+              focusSignal={composerFocusSignal}
+              todayDay={todayDay}
+            />
           </div>
-        )}
+
+          <div>
+            <UnreadableFilesNotice folder="journal" files={unreadable} />
+          </div>
+        </div>
 
         </div>
         </SystemPageBody>
       </div>
-
-      <AppendToNoteDialog
-        open={isAppending}
-        onClose={() => setIsAppending(false)}
-        onSelect={(slug, title) => {
-          void appendAnswer(slug, title);
-        }}
-      />
 
       <QuickCaptureDialog
         open={quickCapture.isOpen}
@@ -3090,16 +1758,6 @@ const JournalPage = () => {
         onPromote={(target) => {
           void handlePromotion(target);
         }}
-      />
-
-      <SaveQueryDialog
-        open={isSavingView}
-        query={search.query.trim()}
-        existing={activeView}
-        onSave={(name, sort, group) => {
-          void handleSaveView(name, sort, group);
-        }}
-        onClose={() => setIsSavingView(false)}
       />
 
     </SystemPageFrame>

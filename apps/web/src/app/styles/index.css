@@ -136,7 +136,7 @@ body {
  * the margin entirely so the prose keeps the available width.
  */
 [data-journal-page-layout] {
-  --journal-ruler-width: 3.5rem;
+  --journal-ruler-width: 6.5rem;
   --journal-fold-width: 1rem;
   --journal-content-inset: 1.25rem;
   --journal-gutter-width: calc(
@@ -148,6 +148,8 @@ body {
    * the gap between the clock and the writing.
    */
   --journal-axis-width: var(--journal-gutter-width);
+  container-name: journal-page;
+  container-type: inline-size;
 }
 
 [data-journal-editor-surface] {
@@ -172,8 +174,37 @@ body {
   box-sizing: border-box !important;
   margin-left: 0 !important;
   margin-right: auto !important;
-  padding: 2.75rem var(--journal-content-inset) 4rem
+  padding: 2.75rem var(--journal-content-inset) 1.5rem
     calc(var(--journal-axis-width) + var(--journal-content-inset)) !important;
+}
+
+/*
+ * The composer is the next line of the same writing column. It stages a new
+ * file-backed entry instead of becoming part of the virtual document, but its
+ * date rail, text axis and right inset must match CodeMirror exactly.
+ */
+[data-journal-composer] {
+  box-sizing: border-box;
+  width: min(
+    100%,
+    calc(
+      var(--app-measure) + var(--journal-axis-width) +
+        var(--journal-content-inset) + var(--journal-content-inset)
+    )
+  );
+  margin-right: auto;
+  padding-right: var(--journal-content-inset);
+  grid-template-columns: var(--journal-axis-width) minmax(0, 1fr);
+  gap: 0;
+}
+
+/*
+ * The staged row speaks in the document's own type size. Its date sits on the
+ * first prose line and the clock follows underneath, so appending a record does
+ * not visibly change typography or baseline when the file-backed entry appears.
+ */
+[data-journal-composer] [data-composer-now] {
+  margin-top: calc((var(--text-content--line-height) - 1rem) / 2);
 }
 
 /*
@@ -274,6 +305,12 @@ body {
 
   [data-journal-editor-surface] .cm-gutters {
     margin-right: calc(-1 * var(--journal-fold-width));
+  }
+}
+
+@container journal-page (max-width: 40rem) {
+  [data-journal-composer] [data-composer-now] {
+    display: none;
   }
 }
 
@@ -563,7 +600,7 @@ svg.lucide {
  * A control that waits for the pointer has to exist for a finger.
  *
  * Several controls are revealed on hover — an entry's commands, a day's fold
- * chevron, a tab's close button, a saved view's remove button — because on a
+ * chevron, a tab's close button, a reference's remove button — because on a
  * stream a permanent button per row turns reading into scanning a toolbar
  * (`ADR-0034`). A touch screen has no hover to give: the pointer arrives and
  * leaves in the same gesture, and whether the browser keeps `:hover` after a

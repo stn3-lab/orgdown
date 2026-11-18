@@ -1,6 +1,6 @@
 # ADR-0345: The Journal Stream Is One CodeMirror Document Over Many Files
 
-* **Status**: Accepted, revised by ADR-0346
+* **Status**: Accepted, revised by ADR-0346 and ADR-0347
 * **Date**: 2026-11-12
 * **Deciders**: OrgDown product owner and maintainers
 * **Revises**: `ADR-0291` §1, §4 and `ADR-0343` §3

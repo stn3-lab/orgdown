@@ -36,7 +36,6 @@ describe('parseWorkspaceSettings', () => {
       captureShortcuts: DEFAULT_CAPTURE_SHORTCUTS,
       contextCapture: true,
       activityCapture: false,
-      savedQueries: [],
       tagRules: [],
       calendarSources: CALENDAR_SOURCE_KEYS,
       calendarFeedUrl: null,
@@ -93,7 +92,6 @@ describe('parseWorkspaceSettings', () => {
       captureShortcuts: DEFAULT_CAPTURE_SHORTCUTS,
       contextCapture: true,
       activityCapture: false,
-      savedQueries: [],
       tagRules: [],
       calendarSources: CALENDAR_SOURCE_KEYS,
       calendarFeedUrl: null,
@@ -454,7 +452,6 @@ describe('read/writeWorkspaceSettings', () => {
       captureShortcuts: { blank: 'Alt+C', context: 'Alt+V' },
       contextCapture: false,
       activityCapture: false,
-      savedQueries: [{ name: '待整理', query: 'todo:open' }],
       tagRules: [{ name: '会议跟进', query: 'tag:会议', add: ['待跟进'], enabled: false }],
       calendarSources: CALENDAR_SOURCE_KEYS,
       calendarFeedUrl: null,
@@ -504,7 +501,6 @@ describe('read/writeWorkspaceSettings', () => {
       captureShortcuts: { blank: 'Alt+C', context: 'Alt+V' },
       contextCapture: false,
       activityCapture: false,
-      savedQueries: [{ name: '待整理', query: 'todo:open' }],
       tagRules: [{ name: '会议跟进', query: 'tag:会议', add: ['待跟进'], enabled: false }],
       calendarSources: CALENDAR_SOURCE_KEYS,
       calendarFeedUrl: null,
@@ -563,57 +559,6 @@ describe('read/writeWorkspaceSettings', () => {
     expect(parseWorkspaceSettings('{"activityCapture":false}').activityCapture).toBe(false);
     expect(parseWorkspaceSettings('{"activityCapture":"yes"}').activityCapture).toBe(false);
     expect(parseWorkspaceSettings(null).activityCapture).toBe(false);
-  });
-
-  it('reads the views a workspace keeps', () => {
-    const settings = parseWorkspaceSettings(
-      '{"savedQueries":[{"name":"待整理","query":"todo:open -tag:archive"}]}',
-    );
-
-    expect(settings.savedQueries).toEqual([{ name: '待整理', query: 'todo:open -tag:archive' }]);
-    // Nothing saved is the normal case, and it costs no rows in the rail.
-    expect(parseWorkspaceSettings(null).savedQueries).toEqual([]);
-  });
-
-  it('drops a view it cannot list', () => {
-    /*
-     * A view whose name is missing cannot be shown, and inventing one would put
-     * a row in the rail the user never made. The good ones survive beside it.
-     */
-    const settings = parseWorkspaceSettings(
-      JSON.stringify({
-        savedQueries: [
-          { name: '', query: 'tag:work' },
-          { name: '无查询' },
-          { query: 'tag:work' },
-          'nonsense',
-          { name: ' 待整理 ', query: ' todo:open ' },
-        ],
-      }),
-    );
-
-    expect(settings.savedQueries).toEqual([{ name: '待整理', query: 'todo:open' }]);
-  });
-
-  it('reads a view’s order and section size, and drops ones it does not know', () => {
-    /*
-     * A view remembers how its answers are read (`ADR-0117`). An order nobody
-     * recognises is dropped rather than repaired: a view that says "sort by
-     * whatever" has not asked for anything, and the default is exactly that.
-     */
-    const settings = parseWorkspaceSettings(
-      JSON.stringify({
-        savedQueries: [
-          { name: '还没处理', query: 'in:journal', sort: 'oldest', group: 'month' },
-          { name: '随便', query: 'in:journal', sort: 'shuffle', group: 'week' },
-        ],
-      }),
-    );
-
-    expect(settings.savedQueries).toEqual([
-      { name: '还没处理', query: 'in:journal', sort: 'oldest', group: 'month' },
-      { name: '随便', query: 'in:journal' },
-    ]);
   });
 
   it('defaults to weekly when nothing has been saved', async () => {

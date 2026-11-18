@@ -105,7 +105,7 @@ describe('linking to a note from an entry', () => {
     await waitFor(() => {
       expect(
         EditorView.findFromDOM(editor as HTMLElement)?.state.doc.toString(),
-      ).toBe('* 读完了 [[orgdown://note/reading][Reading notes]]');
+      ).toBe('读完了 [[orgdown://note/reading][Reading notes]]');
     });
 
     await waitFor(async () => {

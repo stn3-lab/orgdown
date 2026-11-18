@@ -96,7 +96,7 @@ describe('journalVirtualDocument ordering', () => {
     ).toEqual(['b', 'a']);
   });
 
-  it('renders mixed bucket heading depths as one visual level', () => {
+  it('splices source text without injecting display headings', () => {
     const document = composeJournalVirtualDocument(
       [
         refOf(
@@ -119,12 +119,26 @@ describe('journalVirtualDocument ordering', () => {
       'file',
     );
 
-    expect(document.text).toBe('* Daily entry\n\n* Weekly entry');
+    expect(document.text).toBe('Daily entry\n\nWeekly entry');
     expect(
       document.segments.map(
-        (segment) => segment.contentFrom - segment.from,
+        (segment) => segment.from,
       ),
-    ).toEqual([2, 2]);
+    ).toEqual([0, 13]);
+  });
+
+  it('preserves stars that are part of the source text', () => {
+    const document = composeJournalVirtualDocument([
+      refOf(
+        'source-heading',
+        '* 11:12 MDP Info\n\nBody',
+        '2026-07-27T03:12:00.000Z',
+        '2026-07-27',
+      ),
+    ]);
+
+    expect(document.text).toBe('* 11:12 MDP Info\n\nBody');
+    expect(document.segments[0]?.to).toBe(document.text.length);
   });
 
   it('builds day ranges from the ordered segments', () => {
@@ -168,7 +182,7 @@ describe('journalVirtualDocument ordering', () => {
       '2026-07-27',
     );
     const document = composeJournalVirtualDocument([first, second]);
-    const from = document.segments[1]?.contentFrom ?? 0;
+    const from = document.segments[1]?.from ?? 0;
     const value = `${document.text.slice(0, from)}Revised${document.text.slice(
       from + 'Second'.length,
     )}`;

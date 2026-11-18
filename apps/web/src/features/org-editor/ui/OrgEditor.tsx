@@ -278,7 +278,8 @@ export interface OrgEditorHandle {
    * same transaction (`ADR-0345`).
    *
    * @param changes - Ranges to replace in the current document.
-   * @param options - Whether to preserve the viewport.
+   * @param options - Whether to preserve the viewport and effects to dispatch
+   *   in the same transaction.
    */
   readonly applyChanges: (
     changes: readonly {
@@ -288,8 +289,15 @@ export interface OrgEditorHandle {
     }[],
     options?: {
       readonly preserveViewport?: boolean;
+      readonly effects?: readonly StateEffect<unknown>[];
     },
   ) => void;
+  /**
+   * Dispatches host-owned state effects without changing the document.
+   *
+   * @param effects - Effects understood by the host extensions.
+   */
+  readonly applyEffects: (effects: readonly StateEffect<unknown>[]) => void;
   /**
    * Puts the caret where the pointer landed.
    *
@@ -832,10 +840,18 @@ const OrgEditor = ({
           options?.preserveViewport === true
             ? view.scrollSnapshot().map(changeSet)
             : undefined;
-        view.dispatch({
-          changes: changeSet,
-          effects: snapshotEffect === undefined ? [] : [snapshotEffect],
-        });
+        const effects: StateEffect<unknown>[] = [
+          ...(snapshotEffect === undefined ? [] : [snapshotEffect]),
+          ...(options?.effects ?? []),
+        ];
+        view.dispatch({ changes: changeSet, effects });
+      },
+      applyEffects: (effects) => {
+        const view = viewRef.current;
+        if (view === null || effects.length === 0) {
+          return;
+        }
+        view.dispatch({ effects });
       },
       lineTop: (line) => {
         const view = viewRef.current;

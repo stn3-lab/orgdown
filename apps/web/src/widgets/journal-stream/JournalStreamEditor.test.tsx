@@ -115,7 +115,7 @@ describe('JournalStreamEditor', () => {
 
     await waitFor(() =>
       expect(view?.state.doc.toString()).toBe(
-        '* 08:00 Older record\n\n* 09:00 Current record',
+        '08:00 Older record\n\n09:00 Current record',
       ),
     );
     expect(EditorView.findFromDOM(editor as HTMLElement)).toBe(view);
@@ -146,7 +146,7 @@ describe('JournalStreamEditor', () => {
 
     await waitFor(() =>
       expect(view?.state.doc.toString()).toBe(
-        '* 09:00 Current record\n\n* 09:10 New record',
+        '09:00 Current record\n\n09:10 New record',
       ),
     );
     expect(EditorView.findFromDOM(editor as HTMLElement)).toBe(view);
@@ -187,7 +187,7 @@ describe('JournalStreamEditor', () => {
 
     await waitFor(() =>
       expect(view?.state.doc.toString()).toBe(
-        '* 09:05 Second record\n\n* 09:00 First record',
+        '09:05 Second record\n\n09:00 First record',
       ),
     );
     expect(EditorView.findFromDOM(editor as HTMLElement)).toBe(view);
@@ -220,7 +220,7 @@ describe('JournalStreamEditor', () => {
     );
 
     await waitFor(() =>
-      expect(view?.state.doc.toString()).toBe('* 09:05 Second record'),
+      expect(view?.state.doc.toString()).toBe('09:05 Second record'),
     );
     expect(ref.current?.contentOf(first)).toBeNull();
   });
@@ -247,7 +247,7 @@ describe('JournalStreamEditor', () => {
     );
 
     await waitFor(() =>
-      expect(view?.state.doc.toString()).toBe('* 09:00 Changed elsewhere'),
+      expect(view?.state.doc.toString()).toBe('09:00 Changed elsewhere'),
     );
     expect(ref.current?.contentOf(first)).toBe('09:00 Changed elsewhere');
     expect(ref.current?.isDirty()).toBe(false);
@@ -286,7 +286,7 @@ describe('JournalStreamEditor', () => {
     );
 
     await waitFor(() =>
-      expect(view.state.doc.toString()).toBe('* 09:00 Unsaved draft'),
+      expect(view.state.doc.toString()).toBe('09:00 Unsaved draft'),
     );
     expect(ref.current?.contentOf(first)).toBe('09:00 Unsaved draft');
     expect(ref.current?.isDirty()).toBe(true);
@@ -295,6 +295,49 @@ describe('JournalStreamEditor', () => {
       await ref.current?.flush();
     });
     expect(onSave).toHaveBeenCalledWith(first, '09:00 Unsaved draft');
+  });
+
+  it('keeps a trailing blank line through a normalised file refresh', async () => {
+    const first = refOf('first', '09:00 First record');
+    const ref = createRef<JournalStreamEditorHandle>();
+    const onSave = vi.fn(async () => undefined);
+    const { rerender } = render(
+      <JournalStreamEditor ref={ref} entries={[first]} onSave={onSave} />,
+    );
+    const editor = await screen.findByLabelText('随记');
+    const view = EditorView.findFromDOM(editor as HTMLElement);
+    if (view === null) {
+      throw new Error('The stream editor did not mount.');
+    }
+
+    act(() => {
+      view.dispatch({
+        changes: { from: view.state.doc.length, insert: '\n' },
+        selection: { anchor: view.state.doc.length + 1 },
+      });
+    });
+    await act(async () => {
+      await ref.current?.flush();
+    });
+
+    /*
+     * The file layer trims a content-only blank line. The refresh that follows
+     * must not replace the editor with that trimmed copy while the caret is
+     * still on the deliberate blank line.
+     */
+    rerender(
+      <JournalStreamEditor
+        ref={ref}
+        entries={[refOf('first', '09:00 First record')]}
+        onSave={onSave}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(view.state.doc.toString()).toBe('09:00 First record\n');
+      expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    });
+    expect(EditorView.findFromDOM(editor as HTMLElement)).toBe(view);
   });
 
   it('draws the date and time in the source gutter, not the document', async () => {
@@ -316,7 +359,7 @@ describe('JournalStreamEditor', () => {
     );
     expect(document.querySelector('.cm-journalRuler')).not.toBeNull();
     expect(document.querySelector('[data-journal-entry-marker]')).toBeNull();
-    expect(view?.state.doc.toString()).toBe('* 09:00 First record');
+    expect(view?.state.doc.toString()).toBe('09:00 First record');
   });
 
   it('keeps the clock gutter when fold controls are turned off', async () => {

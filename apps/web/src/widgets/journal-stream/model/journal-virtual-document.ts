@@ -1,8 +1,4 @@
 import type { JournalEntryRef } from '@/entities/journal-entry/api/journal-repository';
-import {
-  contentFromEntryDocument,
-  entryAsDocument,
-} from '@/widgets/journal-stream/model/entry-document';
 
 /**
  * How the journal orders records before they become one editable document.
@@ -21,14 +17,10 @@ export interface JournalVirtualSegment {
   readonly day: string;
   /** Capture time in epoch milliseconds, or `null` when the source has none. */
   readonly occurredAt: number | null;
-  /** Start of the rendered entry, including its heading prefix. */
+  /** Start of the entry's source text. */
   readonly from: number;
-  /** End of the rendered entry, excluding the separator before the next one. */
+  /** End of the entry's source text, excluding the separator. */
   readonly to: number;
-  /** Start of the editable content after the entry's heading prefix. */
-  readonly contentFrom: number;
-  /** End of the editable content. */
-  readonly contentTo: number;
 }
 
 /** One contiguous day in reading order. */
@@ -67,16 +59,6 @@ export interface JournalVirtualChangeResult {
     readonly content: string;
   }[];
 }
-
-/**
- * The one heading depth every journal entry receives in the virtual document.
- *
- * A bucket's storage heading is structural, not part of the writer's visual
- * hierarchy. Rendering the stored depth would make entries from daily and
- * weekly buckets start at different horizontal positions even though they are
- * peers in the journal.
- */
-const JOURNAL_DISPLAY_HEADING_LEVEL = 1;
 
 const dayOf = (ref: JournalEntryRef): string =>
   ref.entry.day === '' ? ref.bucket.id.slice(0, 10) : ref.entry.day;
@@ -208,21 +190,20 @@ export const composeJournalVirtualDocument = (
   let offset = 0;
 
   for (const [index, ref] of ordered.entries()) {
-    const text = entryAsDocument(
-      ref.entry.content,
-      JOURNAL_DISPLAY_HEADING_LEVEL,
-    );
+    /*
+     * The virtual document is a splice of the files, not a second source
+     * format. Entry identity belongs to the segment map and its decorations;
+     * adding display stars here would turn presentation into editable text.
+     */
+    const text = ref.entry.content;
     const from = offset;
     const to = from + text.length;
-    const headingWidth = JOURNAL_DISPLAY_HEADING_LEVEL + 1;
     segments.push({
       ref,
       day: dayOf(ref),
       occurredAt: timeOf(ref),
       from,
       to,
-      contentFrom: Math.min(from + headingWidth, to),
-      contentTo: to,
     });
     parts.push(text);
     offset = to;
@@ -323,13 +304,10 @@ export const mapJournalVirtualChange = (
     (segment): JournalVirtualSegment => {
       const from = mapPosition(segment.from, changes, -1);
       const to = mapPosition(segment.to, changes, 1);
-      const headingWidth = segment.contentFrom - segment.from;
       return {
         ...segment,
         from,
         to,
-        contentFrom: Math.min(from + headingWidth, to),
-        contentTo: to,
       };
     },
   );
@@ -338,7 +316,7 @@ export const mapJournalVirtualChange = (
     .filter((segment) => touched.has(segment.ref.entry.id))
     .map((segment) => ({
       ref: segment.ref,
-      content: contentFromEntryDocument(readText(segment.from, segment.to)),
+      content: readText(segment.from, segment.to),
     }));
 
   return { segments, days: journalVirtualDays(segments), changed };
@@ -357,7 +335,7 @@ export const journalVirtualContents = (
 ): readonly { readonly ref: JournalEntryRef; readonly content: string }[] =>
   document.segments.map((segment) => ({
     ref: segment.ref,
-    content: contentFromEntryDocument(readText(segment.from, segment.to)),
+    content: readText(segment.from, segment.to),
   }));
 
 const shiftedDocument = (
@@ -376,8 +354,6 @@ const shiftSegment = (
   ...segment,
   from: segment.from + offset,
   to: segment.to + offset,
-  contentFrom: segment.contentFrom + offset,
-  contentTo: segment.contentTo + offset,
 });
 
 /**

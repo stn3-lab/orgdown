@@ -32,16 +32,6 @@ const BackControl = () => {
   );
 };
 
-/** Stands in for the window chrome's one search entrance. */
-const TitlebarSearchControl = () => {
-  const navigate = useNavigate();
-  return (
-    <button type="button" onClick={() => navigate('/?search=1')}>
-      窗口搜索
-    </button>
-  );
-};
-
 const renderPage = (initialEntries: readonly string[] = ['/']) =>
   render(
     <WorkspaceProvider>
@@ -52,7 +42,6 @@ const renderPage = (initialEntries: readonly string[] = ['/']) =>
               <Route path="/settings" element={<SettingsPage />} />
             </Routes>
             <BackControl />
-            <TitlebarSearchControl />
           </MemoryRouter>
       </CommandProvider>
     </WorkspaceProvider>,
@@ -191,7 +180,7 @@ describe('JournalPage', () => {
      * the painted area for the same reason: an 8px margin above it was a window.
      */
     expect(slot).toHaveClass('bg-bg-content');
-    expect(slot).toHaveClass('pt-2');
+    expect(slot).toHaveClass('pt-0');
     expect(slot).not.toHaveClass('mt-2');
     /*
      * The stream is its own stacking context (`ADR-0276`): a record's hit target
@@ -247,6 +236,7 @@ describe('JournalPage', () => {
       </WorkspaceProvider>,
     );
 
+    await screen.findByText('还没有记录。');
     await screen.findByLabelText('写点什么');
     const scroller = streamEditor().scrollDOM;
     /*
@@ -256,15 +246,8 @@ describe('JournalPage', () => {
     Object.defineProperties(scroller, {
       scrollHeight: { configurable: true, value: 2000 },
       clientHeight: { configurable: true, value: 800 },
-      scrollTop: { configurable: true, writable: true, value: 0 },
+      scrollTop: { configurable: true, writable: true, value: 2000 },
     });
-    /*
-     * The editor initially scrolls itself to the live end in a frame. Wait for
-     * that placement before stating a different reader position, otherwise the
-     * pending frame moves the reader back to 2000 while the click is underway.
-     */
-    await waitFor(() => expect(scroller.scrollTop).toBe(2000));
-    scroller.scrollTop = 0;
     const scrollTo = vi.fn();
     Object.defineProperty(scroller, 'scrollTo', {
       configurable: true,
@@ -283,7 +266,12 @@ describe('JournalPage', () => {
      * (`ADR-0291`).
      */
     act(() => {
+      // State the starting point explicitly instead of relying on the editor's
+      // opening animation, which jsdom cannot measure until this test sets it.
+      scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: 100 }));
+      scroller.dispatchEvent(new Event('scroll'));
       scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
+      scroller.scrollTop = 0;
       scroller.dispatchEvent(new Event('scroll'));
     });
 
@@ -349,6 +337,10 @@ describe('JournalPage', () => {
       clientHeight: { configurable: true, value: 800 },
       scrollTop: { configurable: true, writable: true, value: 1200 },
     });
+    // The editor places the opening view at the live end in its first frame.
+    // Let that placement land before simulating the reader moving away.
+    await waitFor(() => expect(scroller.scrollTop).toBe(2000));
+    scroller.scrollTop = 1200;
 
     act(() => {
       scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
@@ -541,45 +533,6 @@ describe('JournalPage', () => {
     expect(screen.queryByRole('button', { name: '设置' })).not.toBeInTheDocument();
   });
 
-  it('searches every bucket from the header', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    const composer = await screen.findByLabelText('写点什么');
-    await user.click(composer);
-    await user.type(composer, '买燕麦奶 #购物');
-    await user.keyboard('{Enter}');
-    await waitFor(() => expect(streamText()).toContain('#购物'));
-
-    await user.click(screen.getByRole('button', { name: '窗口搜索' }));
-    await user.type(screen.getByLabelText('搜索工作区'), '#购物');
-
-    await waitFor(() => expect(screen.getByText('找到 1 条')).toBeInTheDocument());
-    // The composer is out of the way while searching.
-    expect(screen.queryByLabelText('写点什么')).not.toBeInTheDocument();
-  });
-
-  it('turns a clicked tag into a search', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    const composer = await screen.findByLabelText('写点什么');
-    await user.click(composer);
-    await user.type(composer, '整理资料 #工作');
-    await user.keyboard('{Enter}');
-
-    /*
-     * Tag clicks are cursor/token-driven inside CodeMirror rather than React
-     * buttons. The page-level guarantee is that the same spelling reaches the
-     * one search entrance.
-     */
-    await waitFor(() => expect(streamText()).toContain('#工作'));
-    await user.click(screen.getByRole('button', { name: '窗口搜索' }));
-    await user.type(screen.getByLabelText('搜索工作区'), '#工作');
-
-    await waitFor(() => expect(screen.getByLabelText('搜索工作区')).toHaveValue('#工作'));
-  });
-
   it('toggles a task checkbox without entering edit mode', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -601,45 +554,11 @@ describe('JournalPage', () => {
     expect(screen.queryByLabelText('编辑条目')).not.toBeInTheDocument();
   });
 
-  it('keeps export reachable while searching', async () => {
-    renderPage(['/?search=1']);
-
-    // Narrowing the journal down is pointless if the result cannot leave.
-    expect(await screen.findByRole('button', { name: '导出' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '关闭搜索' })).toBeInTheDocument();
-  });
-
-  it('opens search when the window sends its search address', async () => {
-    renderPage(['/?search=1']);
-
-    expect(await screen.findByLabelText('搜索工作区')).toBeInTheDocument();
-  });
-
   it('does not put a second search entrance inside the journal card', async () => {
     renderPage();
 
     expect(await screen.findByLabelText('写点什么')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '搜索' })).not.toBeInTheDocument();
-  });
-
-  it('keeps a query as a view, and then says it already is one', async () => {
-    const user = userEvent.setup();
-    renderPage(['/?search=1']);
-
-    await user.type(await screen.findByLabelText('搜索工作区'), 'todo:open');
-
-    await user.click(await screen.findByRole('button', { name: '保存为视图' }));
-    await user.type(await screen.findByLabelText('视图名称'), '待整理');
-    await user.click(screen.getByRole('button', { name: '保存视图' }));
-
-    expect(await screen.findByText(/已保存视图「待整理」/)).toBeInTheDocument();
-    /*
-     * The button now names the view: a query that is already saved should not
-     * invite the user to save the same search again under another name.
-     */
-    await waitFor(() =>
-     expect(screen.getByRole('button', { name: '视图「待整理」' })).toBeInTheDocument(),
-   );
   });
 
   it('undoes a capture with the keyboard and redoes it', async () => {
@@ -727,36 +646,6 @@ describe('JournalPage', () => {
     await user.type(paletteSearch, 'fold');
 
     expect(await screen.findByText('没有匹配的命令。')).toBeInTheDocument();
-  });
-
-  it('offers the tag vocabulary while searching and filters by it', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    const composer = await screen.findByLabelText('写点什么');
-    await user.click(composer);
-    await user.type(composer, '买燕麦奶 #购物');
-    await user.keyboard('{Enter}');
-    await user.click(composer);
-    await user.type(composer, '开会 #工作');
-    await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByText('开会')).toBeInTheDocument());
-
-    await user.click(screen.getByRole('button', { name: '窗口搜索' }));
-
-    // The vocabulary answers "what did I tag things with?" without the user
-    // having to remember a tag first.
-    const chip = await screen.findByRole('button', { name: '#购物 1' });
-    await user.click(chip);
-
-    await waitFor(() => {
-      expect(screen.getByLabelText('搜索工作区')).toHaveValue('#购物');
-    });
-    // Results arrive after the search debounce.
-    await waitFor(() => {
-      expect(screen.getByText(/买燕麦奶/)).toBeInTheDocument();
-    });
-    expect(screen.queryByText('开会')).not.toBeInTheDocument();
   });
 
   it('exports the current view as a Markdown download', async () => {

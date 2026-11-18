@@ -269,15 +269,6 @@ export interface WorkspaceSettings {
    */
   readonly contextCapture?: boolean;
   /**
-   * Queries the user named and kept (`F-OE-014` US14.9).
-   *
-   * Stored with the workspace rather than in the browser: a view is a way of
-   * looking at these notes, so it belongs with them. The rail lists them, and
-   * opening one is a search — the same search the box runs, so a view can never
-   * mean something the query language cannot say.
-   */
-  readonly savedQueries?: readonly SavedQuery[];
-  /**
    * Rules that tag what they match, as it is captured (`F-IA-002` US-IA-002.4).
    *
    * A rule is a **query the user already knows how to write** plus the tags to
@@ -434,41 +425,6 @@ export interface WorkspaceSettings {
   readonly textSize?: TextSize;
 }
 
-/** A query the user named. */
-export interface SavedQuery {
-  /** What the rail shows. */
-  readonly name: string;
-  /** The query itself, exactly as it would be typed into the search box. */
-  readonly query: string;
-  /**
-   * The order this view's results are read in (`F-OE-014`).
-   *
-   * Absent means "the way the files came" — the same order an ad-hoc search
-   * shows — so a view saved before this field existed keeps working, and so does
-   * one whose author never thought about it.
-   */
-  readonly sort?: SavedQuerySort;
-  /**
-   * How much of the calendar one section of this view holds.
-   *
-   * Absent means the workspace's own reading habit (`groupEntriesBy`), which is
-   * what a search box that is not a view uses.
-   */
-  readonly group?: SavedQueryGroup;
-}
-
-/**
- * How a view orders its results (`F-OE-014`).
- *
- * `document` is the order the files themselves are in — newest bucket first —
- * which is what a search shows; `oldest` reads a view built for review; `title`
- * reads one built to be browsed.
- */
-export type SavedQuerySort = 'document' | 'oldest' | 'title';
-
-/** How much of the calendar one section of a view holds. */
-export type SavedQueryGroup = 'day' | 'month';
-
 /**
  * A rule that tags what it matches (`F-IA-002` US-IA-002.4, US-IA-002.6).
  *
@@ -505,23 +461,6 @@ export interface TagRule {
   readonly enabled?: boolean;
 }
 
-/** The orders a view may ask for, for the two readers of this field. */
-export const SAVED_QUERY_SORTS: readonly SavedQuerySort[] = ['document', 'oldest', 'title'];
-
-/** The section sizes a view may ask for. */
-export const SAVED_QUERY_GROUPS: readonly SavedQueryGroup[] = ['day', 'month'];
-
-/** Whether a value is an order a view may ask for. */
-export const isSavedQuerySort = (value: unknown): value is SavedQuerySort =>
-  typeof value === 'string' && SAVED_QUERY_SORTS.includes(value as SavedQuerySort);
-
-/** Whether a value is a section size a view may ask for. */
-export const isSavedQueryGroup = (value: unknown): value is SavedQueryGroup =>
-  typeof value === 'string' && SAVED_QUERY_GROUPS.includes(value as SavedQueryGroup);
-
-/** Longest name kept; a row in a rail is not a document. */
-const SAVED_QUERY_NAME_LIMIT = 40;
-
 /**
  * Reads a list of note names out of a configuration document.
  *
@@ -557,56 +496,6 @@ export const parseNoteSlugs = (value: unknown): readonly string[] => {
     slugs.push(slug);
   }
   return slugs;
-};
-
-/**
- * Reads the saved queries out of a configuration document.
- *
- * Malformed entries are dropped rather than repaired: a view whose name is
- * missing cannot be listed, and inventing one would put a row in the rail the
- * user never made.
- *
- * @param value - The raw `savedQueries` field.
- * @returns The queries that are usable.
- */
-const parseSavedQueries = (value: unknown): readonly SavedQuery[] => {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  return value.flatMap((entry): SavedQuery[] => {
-    if (typeof entry !== 'object' || entry === null) {
-      return [];
-    }
-    const record = entry as {
-      readonly name?: unknown;
-      readonly query?: unknown;
-      readonly sort?: unknown;
-      readonly group?: unknown;
-    };
-    if (typeof record.name !== 'string' || typeof record.query !== 'string') {
-      return [];
-    }
-
-    const name = record.name.trim();
-    const query = record.query.trim();
-    if (name === '' || query === '') {
-      return [];
-    }
-    /*
-     * An order or a section size nobody recognises is dropped rather than
-     * repaired: a view that says "sort by whatever" has not asked for anything,
-     * and the default is exactly that.
-     */
-    return [
-      {
-        name: name.slice(0, SAVED_QUERY_NAME_LIMIT),
-        query,
-        ...(isSavedQuerySort(record.sort) ? { sort: record.sort } : {}),
-        ...(isSavedQueryGroup(record.group) ? { group: record.group } : {}),
-      },
-    ];
-  });
 };
 
 /** Longest rule name kept; a row in a list is not a document. */
@@ -789,7 +678,6 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   captureShortcuts: DEFAULT_CAPTURE_SHORTCUTS,
   contextCapture: true,
   activityCapture: false,
-  savedQueries: [],
   tagRules: [],
   calendarSources: CALENDAR_SOURCE_KEYS,
   calendarFeedUrl: null,
@@ -854,7 +742,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly chatPlacement?: unknown;
     readonly startup?: unknown;
     readonly exportLayout?: unknown;
-    readonly savedQueries?: unknown;
     readonly tagRules?: unknown;
     readonly calendarSources?: unknown;
     readonly calendarFeedUrl?: unknown;
@@ -940,7 +827,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     captureShortcuts: readCaptureShortcuts(text),
     contextCapture: readContextCapture(text),
     activityCapture: readActivityCapture(text),
-    savedQueries: parseSavedQueries(record.savedQueries),
     tagRules: parseTagRules(record.tagRules),
     calendarSources: parseCalendarSources(record.calendarSources),
     calendarFeedUrl: parseFeedUrl(record.calendarFeedUrl),

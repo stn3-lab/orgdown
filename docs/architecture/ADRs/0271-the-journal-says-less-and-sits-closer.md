@@ -1,6 +1,6 @@
 # ADR-0271: The Journal Says Less, and Sits Closer
 
-* **Status**: Accepted
+* **Status**: Accepted, revised by ADR-0348
 * **Date**: 2026-10-28
 * **Deciders**: OrgDown product owner and maintainers (third pass of the Mist
   comparison against the prototype)
@@ -57,24 +57,15 @@ The two that remain answer a question the row cannot answer by itself: where the
 text came from, and whether it is still open. The default label is gone, and so is
 the fallback branch that used to produce it.
 
-### 2. The composer is a box, and says one word
+### 2. The composer is the next row, and says one word
 
 * Two rows of writing (`rows={2}`, `min-h-[3rem]`), so a first sentence does not
   immediately scroll.
 * At the live end it is a record row: the `现在` time capsule, the dashed track,
   the hollow node, the placeholder. No `新记录 · 写进今天`.
-* Detached, it becomes a **panel of its own** rather than a bar: 12px radius
-  (`rounded-overlay`), `bg-prompt-surface`, one `border-border-subtle` hairline,
-  `p-3`, and `shadow-overlay`. It is an object above the plane, and it reads as
-  one. `prompt-surface` is the plane's own neutral in the light appearance and
-  one step up from the card in the dark one: a panel that floats over white
-  paper cannot be white as well. The single word `现在` — not `新记录`, and
-  deliberately not `font-mono` — says when the text will land without
-  re-describing the box.
-* The slot around the panel paints nothing. It used to fade the card into the
-  column with a gradient, which was there for a translucent bar; with an opaque
-  panel the gradient's only remaining effect was to let the row behind it — a
-  checkbox, usually — show through above the box.
+* The current revision keeps one inline row at the live end. `ADR-0348` removes
+  the detached panel treatment: the row uses the document's `text-content`
+  scale and shares the source text axis, so no card appears around it.
 
 ### 3. The edit state is the row
 
@@ -94,12 +85,12 @@ things, and a keyboard reader does not need a caption to use a text field.
 Two records sit about 10px apart and two days 20px apart: a day reads as a block,
 a record as a line. The mobile timestamp and the footer follow the same step.
 
-### 5. `回到底部` appears only when there is somewhere to go
+### 5. `回到最新` appears only when there is somewhere to go
 
 When the reader is more than 120px from the live end — the same threshold that
-detaches the composer — a 32px circle is drawn above the panel, centred on it:
-`bg-bg-content`, `border-border-default`, `shadow-card`, a 16px `ArrowDown`,
-`aria-label="回到底部"`. It scrolls to the live end with `behavior: 'smooth'`
+detaches the composer — a compact pill is drawn above the row, centred on it:
+`bg-bg-content`, `border-border-subtle`, `shadow-floating`, a 16px `ArrowDown`,
+`aria-label="回到最新"`. It scrolls to the live end with `behavior: 'smooth'`
 unless the reader asked for reduced motion. Arriving removes the condition, so the
 button removes itself.
 
@@ -121,10 +112,9 @@ in motion is not.
 * `[data-entry-kind]` no longer exists on an ordinary record. `JournalPage`'s
   tests and `continuous-stream-probe` assert the two surviving labels and the
   absence of `捕获`.
-* The detached composer is a measured object: its radius, surface, hairline and
-  shadow are probe-visible, and `theme-toggle-probe` asserts them in both
-  appearances.
-* `journal-direction-probe` asserts `回到底部` in three states: absent at the live
+* The composer is one inline row with no detached card treatment. Its text uses
+  `text-content`, and its axis begins on the same left edge as the source.
+* `journal-direction-probe` asserts `回到最新` in three states: absent at the live
   end, present after scrolling away, and gone after the click; the offer is also
   absent over search results.
 * A denser stream means the scrollport holds more of a day; the composer's

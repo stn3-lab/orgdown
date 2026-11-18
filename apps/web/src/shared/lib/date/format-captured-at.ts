@@ -11,6 +11,21 @@ const parseTimestamp = (isoTimestamp: string): Date | null => {
 };
 
 /**
+ * Parses the workspace's canonical local-day spelling.
+ *
+ * @param day - Local day, `YYYY-MM-DD`.
+ * @returns A local date, or `null` when the value is not a real calendar day.
+ */
+const parseJournalDay = (day: string): Date | null => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (match === null) {
+    return null;
+  }
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return toLocalDay(date) === day ? date : null;
+};
+
+/**
  * Renders a moment as the local calendar day.
  * @param date - Moment to convert.
  * @returns Local day, `YYYY-MM-DD`.
@@ -22,6 +37,38 @@ export const toLocalDay = (date: Date): string =>
  * The Chinese names of the week, for the two places a day is written out.
  */
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
+
+/**
+ * Names a calendar day for both the fixed reading stamp and the stream gutter.
+ *
+ * "今天" stays relative, a date in the current year drops the year, and an
+ * earlier year keeps it. Keeping this in one function is what stops the two
+ * places from drifting into different date vocabularies.
+ *
+ * @param date - Parsed local date.
+ * @param todayDay - Local day the reader is in, `YYYY-MM-DD`.
+ * @returns e.g. `今天`, `9月7日 周一` or `2025年9月7日 周一`.
+ */
+const formatJournalDayFromDate = (date: Date, todayDay: string): string => {
+  if (toLocalDay(date) === todayDay) {
+    return '今天';
+  }
+  const sameYear = String(date.getFullYear()) === todayDay.slice(0, 4);
+  const year = sameYear ? '' : `${date.getFullYear()}年`;
+  return `${year}${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAYS[date.getDay()]}`;
+};
+
+/**
+ * Names one local day using the same vocabulary as the toolbar.
+ *
+ * @param day - Local day, `YYYY-MM-DD`.
+ * @param todayDay - Local day the reader is in, `YYYY-MM-DD`.
+ * @returns e.g. `今天`, `9月7日 周一` or `2025年9月7日 周一`.
+ */
+export const formatJournalDayLabel = (day: string, todayDay: string): string => {
+  const date = parseJournalDay(day);
+  return date === null ? day : formatJournalDayFromDate(date, todayDay);
+};
 
 /**
  * Renders the time of day, for the muted label beside a journal block.
@@ -77,13 +124,7 @@ export const formatJournalFocusStamp = (
   }
 
   const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  if (toLocalDay(date) === todayDay) {
-    return `今天 ${time}`;
-  }
-
-  const sameYear = String(date.getFullYear()) === todayDay.slice(0, 4);
-  const year = sameYear ? '' : `${date.getFullYear()}年`;
-  return `${year}${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAYS[date.getDay()]} ${time}`;
+  return `${formatJournalDayFromDate(date, todayDay)} ${time}`;
 };
 
 /**
@@ -127,11 +168,10 @@ export const formatCapturedAt = (isoTimestamp: string, now: Date = new Date()): 
  * @returns e.g. `2026年9月7日 周一`, or the input when it cannot be parsed.
  */
 export const formatJournalDay = (day: string): string => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (match === null) {
+  const date = parseJournalDay(day);
+  if (date === null) {
     return day;
   }
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
   return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAYS[date.getDay()]}`;
 };
 
@@ -148,30 +188,11 @@ export const formatJournalDay = (day: string): string => {
  * @returns e.g. `9月7日`, or the input when it cannot be parsed.
  */
 export const formatCardDay = (day: string): string => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (match === null) {
+  const date = parseJournalDay(day);
+  if (date === null) {
     return day;
   }
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
   return `${date.getMonth() + 1}月${date.getDate()}日`;
-};
-
-/**
- * Formats a day for the narrow journal clock gutter.
- *
- * The gutter is a scale, not a card: a compact month/day leaves enough room
- * for the clock without competing with the prose. The full day remains
- * available as the marker's title.
- *
- * @param day - Local day, `YYYY-MM-DD`.
- * @returns e.g. `9/7`, or the input when it cannot be parsed.
- */
-export const formatCompactDay = (day: string): string => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (match === null) {
-    return day;
-  }
-  return `${Number(match[2])}/${Number(match[3])}`;
 };
 
 /**

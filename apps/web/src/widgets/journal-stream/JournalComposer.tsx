@@ -40,7 +40,11 @@ import { useDismissOnOutsidePointer } from '@/shared/hooks/use-dismiss-on-outsid
 import { useVoiceNote } from '@/features/voice-capture/hooks/use-voice-note';
 import { insertAtCaret } from '@/shared/lib/text/insert-at-caret';
 import { isImeComposing } from '@/shared/lib/dom/ime';
-import { formatTimeOfDay } from '@/shared/lib/date/format-captured-at';
+import {
+  formatJournalDayLabel,
+  formatTimeOfDay,
+  toLocalDay,
+} from '@/shared/lib/date/format-captured-at';
 
 interface JournalComposerProps {
   /**
@@ -65,21 +69,8 @@ interface JournalComposerProps {
    * value that changes is what an effect can react to.
    */
   readonly focusSignal?: number;
-  /**
-   * The inline journal prompt, or the compact floating capture rail drawn by
-   * the timeline (`docs/design-system.md`). Inline remains the default so
-   * existing surfaces keep their writing area and menus.
-   */
-  readonly variant?: 'inline' | 'floating';
-  /**
-   * Whether the row has detached from the live end of the stream.
-   *
-   * The page owns the scroll position, so it owns this answer too (`ADR-0269`).
-   * The node stays the same — the draft, the caret and the menus never remount —
-   * and only its dress changes: the time column leaves and the row becomes a
-   * slim bar over the page.
-   */
-  readonly isFloating?: boolean;
+  /** Local day used by the shared relative date label. */
+  readonly todayDay?: string | undefined;
 }
 
 const MAX_HEIGHT_PX = 320;
@@ -110,8 +101,7 @@ const JournalComposer = ({
   isSaving,
   disabled = false,
   focusSignal = 0,
-  variant = 'inline',
-  isFloating = false,
+  todayDay,
 }: JournalComposerProps) => {
   const [draft, setDraft] = useState('');
   const [slashFragment, setSlashFragment] = useState<SlashFragment | null>(null);
@@ -129,6 +119,8 @@ const JournalComposer = ({
   useInterval(() => {
     setNowAt(new Date());
   }, 30_000);
+  const nowDay = toLocalDay(nowAt);
+  const nowDate = formatJournalDayLabel(nowDay, todayDay ?? nowDay);
   const nowTime = formatTimeOfDay(nowAt.toISOString());
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   /** The region the menu belongs to: a press outside it puts the menu away. */
@@ -540,95 +532,43 @@ const JournalComposer = ({
 
   return (
     /*
-     * The writing prompt is a field on the paper, not a floating capsule: where
-     * a thought begins is said by its place at the end of the stream, and the
-     * composer only lifts off the page when the reader has scrolled away from
-     * it (`docs/design-system.md` §4). Once detached it is a panel rather than
-     * a strip — `prompt-surface`, a hairline, the overlay shadow (`ADR-0271`) —
-     * because a box that follows the reader over the text has to look like it
-     * is on top of it.
-     *
-     * It carries `data-field-focus="caret"`: the prompt holds the caret from the
-     * moment the page opens, so a focus ring around it would be permanent frame,
-     * not a sign of focus (`ADR-0273`). Its state is the caret, and the axis
-     * under the words turning from dashed to solid — the record is being made.
+     * The prompt is the next row of the document, not a box that follows the
+     * reader. Its local day and clock share the same formatter as the stream
+     * gutter, so the act of appending cannot introduce a second date language.
      */
     <div
       ref={composerRef}
       data-field
       data-field-focus="caret"
       data-composer
-      data-composer-variant={variant}
-      data-composer-floating={isFloating ? 'true' : undefined}
-      className={
-        variant === 'floating'
-          ? 'group/composer pointer-events-auto relative flex h-11 min-h-11 items-center gap-2.5 rounded-[12px] border border-border-subtle bg-bg-content px-3.5 shadow-overlay'
-          : isFloating
-            ? /*
-               * Detached, the prompt is an object of its own: its own paper
-               * (`prompt-surface`, one step away from the card), a hairline and
-               * the overlay's shadow. It used to be a full-width strip of the
-               * card's own colour with a gradient over the text, which read as
-               * the page fading rather than as something standing on it.
-               */
-              'group/composer relative grid grid-cols-1 rounded-overlay border border-border-subtle bg-prompt-surface p-3 shadow-overlay group-focus-within/composer:border-border-default'
-            : 'group/composer relative grid grid-cols-1 pt-[7px] sm:grid-cols-[54px_minmax(0,1fr)] sm:gap-4'
-      }
+      data-journal-composer
+      data-composer-variant="inline"
+      className="group/composer relative grid pt-[7px]"
     >
-      {variant === 'floating' && (
-        <span
-          aria-hidden="true"
-          className="grid size-6 shrink-0 place-items-center rounded-[3px] bg-bg-ui text-ui text-text-secondary"
-        >
-          +
+      <span
+        data-composer-now
+        className="flex w-full flex-col items-end justify-self-end self-start pr-2 text-right"
+      >
+        <span className="font-mono text-caption leading-4 tabular-nums text-text-secondary group-focus-within/composer:text-text-primary">
+          {nowDate}
         </span>
-      )}
-      {variant === 'inline' && !isFloating && (
-        <span
-          data-composer-now
-          className="mt-[-2px] hidden w-full justify-self-end self-start pr-1 text-right sm:flex sm:flex-col sm:items-end"
-        >
-          <span className="font-mono text-label leading-4 tabular-nums text-text-secondary group-focus-within/composer:text-text-primary">
-            现在
+        {nowTime !== '' && (
+          <span className="mt-0.5 font-mono text-caption leading-3 tabular-nums text-text-disabled">
+            {nowTime}
           </span>
-          {nowTime !== '' && (
-            <span className="mt-0.5 font-mono text-caption leading-3 tabular-nums text-text-disabled">
-              {nowTime}
-            </span>
-          )}
-        </span>
-      )}
+        )}
+      </span>
       <div
         data-composer-axis
-        className={
-          variant === 'floating'
-            ? 'relative min-w-0 flex-1'
-            : isFloating
-              ? 'relative min-w-0'
-              : 'relative min-w-0 border-l border-dashed border-border-default pb-2 pl-4 group-focus-within/composer:border-solid'
-        }
+        className="relative min-w-0 border-l border-dashed border-border-default pb-2 pl-[var(--journal-content-inset,1.25rem)] group-focus-within/composer:border-solid"
       >
-        {variant === 'inline' && !isFloating && (
-          <span
-            aria-hidden="true"
-            className={`absolute -left-[3px] top-2 size-1.5 rounded-full ring-4 ring-bg-content transition-colors ${
-              draft === '' ? 'bg-text-disabled' : 'bg-brand-primary'
-            }`}
-          />
-        )}
-        {/*
-          Detached, the panel keeps one word: *when* this lands. "新记录 · 写进
-          今天" explained what the box already is — a box at the live end of the
-          journal — and a page that explains itself is a page that has not
-          decided what it is (`AGENTS.md`, `ADR-0271`). At the live end even
-          that word is unnecessary: the row's own place says it.
-        */}
-        {variant === 'inline' && isFloating && (
-          <div className="mb-1 flex items-center gap-1.5 text-caption text-text-secondary group-focus-within/composer:text-text-primary">
-            现在
-          </div>
-        )}
-      <textarea
+        <span
+          aria-hidden="true"
+          className={`absolute -left-[3px] top-2 size-1.5 rounded-full ring-4 ring-bg-content transition-colors ${
+            draft === '' ? 'bg-text-disabled' : 'bg-brand-primary'
+          }`}
+        />
+        <textarea
           ref={textareaRef}
           value={draft}
           /*
@@ -674,11 +614,7 @@ const JournalComposer = ({
            * The face a record is read in (`ADR-0289`): what is written here
            * must not change type the moment it becomes an entry.
            */
-          className={
-            variant === 'floating'
-              ? 'w-full resize-none overflow-hidden bg-transparent pr-[78px] font-content-serif text-record text-text-primary outline-none placeholder:text-text-disabled'
-              : 'block min-h-[3rem] w-full resize-none overflow-hidden bg-transparent py-0.5 font-content-serif text-record leading-[1.62] text-text-primary outline-none placeholder:text-text-disabled'
-          }
+          className="block min-h-[3rem] w-full resize-none overflow-hidden bg-transparent py-0.5 font-content-serif text-content leading-[var(--text-content--line-height)] text-text-primary outline-none placeholder:text-text-disabled"
         />
         {showsSlashMenu && (
           <SlashMenu
@@ -751,13 +687,7 @@ const JournalComposer = ({
           The footer's two controls are the two things a template is for: bring
           one in, or say something out loud and let the words land here.
         */}
-        <div
-          className={
-            variant === 'floating'
-              ? 'absolute right-0 top-1/2 flex -translate-y-1/2 items-center gap-0.5'
-              : 'mt-1 flex min-h-6 items-center justify-between gap-3'
-          }
-        >
+        <div className="mt-1 flex min-h-6 items-center justify-between gap-3">
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -771,16 +701,16 @@ const JournalComposer = ({
               }`}
             >
               <LayoutTemplate aria-hidden="true" className="h-3.5 w-3.5" />
-              <span className={variant === 'floating' ? 'sr-only' : undefined}>模板</span>
+              <span>模板</span>
             </button>
-            <VoiceNoteButton voice={voice} variant={variant === 'floating' ? 'icon' : 'chip'} />
+            <VoiceNoteButton voice={voice} variant="chip" />
           </div>
           {/*
             The action appears with the first character and leaves with the
             last: an empty row has nothing to submit, so it offers no button.
             Enter still submits (`ADR-0269`).
           */}
-          {variant === 'inline' && draft.trim() !== '' && (
+          {draft.trim() !== '' && (
             <button
               type="button"
               aria-label="记下"

@@ -67,12 +67,12 @@ export const useCommand = (command: Command): void => {
 };
 
 /**
- * Registers a list whose length is not fixed — saved views, for instance.
+ * Registers a list whose length is not fixed, such as open-document commands.
  *
  * Hooks cannot be called in a loop over live data, so the list is registered in
  * one effect keyed by its ids: names may be added or removed between renders,
  * and only the difference is registered or unregistered. Each id resolves
- * against the latest list, so a renamed view never runs the previous closure.
+ * against the latest list, so a renamed document never runs the previous closure.
  *
  * @param commands - The commands to keep registered while the list matches.
  */

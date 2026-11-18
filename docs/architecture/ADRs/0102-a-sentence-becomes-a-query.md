@@ -1,6 +1,6 @@
 # ADR-0102: A Sentence Becomes a Query
 
-* **Status**: Accepted
+* **Status**: Superseded by ADR-0347
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`ai/prompts/query-from-sentence-prompt.ts`,

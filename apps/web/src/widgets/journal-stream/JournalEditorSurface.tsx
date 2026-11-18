@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -19,7 +20,11 @@ import {
 import LinkMenu from '@/features/link-completion/components/LinkMenu';
 import { useLinkCompletion } from '@/features/link-completion';
 import AttachmentMedia from '@/entities/attachment/ui/AttachmentMedia';
-import { journalStreamDecorations } from './model/journal-stream-decorations';
+import {
+  journalStreamDecorations,
+  setJournalHighlight,
+  setJournalTodayDay,
+} from './model/journal-stream-decorations';
 import type { JournalVirtualDocument } from './model/journal-virtual-document';
 
 /**
@@ -58,6 +63,8 @@ interface JournalEditorSurfaceProps {
   readonly onDocumentChange: (change: OrgDocumentChange) => void;
   /** Record whose line is temporarily highlighted. */
   readonly highlightedEntryId?: string | null | undefined;
+  /** Local day used by relative gutter labels such as `今天`. */
+  readonly todayDay: string;
   /** Whether the editor's source gutter is visible. */
   readonly showGutter?: boolean | undefined;
   /** Whether folding chevrons stay visible in the source gutter. */
@@ -76,8 +83,6 @@ interface JournalEditorSurfaceProps {
   readonly onCaretContext?: ((context: OrgCaretContext) => void) | undefined;
   /** Opens a link written inside the stream. */
   readonly onOpenLink?: ((action: LinkAction) => void) | undefined;
-  /** Turns a clicked tag into the page's tag action. */
-  readonly onTagClick?: ((tagToken: string) => void) | undefined;
 }
 
 /**
@@ -92,6 +97,7 @@ const JournalEditorSurface = ({
   editorRef,
   onDocumentChange,
   highlightedEntryId,
+  todayDay,
   showGutter,
   alwaysShowFoldGutter,
   editorMode,
@@ -100,7 +106,6 @@ const JournalEditorSurface = ({
   renderAttachment,
   onCaretContext,
   onOpenLink,
-  onTagClick,
 }: JournalEditorSurfaceProps) => {
   const link = useLinkCompletion({
     onWrite: ({ from, to }, insertion) => {
@@ -119,13 +124,30 @@ const JournalEditorSurface = ({
     return () => cancelAnimationFrame(frame);
   }, [editorRef]);
 
+  const initialSegments = useRef(document.segments).current;
+  const initialHighlight = useRef(highlightedEntryId ?? null).current;
+  const initialTodayDay = useRef(todayDay).current;
   const editorExtensions = useMemo<readonly Extension[]>(
     () => [
-      ...journalStreamDecorations(document, highlightedEntryId),
+      ...journalStreamDecorations(
+        initialSegments,
+        initialHighlight,
+        initialTodayDay,
+      ),
       JOURNAL_SURFACE_THEME,
     ],
-    [document, highlightedEntryId],
+    [initialHighlight, initialSegments, initialTodayDay],
   );
+
+  useEffect(() => {
+    editorRef.current?.applyEffects([
+      setJournalHighlight.of(highlightedEntryId ?? null),
+    ]);
+  }, [editorRef, highlightedEntryId]);
+
+  useEffect(() => {
+    editorRef.current?.applyEffects([setJournalTodayDay.of(todayDay)]);
+  }, [editorRef, todayDay]);
 
   return (
     <div
@@ -146,7 +168,6 @@ const JournalEditorSurface = ({
           onDocumentChange={onDocumentChange}
           onSave={() => undefined}
           onCancel={() => undefined}
-          onTagClick={onTagClick}
           onOpenLink={onOpenLink}
           onCaretContext={handleCaretContext}
           onMenuKey={link.onMenuKey}

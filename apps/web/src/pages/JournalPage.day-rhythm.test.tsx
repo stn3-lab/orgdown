@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { EditorView } from '@codemirror/view';
 import {
@@ -7,6 +7,10 @@ import {
   createJournalEntry,
   resolveJournalBucket,
 } from '@orgdown/orgdown-core';
+import {
+  formatJournalDayLabel,
+  toLocalDay,
+} from '@/shared/lib/date/format-captured-at';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import type { Workspace } from '@/app/providers/workspace-context';
 import { CommandProvider } from '@/features/commands';
@@ -76,6 +80,25 @@ const useWorkspaceWith = (
   };
 };
 
+/**
+ * Points the page at a workspace seeded with several journal buckets.
+ * @param files - Workspace-relative file contents.
+ */
+const useWorkspaceWithFiles = (
+  files: Readonly<Record<string, string>>,
+  settings: Workspace['settings'] = { journalGranularity: 'weekly' },
+): void => {
+  workspaceRef.current = {
+    storage: createMemoryStorage(files),
+    status: 'memory',
+    isSovereign: false,
+    canConnectDirectory: false,
+    settings,
+    connectDirectory: async () => false,
+    updateSettings: async () => undefined,
+  };
+};
+
 const renderPage = () =>
   render(
     <CommandProvider>
@@ -96,6 +119,9 @@ const streamEditor = (): EditorView => {
   }
   return view;
 };
+
+/** Reads the one virtual document the page currently renders. */
+const streamText = (): string => streamEditor().state.doc.toString();
 
 /** Waits for the native ruler and reads the clock labels it currently draws. */
 const rulerTimes = async (): Promise<readonly string[]> => {
@@ -124,7 +150,7 @@ describe('JournalPage day rhythm', () => {
       expect(document.querySelector('.cm-journal-ruler-day')).not.toBeNull();
     });
     expect(document.querySelector('.cm-journal-ruler-day')).toHaveTextContent(
-      '1/5',
+      formatJournalDayLabel('2026-01-05', toLocalDay(new Date())),
     );
     expect(await rulerTimes()).toEqual(['09:15', '09:18', '10:30']);
     expect(document.querySelector('[data-journal-day-header]')).toBeNull();
@@ -208,6 +234,90 @@ describe('JournalPage day rhythm', () => {
     expect(await rulerTimes()).toEqual(['09:00', '09:05', '09:15']);
   });
 
+  it('keeps loading older buckets without another gesture at the top edge', async () => {
+    const days = [
+      '2026-01-05',
+      '2026-01-12',
+      '2026-01-19',
+      '2026-01-26',
+      '2026-02-02',
+      '2026-02-09',
+      '2026-02-16',
+      '2026-02-23',
+      '2026-03-02',
+      '2026-03-09',
+      '2026-03-16',
+      '2026-03-23',
+    ];
+    const labels = [
+      '第一周',
+      '第二周',
+      '第三周',
+      '第四周',
+      '第五周',
+      '第六周',
+      '第七周',
+      '第八周',
+      '第九周',
+      '第十周',
+      '第十一周',
+      '第十二周',
+    ];
+    useWorkspaceWithFiles(
+      Object.fromEntries(
+        days.map((day, index) => [
+          `journal/${day.slice(0, 4)}/${day}.org`,
+          bucketOf(day, [{ time: '09:00', content: labels[index] ?? '' }]),
+        ]),
+      ),
+    );
+    renderPage();
+
+    await screen.findByText('第十二周');
+    const scroller = streamEditor().scrollDOM;
+    await waitFor(() => expect(scroller).not.toBeNull());
+
+    scroller.scrollTop = 0;
+    act(() => {
+      scroller.dispatchEvent(new Event('scroll'));
+    });
+    await waitFor(() => expect(streamText()).toContain('第一周'));
+  });
+
+  it('keeps filling history after preserveViewport moves the old top offset away', async () => {
+    /*
+     * Prepending history maps the viewport forward instead of leaving
+     * `scrollTop` at zero. That preserved offset is not a reader decision, so
+     * the upward fill must continue to the actual beginning of history.
+     */
+    const days = Array.from({ length: 24 }, (_, index) => {
+      const start = new Date(2026, 0, 5 + index * 7);
+      return toLocalDay(start);
+    });
+    const labels = days.map((_, index) => `第${index + 1}周`);
+    useWorkspaceWithFiles(
+      Object.fromEntries(
+        days.map((day, index) => [
+          `journal/${day.slice(0, 4)}/${day}.org`,
+          bucketOf(day, [{ time: '09:00', content: labels[index] ?? '' }]),
+        ]),
+      ),
+    );
+    renderPage();
+
+    await screen.findByText('第24周');
+    const scroller = streamEditor().scrollDOM;
+    scroller.scrollTop = 0;
+    act(() => {
+      scroller.dispatchEvent(new Event('scroll'));
+      // CodeMirror's scroll snapshot moves the offset after the prepend. The
+      // request was still made from the top edge.
+      scroller.scrollTop = 320;
+    });
+
+    await waitFor(() => expect(streamText()).toContain('第1周'));
+  });
+
   it('places both records in one continuous CodeMirror document', async () => {
     useWorkspaceWith(
       bucketOf('2026-01-05', [
@@ -237,7 +347,7 @@ describe('JournalPage day rhythm', () => {
 
     await screen.findByText('旧记录');
     expect(document.querySelector('[data-composer-now]')).toHaveTextContent(
-      /现在\d{2}:\d{2}/u,
+      /今天\d{2}:\d{2}/u,
     );
   });
 });

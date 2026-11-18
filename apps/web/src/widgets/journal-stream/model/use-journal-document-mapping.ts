@@ -5,7 +5,6 @@ import type {
   OrgDocumentChange,
   OrgEditorHandle,
 } from '@/features/org-editor';
-import { contentFromEntryDocument } from './entry-document';
 import {
   appendJournalVirtualDocument,
   composeJournalVirtualDocument,
@@ -16,6 +15,7 @@ import {
   type JournalVirtualDocument,
   type JournalVirtualSegment,
 } from './journal-virtual-document';
+import { setJournalSegments } from './journal-stream-decorations';
 
 /** How long typing rests before the affected entries write themselves. */
 const SAVE_DELAY = 500;
@@ -188,7 +188,10 @@ export const useJournalDocumentMapping = ({
       structuralChange.current = true;
       editorRef.current?.applyChanges(
         [{ from: 0, to: 0, insert: next.text.slice(0, insertedLength) }],
-        { preserveViewport: true },
+        {
+          preserveViewport: true,
+          effects: [setJournalSegments.of(next.segments)],
+        },
       );
       publishDocument();
     },
@@ -222,7 +225,10 @@ export const useJournalDocumentMapping = ({
             insert: inserted,
           },
         ],
-        { preserveViewport: true },
+        {
+          preserveViewport: true,
+          effects: [setJournalSegments.of(next.segments)],
+        },
       );
       publishDocument();
       requestAnimationFrame(() => {
@@ -247,9 +253,7 @@ export const useJournalDocumentMapping = ({
       const currentContents = new Map(
         documentRef.current.segments.map((segment) => [
           segment.ref.entry.id,
-          contentFromEntryDocument(
-            currentText.slice(segment.from, segment.to),
-          ),
+          currentText.slice(segment.from, segment.to),
         ]),
       );
       const nextRefs = nextEntries.map((ref): JournalEntryRef => {
@@ -262,17 +266,39 @@ export const useJournalDocumentMapping = ({
             };
       });
       const next = composeJournalVirtualDocument(nextRefs);
-      if (next.text === currentText) {
+      const onlyTrailingBlankLines =
+        currentText.startsWith(next.text) &&
+        /^\n+$/u.test(currentText.slice(next.text.length));
+
+      if (next.text === currentText || onlyTrailingBlankLines) {
+        /*
+         * A refresh may carry the file's normalised text after the editor has
+         * already accepted a trailing newline. Replacing the document here
+         * removes the caret and makes a deliberate blank line look like an
+         * abandoned edit. Keep the local tail, but adopt the latest refs.
+         */
+        const nextRefById = new Map(
+          next.segments.map((segment) => [
+            segment.ref.entry.id,
+            segment.ref,
+          ]),
+        );
         documentRef.current = {
-          ...next,
+          ...documentRef.current,
           text: currentText,
+          segments: documentRef.current.segments.map((segment) => ({
+            ...segment,
+            ref: nextRefById.get(segment.ref.entry.id) ?? segment.ref,
+          })),
         };
+        editorRef.current?.applyEffects([
+          setJournalSegments.of(documentRef.current.segments),
+        ]);
         for (const ref of nextEntries) {
           if (!dirty.current.has(ref.entry.id)) {
             savedContents.current.set(ref.entry.id, ref.entry.content);
           }
         }
-        publishDocument();
         return;
       }
 
@@ -293,13 +319,14 @@ export const useJournalDocumentMapping = ({
       structuralChange.current = true;
       editorRef.current?.applyChanges(
         [{ from: 0, to: currentText.length, insert: next.text }],
-        { preserveViewport: true },
+        {
+          preserveViewport: true,
+          effects: [setJournalSegments.of(next.segments)],
+        },
       );
 
       for (const segment of next.segments) {
-        const content = contentFromEntryDocument(
-          next.text.slice(segment.from, segment.to),
-        );
+        const content = next.text.slice(segment.from, segment.to);
         if (savedContents.current.get(segment.ref.entry.id) === content) {
           dirty.current.delete(segment.ref.entry.id);
         } else {
@@ -434,7 +461,7 @@ export const useJournalDocumentMapping = ({
       if (text === undefined || segment === undefined) {
         return null;
       }
-      return contentFromEntryDocument(text.slice(segment.from, segment.to));
+      return text.slice(segment.from, segment.to);
     },
     segmentAt,
     textIn,

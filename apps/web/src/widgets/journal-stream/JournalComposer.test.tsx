@@ -471,6 +471,12 @@ describe('JournalComposer', () => {
     // like a search box (`ADR-0271`).
     expect(composer).toHaveAttribute('rows', '2');
     expect(composer).toHaveClass('min-h-[3rem]');
+    // The staged row uses the same reading type as the file-backed entries;
+    // otherwise committing text visibly changes its size and baseline.
+    expect(composer).toHaveClass(
+      'text-content',
+      'leading-[var(--text-content--line-height)]',
+    );
 
     // "新记录 · 写进今天" explained what the box already is; at the live end the
     // row's own place says it.
@@ -495,37 +501,29 @@ describe('JournalComposer', () => {
     expect(composer?.querySelector('[data-composer-axis]')).toHaveClass(
       'group-focus-within/composer:border-solid',
     );
-    expect(composer?.querySelector('[data-composer-now]')).toHaveTextContent('现在');
-    expect(screen.getByText('现在')).toHaveClass(
+    expect(composer?.querySelector('[data-composer-now]')).toHaveTextContent('今天');
+    expect(screen.getByText('今天')).toHaveClass(
       'group-focus-within/composer:text-text-primary',
     );
   });
 
-  it('becomes a panel of its own once it follows the reader', () => {
+  it('keeps one stationary row instead of becoming a floating panel', () => {
     render(
       <WorkspaceProvider>
         <JournalComposer
           onSubmit={vi.fn().mockResolvedValue(undefined)}
           isSaving={false}
-          isFloating
         />
       </WorkspaceProvider>,
     );
 
     const composer = document.querySelector('[data-composer]');
-    /*
-     * A box that follows the reader over the text has to look like it is on top
-     * of it (`ADR-0271`): its own paper, a hairline, and the overlay's shadow —
-     * not a strip of the card's colour with a gradient over the words.
-     */
-    expect(composer).toHaveClass('rounded-overlay', 'border', 'bg-prompt-surface', 'p-3');
-    expect(composer).toHaveClass('shadow-overlay');
-    expect(composer).not.toHaveClass('bg-gradient-to-t');
-
-    // One word, and only once it has left the live end.
-    expect(screen.getByText('现在')).toBeInTheDocument();
+    expect(composer).toHaveAttribute('data-journal-composer');
+    expect(composer).toHaveAttribute('data-composer-variant', 'inline');
+    expect(composer).not.toHaveAttribute('data-composer-floating');
+    expect(composer).not.toHaveClass('rounded-overlay');
+    expect(composer).not.toHaveClass('shadow-overlay');
+    expect(screen.getByText('今天')).toBeInTheDocument();
     expect(screen.queryByText(/新记录/)).not.toBeInTheDocument();
-    // The time column belongs to the row at the live end, not to the panel.
-    expect(document.querySelector('[data-composer] span.font-mono')).toBeNull();
   });
 });

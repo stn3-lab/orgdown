@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   formatCapturedAt,
   formatCardDay,
-  formatCompactDay,
   formatEntryStamp,
   formatJournalDay,
+  formatJournalDayLabel,
   formatJournalFocusStamp,
 } from './format-captured-at';
 
@@ -58,14 +58,22 @@ describe('formatCardDay', () => {
   });
 });
 
-describe('formatCompactDay', () => {
-  it('writes the month and day for the journal clock gutter', () => {
-    expect(formatCompactDay('2026-09-07')).toBe('9/7');
-    expect(formatCompactDay('2026-12-31')).toBe('12/31');
+describe('formatJournalDayLabel', () => {
+  it('uses the same relative and spoken day vocabulary as the toolbar', () => {
+    expect(formatJournalDayLabel('2026-09-07', '2026-09-07')).toBe('今天');
+    expect(formatJournalDayLabel('2026-09-07', '2026-11-14')).toBe(
+      '9月7日 周一',
+    );
+  });
+
+  it('keeps the year when the day is not in the current year', () => {
+    expect(formatJournalDayLabel('2025-09-07', '2026-11-14')).toBe(
+      '2025年9月7日 周日',
+    );
   });
 
   it('leaves an unparseable day as written', () => {
-    expect(formatCompactDay('2026-9-7')).toBe('2026-9-7');
+    expect(formatJournalDayLabel('2026-9-7', '2026-11-14')).toBe('2026-9-7');
   });
 });
 

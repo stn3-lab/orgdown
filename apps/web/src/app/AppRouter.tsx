@@ -24,7 +24,6 @@ import { useShellCapture } from '@/features/quick-capture/hooks/use-shell-captur
 import { QuickSwitcher, type QuickTarget } from '@/features/quick-switcher';
 import { nudgeDrop, stepDocument, useOpenDocuments, useTabLanding } from '@/features/open-documents';
 import { useNoteRepository } from '@/app/providers/use-workspace-repositories';
-import SavedViewCommands from '@/features/journal-search/components/SavedViewCommands';
 import {
   SYSTEM_DESTINATIONS,
   systemLocationAt,
@@ -332,8 +331,6 @@ function AppLayout() {
       contentSurface={systemLocation?.surface ?? 'card'}
       footerNotice={<SeedBanner />}
     >
-      {/* The workspace's saved views are palette entries (`ADR-0266`). */}
-      <SavedViewCommands />
       <Outlet />
       {/*
         The switcher is the window's, like the chat: it

@@ -1,6 +1,6 @@
 # ADR-0068: A Discovery Is What the Graph Cannot Say
 
-* **Status**: Accepted
+* **Status**: Superseded by ADR-0347
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/web` (`pages/NotePage.tsx`, `features/ai-search/hooks/use-meaning-search.ts`,

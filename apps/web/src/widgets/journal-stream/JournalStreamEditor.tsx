@@ -62,10 +62,10 @@ interface JournalStreamEditorProps {
   readonly alwaysShowFoldGutter?: boolean | undefined;
   /** Opens a link written inside the stream. */
   readonly onOpenLink?: ((action: LinkAction) => void) | undefined;
-  /** Turns a clicked tag into the page's tag action. */
-  readonly onTagClick?: ((tagToken: string) => void) | undefined;
   /** Record to reveal and mark after a reference opens it. */
   readonly highlightedEntryId?: string | null | undefined;
+  /** Local day used by the stream's relative date labels. */
+  readonly todayDay?: string | undefined;
   /** Reports a selection that belongs to exactly one record. */
   readonly onEntrySelection?:
     | ((selection: JournalEntryTextSelection | null) => void)
@@ -100,8 +100,8 @@ const JournalStreamEditor = forwardRef<
       showGutter,
       alwaysShowFoldGutter,
       onOpenLink,
-      onTagClick,
       highlightedEntryId,
+      todayDay = '',
       onEntrySelection,
     },
     ref,
@@ -184,6 +184,7 @@ const JournalStreamEditor = forwardRef<
           editorRef={mapping.editorRef}
           onDocumentChange={mapping.handleDocumentChange}
           highlightedEntryId={highlightedEntryId}
+          todayDay={todayDay}
           showGutter={showGutter}
           alwaysShowFoldGutter={alwaysShowFoldGutter}
           editorMode={editorMode}
@@ -192,7 +193,6 @@ const JournalStreamEditor = forwardRef<
           renderAttachment={renderAttachment}
           onCaretContext={handleCaretContext}
           onOpenLink={onOpenLink}
-          onTagClick={onTagClick}
         />
         {mapping.saveError !== null && (
           <p

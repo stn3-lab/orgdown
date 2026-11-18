@@ -1,7 +1,6 @@
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { EditorView } from '@codemirror/view';
 import { appendJournalEntry, createJournalEntry, resolveJournalBucket } from '@orgdown/orgdown-core';
@@ -61,11 +60,11 @@ const OpenTheDock = () => {
   return null;
 };
 
-const renderWithChat = ({ search = false }: { readonly search?: boolean } = {}) =>
+const renderWithChat = () =>
   render(
     <CommandProvider>
         <ChatPanelProvider>
-          <MemoryRouter initialEntries={[search ? '/?search=1' : '/']}>
+          <MemoryRouter initialEntries={['/']}>
             <OpenTheDock />
             <Routes>
               <Route path="/" element={<JournalPage />} />
@@ -80,24 +79,6 @@ const renderWithChat = ({ search = false }: { readonly search?: boolean } = {}) 
 const context = () => screen.findByRole('group', { name: '对话可以读到的东西' });
 
 describe('what the timeline offers the chat', () => {
-  it('attaches the results a search found', async () => {
-    seed();
-    const user = userEvent.setup();
-    renderWithChat({ search: true });
-
-    const field = await screen.findByLabelText('搜索工作区');
-    await user.type(field, '燕麦奶');
-
-    /*
-     * The chips are the promise (`ADR-0026`): what the search found is what the
-     * chat may read, and the user can see it before asking anything.
-     */
-    const chips = await context();
-    expect(
-      await within(chips).findByRole('button', { name: /移除上下文：检索结果：燕麦奶（\d+ 条）/ }),
-    ).toBeInTheDocument();
-  });
-
   it('offers nothing while the page has nothing to offer', async () => {
     seed();
     renderWithChat();

@@ -33,14 +33,14 @@ describe('journalVirtualDocument operations', () => {
   const first = refOf('first', '09:00 First record');
   const second = refOf('second', '09:05 Second record\n\nA second paragraph');
 
-  it('composes entries at one visual heading level with stable ranges', () => {
+  it('composes entry source text with stable ranges', () => {
     const document = composeJournalVirtualDocument([first, second]);
 
     expect(document.text).toBe(
       [
-        '* 09:00 First record',
+        '09:00 First record',
         '',
-        '* 09:05 Second record',
+        '09:05 Second record',
         '',
         'A second paragraph',
       ].join('\n'),
@@ -49,11 +49,11 @@ describe('journalVirtualDocument operations', () => {
     expect(document.text.slice(
       document.segments[0]?.from ?? 0,
       document.segments[0]?.to ?? 0,
-    )).toBe('* 09:00 First record');
+    )).toBe('09:00 First record');
     expect(document.text.slice(
       document.segments[1]?.from ?? 0,
       document.segments[1]?.to ?? 0,
-    )).toBe('* 09:05 Second record\n\nA second paragraph');
+    )).toBe('09:05 Second record\n\nA second paragraph');
   });
 
   it('maps an edit to only the entry that contains it', () => {
@@ -83,7 +83,7 @@ describe('journalVirtualDocument operations', () => {
         result.segments[1]?.from ?? 0,
         result.segments[1]?.to ?? 0,
       ),
-    ).toBe('* 09:05 Second record\n\nA second paragraph');
+    ).toBe('09:05 Second record\n\nA second paragraph');
   });
 
   it('maps a transaction spanning two entries to both buckets', () => {
