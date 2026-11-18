@@ -1,4 +1,8 @@
-# OrgDown
+# OrgDown (archived)
+
+> **This repository is archived.** The free, standalone Org editor now lives at
+> [`orgdown-editor`](../orgdown-editor); it was extracted from this tree and
+> this tree is no longer developed. The history below is kept for provenance.
 
 OrgDown is a local-first "second brain": it captures what you read, hear and
 see, organises it intelligently, and lets you export the result as plain text —
