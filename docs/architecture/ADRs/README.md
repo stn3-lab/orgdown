@@ -356,6 +356,7 @@ supersedes the old one.
 | [0346](0346-the-journal-separates-mapping-from-presentation.md) | The Journal Separates Mapping From Presentation | Accepted, revised by ADR-0347 and ADR-0348 |
 | [0347](0347-the-journal-projects-source-and-updates-structure-by-effect.md) | The Journal Projects Source and Updates Structure by Effect | Accepted |
 | [0348](0348-the-journal-keeps-time-and-appending-on-one-axis.md) | The Journal Keeps Time and Appending on One Axis | Accepted |
+| [0349](0349-the-free-editor-reads-and-writes-org-only.md) | The Free Editor Reads and Writes Org Only | Accepted |
 
 ## Pending
 
