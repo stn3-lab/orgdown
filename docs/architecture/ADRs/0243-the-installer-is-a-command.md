@@ -74,6 +74,12 @@ wrong to leave the artefact unnamed.
 
 ## Named, not hidden
 
+* **Renamed `OrgDown Legacy`.** The tree moved to `orgdown-legacy`, and the
+  application it packages is now `OrgDown Legacy` with the bundle identifier
+  `com.stn3.orgdown-legacy` (the table above was measured before the rename).
+  The free editor took both `orgdown` and `com.stn3.orgdown`, so the two can be
+  installed and launched side by side to compare behaviour; each keeps its own
+  `userData` directory because the name decides it.
 * **Unsigned and un-notarised.** Opening this image on another Mac shows
   Gatekeeper's warning; a certificate is the maintainer's, and `E10` keeps that.
 * **Not in the gate**, with the two reasons above; `pnpm verify` therefore does

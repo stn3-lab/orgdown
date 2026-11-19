@@ -35,17 +35,17 @@ export const applicationMenuTemplate = (): MenuItemConstructorOptions[] => [
    * Hide and Quit all name the application they act on.
    */
   {
-    label: 'OrgDown',
+    label: 'OrgDown Legacy',
     submenu: [
-      { label: '关于 OrgDown', role: 'about' },
+      { label: '关于 OrgDown Legacy', role: 'about' },
       { type: 'separator' },
       { label: '服务', role: 'services' },
       { type: 'separator' },
-      { label: '隐藏 OrgDown', role: 'hide' },
+      { label: '隐藏 OrgDown Legacy', role: 'hide' },
       { label: '隐藏其他', role: 'hideOthers' },
       { label: '全部显示', role: 'unhide' },
       { type: 'separator' },
-      { label: '退出 OrgDown', role: 'quit' },
+      { label: '退出 OrgDown Legacy', role: 'quit' },
     ],
   },
   {

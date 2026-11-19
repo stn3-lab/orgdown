@@ -26,8 +26,8 @@ const path = require('node:path');
 const electronDist = path.join(path.dirname(require.resolve('electron')), 'dist');
 
 module.exports = {
-  appId: 'app.orgdown.desktop',
-  productName: 'OrgDown',
+  appId: 'com.stn3.orgdown-legacy',
+  productName: 'OrgDown Legacy',
   /*
    * The line `Info.plist` carries into the About panel and Finder's Get Info
    * (`ADR-0242`). It used to be the product's name, which said the name twice

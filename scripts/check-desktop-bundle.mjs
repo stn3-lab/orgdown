@@ -44,6 +44,8 @@ import { icnsImages, pixelIs, pngPixels, shareOf } from './lib/png.mjs';
 const repo = join(fileURLToPath(import.meta.url), '..', '..');
 const desktop = join(repo, 'apps/desktop');
 const distribution = join(desktop, 'dist');
+/** The name the packager gives the application (`electron-builder.cjs`). */
+const productName = JSON.parse(readFileSync(join(desktop, 'package.json'), 'utf8')).productName;
 
 /** Where this platform's packaged application is, and how to reach inside it. */
 const bundleOf = () => {
@@ -52,11 +54,11 @@ const bundleOf = () => {
       ? readdirSync(distribution).find((name) => /^mac/.test(name))
       : undefined;
     const contents =
-      found === undefined ? null : join(distribution, found, 'OrgDown.app', 'Contents');
+      found === undefined ? null : join(distribution, found, `${productName}.app`, 'Contents');
     return contents === null
       ? null
       : {
-          executable: join(contents, 'MacOS', 'OrgDown'),
+          executable: join(contents, 'MacOS', productName),
           resources: join(contents, 'Resources'),
           plist: join(contents, 'Info.plist'),
         };
@@ -234,7 +236,7 @@ if (bundle === null || !existsSync(bundle.executable)) {
        * It used to be the product's name, which is the one thing a reader of
        * that panel already knows.
        */
-      const name = JSON.parse(readFileSync(join(desktop, 'package.json'), 'utf8')).productName;
+      const name = productName;
       const copyright = /<key>NSHumanReadableCopyright<\/key>\s*<string>([^<]*)<\/string>/u.exec(
         plist,
       );

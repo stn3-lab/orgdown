@@ -561,7 +561,7 @@ const readWorkspaceCapture = async (): Promise<{
  * effect without a restart, and the one they moved away from stops listening.
  */
 /** What the tray says about the chords, before the recording marker is added. */
-let captureStatus = 'OrgDown';
+let captureStatus = 'OrgDown Legacy';
 
 /** Whether the day is currently being recorded, for the tray's tooltip. */
 let recordingActivity = false;
@@ -586,8 +586,8 @@ const applyShortcuts = async (): Promise<void> => {
   const conflict = describeConflict(results);
   captureStatus =
     conflict === null
-      ? `OrgDown · ${results.map((result) => result.accelerator).join(' / ')}`
-      : `OrgDown · ${conflict}`;
+      ? `OrgDown Legacy · ${results.map((result) => result.accelerator).join(' / ')}`
+      : `OrgDown Legacy · ${conflict}`;
   refreshTrayTooltip();
 
   if (conflict !== null) {
@@ -715,7 +715,7 @@ const watchWorkspaceChords = (): void => {
 const installTray = (): void => {
   const icon = process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png';
   tray = new Tray(join(ASSETS, icon));
-  tray.setToolTip('OrgDown');
+  tray.setToolTip('OrgDown Legacy');
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: '捕捉（空白）', click: () => showCaptureWindow('blank') },
@@ -977,7 +977,7 @@ app.whenReady().then(async () => {
    * application named the package. Set before the menu is built, so the About,
    * Hide and Quit items name the product.
    */
-  app.setName('OrgDown');
+  app.setName('OrgDown Legacy');
   /*
    * Both the menu (`ADR-0241`) and the About panel (`ADR-0242`) name the
    * product; the panel's text lives in `about.ts` so a test can read it.
