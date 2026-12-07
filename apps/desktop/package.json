@@ -1,6 +1,6 @@
 {
   "name": "@orgdown/desktop",
-  "productName": "OrgDown Legacy",
+  "productName": "OrgDown",
   "private": true,
   "version": "0.1.0",
   "description": "Electron shell for OrgDown. Loads the web app unchanged; see ADR-0011.",
