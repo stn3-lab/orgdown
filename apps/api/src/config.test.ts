@@ -37,29 +37,3 @@ test('reads the web root the desktop shell passes in', () => {
   assert.equal(config.webRoot, '/opt/orgdown/web');
 });
 
-test('does not open the feeds to the network unless asked', () => {
-  /*
-   * `null` is the normal answer: the switch lives beside the workspace, where
-   * the application can turn it on (`ADR-0037` §4), and a packaged app has
-   * nobody to type an environment variable.
-   */
-  assert.equal(readConfig({}).calendarLan, null);
-  assert.equal(readConfig({ ORGDOWN_CALENDAR_LAN: '  ' }).calendarLan, null);
-  assert.equal(readConfig({ ORGDOWN_CALENDAR_LAN: '1' }).calendarLan, true);
-  assert.equal(readConfig({ ORGDOWN_CALENDAR_LAN: 'TRUE' }).calendarLan, true);
-  // Anything else is off, rather than "truthy": a typo must not expose a service.
-  assert.equal(readConfig({ ORGDOWN_CALENDAR_LAN: 'maybe' }).calendarLan, false);
-});
-
-test('publishes no calendar until a token names one', () => {
-  /*
-   * A feed is an address anyone who has it can read, so it does not exist until
-   * somebody decides it should (`ADR-0037` §4). Blank is not a token.
-   */
-  assert.equal(readConfig({}).calendarToken, null);
-  assert.equal(readConfig({ ORGDOWN_CALENDAR_TOKEN: '   ' }).calendarToken, null);
-  assert.equal(
-    readConfig({ ORGDOWN_CALENDAR_TOKEN: 'k7Qp2' }).calendarToken,
-    'k7Qp2',
-  );
-});

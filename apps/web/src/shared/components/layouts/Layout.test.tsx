@@ -32,18 +32,6 @@ vi.mock('@/features/org-editor/ui/EditorCommands', () => ({
   default: () => null,
 }));
 
-vi.mock('@/features/plugins/components/PluginCommands', () => ({
-  default: () => null,
-}));
-
-vi.mock('@/features/plugins/components/PluginRunNotice', () => ({
-  default: () => null,
-}));
-
-vi.mock('@/features/plugins/components/PluginScheduler', () => ({
-  default: () => null,
-}));
-
 vi.mock('@/widgets/app-sidebar/AppSidebar', () => ({
   default: () => <div data-testid="sidebar" />,
 }));

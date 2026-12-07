@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { subtreeAt } from '@orgdown/orgdown-core';
-import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
 import {
   documentToHtmlDocument,
   documentToMarkdown,
@@ -207,49 +206,5 @@ describe('exportDocumentFile', () => {
       // The first entry a reader looks at is the uncompressed mimetype.
       expect(new TextDecoder().decode(epub.bytes.slice(38, 58))).toBe('application/epub+zip');
     }
-  });
-});
-
-describe('a theme a plugin contributed', () => {
-  const sepia = {
-    id: 'sepia',
-    name: '旧纸',
-    colors: {
-      background: '#f4ecd8',
-      text: '#3b3226',
-      accent: '#8b5e34',
-      muted: '#6f6250',
-      rule: '#ddd0b8',
-      fill: '#ece2cc',
-      code: '#ece2cc',
-    },
-  };
-
-  it('is the theme the exported page is written in', () => {
-    /*
-     * The whole point of the declarative ring (`ADR-0160`): the manifest carries
-     * data and the export renders it. The theme travels with the call, not with
-     * the settings, because it belongs to the plugin.
-     */
-    const html = exportDocumentDownload(
-      noteDocument({ title: '间隔重复', body: '正文\n' }),
-      'html',
-      { ...DEFAULT_EXPORT_LAYOUT, theme: 'sepia' },
-      [sepia],
-    ).text;
-
-    expect(html).toContain('--bg: #f4ecd8;');
-    expect(html).toContain('--accent: #8b5e34;');
-  });
-
-  it('leaves the built-in themes alone', () => {
-    const html = exportDocumentDownload(
-      noteDocument({ title: '间隔重复', body: '正文\n' }),
-      'html',
-      DEFAULT_EXPORT_LAYOUT,
-      [sepia],
-    ).text;
-
-    expect(html).not.toContain('#f4ecd8');
   });
 });

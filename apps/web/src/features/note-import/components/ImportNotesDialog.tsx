@@ -4,25 +4,21 @@ import { readBlobText } from '@/shared/lib/dom/read-blob-text';
 import {
   BUILT_IN_IMPORT_EXTENSIONS,
   describeKept,
-  extensionOf,
   isMediaName,
   planImport,
-  type ImportReaders,
   type ImportMedia,
   type ImportPlan,
   type ImportSource,
 } from '../model/import-notes';
 
 /**
- * What the file picker accepts: what the planner can read, plus what a plugin
- * has offered (`ADR-0163`). Built from the two lists rather than typed out, so a
- * reader added to either half is a file the picker will let through.
+ * What the file picker accepts: what the planner can read. Built from the list
+ * rather than typed out, so a reader added to it is a file the picker will let
+ * through.
  *
- * @param readers - The plugin readers, when plugins offer any.
  * @returns The picker's `accept` value.
  */
-const acceptFor = (readers: ImportReaders | undefined): string =>
-  [...BUILT_IN_IMPORT_EXTENSIONS, ...(readers?.extensions ?? [])].join(',');
+const acceptFor = (): string => BUILT_IN_IMPORT_EXTENSIONS.join(',');
 
 /**
  * Whether a file is a Word package.
@@ -37,20 +33,6 @@ const isWordName = (name: string): boolean => name.toLowerCase().endsWith('.docx
 
 /** Whether a file is a zip a reader has to open (`ADR-0107`). */
 const isZipName = (name: string): boolean => name.toLowerCase().endsWith('.zip');
-
-/**
- * Whether a plugin reads this kind of file (`ADR-0163`).
- *
- * The bytes rather than the text, for the reason a package travels as bytes: the
- * plugin is handed the file, and asking the browser to decode a format this
- * application cannot read would be a second guess at somebody else's encoding.
- *
- * @param name - The file's name.
- * @param readers - The plugin readers, when there are any.
- * @returns `true` when a plugin claimed this extension.
- */
-const isPluginName = (name: string, readers: ImportReaders | undefined): boolean =>
-  readers !== undefined && readers.extensions.includes(extensionOf(name));
 
 /** Where an import has got to, for the line under the button. */
 export interface ImportProgress {
@@ -88,14 +70,6 @@ interface ImportNotesDialogProps {
     blobs: ReadonlyMap<string, Blob>,
     onProgress: (progress: ImportProgress) => void,
   ) => Promise<ImportOutcome>;
-  /**
-   * The plugin readers, when plugins offer to read something (`ADR-0163`).
-   *
-   * Absent is a workspace where nothing declares an import, which is what the
-   * dialog looked like before there was a plugin that reads a format: the
-   * picker offers the built-in ones and everything else arrives as text.
-   */
-  readonly readers?: ImportReaders | undefined;
 }
 
 /**
@@ -114,7 +88,7 @@ interface ImportNotesDialogProps {
  * @param props - Component props.
  * @returns The rendered dialog.
  */
-const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDialogProps) => {
+const ImportNotesDialog = ({ open, onClose, onImport }: ImportNotesDialogProps) => {
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [blobs, setBlobs] = useState<ReadonlyMap<string, Blob>>(new Map());
   const [progress, setProgress] = useState<ImportProgress | null>(null);
@@ -147,12 +121,10 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
       if (isMediaName(file.name)) {
         media.push({ path, name: file.name });
         bytes.set(path, file);
-      } else if (isWordName(file.name) || isZipName(file.name) || isPluginName(file.name, readers)) {
+      } else if (isWordName(file.name) || isZipName(file.name)) {
         /*
          * A Word file has no text to read until its package is opened
-         * (`ADR-0091`), so it travels as bytes and the reader unpacks it — and a
-         * plugin's format travels the same way, because the plugin is handed the
-         * file itself (`ADR-0163` §4).
+         * (`ADR-0091`), so it travels as bytes and the reader unpacks it.
          */
         sources.push({
           name: file.name,
@@ -167,7 +139,7 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
     }
 
     setBlobs(bytes);
-    const planned = await planImport(sources, media, readers);
+    const planned = await planImport(sources, media);
     /*
      * Media a reader unpacked has no `File` behind it (`ADR-0106`): the bytes
      * came with the plan, and the writer is handed them here so every media file
@@ -198,9 +170,9 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
       parts.push(`${plan.unused.length} 个没有被引用的文件不复制`);
     }
     /*
-     * A file a plugin could not read is not a skip: it is a reader saying so
-     * (`ADR-0163` §5), and the count belongs in the summary where the user
-     * decides whether to go ahead.
+     * A file a reader could not read is not a skip: it is a reader saying so,
+     * and the count belongs in the summary where the user decides whether to go
+     * ahead.
      */
     if (plan.failed.length > 0) {
       parts.push(`${plan.failed.length} 个读不了`);
@@ -220,12 +192,6 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
       <p className="text-label text-text-disabled">
         Markdown · HTML · OPML · Word · Evernote · Notion
       </p>
-      {readers !== undefined && readers.extensions.length > 0 && (
-        <p className="mt-1 text-label text-text-disabled">
-          插件格式：
-          {[...new Set(readers.extensions)].join('、')}
-        </p>
-      )}
 
       <div className="mt-4 flex flex-col gap-2">
         <label className="block">
@@ -233,7 +199,7 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
           <input
             type="file"
             multiple
-            accept={acceptFor(readers)}
+            accept={acceptFor()}
             aria-label="选择要导入的文件"
             onChange={(event) => {
               void choose([...(event.target.files ?? [])]);
@@ -292,10 +258,10 @@ const ImportNotesDialog = ({ open, onClose, onImport, readers }: ImportNotesDial
             </p>
           )}
           {/*
-            What a plugin could not read, in the plugin's own words (`ADR-0163`).
-            Shown in the plan rather than after the fact: the user is deciding
-            right here whether importing this file is worth it, and a converter
-            that failed silently would turn a document into rubble.
+            What a reader could not read, in its own words. Shown in the plan
+            rather than after the fact: the user is deciding right here whether
+            importing this file is worth it, and a converter that failed
+            silently would turn a document into rubble.
           */}
           {plan.failed.length > 0 && (
             <ul className="mt-0.5 space-y-0.5">

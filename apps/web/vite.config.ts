@@ -28,30 +28,6 @@ export default defineConfig({
         changeOrigin: true,
       },
       /*
-       * Plugins, for the same reason as agents: the list, the switch and one run
-       * are the service's routes (`ADR-0003`, `ADR-0065`), and the application
-       * asks for them on its own origin.
-       */
-      '/plugins': {
-        target: process.env.ORGDOWN_BRIDGE_URL ?? 'http://127.0.0.1:3000',
-        changeOrigin: true,
-      },
-      /*
-       * The whole calendar connector, in one rule.
-       *
-       * Written as a regular expression on purpose: `/calendar` is also a *route
-       * of this application*, and a plain prefix key would send the page itself
-       * to the API. Every connector path has something after the slash — the
-       * subscriber's read, the published addresses, the switch — and the page
-       * does not, which is exactly what this matches. Listing the three paths
-       * instead is what left `/calendar/publish` unproxied the first time the
-       * switch was added.
-       */
-      '^/calendar/': {
-        target: process.env.ORGDOWN_BRIDGE_URL ?? 'http://127.0.0.1:3000',
-        changeOrigin: true,
-      },
-      /*
        * Reading a link's title (`F-OE-006` AC3, `ADR-0217`). A page of this
        * application cannot fetch another origin, so the address the reader
        * pressed on goes to the service; the packaged application reaches it

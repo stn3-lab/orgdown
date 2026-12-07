@@ -5,9 +5,6 @@ import ChatPanel from '@/features/universal-chat/components/ChatPanel';
 import LinkPreviewLayer from '@/features/link-preview/components/LinkPreviewLayer';
 import ExternalChangeNotice from '@/features/external-change/components/ExternalChangeNotice';
 import EditorCommands from '@/features/org-editor/ui/EditorCommands';
-import PluginCommands from '@/features/plugins/components/PluginCommands';
-import PluginRunNotice from '@/features/plugins/components/PluginRunNotice';
-import PluginScheduler from '@/features/plugins/components/PluginScheduler';
 import { LAYOUT_MOTION_CLASS } from '@/shared/components/ui/interaction';
 import { useChatPanel } from '@/features/universal-chat/store/chat-panel-context';
 import NoteOutlineProvider from '@/features/note-outline/model/NoteOutlineProvider';
@@ -267,15 +264,6 @@ const Layout: React.FC<LayoutProps> = ({
           last in — folding the whole document, for now (`ADR-0062`).
         */}
         <EditorCommands />
-        {/*
-          What plugins contribute and answer (`ADR-0134`): a row per enabled plugin
-          that asked for a command, and one corner where a plugin's answer to a
-          command the user ran can be read. A capture-triggered run says nothing
-          here — the entry it wrote is in the timeline, and the settings list it.
-        */}
-        <PluginCommands />
-        <PluginScheduler />
-        <PluginRunNotice />
       </div>
     </NoteOutlineProvider>
   );

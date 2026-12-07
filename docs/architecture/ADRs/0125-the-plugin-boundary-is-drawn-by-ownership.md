@@ -1,16 +1,18 @@
 # ADR-0125: The Plugin Boundary Is Drawn by Ownership
 
-* **Status**: Accepted
+> **Superseded.** The plugin system this record drew the boundary for was removed
+> in the Wave 1A cleanup. The five rings are still a useful way to ask where a
+> capability belongs, but no plugin host implements them today.
+
+* **Status**: Superseded — the plugin system was removed in the Wave 1A cleanup
 * **Date**: 2026-09-16
 * **Deciders**: OrgDown maintainers
-* **Scope**: `apps/api` (the plugin host: `plugins/**`, `server.ts`), `apps/web`
-  (`features/plugins/**`, `shared/api/plugin-bridge.ts`), `packages/*` where a capability's
-  home is being reconsidered; `F-DP-003` (US1–US5), `F-OI-003`, `F-CI-006`, `F-CI-007`,
-  `F-LR-001`, `F-LR-002`, `F-IA-008`, `F-OI-007`, `F-OI-008`;
-  `ADR-0003` (a plugin is the user's own program), `ADR-0065` (enabling is the user's answer),
-  `ADR-0002` (the text is the truth), `ADR-0036` (the program writes), `ADR-0008` (the user's
-  own agents), `ADR-0076` (a shipped application runs what it ships);
-  `docs/architecture/plugin-architecture-review.md` (the evidence)
+* **Scope**: the plugin host that was removed in the Wave 1A cleanup; `F-DP-003` (US1–US5),
+  `F-OI-003`, `F-CI-006`, `F-CI-007`, `F-LR-001`, `F-LR-002`, `F-IA-008`, `F-OI-007`,
+  `F-OI-008`; `ADR-0003` (a plugin is the user's own program), `ADR-0065` (enabling is the
+  user's answer), `ADR-0002` (the text is the truth), `ADR-0036` (the program writes),
+  `ADR-0008` (the user's own agents), `ADR-0076` (a shipped application runs what it ships).
+  The evidence document `plugin-architecture-review.md` was removed with the feature.
 
 ## Context
 
@@ -125,11 +127,10 @@ plugin that runs in CI, uninstall (and an explicit "no updates, and here is why"
 
 ## Compliance
 
-* `docs/architecture/plugin-architecture-review.md` — the inventory with its evidence
-  (`manifest.ts`, `registry.ts`, `run.ts`, `handler.ts`, `server.ts`, `PluginsSection.tsx`,
-  the `F-DP-003` spec) and the per-feature table this record's §4 compresses.
-* `docs/architecture/module-map.md`, the `F-DP-003` row — points at the review, so the map's
-  "plugin tier" labels and this rule cannot drift apart.
-* `apps/api/src/plugins/*.test.ts` — the four verbs and the boundary checks as they stand; the
-  trigger work named in §5 has to keep them green and add its own.
-* `pnpm verify` — the whole gate (this record adds documents only).
+* Removed in Wave 1A: the review document, `apps/api/src/plugins/**`,
+  `packages/orgdown-plugin-sdk`, `apps/web/src/features/plugins/**`,
+  `apps/web/src/shared/api/plugin-bridge.ts`, `docs/guides/writing-a-plugin.md` and
+  `examples/`.
+* `docs/architecture/module-map.md`, the `F-DP-003` row — marks the feature removed, so
+  nothing here reads as current behaviour.
+* `pnpm verify` — the whole gate.

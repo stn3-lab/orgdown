@@ -127,9 +127,8 @@ const CalendarTimeGrid = ({
     (item: CalendarItem, mode: 'move' | 'resize') => (event: React.PointerEvent) => {
       /*
        * Only what has a stamp can be moved: a plan belongs to a task's planning
-       * line, a clock interval is a record of what happened, and an imported
-       * event is not in the file at all (`ADR-0028`, `ADR-0037`) — so none of
-       * them may answer a drag, however much they look like a block.
+       * line and a clock interval is a record of what happened (`ADR-0028`), so
+       * neither may answer a drag, however much they look like a block.
        */
       if (item.stamp === null || item.startMinutes === null) {
         return;

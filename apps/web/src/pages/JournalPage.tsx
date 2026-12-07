@@ -3,8 +3,6 @@ import { useDebounceFn, useInterval, useMemoizedFn, useRequest } from 'ahooks';
 import { ArrowDown } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
-import { contributedThemesOf } from '@/features/journal-export/model/contributed-themes';
-import { usePluginStore } from '@/features/plugins/store/plugin-store';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { DEFAULT_EDITOR_MODE } from '@/shared/lib/settings/editor-mode';
 import {
@@ -284,15 +282,9 @@ const JournalPage = () => {
       ? null
       : { slug: continuedNote.slug, title: continuedNote.title };
 
-  /** The themes the workspace's plugins contribute (`ADR-0160`). */
-  const { plugins } = usePluginStore();
   const exporter = useJournalExport(
     storage,
     settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT,
-    {
-      // And an HTML export renders in a theme a plugin contributed (`ADR-0160`).
-      themes: contributedThemesOf(plugins),
-    },
   );
   const ai = useAiAssist();
 

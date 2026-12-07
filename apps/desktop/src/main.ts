@@ -26,8 +26,6 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   DEFAULT_CAPTURE_SHORTCUTS,
-  activityDayOf,
-  readActivityCapture,
   readContextCapture,
   readCaptureShortcuts,
   SETTINGS_FILE,
@@ -41,7 +39,6 @@ import {
   ipcMain,
   Menu,
   nativeTheme,
-  powerMonitor,
   session,
   shell,
   Tray,
@@ -52,7 +49,6 @@ import { isPermissionGranted } from './permissions.js';
 import { decideNavigation } from './navigation.js';
 import { applicationMenuTemplate } from './menu.js';
 import { readFrontmost } from './capture/frontmost.js';
-import { recordActivity, sampleOf } from './activity/recorder.js';
 import { resolveAppPaths, serviceRuntime } from './app-paths.js';
 import { openedFolderOf } from './workspace/opened-folder.js';
 import { windowPreferences } from './window-preferences.js';
@@ -226,13 +222,6 @@ const startService = (): ChildProcess | null => {
        * service already understands as "no workspace".
        */
       ORGDOWN_WORKSPACE: workspace?.path ?? '',
-      /*
-       * The version the user actually installed, so a plugin's `engines` is
-       * judged against it rather than against a constant baked into the service
-       * (`ADR-0143`). This is the only place that knows it: a shipped app's
-       * version is its bundle's.
-       */
-      ORGDOWN_VERSION: app.getVersion(),
     },
     stdio: 'inherit',
   });
@@ -535,7 +524,6 @@ const handleCaptureChord = (mode: CaptureMode): void => {
 const readWorkspaceCapture = async (): Promise<{
   readonly shortcuts: typeof DEFAULT_CAPTURE_SHORTCUTS;
   readonly includeContext: boolean;
-  readonly recordActivity: boolean;
 }> => {
   /*
    * The folder the shell knows about, and the environment as a fallback for a
@@ -543,14 +531,13 @@ const readWorkspaceCapture = async (): Promise<{
    */
   const root = workspace?.path ?? process.env.ORGDOWN_WORKSPACE ?? '';
   if (root === '') {
-    return { shortcuts: DEFAULT_CAPTURE_SHORTCUTS, includeContext: true, recordActivity: false };
+    return { shortcuts: DEFAULT_CAPTURE_SHORTCUTS, includeContext: true };
   }
 
   const text = await readFile(join(root, SETTINGS_FILE), 'utf8').catch(() => null);
   return {
     shortcuts: readCaptureShortcuts(text),
     includeContext: readContextCapture(text),
-    recordActivity: readActivityCapture(text),
   };
 };
 
@@ -563,12 +550,9 @@ const readWorkspaceCapture = async (): Promise<{
 /** What the tray says about the chords, before the recording marker is added. */
 let captureStatus = 'OrgDown';
 
-/** Whether the day is currently being recorded, for the tray's tooltip. */
-let recordingActivity = false;
-
-/** Writes the tray's tooltip from the two facts that decide it. */
+/** Writes the tray's tooltip from the capture status. */
 const refreshTrayTooltip = (): void => {
-  tray?.setToolTip(recordingActivity ? `${captureStatus} · 正在记录` : captureStatus);
+  tray?.setToolTip(captureStatus);
 };
 
 const applyShortcuts = async (): Promise<void> => {
@@ -601,89 +585,6 @@ const applyShortcuts = async (): Promise<void> => {
   }
 };
 
-/**
- * How often the day is sampled while the shell is open.
- *
- * A minute is the resolution a person remembers their day in, and the writer
- * only appends when something changed or the heartbeat came due
- * (`shouldRecordSample`), so a minute of ticking is not a minute of lines.
- */
-const ACTIVITY_TICK_MS = 60 * 1000;
-
-/** The timer, when the workspace asked for recording. */
-let activityTimer: ReturnType<typeof setInterval> | null = null;
-
-/** Whether a tick is in flight, so a slow probe cannot pile ticks up. */
-let activityBusy = false;
-
-/** Which day's pruning has been done, so it happens once a day. */
-let activityPrunedDay: string | null = null;
-
-/** The workspace the record belongs to, or `''` when there is none yet. */
-const activityRoot = (): string => workspace?.path ?? process.env.ORGDOWN_WORKSPACE ?? '';
-
-/**
- * Takes one sample, and appends it when it says anything new.
- *
- * Everything a tick can fail at — a probe that finds nothing, a workspace that
- * went away, a disk that said no — is a line that was not written. None of them
- * may take the shell down: a record of a day is not worth losing the day for.
- */
-const tickActivity = async (): Promise<void> => {
-  if (activityBusy) {
-    return;
-  }
-  const root = activityRoot();
-  if (root === '') {
-    return;
-  }
-
-  activityBusy = true;
-  try {
-    const now = new Date();
-    const front = await readFrontmost();
-    const sample = sampleOf({ now, idleSeconds: powerMonitor.getSystemIdleTime(), front });
-    const day = activityDayOf(now);
-    const prune = activityPrunedDay !== day;
-    const outcome = await recordActivity(root, sample, { prune });
-    if (prune) {
-      activityPrunedDay = day;
-    }
-    if (outcome.pruned > 0) {
-      console.log(`OrgDown: pruned ${outcome.pruned} activity day(s) past the window.`);
-    }
-  } catch (error) {
-    console.warn('OrgDown: the activity record could not be written.', error);
-  } finally {
-    activityBusy = false;
-  }
-};
-
-/**
- * Starts, stops or leaves the recorder alone, from the workspace's own setting.
- *
- * Off means nothing is sampled at all — not sampled and discarded, because the
- * only promise worth making about a feature like this is the one the user can
- * check by looking at `.orgdown/activity/` (`ADR-0152`). Turning it on takes
- * effect at once, so the answer to "is it recording?" is a file that is already
- * there rather than a minute of waiting.
- */
-const applyActivityRecorder = async (): Promise<void> => {
-  const { recordActivity: wanted } = await readWorkspaceCapture();
-  recordingActivity = wanted;
-  refreshTrayTooltip();
-
-  if (wanted && activityTimer === null) {
-    activityTimer = setInterval(() => void tickActivity(), ACTIVITY_TICK_MS);
-    await tickActivity();
-    return;
-  }
-  if (!wanted && activityTimer !== null) {
-    clearInterval(activityTimer);
-    activityTimer = null;
-  }
-};
-
 /** Watches the workspace configuration so a changed chord or switch takes effect. */
 const watchWorkspaceChords = (): void => {
   const root = workspace?.path ?? process.env.ORGDOWN_WORKSPACE ?? '';
@@ -694,14 +595,9 @@ const watchWorkspaceChords = (): void => {
   const file = join(root, SETTINGS_FILE);
   watchFile(file, { interval: CONFIG_POLL_MS }, () => {
     void applyShortcuts();
-    void applyActivityRecorder();
   });
   app.on('before-quit', () => {
     unwatchFile(file);
-    if (activityTimer !== null) {
-      clearInterval(activityTimer);
-      activityTimer = null;
-    }
   });
 };
 
@@ -1020,7 +916,6 @@ app.whenReady().then(async () => {
   ensureCaptureWindow();
   await applyShortcuts();
   watchWorkspaceChords();
-  await applyActivityRecorder();
 
   await openWindow();
 

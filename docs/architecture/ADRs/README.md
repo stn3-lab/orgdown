@@ -40,14 +40,14 @@ reasoning, consequences and supersessions.
 | [0009](0009-ai-conversation-storage.md) | AI conversation history lives beside the workspace, not in it | Accepted |
 | [0036](0036-an-agent-proposes-the-program-writes.md) | An agent proposes, the program writes | Accepted |
 
-## Capture, plugins and desktop
+## Capture and desktop
 
 | Record | Decision | Status |
 | :--- | :--- | :--- |
-| [0003](0003-a-plugin-is-the-users-own-program.md) | A plugin is the user's own program | Accepted |
+| [0003](0003-a-plugin-is-the-users-own-program.md) | A plugin is the user's own program | Superseded |
 | [0011](0011-electron-shell.md) | An Electron shell, not a second application | Accepted |
 | [0012](0012-global-capture-pipeline.md) | The global capture pipeline | Accepted |
-| [0125](0125-the-plugin-boundary-is-drawn-by-ownership.md) | The plugin boundary is drawn by ownership | Accepted |
+| [0125](0125-the-plugin-boundary-is-drawn-by-ownership.md) | The plugin boundary is drawn by ownership | Superseded |
 
 ## Design and journal
 

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Plus, Rss } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { PAGE_ICON_ACTION_CLASS } from '@/shared/components/layouts/PageFrame';
 import { QUIET_SURFACE_CLASS } from '@/shared/components/ui/surface';
 import { CALENDAR_SCALES, type CalendarScale } from '../model/calendar';
@@ -10,8 +10,6 @@ interface CalendarToolbarProps {
   readonly scale: CalendarScale;
   /** Opens the new-event dialog. */
   readonly onCreate: () => void;
-  /** Opens the subscription dialog (`F-OI-006`). */
-  readonly onSubscribe: () => void;
   /** Moves by one of whatever is on screen. */
   readonly onStep: (direction: -1 | 1) => void;
   /** Goes back to today. */
@@ -36,7 +34,6 @@ const CalendarToolbar = ({
   title,
   scale,
   onCreate,
-  onSubscribe,
   onStep,
   onToday,
   onScale,
@@ -63,21 +60,6 @@ const CalendarToolbar = ({
       className={PAGE_ICON_ACTION_CLASS}
     >
       <Plus size={16} strokeWidth={1.6} />
-    </button>
-
-    {/*
-      Two ways to put something on a calendar, next to each other: writing one
-      yourself, and subscribing to somebody else's. They are the only two ways,
-      which is why they share the left edge and the period stays in the middle.
-    */}
-    <button
-      type="button"
-      aria-label="订阅日历"
-      title="订阅日历"
-      onClick={onSubscribe}
-      className={PAGE_ICON_ACTION_CLASS}
-    >
-      <Rss size={16} strokeWidth={1.6} />
     </button>
 
     {/*

@@ -26,10 +26,8 @@
  *    shipped application runs the service with Electron's own Node, which needs
  *    a real file on disk).
  * 4. **The version the application will report is this workspace's version** —
- *    the plist on macOS, the archive's `package.json` everywhere else. That
- *    number is what a plugin's `engines` is judged against (`ADR-0143`), so a
- *    bundle that disagrees with the workspace judges plugins by a version
- *    nobody wrote.
+ *    the plist on macOS, the archive's `package.json` everywhere else, so a
+ *    bundle that disagrees with the workspace ships a version nobody wrote.
  * 5. **The face of the application is the product's mark** (`ADR-0242`) — the
  *    images inside the icon the Dock and the Finder read, against the colour
  *    the mark's own SVG states, and the copyright line the About panel shows,

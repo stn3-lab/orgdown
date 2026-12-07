@@ -86,17 +86,16 @@ test('passes on why the program failed', async () => {
 
 test('says why no engine was chosen, when the reason is not "nothing configured"', async () => {
   /*
-   * `ADR-0185`: two plugins claiming the port is a question for the user, and the
-   * answer is the sentence the resolver wrote — not the "go and configure a
-   * program" sentence, which would send them to a screen that is not the problem.
+   * The resolver's own sentence rather than the "go and configure a program"
+   * one, which would send the user to a screen that is not the problem.
    */
   const result = await handleTranscribe(
     { path: 'journal/attachments/a.webm' },
-    context({ isConfigured: false, refusal: '2 个插件都能转写（「甲」、「乙」），所以这次没有替你挑一个。' }),
+    context({ isConfigured: false, refusal: '转写程序那台机器上没有。' }),
   );
 
   assert.equal(result.status, 503);
-  assert.match(JSON.stringify(result.body), /2 个插件都能转写/u);
+  assert.match(JSON.stringify(result.body), /转写程序那台机器上没有/u);
   assert.doesNotMatch(JSON.stringify(result.body), /设置 ▸ 转写里填/u);
 });
 

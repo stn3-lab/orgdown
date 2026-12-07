@@ -5,21 +5,15 @@
   "description": "OrgDown local agent bridge. Holds no credentials.",
   "type": "module",
   "main": "./src/server.ts",
-  "bin": {
-    "orgdown": "./src/cli/main.ts"
-  },
   "dependencies": {
-    "@orgdown/plugin-sdk": "workspace:*",
     "@orgdown/orgdown-code": "workspace:*",
     "@orgdown/orgdown-core": "workspace:*",
     "@orgdown/orgdown-export": "workspace:*",
     "@orgdown/orgdown-import": "workspace:*",
-    "@orgdown/orgdown-index": "workspace:*",
-    "semver": "^7.7.4"
+    "@orgdown/orgdown-index": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "@types/semver": "^7.8.0",
     "typescript": "~5.8.3"
   },
   "scripts": {

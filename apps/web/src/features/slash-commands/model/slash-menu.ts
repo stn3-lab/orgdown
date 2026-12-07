@@ -37,16 +37,6 @@ export interface SlashCommand {
   readonly insert?: string;
   /** What the host must do, for a command that is not text. */
   readonly action?: SlashCommandAction;
-  /**
-   * The plugin this row runs, when it runs one (`F-OE-015`, `ADR-0159`).
-   *
-   * A third kind of row beside text and the file picker: the plugin's own
-   * command, offered where the user is writing rather than only in the palette.
-   * The row carries the id and nothing else — what a plugin *is* (its manifest,
-   * its permissions, whether it is enabled) belongs to the store, and the menu is
-   * a list of words to type.
-   */
-  readonly plugin?: string;
   /** Extra terms that should find this command. */
   readonly keywords?: readonly string[];
   /** Which section of the menu it belongs to ({@link SLASH_GROUP_LABELS}). */
@@ -54,7 +44,7 @@ export interface SlashCommand {
 }
 
 /** The sections the menu is drawn in, in the order a writer meets them. */
-export type SlashGroup = 'task' | 'list' | 'block' | 'document' | 'plugin';
+export type SlashGroup = 'task' | 'list' | 'block' | 'document';
 
 /** What each section is called, in the menu's own words. */
 export const SLASH_GROUP_LABELS: Readonly<Record<SlashGroup, string>> = {
@@ -62,11 +52,10 @@ export const SLASH_GROUP_LABELS: Readonly<Record<SlashGroup, string>> = {
   list: '列表',
   block: '块',
   document: '文档',
-  plugin: '插件',
 };
 
 /** The order the sections are drawn in, whatever order the commands came in. */
-const SLASH_GROUP_ORDER: readonly SlashGroup[] = ['task', 'list', 'block', 'document', 'plugin'];
+const SLASH_GROUP_ORDER: readonly SlashGroup[] = ['task', 'list', 'block', 'document'];
 
 /** Where a caret marker may appear in an insertion. */
 const CARET_MARKER = '‸';
@@ -133,31 +122,6 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
     group: 'block',
   },
 ];
-
-/**
- * A plugin's own row in the menu (`F-OE-015`, `ADR-0159`).
- *
- * Structural rather than typed on `PluginInfo`: this module is about words a
- * user types, and a plugin's manifest, permissions and enabledness belong to the
- * store that owns them. The two fields the menu needs are the two it takes.
- *
- * @param plugin - A plugin that asked to be run as a command.
- * @returns The row, in the menu's own shape.
- */
-export const pluginSlashCommand = (plugin: {
-  readonly id: string;
-  readonly name: string;
-}): SlashCommand => ({
-  /*
-   * The id is what is typed — `/word-count` — and the name is what is read, so a
-   * plugin called 字数统计 is found by `/字数统计` and by `/word-count` alike.
-   */
-  name: plugin.id,
-  label: plugin.name,
-  keywords: ['plugin', '插件', plugin.id, plugin.name],
-  group: 'plugin',
-  plugin: plugin.id,
-});
 
 /**
  * The commands a document offers, which is the capture box's list plus

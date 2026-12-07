@@ -107,12 +107,10 @@ race between the two can do is order two captures differently. The shell
 prefers the window, because one writer is simpler than two. Appends inside the
 bridge are serialised per workspace, so even that ordering is settled.
 
-The command line is that path with a face on it: `orgdown capture "…"`,
-`printf … | orgdown capture -`, `--from` / `--url` / `--app` / `--window`, and
-`--json` for scripts. It runs from the local companion package rather than
-needing the bridge to be up, because a script that only works while a GUI is
-running is not a script. Exit codes are part of the contract: `0` stored, `1`
-write failed, `2` unusable invocation.
+The bridge's `POST /capture` is that path with a face on it: text, `from`,
+`url`, `app` and `window` in the body, the stored entry in the answer. The
+standalone `orgdown capture` command that used to front it was removed in the
+Wave 1A cleanup, so a script now calls the route rather than a binary.
 
 Making this real required one change outside the bridge: `@orgdown/orgdown-core`
 is now loadable by Node, not only by a bundler (its relative imports carry the

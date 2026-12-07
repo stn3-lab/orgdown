@@ -6,11 +6,7 @@
  * bundle, whose entries carry the bucket they live in.
  */
 
-import {
-  exportToHtml,
-  type ContributedTheme,
-  type ExportLayout,
-} from '@orgdown/orgdown-export';
+import { exportToHtml, type ExportLayout } from '@orgdown/orgdown-export';
 import { toExportedBundle, type ExportBundle } from './export-bundle';
 
 /**
@@ -19,15 +15,13 @@ import { toExportedBundle, type ExportBundle } from './export-bundle';
  * @param bundle - Entries and notes to render, in the order they appear.
  * @param title - Document title.
  * @param layout - Theme and page settings (`F-OI-002`).
- * @param themes - Themes a plugin contributed (`ADR-0160`).
  * @returns A complete HTML document.
  */
 export const exportToHtmlDocument = (
   bundle: ExportBundle,
   title: string,
   layout?: ExportLayout,
-  themes: readonly ContributedTheme[] = [],
 ): string =>
   layout === undefined
     ? exportToHtml(toExportedBundle(bundle), title)
-    : exportToHtml(toExportedBundle(bundle), title, layout, themes);
+    : exportToHtml(toExportedBundle(bundle), title, layout);

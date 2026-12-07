@@ -13,7 +13,6 @@ import {
   dayLabel,
   dayOf,
   eventItems,
-  importedItems,
   isAllDay,
   layoutOverlaps,
   monthGridRange,
@@ -186,60 +185,6 @@ describe('recordedItems', () => {
   });
 });
 
-describe('importedItems', () => {
-  /** One event as the bridge hands it over. */
-  const feedEvent = (
-    uid: string,
-    day: string,
-    startMinutes: number | null,
-    endMinutes: number | null,
-  ) => ({ uid, summary: `feed ${uid}`, location: null, description: null, day, startMinutes, endMinutes });
-
-  it('draws a subscribed calendar as its own source', () => {
-    const items = importedItems([feedEvent('one', '2026-09-14', 9 * 60, 10 * 60)], {
-      from: '2026-09-01',
-      to: '2026-10-01',
-    });
-
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({
-      title: 'feed one',
-      day: '2026-09-14',
-      source: 'imported',
-      tone: 'imported',
-      label: '订阅',
-      startMinutes: 540,
-      endMinutes: 600,
-      minutes: 60,
-      running: false,
-    });
-  });
-
-  it('leaves an imported event nothing to open and nothing to drag', () => {
-    // A subscription is somebody else's calendar passing through: there is no
-    // document behind it, and no stamp of the user's to rewrite (`ADR-0037`).
-    const [item] = importedItems([feedEvent('one', '2026-09-14', 9 * 60, 10 * 60)], {
-      from: '2026-09-01',
-      to: '2026-10-01',
-    });
-
-    expect(item?.href).toBe('');
-    expect(item?.stamp).toBeNull();
-  });
-
-  it('keeps the window, and keeps an all-day event a day rather than a slot', () => {
-    const items = importedItems(
-      [
-        feedEvent('inside', '2026-09-14', null, null),
-        feedEvent('outside', '2026-08-31', 9 * 60, 10 * 60),
-      ],
-      { from: '2026-09-01', to: '2026-10-01' },
-    );
-
-    expect(items.map((item) => item.id.split(':')[1])).toEqual(['inside']);
-    expect(isAllDay(items[0] as CalendarItem)).toBe(true);
-  });
-});
 
 describe('buildDays', () => {
   it('reads a day in the order it is lived: plans, then events, then what happened', () => {

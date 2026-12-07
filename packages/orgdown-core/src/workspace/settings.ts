@@ -169,40 +169,6 @@ export const readContextCapture = (text: string | null): boolean => {
 };
 
 /**
- * Reads whether this workspace records what the machine was showing
- * (`F-TPM-007` US4, `ADR-0152`).
- *
- * **Off unless asked for**, and the difference from {@link readContextCapture} is
- * the difference between an act and a habit: capturing records what was in front
- * at the moment somebody pressed a key, while recording does it all day without
- * anybody there. A workspace that has never been asked records nothing at all —
- * the shell does not even sample and throw away, because "we looked and did not
- * write" is a promise nobody can check.
- *
- * @param text - Raw configuration contents, or `null` when there is no file.
- * @returns `true` only when the workspace asked for it explicitly.
- */
-export const readActivityCapture = (text: string | null): boolean => {
-  if (text === null) {
-    return false;
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return false;
-  }
-
-  if (typeof parsed !== 'object' || parsed === null) {
-    return false;
-  }
-
-  const value = (parsed as { readonly activityCapture?: unknown }).activityCapture;
-  return value === true;
-};
-
-/**
  * The speech-to-text program this workspace names (`F-CI-005`, `ADR-0164`).
  *
  * A **choice**, not a credential: the program is one the user already has, it

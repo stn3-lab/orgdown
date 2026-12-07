@@ -76,7 +76,7 @@ export const parseFrontAsn = (output: string | null): string | null =>
  * Two spellings, because `lsappinfo` prints one or the other depending on the
  * macOS version: newer ones answer `bundleID="com.apple.Safari"`, older ones
  * `"CFBundleIdentifier"="com.apple.Safari"`. Only the first was handled, so on a
- * current system every capture — and every activity sample — learned nothing
+ * current system every capture learned nothing
  * about the application in front while reporting that it had looked. Found by
  * reading the record the shell actually wrote.
  */

@@ -2,29 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_CAPTURE_SHORTCUTS,
   isCaptureShortcut,
-  readActivityCapture,
   readCaptureShortcuts,
   readJournalGranularity,
   readTranscriberChoice,
   SETTINGS_FILE,
   transcriberArgs,
 } from './settings.ts';
-
-describe('readActivityCapture', () => {
-  it('records nothing unless the workspace asked for it', () => {
-    /*
-     * `ADR-0152`: the one setting where a wrong guess records somebody's whole
-     * day, so every failure — no file, a file somebody broke by hand, a value
-     * that is not a boolean — is answered with "no".
-     */
-    expect(readActivityCapture(null)).toBe(false);
-    expect(readActivityCapture('{ not json')).toBe(false);
-    expect(readActivityCapture('{}')).toBe(false);
-    expect(readActivityCapture('{"activityCapture":"yes"}')).toBe(false);
-    expect(readActivityCapture('{"activityCapture":true}')).toBe(true);
-    expect(readActivityCapture('{"activityCapture":false}')).toBe(false);
-  });
-});
 
 describe('readJournalGranularity', () => {
   it('reads the granularity the workspace chose', () => {

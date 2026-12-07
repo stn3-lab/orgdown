@@ -1,6 +1,11 @@
 # ADR-0003: A Plugin Is the User's Own Program
 
-* **Status**: Accepted
+> **Superseded.** The plugin host, its manifest and permission vocabulary, the
+> SDK package, and every UI surface built on them were removed in the Wave 1A
+> cleanup. This record is kept because the reasoning about sandboxing and
+> consent is still the reason nothing replaced it.
+
+* **Status**: Superseded — the plugin system was removed in the Wave 1A cleanup
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
 * **Scope**: `apps/api` (`plugins/`, `server.ts`), the workspace's `.orgdown/plugins/`;
@@ -114,12 +119,7 @@ is installed and says what it wants; nothing runs until a plugin is enabled *and
 
 ## Compliance
 
-* `apps/api/src/plugins/manifest.test.ts` — a manifest is read; an unknown permission, a
-  missing command or an unreadable file is refused rather than half-read.
-* `apps/api/src/plugins/registry.test.ts` — the list comes from what is installed, and what is
-  enabled is remembered beside the workspace.
-* `apps/api/src/plugins/run.test.ts` — a request carries file text only with `workspace:read`;
-  a write is refused without `workspace:write`, and refused for a path outside the workspace
-  even with it; a plugin that crashes, times out or answers nonsense is reported as a failure
-  rather than as an answer.
-* `apps/api/src/server.test.ts` — the routes are loopback-only, whatever the LAN switch says.
+* Removed in Wave 1A: `apps/api/src/plugins/**`, `packages/orgdown-plugin-sdk`,
+  `apps/web/src/features/plugins/**`, `apps/web/src/shared/api/plugin-bridge.ts`,
+  `docs/guides/writing-a-plugin.md` and `examples/`. The reasoning above survives
+  in this record and in git history; nothing currently implements it.

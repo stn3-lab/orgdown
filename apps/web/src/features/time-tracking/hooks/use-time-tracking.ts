@@ -10,16 +10,7 @@ import {
   writeClockInterval,
 } from '@orgdown/orgdown-core';
 import type { OrgClockInterval, ReferenceKind } from '@orgdown/orgdown-core';
-import type { ActivitySegment } from '@orgdown/orgdown-core';
 import { useJournalRepository, useNoteRepository, useWorkspaceRevision } from '@/app/providers/use-workspace-repositories';
-import { useWorkspace } from '@/app/providers/workspace-context';
-import {
-  dismissRecordedSegment,
-  readRecordedActivity,
-  unaccountedSegments,
-} from '@/shared/lib/activity/recorded-activity';
-import { addDays } from '@/shared/lib/date/day-arithmetic';
-import { toLocalDay } from '@/shared/lib/date/format-captured-at';
 import type {
   WorkspaceClock,
   WorkspaceTask,
@@ -116,21 +107,6 @@ export interface TimeTracking {
    * @param middle - When the first piece ended and the second began.
    */
   readonly split: (task: WorkspaceTask, clockLine: number, middle: Date) => Promise<void>;
-  /**
-   * The stretches the machine recorded today that no clock accounts for yet
-   * (`ADR-0152`).
-   *
-   * Raw material, not a record: nothing here is in a file of the user's until
-   * they confirm it, and a stretch a `CLOCK:` line already covers is not
-   * offered again.
-   */
-  readonly recorded: readonly ActivitySegment[];
-  /** Whether the shell has written a raw record for today at all. */
-  readonly hasRecordedDay: boolean;
-  /** Sets one stretch aside, for good. */
-  readonly dismissRecorded: (key: string) => Promise<void>;
-  /** Re-reads today's record, after a clock was written. */
-  readonly refreshRecorded: () => void;
 }
 
 /**
@@ -147,7 +123,6 @@ export const useTimeTracking = (): TimeTracking => {
   const repository = useJournalRepository();
   const noteRepository = useNoteRepository();
   const revision = useWorkspaceRevision();
-  const { storage } = useWorkspace();
   const [isBusy, setIsBusy] = useState(false);
   /**
    * The moment the last tick was taken.
@@ -402,46 +377,6 @@ export const useTimeTracking = (): TimeTracking => {
     },
   );
 
-  /**
-   * Today's machine record, minus what the files already account for.
-   *
-   * Read through the carrier the page already writes with, so a browser with a
-   * granted folder and the desktop application read the same file; the clocks
-   * come from the workspace-wide snapshot, which is what makes "this stretch has
-   * already been logged" true across both families of document.
-   */
-  const {
-    data: recordedDay = { recorded: false, segments: [] },
-    refresh: refreshRecorded,
-  } = useRequest(
-    async () => {
-      const now = new Date();
-      const day = toLocalDay(now);
-      const loaded = await readRecordedActivity(storage, { day, now });
-      if (!loaded.recorded) {
-        return { recorded: false, segments: [] as readonly ActivitySegment[] };
-      }
-      const clocked = await repository.clockRecords({ from: day, to: addDays(day, 1) }, { now });
-      return {
-        recorded: true,
-        segments: unaccountedSegments(loaded.segments, clocked, now),
-      };
-    },
-    {
-      refreshDeps: [storage, repository, revision],
-      /*
-       * Said out loud rather than swallowed: a record that cannot be read is a
-       * feature that looks broken, and the console is where the reason is.
-       */
-      onError: (error) => console.warn('OrgDown: 读不到今天的机器记录。', error),
-    },
-  );
-
-  const dismissRecorded = useMemoizedFn(async (key: string) => {
-    await dismissRecordedSegment(storage, { key, now: new Date() });
-    refreshRecorded();
-  });
-
   /*
    * Whole minutes that have actually passed, which is the rule the file follows
    * too: the number on screen and the number written when the clock stops must
@@ -471,9 +406,5 @@ export const useTimeTracking = (): TimeTracking => {
     remove,
     move,
     split,
-    recorded: recordedDay.segments,
-    hasRecordedDay: recordedDay.recorded,
-    dismissRecorded,
-    refreshRecorded,
   };
 };

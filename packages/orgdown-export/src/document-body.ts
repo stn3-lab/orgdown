@@ -16,7 +16,6 @@ import { buildHtmlDocument } from './document.ts';
 import { escapeHtml, orgToHtml } from './html.ts';
 import { DEFAULT_EXPORT_LAYOUT, type ExportLayout } from './layout.ts';
 import { markdownBlock } from './markdown.ts';
-import type { ContributedTheme } from './themes.ts';
 
 /** A document on its way out. */
 export interface ExportDocument {
@@ -48,22 +47,20 @@ export const documentToMarkdown = (doc: ExportDocument): string => {
     .concat('\n');
 };
 
-/** What a caller can add to a document's HTML (`ADR-0060`, `ADR-0160`). */
+/** What a caller can add to a document's HTML (`ADR-0060`). */
 export interface DocumentHtmlOptions {
   /**
    * Draws a code block's contents, when the caller has the engine (`ADR-0064`);
    * omitted, code is the characters it is written with.
    */
   readonly highlight?: ((argument: string, code: string) => string) | undefined;
-  /** Themes the workspace's plugins contributed (`ADR-0160`). */
-  readonly themes?: readonly ContributedTheme[] | undefined;
 }
 
 /**
  * Renders a document as a standalone HTML file.
  * @param doc - The document.
  * @param layout - Theme and page settings (`F-OI-002`).
- * @param options - Highlighting, and the themes a plugin contributed.
+ * @param options - Highlighting.
  * @returns A complete HTML document.
  */
 export const documentToHtml = (
@@ -78,5 +75,4 @@ export const documentToHtml = (
       highlight: options.highlight,
     })}`,
     layout,
-    themes: options.themes ?? [],
   });

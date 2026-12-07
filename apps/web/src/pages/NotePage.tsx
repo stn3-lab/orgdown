@@ -79,8 +79,6 @@ import { formatJournalDay } from '@/shared/lib/date/format-captured-at';
 import { downloadText } from '@/shared/lib/dom/download-text';
 import { useOpenLink } from '@/shared/lib/org/use-open-link';
 import { useNoteNames } from '@/shared/lib/org/note-names';
-import { contributedThemesOf } from '@/features/journal-export/model/contributed-themes';
-import { usePluginStore } from '@/features/plugins/store/plugin-store';
 import { classifyLink } from '@/shared/lib/org/classify-link';
 import { sourcesInBody } from '@/shared/lib/org/note-sources';
 import { useDismissOnOutsidePointer } from '@/shared/hooks/use-dismiss-on-outside-pointer';
@@ -289,14 +287,6 @@ const NotePage = () => {
   const navigate = useNavigate();
   const { status, settings, storage } = useWorkspace();
   const [searchParams, setSearchParams] = useSearchParams();
-  /**
-   * The themes the workspace's plugins contribute (`ADR-0160`).
-   *
-   * Read where the export happens rather than stored: a theme is the plugin's
-   * data, and a copy in the settings would be a second answer to "what themes
-   * does this workspace have".
-   */
-  const { plugins } = usePluginStore();
   const repository = useNoteRepository();
   const journalRepository = useJournalRepository();
   const openLink = useOpenLink();
@@ -1501,9 +1491,6 @@ const NotePage = () => {
               contentType: blob.type === '' ? 'application/octet-stream' : blob.type,
             };
           },
-          // A theme a plugin contributed, when the layout is one of its own
-          // (`ADR-0160`).
-          themes: contributedThemesOf(plugins),
         },
       );
 
@@ -2511,7 +2498,6 @@ const NotePage = () => {
         open={isPreviewingExport}
         doc={exportDoc}
         layout={settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT}
-        themes={contributedThemesOf(plugins)}
         onClose={() => setIsPreviewingExport(false)}
       />
 

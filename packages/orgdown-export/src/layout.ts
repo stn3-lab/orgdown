@@ -11,28 +11,23 @@
  * replaced rather than trusted.
  */
 
-import { contributedThemeStyles, type ContributedTheme } from './themes.ts';
 
 /** The document's palette and type. */
 export const EXPORT_THEMES = ['auto', 'paper', 'night', 'serif'] as const;
 /** One of the themes this package ships. */
 export type BuiltInExportTheme = (typeof EXPORT_THEMES)[number];
 /**
- * A theme an export can be rendered in (`ADR-0160`).
+ * A theme an export can be rendered in.
  *
- * Ours, or one a plugin contributed: the id is a slug either way, and the list
- * of ids a workspace has is longer than the list this package ships. What the
- * built-ins are is still known — {@link EXPORT_THEMES} — so a caller can tell
- * one from a contributed theme without guessing.
+ * A slug: what the settings file stores, and what {@link THEME_STYLES} answers
+ * for. A value that is not one of the built-ins falls back to the default.
  */
 export type ExportTheme = string;
 
 /**
  * Whether an id is one a setting may hold.
  *
- * A slug: letters, digits and dashes, starting with a letter. Deliberately the
- * same shape a contributed theme's id has (`themes.ts`), so a stored setting and
- * a manifest cannot disagree about what a theme is called.
+ * A slug: letters, digits and dashes, starting with a letter.
  */
 export const isThemeId = (value: unknown): value is ExportTheme =>
   typeof value === 'string' && /^[a-z][a-z0-9-]{0,40}$/u.test(value.trim().toLowerCase());
@@ -326,9 +321,7 @@ export const parseExportLayout = (value: unknown): ExportLayout => {
 
   return {
     /*
-     * A theme is a slug, not a membership test (`ADR-0160`): a workspace may
-     * have a theme a plugin contributed, and the settings file has to keep it
-     * even when that plugin is not loaded right now. What is *not* a theme is
+     * A theme is a slug, not a membership test: what is *not* a theme is
      * anything that is not a slug, and that falls back rather than being carried
      * around as a word the renderer would then have to guess about.
      */
@@ -375,30 +368,15 @@ pre code .text-text-secondary { color: var(--muted); }
 pre code .text-functional-error { color: var(--syntax-invalid); }
 `;
 
-export const exportLayoutStyles = (
-  layout: ExportLayout,
-  /**
-   * Themes the workspace's plugins contributed (`ADR-0160`).
-   *
-   * Omitted means the built-in list is the whole list, which is what a caller
-   * that has no workspace in hand — the command line, a test — has. A theme id
-   * that is in neither list (a plugin that has since been removed) falls back to
-   * the default: an unstyled page would be a worse answer than somebody else's
-   * paper.
-   */
-  themes: readonly ContributedTheme[] = [],
-): string => {
+export const exportLayoutStyles = (layout: ExportLayout): string => {
   const size = PAGE_SIZE_CSS[layout.page];
   const page =
     layout.orientation === 'landscape' ? `${size} landscape` : size;
   const text = TEXT_SIZE_CSS[layout.textSize];
-  const contributed = themes.find((theme) => theme.id === layout.theme);
 
   return [
     BASE_STYLES,
-    contributed === undefined
-      ? (THEME_STYLES[layout.theme] ?? THEME_STYLES.auto)
-      : contributedThemeStyles(contributed),
+    THEME_STYLES[layout.theme] ?? THEME_STYLES.auto,
     CODE_STYLES,
     `:root { --base-size: ${text.size}; --leading: ${text.leading}; }`,
     `@page { size: ${page}; margin: ${MARGIN_MM[layout.margin]}mm; }`,

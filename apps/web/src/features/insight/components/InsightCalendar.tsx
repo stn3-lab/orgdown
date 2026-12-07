@@ -25,7 +25,6 @@ import {
   buildYear,
   dayLabel,
   eventItems,
-  importedItems,
   monthGridRange,
   monthLabel,
   plannedItems,
@@ -41,11 +40,6 @@ import {
   type CalendarRange,
   type CalendarSource,
 } from '@/features/calendar/model/calendar';
-import CalendarSubscriptionDialog from '@/features/calendar/components/CalendarSubscriptionDialog';
-import type { SubscriptionStatus } from '@/features/calendar/components/CalendarSubscriptionDialog';
-import { createCalendarBridge } from '@/shared/api/calendar-bridge';
-import type { PublishedFeeds } from '@/shared/api/calendar-bridge';
-import { clientEnv } from '@/shared/config/env';
 
 /** How tall the day and week grids stand on the scrolling page. */
 const TIME_GRID_HEIGHT = '32rem';
@@ -126,79 +120,17 @@ const InsightCalendar = () => {
     { refreshDeps: [repository, revision, range.from, range.to] },
   );
 
-  /*
-   * The subscribed calendar (`F-OI-006`, `ADR-0037`).
-   *
-   * The page cannot fetch a feed from another origin, so the local bridge does
-   * it and this asks for exactly the window on screen: nothing is cached, because
-   * a calendar is a view (`ADR-0028`) and a cache would be a second answer to
-   * "what is on Thursday". The address is only read when the source is switched
-   * on, so switching it off stops the traffic as well as the drawing.
-   */
-  const bridge = useMemo(() => createCalendarBridge(clientEnv.apiBaseUrl), []);
-  const feedUrl = settings.calendarFeedUrl ?? null;
-  const wanted = feedUrl !== null && sources.includes('imported');
-  const { data: feed } = useRequest(
-    async () => (feedUrl === null ? null : bridge.read(feedUrl, range)),
-    {
-      ready: wanted,
-      refreshDeps: [bridge, feedUrl, range.from, range.to, revision],
-    },
-  );
-  const imported = useMemo(
-    () =>
-      feed !== undefined && feed !== null && 'feed' in feed
-        ? importedItems(feed.feed.events, range)
-        : [],
-    [feed, range],
-  );
-
-  /**
-   * What to say about the subscription, if anything.
-   *
-   * Silence while it is working and nothing is wrong: a line that is always
-   * there stops being read. A failure is the one thing worth saying out loud.
-   */
-  const subscriptionStatus: SubscriptionStatus | null = (() => {
-    if (feedUrl === null || !wanted) {
-      return null;
-    }
-    if (feed === undefined || feed === null) {
-      return { isError: false, text: '正在读订阅…' };
-    }
-    if ('error' in feed) {
-      return { isError: true, text: feed.error };
-    }
-    const name = feed.feed.name ?? '订阅日历';
-    const count = imported.length;
-    return {
-      isError: false,
-      text: `${name} · 本时段 ${count} 项${feed.feed.truncated ? '（内容过多，已截断）' : ''}`,
-    };
-  })();
-
   /** Everything the current range holds, before the source list filters it. */
   const allItems: readonly CalendarItem[] = useMemo(
     () => [
       ...plannedItems([...(tasks?.open ?? []), ...(tasks?.done ?? [])], range),
       ...eventItems(stamps ?? [], range),
       ...recordedItems(records ?? [], range),
-      ...imported,
     ],
-    [tasks, stamps, records, imported, range],
+    [tasks, stamps, records, range],
   );
 
   const items = useMemo(() => visibleItems(allItems, sources), [allItems, sources]);
-  /** Which subscribed events this workspace already holds as its own records. */
-  const keptUids = useMemo(
-    () =>
-      new Set(
-        (stamps ?? [])
-          .map((stamp) => stamp.calendarUid)
-          .filter((uid): uid is string => uid !== null && uid !== ''),
-      ),
-    [stamps],
-  );
   const days = useMemo(() => buildDays(range, { items, today }), [range, items, today]);
 
   /** The day whose list shows under the month grid. */
@@ -288,29 +220,6 @@ const InsightCalendar = () => {
     readonly startMinutes: number;
   } | null>(null);
   const [draftTitle, setDraftTitle] = useState('新日程');
-  const [isSubscribing, setIsSubscribing] = useState(false);
-
-  /*
-   * What this workspace offers to a subscriber. Asked for when the dialog opens
-   * rather than at startup: it is one request for the screen that shows the
-   * answer, and the token it carries is the service's to hand out.
-   */
-  const { data: published, mutate: setPublished } = useRequest(
-    async () => {
-      const answer = await bridge.listFeeds();
-      return 'feeds' in answer ? answer.feeds : null;
-    },
-    { ready: isSubscribing, refreshDeps: [bridge] },
-  );
-
-  const changePublishing = useMemoizedFn(
-    async (input: { readonly enabled: boolean; readonly rotate?: boolean }) => {
-      const answer = await bridge.setPublishing(input);
-      if ('feeds' in answer) {
-        setPublished(answer.feeds);
-      }
-    },
-  );
 
   const reload = useMemoizedFn(() => {
     refreshTasks();
@@ -342,61 +251,6 @@ const InsightCalendar = () => {
     setDraft(null);
     setDraftTitle('新日程');
     reload();
-  });
-
-  /**
-   * Keeps a subscribed event as a record of the user's own (`ADR-0148`).
-   *
-   * A subscription writes nothing (`ADR-0037` §2), and the one thing a user may
-   * want from somebody else's calendar is to *have* an appointment — so this is
-   * the copy that `ADR-0037` calls promotion, with the feed's own identity in
-   * the drawer so a round trip does not duplicate it.
-   */
-  const keepImported = useMemoizedFn(async (item: CalendarItem) => {
-    const event = item.imported;
-    if (event === undefined) {
-      return;
-    }
-    const stamp = formatStamp(item.day, item.startMinutes, item.endMinutes);
-    const details = [event.location, event.description]
-      .map((line) => (line ?? '').trim())
-      .filter((line) => line !== '');
-    const content = [item.title, stamp, ...(details.length === 0 ? [] : ['', ...details])].join(
-      '\n',
-    );
-    const at = new Date(`${item.day}T00:00:00`);
-    if (item.startMinutes !== null) {
-      at.setMinutes(item.startMinutes);
-    }
-
-    await repository.capture(
-      content,
-      { calendarUid: event.uid },
-      { day: item.day, at: at.toISOString() },
-    );
-    reload();
-  });
-
-  /**
-   * Saves the address of a subscribed calendar, and makes sure it is visible.
-   *
-   * Turning the source on as well is the point of subscribing: an address that
-   * was saved but not drawn would look like a subscription that failed.
-   */
-  const saveSubscription = useMemoizedFn((url: string | null) => {
-    if (url === null) {
-      void updateSettings({
-        calendarFeedUrl: null,
-        calendarSources: sources.filter((candidate) => candidate !== 'imported'),
-      });
-      return;
-    }
-    const next = sources.includes('imported')
-      ? sources
-      : CALENDAR_SOURCES.filter(
-          (candidate) => candidate === 'imported' || sources.includes(candidate),
-        );
-    void updateSettings({ calendarFeedUrl: url, calendarSources: next });
   });
 
   /**
@@ -464,27 +318,10 @@ const InsightCalendar = () => {
           setDraft({ day: selectedDay, startMinutes: 9 * 60 });
           setDraftTitle('新日程');
         }}
-        onSubscribe={() => setIsSubscribing(true)}
         onStep={step}
         onToday={goToday}
         onScale={chooseScale}
       />
-
-      {/*
-        The subscription's own line, above the grid rather than in a toast: an
-        address that failed is an address to fix, and this is where the calendar
-        says which calendar it is drawing.
-      */}
-      {subscriptionStatus !== null && (
-        <p
-          role={subscriptionStatus.isError ? 'alert' : 'status'}
-          className={`pb-1 pt-2 text-label ${
-            subscriptionStatus.isError ? 'text-functional-error' : 'text-text-secondary'
-          }`}
-        >
-          {subscriptionStatus.text}
-        </p>
-      )}
 
       <div className="mt-3 flex gap-4">
         {/*
@@ -538,13 +375,7 @@ const InsightCalendar = () => {
                 }}
               />
               {selected !== undefined && (
-                <CalendarSelectedDay
-                  day={selected}
-                  keptUids={keptUids}
-                  onKeep={(item) => {
-                    void keepImported(item);
-                  }}
-                />
+                <CalendarSelectedDay day={selected} />
               )}
             </>
           )}
@@ -599,17 +430,6 @@ const InsightCalendar = () => {
         )}
       </Modal>
 
-      <CalendarSubscriptionDialog
-        open={isSubscribing}
-        url={feedUrl}
-        status={feedUrl === null ? null : subscriptionStatus}
-        published={(published as PublishedFeeds | undefined) ?? null}
-        onPublish={(input) => {
-          void changePublishing(input);
-        }}
-        onSave={saveSubscription}
-        onClose={() => setIsSubscribing(false)}
-      />
     </section>
   );
 };

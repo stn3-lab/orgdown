@@ -1,7 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import type { FetchLike } from '../calendar/feed.ts';
-import { handleLinkTitle, titleOf } from './title.ts';
+import { handleLinkTitle, titleOf, type FetchLike } from './title.ts';
 
 /** A fetch that answers with a fixed document. */
 const answering = (

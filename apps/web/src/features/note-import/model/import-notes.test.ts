@@ -29,7 +29,6 @@ import {
   resolveRelative,
   rewriteMediaLinks,
   stemOf,
-  type ImportReaders,
 } from './import-notes';
 
 describe('planning an import', async () => {
@@ -305,114 +304,11 @@ describe('a folder, with its pictures', async () => {
   });
 });
 
-describe('a format a plugin reads', () => {
-  /** Readers that answer whatever this test says, and count the calls. */
-  const readersOf = (
-    answer: Awaited<ReturnType<ImportReaders['read']>>,
-    extensions: readonly string[] = ['.csv'],
-  ): { readonly readers: ImportReaders; readonly calls: string[] } => {
-    const calls: string[] = [];
-    return {
-      calls,
-      readers: {
-        extensions,
-        read: async (source) => {
-          calls.push(source.name);
-          return answer;
-        },
-      },
-    };
-  };
-
-  it("turns a plugin's document into a candidate, report and all", async () => {
-    /*
-     * `ADR-0163` §5: what comes back is the note and what could not be read, and
-     * it goes into the **existing plan** — a plugin's conversion is shown before
-     * it is written, exactly like a built-in one (`ADR-0075`).
-     */
-    const { readers, calls } = readersOf({
-      kind: 'document',
-      note: {
-        title: '',
-        body: '* 一篇论文\n  - 作者：Ada Lovelace\n',
-        kept: [{ line: 0, reason: 'html', text: '<p>…</p>' }],
-      },
-    });
-
-    const plan = await planImport(
-      [{ name: '我的文库.csv', path: '我的文库.csv', text: '', bytes: new Uint8Array([1]) }],
-      [],
-      readers,
-    );
-
-    expect(calls).toEqual(['我的文库.csv']);
-    // A plugin's document names its own title or falls back to the file's stem,
-    // exactly like every other reader.
-    expect(plan.candidates[0]?.title).toBe('我的文库');
-    expect(plan.candidates[0]?.body).toContain('Ada Lovelace');
-    // The plugin's loss is counted by the application's own sentence.
-    expect(describeKept(plan.candidates[0] as ImportCandidate)).toContain('HTML');
-    expect(plan.failed).toEqual([]);
-  });
-
-  it('says so when a plugin could not read the file, rather than importing rubble', async () => {
-    const { readers } = readersOf({
-      kind: 'failed',
-      message: '这看起来不是 Zotero 导出的 CSV：没有 Title 这一列。',
-    });
-
-    const plan = await planImport(
-      [{ name: '账本.csv', path: '账本.csv', text: '', bytes: new Uint8Array([1]) }],
-      [],
-      readers,
-    );
-
-    expect(plan.candidates).toEqual([]);
-    expect(plan.failed).toEqual([
-      { source: '账本.csv', message: '这看起来不是 Zotero 导出的 CSV：没有 Title 这一列。' },
-    ]);
-  });
-
-  it('never asks a plugin for a format the application reads itself', async () => {
-    /*
-     * The second rule of `ADR-0163` §3, at the layer where it is decided: a
-     * plugin that claimed Markdown is simply not consulted, and the built-in
-     * reader answers — enabling a plugin cannot take an offline reader away.
-     */
-    const { readers, calls } = readersOf(
-      { kind: 'document', note: { title: '', body: '插件读的', kept: [] } },
-      ['.md'],
-    );
-
-    const plan = await planImport(
-      [{ name: '文稿.md', path: '文稿.md', text: '# 标题\n' }],
-      [],
-      readers,
-    );
-
-    expect(calls).toEqual([]);
-    expect(plan.candidates[0]?.title).toBe('标题');
-  });
-
-  it('leaves a format nobody claims as the text it is', async () => {
-    const { readers, calls } = readersOf({ kind: 'none' }, ['.csv']);
-
-    const plan = await planImport(
-      [{ name: '文稿.unknown', path: '文稿.unknown', text: '原样' }],
-      [],
-      readers,
-    );
-
-    expect(calls).toEqual([]);
-    expect(plan.candidates[0]?.body).toBe('原样');
-  });
-
+describe('the formats the application reads', () => {
   it('knows every format the application reads, and only those', () => {
     /*
-     * The list is the first half of `ADR-0125` §4's split, and it is what a
-     * plugin is never offered. Pinned here so adding a reader to the application
-     * is a change somebody has to think about, rather than a silent extra option
-     * a plugin already claimed.
+     * Pinned here so adding a reader to the application is a change somebody has
+     * to think about, rather than a silent extra option.
      */
     expect([...BUILT_IN_IMPORT_EXTENSIONS].sort()).toEqual(
       ['.docx', '.enex', '.htm', '.html', '.markdown', '.md', '.mdown', '.mkd', '.opml', '.txt', '.zip'].sort(),

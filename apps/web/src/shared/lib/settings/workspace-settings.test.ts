@@ -35,10 +35,8 @@ describe('parseWorkspaceSettings', () => {
       exportLayout: DEFAULT_EXPORT_LAYOUT,
       captureShortcuts: DEFAULT_CAPTURE_SHORTCUTS,
       contextCapture: true,
-      activityCapture: false,
       tagRules: [],
       calendarSources: CALENDAR_SOURCE_KEYS,
-      calendarFeedUrl: null,
       transcriber: null,
       currentChatId: null,
       deadlineWarningDays: 14,
@@ -90,10 +88,8 @@ describe('parseWorkspaceSettings', () => {
       exportLayout: DEFAULT_EXPORT_LAYOUT,
       captureShortcuts: DEFAULT_CAPTURE_SHORTCUTS,
       contextCapture: true,
-      activityCapture: false,
       tagRules: [],
       calendarSources: CALENDAR_SOURCE_KEYS,
-      calendarFeedUrl: null,
       transcriber: null,
       currentChatId: null,
       deadlineWarningDays: 14,
@@ -177,20 +173,6 @@ describe('parseWorkspaceSettings', () => {
       'by-level',
     );
     expect(parseWorkspaceSettings('{}').headingIndent).toBe('by-level');
-  });
-
-  it('keeps the address of a subscribed calendar, trimmed', () => {
-    expect(
-      parseWorkspaceSettings('{"calendarFeedUrl":"  https://example.com/work.ics  "}')
-        .calendarFeedUrl,
-    ).toBe('https://example.com/work.ics');
-  });
-
-  it('reads an emptied feed field as nothing subscribed', () => {
-    // The field is how a subscription is removed, so an empty string has to mean
-    // "none" rather than "an address that happens to be empty".
-    expect(parseWorkspaceSettings('{"calendarFeedUrl":""}').calendarFeedUrl).toBeNull();
-    expect(parseWorkspaceSettings('{"calendarFeedUrl":42}').calendarFeedUrl).toBeNull();
   });
 
   it('reads the transcriber the workspace chose, and writes it back', async () => {
@@ -449,10 +431,8 @@ describe('read/writeWorkspaceSettings', () => {
       },
       captureShortcuts: { blank: 'Alt+C', context: 'Alt+V' },
       contextCapture: false,
-      activityCapture: false,
       tagRules: [{ name: '会议跟进', query: 'tag:会议', add: ['待跟进'], enabled: false }],
       calendarSources: CALENDAR_SOURCE_KEYS,
-      calendarFeedUrl: null,
       transcriber: null,
       currentChatId: null,
       deadlineWarningDays: 14,
@@ -497,10 +477,8 @@ describe('read/writeWorkspaceSettings', () => {
       },
       captureShortcuts: { blank: 'Alt+C', context: 'Alt+V' },
       contextCapture: false,
-      activityCapture: false,
       tagRules: [{ name: '会议跟进', query: 'tag:会议', add: ['待跟进'], enabled: false }],
       calendarSources: CALENDAR_SOURCE_KEYS,
-      calendarFeedUrl: null,
       transcriber: null,
       currentChatId: null,
       deadlineWarningDays: 14,
@@ -546,15 +524,6 @@ describe('read/writeWorkspaceSettings', () => {
     expect(parseWorkspaceSettings('{"contextCapture":false}').contextCapture).toBe(false);
     expect(parseWorkspaceSettings('{"contextCapture":"no"}').contextCapture).toBe(true);
     expect(parseWorkspaceSettings(null).contextCapture).toBe(true);
-    /*
-     * Recording what the machine is showing is the opposite default
-     * (`ADR-0152`): a capture is an act somebody took, and a record is a habit
-     * the application would be starting on their behalf.
-     */
-    expect(parseWorkspaceSettings('{"activityCapture":true}').activityCapture).toBe(true);
-    expect(parseWorkspaceSettings('{"activityCapture":false}').activityCapture).toBe(false);
-    expect(parseWorkspaceSettings('{"activityCapture":"yes"}').activityCapture).toBe(false);
-    expect(parseWorkspaceSettings(null).activityCapture).toBe(false);
   });
 
   it('defaults to weekly when nothing has been saved', async () => {

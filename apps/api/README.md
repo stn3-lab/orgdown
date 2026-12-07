@@ -38,8 +38,8 @@ reason.
 
 The interface writes its own captures: it holds the directory handle, so it is
 the writer while it is open. This endpoint exists for the runs where nothing is
-open — the desktop shell's global shortcut, automation, and the command line
-(`F-CI-004.3`) — and it appends through the **same** `@orgdown/orgdown-core`
+open — the desktop shell's global shortcut and automation (`F-CI-004.3`) — and
+it appends through the **same** `@orgdown/orgdown-core`
 functions the interface uses, so a bucket written here cannot drift from one
 written there.
 
@@ -58,33 +58,6 @@ Where the entry lands is not the caller's decision: the bucket comes from
 property drawer, and the format rules — a window title flattened to one capped
 line, no empty properties — live in core with the rest of the format
 (`ADR-0012` §1).
-
-### From the command line
-
-The same writer is exposed as a command, so a thought can be captured from a
-terminal, a script or an editor hook without opening anything (`F-CI-004.3`,
-`F-DP-007`):
-
-```bash
-export ORGDOWN_WORKSPACE="$HOME/notes"
-
-orgdown capture "读到间隔重复比死记硬背省时间"
-printf '一段从管道来的话' | orgdown capture -
-orgdown capture "标题" - --app com.apple.Terminal --window "zsh" --json
-```
-
-`--from` records the document it came from, `--url` the page it is about, and
-`--app` / `--window` the context the shell would have supplied. `--json`
-answers with `{ id, bucket, createdAt }` for scripts; the plain answer is one
-line naming the file.
-
-Exit codes: `0` stored, `1` the write failed, `2` the invocation or the
-configuration was unusable. Standard input is read when it is a pipe, or when
-`-` / `--stdin` asks for it; a terminal is never waited on, so the command
-answers instead of hanging.
-
-`pnpm install` puts `orgdown` on the package's `PATH`; without it,
-`node apps/api/src/cli/main.ts …` is the same program.
 
 ## Speech to text
 

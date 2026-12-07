@@ -52,8 +52,6 @@ import ImportNotesDialog, {
   type ImportProgress,
 } from '@/features/note-import/components/ImportNotesDialog';
 import { rewriteMediaLinks, type ImportPlan } from '@/features/note-import/model/import-notes';
-import { createPluginReaders } from '@/features/note-import/model/plugin-importers';
-import { usePluginStore } from '@/features/plugins/store/plugin-store';
 import { exportToHtmlDocument } from '@/features/journal-export/model/export-to-html';
 import { exportToMarkdown } from '@/features/journal-export/model/export-to-markdown';
 import { downloadText } from '@/shared/lib/dom/download-text';
@@ -266,15 +264,6 @@ const NotesPage = () => {
 
   /** Whether the import dialog is open (`F-DP-006` US1). */
   const [isImporting, setIsImporting] = useState(false);
-
-  /*
-   * What the import dialog may hand to a plugin (`ADR-0163`): the formats the
-   * installed plugins say they read, minus the ones this application reads
-   * itself. Rebuilt when the plugin list changes, because a plugin installed
-   * while the page is open is a format the user can now choose.
-   */
-  const { plugins } = usePluginStore();
-  const importReaders = useMemo(() => createPluginReaders(plugins), [plugins]);
 
   /**
    * Writes what an import planned (`F-DP-006` US1, `ADR-0077`).
@@ -1106,7 +1095,6 @@ const NotesPage = () => {
         open={isImporting}
         onClose={() => setIsImporting(false)}
         onImport={importNotes}
-        readers={importReaders}
       />
       {/*
         The template's questions (`ADR-0195`). The note is created on 「创建」,

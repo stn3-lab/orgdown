@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { WorkspaceProvider } from '@/app/providers/workspace-provider';
-import { appPluginStore } from '@/features/plugins/store/plugin-store';
 import JournalComposer from './JournalComposer';
 
 describe('JournalComposer', () => {
@@ -376,87 +375,6 @@ describe('JournalComposer', () => {
       Reflect.deleteProperty(globalThis, 'MediaRecorder');
       Reflect.deleteProperty(navigator, 'mediaDevices');
     }
-  });
-
-  /*
-   * A plugin in the menu (`F-OE-015`, `ADR-0159`): the commands a plugin
-   * contributes used to be reachable only from the palette, which is a fine
-   * place to go looking and a poor place to be writing from.
-   */
-  it('offers a plugin in the slash menu and runs it when chosen', async () => {
-    const user = userEvent.setup();
-    const calls: string[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string) => {
-        const path = String(url);
-        calls.push(path);
-        if (path.endsWith('/plugins')) {
-          return {
-            ok: true,
-            status: 200,
-            text: async () =>
-              JSON.stringify({
-                plugins: [
-                  {
-                    id: 'word-count',
-                    name: '字数统计',
-                    version: '1.0.0',
-                    permissions: [],
-                    triggers: ['command'],
-                    description: '数一数',
-                    /* Only what a plugin may be asked to do is listed; being
-                       enabled is permission to be asked (`ADR-0065`). */
-                    enabled: true,
-                    config: {},
-                    configFile: '.orgdown/plugins/word-count/config.json',
-                    schedule: null,
-                  },
-                ],
-              }),
-          };
-        }
-        // The run itself: what the plugin answered.
-        return {
-          ok: true,
-          status: 200,
-          text: async () =>
-            JSON.stringify({
-              text: '594 个字',
-              agent: 'plugin',
-              /* The protocol's four answers, empty: this plugin spoke. */
-              writes: [],
-              captures: [],
-              creates: [],
-            }),
-        };
-      }),
-    );
-    await appPluginStore.refresh({ force: true });
-
-    render(
-      <WorkspaceProvider>
-        <JournalComposer onSubmit={vi.fn().mockResolvedValue(undefined)} isSaving={false} />
-      </WorkspaceProvider>,
-    );
-
-    const composer = screen.getByLabelText('写点什么');
-    await user.click(composer);
-    // The slash only opens the menu at the start of a line, which is the menu's
-    // own rule (`F-OE-015`): a path or an "and/or" in prose is not a command.
-    await user.keyboard('/字数');
-
-    // The menu knows it, by its name rather than only by its id.
-    const row = await screen.findByRole('button', { name: /字数统计/u });
-    await user.click(row);
-
-    // Running it is the same act the palette performs …
-    await waitFor(() =>
-      expect(calls.some((path) => path.includes('/plugins/run'))).toBe(true),
-    );
-    // … and it wrote nothing into the entry: the words the user typed to ask for
-    // it are gone, and the entry is the blank line it was before (`ADR-0036`).
-    expect(composer).toHaveValue('');
   });
 
   it('is a two-row field that says nothing about itself', () => {

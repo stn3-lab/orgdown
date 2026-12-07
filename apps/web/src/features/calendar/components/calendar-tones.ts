@@ -48,18 +48,6 @@ export const CALENDAR_COLORS: Readonly<
     bar: 'bg-semantic-done/15 text-text-secondary',
     wash: 'bg-semantic-done/10',
   },
-  /*
-   * Amber, and the last colour in the palette that is not already a statement:
-   * an imported event is neither a plan (teal) nor a promise (red) nor a record
-   * (grey), and it is not the user's own appointment (blue) either. It has to
-   * look like something passing through, because that is what it is.
-   */
-  imported: {
-    dot: 'bg-accents-amber',
-    block: 'bg-accents-amber text-on-accent',
-    bar: 'bg-accents-amber/15 text-accents-amber',
-    wash: 'bg-accents-amber/10',
-  },
 };
 
 /** How Friday and the weekend are drawn: the same as any other day. */

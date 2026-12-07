@@ -3,7 +3,6 @@ import { escapeHtml, orgToHtml } from './html.ts';
 import { DEFAULT_EXPORT_LAYOUT, type ExportLayout } from './layout.ts';
 import { formatJournalDay } from './dates.ts';
 import type { ExportBundle } from './bundle.ts';
-import type { ContributedTheme } from './themes.ts';
 
 /**
  * Renders a bundle as a standalone HTML document (`F-OI-001`).
@@ -17,14 +16,12 @@ import type { ContributedTheme } from './themes.ts';
  * @param bundle - Entries and notes to render, in the order they appear.
  * @param title - Document title.
  * @param layout - Theme and page settings (`F-OI-002`).
- * @param themes - Themes the workspace's plugins contributed (`ADR-0160`).
  * @returns A complete HTML document.
  */
 export const exportToHtml = (
   bundle: ExportBundle,
   title: string,
   layout: ExportLayout = DEFAULT_EXPORT_LAYOUT,
-  themes: readonly ContributedTheme[] = [],
 ): string => {
   const body: string[] = [`<h1>${escapeHtml(title)}</h1>`];
   let currentDay: string | null = null;
@@ -48,5 +45,5 @@ export const exportToHtml = (
     body.push(orgToHtml(note.body, { headingOffset: 2 }));
   }
 
-  return buildHtmlDocument({ title, body: body.join('\n'), layout, themes });
+  return buildHtmlDocument({ title, body: body.join('\n'), layout });
 };

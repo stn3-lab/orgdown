@@ -22,14 +22,9 @@
  * port can do everything the bridge can; refusing them would only break the
  * tools that are supposed to use it.
  *
- * **And that reason stops being true the moment the port is not loopback-only.**
- * A workspace may open its calendar to the network (`.orgdown/network.json`,
- * `ADR-0037` §4), and the socket then binds every interface — so "a program that
- * can reach this port" includes the phone, the laptop on the sofa and anything
- * else on the network, and the headers are written by whoever is calling. So the
- * **socket's address** decides as well: a peer that is not this machine is
- * refused unless the route is one of the two read-only things the switch is for
- * (a published feed, a published page), which the server checks after this.
+ * **And that reason is why the socket's address decides too.** The service binds
+ * loopback only, but the check is belt and braces: a peer that is not this
+ * machine is refused, however it addressed the request.
  */
 
 /** A header as it arrives: one value, or several when it was repeated. */
@@ -58,9 +53,7 @@ const REFUSAL =
   'calling this port from a page.';
 
 /** Answer for a request that arrived from another machine. */
-const PEER_REFUSAL =
-  'The bridge only answers this machine. A published calendar feed or page is the ' +
-  'one thing the network may read.';
+const PEER_REFUSAL = 'The bridge only answers this machine.';
 
 /**
  * Reports whether a socket address is this machine.

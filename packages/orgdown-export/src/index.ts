@@ -47,13 +47,6 @@ export {
   noteFileNames,
   type NoteArchiveOptions,
 } from './note-archive.ts';
-export {
-  CONTRIBUTED_THEME_COLORS,
-  contributedThemeStyles,
-  parseContributedThemes,
-  type ContributedTheme,
-  type ContributedThemeColor,
-} from './themes.ts';
 export { isThemeId, type BuiltInExportTheme } from './layout.ts';
 export {
   DEFAULT_EXPORT_LAYOUT,

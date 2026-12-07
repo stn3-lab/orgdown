@@ -21,7 +21,6 @@ import type {
   WorkspaceTask,
 } from '@/entities/journal-entry/api/journal-repository';
 import { documentHref } from '@/shared/lib/org/document-href';
-import type { FeedEvent } from '@/shared/api/calendar-bridge';
 import {
   addDays,
   dateOf,
@@ -57,7 +56,7 @@ export interface CalendarItem {
   /** Local day it sits on, `YYYY-MM-DD`. */
   readonly day: string;
   /** Which half of the calendar it belongs to. */
-  readonly source: 'planned' | 'recorded' | 'event' | 'imported';
+  readonly source: 'planned' | 'recorded' | 'event';
   /** The word the row leads with: 计划 / 截止 / 事件 / 实际. */
   readonly label: string;
   /** Minutes after midnight it starts, when the file says. */
@@ -67,13 +66,8 @@ export interface CalendarItem {
   /** How many minutes it covers: recorded time, or none for a plan. */
   readonly minutes: number;
   /** How loudly to draw it. */
-  readonly tone: 'deadline' | 'planned' | 'event' | 'recorded' | 'imported';
-  /**
-   * Where to go and read the thing itself, or `''` when it is not in a file.
-   *
-   * Empty for an imported event: a subscription is somebody else's calendar
-   * passing through, and there is nothing of the user's to open (`ADR-0037`).
-   */
+  readonly tone: 'deadline' | 'planned' | 'event' | 'recorded';
+  /** Where to go and read the thing itself, or `''` when it is not in a file. */
   readonly href: string;
   /** Whether it is still running. */
   readonly running: boolean;
@@ -87,21 +81,6 @@ export interface CalendarItem {
    * moving either from a calendar would be rewriting history.
    */
   readonly stamp: CalendarStampRef | null;
-  /**
-   * What the feed said about an imported event, and what it called it
-   * (`ADR-0148`).
-   *
-   * Carried because a subscription's events are the only ones a file does not
-   * hold, so keeping one is a *copy* rather than an edit — and a copy needs the
-   * identity to keep and what the invitation said. Absent for everything that is
-   * already in a file.
-   */
-  readonly imported?: {
-    /** The feed's own identity for the event, kept by the copy. */
-    readonly uid: string;
-    readonly location: string | null;
-    readonly description: string | null;
-  };
 }
 
 /** Where an editable timestamp lives. */
@@ -181,7 +160,6 @@ const startOf = (startedAt: Date): number => startedAt.getHours() * 60 + started
 const ORDER_OF_SOURCE: Readonly<Record<CalendarItem['source'], number>> = {
   planned: 0,
   event: 1,
-  imported: 1,
   recorded: 2,
 };
 
@@ -303,49 +281,6 @@ export const eventItems = (
         id: stamp.id,
         lineIndex: stamp.lineIndex,
         column: stamp.column,
-      },
-    }));
-
-/**
- * The events a subscribed calendar is showing, inside a range.
- *
- * These are the one kind of item the calendar draws that is not in a file, and
- * the difference is visible on purpose: no `href`, because there is nothing of
- * the user's to open, and no `stamp`, because there is nothing to rewrite — a
- * subscription is somebody else's calendar passing through (`ADR-0037`), so an
- * imported event is never dragged, never edited and never written down. If the
- * user wants it kept, that is promotion (`F-IA-007`), not a calendar gesture.
- *
- * @param events - Events read from the feed.
- * @param range - Days to keep, `from` included and `to` excluded.
- * @returns The items, in time order.
- */
-export const importedItems = (
-  events: readonly FeedEvent[],
-  range: CalendarRange,
-): readonly CalendarItem[] =>
-  events
-    .filter((event) => event.day >= range.from && event.day < range.to)
-    .map((event): CalendarItem => ({
-      id: `imported:${event.uid}:${event.day}`,
-      title: event.summary,
-      day: event.day,
-      source: 'imported',
-      label: '订阅',
-      startMinutes: event.startMinutes,
-      endMinutes: event.endMinutes,
-      minutes:
-        event.startMinutes === null || event.endMinutes === null
-          ? 0
-          : Math.max(0, event.endMinutes - event.startMinutes),
-      tone: 'imported',
-      href: '',
-      running: false,
-      stamp: null,
-      imported: {
-        uid: event.uid,
-        location: event.location,
-        description: event.description,
       },
     }));
 
@@ -492,7 +427,6 @@ export const CALENDAR_SOURCES: readonly CalendarSource[] = [
   'deadline',
   'event',
   'recorded',
-  'imported',
 ];
 
 /** What each source is called in the calendar's own list. */
@@ -501,7 +435,6 @@ export const CALENDAR_SOURCE_LABELS: Readonly<Record<CalendarSource, string>> = 
   deadline: '截止',
   event: '日程',
   recorded: '时间记录',
-  imported: '订阅',
 };
 
 /**

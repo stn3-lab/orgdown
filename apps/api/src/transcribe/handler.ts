@@ -20,14 +20,7 @@ export interface TranscribeContext {
   readonly workspace: string | null;
   /** Whether a transcriber has been configured at all. */
   readonly isConfigured: boolean;
-  /**
-   * Why none was chosen, when the reason is not "nothing is configured"
-   * (`ADR-0185`).
-   *
-   * Two plugins claiming the port is the case: the application does not choose
-   * between two engines the user installed, and the sentence says how to settle
-   * it.
-   */
+  /** Why none was chosen, when the reason is not "nothing is configured". */
   readonly refusal?: string | null | undefined;
   /**
    * Runs the transcriber.

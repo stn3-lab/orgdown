@@ -11,16 +11,8 @@
  * colours belong to the calendar and stay there.
  */
 
-/**
- * One source a calendar can draw.
- *
- * `imported` is the odd one and is kept last on purpose: everything above it is
- * a reading of the user's own files, and imported events are somebody else's
- * calendar passing through (`ADR-0037`). It can be switched off like any other,
- * and switching it off is the only way to make the calendar draw nothing but
- * what the workspace owns.
- */
-export type CalendarSourceKey = 'planned' | 'deadline' | 'event' | 'recorded' | 'imported';
+/** One source a calendar can draw. */
+export type CalendarSourceKey = 'planned' | 'deadline' | 'event' | 'recorded';
 
 /** Every source, in the order the list shows them. */
 export const CALENDAR_SOURCE_KEYS: readonly CalendarSourceKey[] = [
@@ -28,7 +20,6 @@ export const CALENDAR_SOURCE_KEYS: readonly CalendarSourceKey[] = [
   'deadline',
   'event',
   'recorded',
-  'imported',
 ];
 
 /**

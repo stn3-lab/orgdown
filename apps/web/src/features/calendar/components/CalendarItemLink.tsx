@@ -19,12 +19,9 @@ interface CalendarItemLinkProps {
  * A name on a calendar grid: a link when the item lives in a file, a line of text
  * when it does not.
  *
- * Almost everything a calendar draws is a reading of the user's own files, and
- * clicking it goes to the line that says it. An imported event is the exception
- * (`ADR-0037`): it belongs to somebody else's calendar, so there is nowhere to go
- * — and a link that went nowhere would be worse than no link at all. The
- * difference is one attribute (`CalendarItem.href`) and this is the only place it
- * is read.
+ * Everything a calendar draws is a reading of the user's own files, and clicking
+ * it goes to the line that says it. The difference is one attribute
+ * (`CalendarItem.href`) and this is the only place it is read.
  *
  * @param props - Component props.
  * @returns The rendered name.

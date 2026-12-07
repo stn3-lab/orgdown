@@ -1,8 +1,7 @@
 // Reading a page's title for a link card (`F-OE-006` AC3, `ADR-0217`, as
 // corrected by this round).
 //
-// The second place this service reaches the network, written like the first
-// (`calendar/feed.ts`):
+// The one place this service reaches the network, and the rules are narrow:
 //
 // * **only the address the reader asked about**, parsed as `http:`/`https:` — a
 //   `file:` URL would be this service reading the user's disk on the strength of
@@ -15,12 +14,18 @@
 //   caller's decision.
 //
 // What asks for it is a person pressing something in their own note: that press
-// is the consent (`ADR-0036`), which is why no new switch guards this route. The
-// workspace's one network switch is about **inbound** access to the pages this
-// application publishes (`ADR-0037` §4), a different question with a different
-// answer.
+// is the consent (`ADR-0036`), which is why no new switch guards this route.
 
-import type { FetchLike } from '../calendar/feed.ts';
+/** The part of `fetch` this route uses, so a test can answer without a network. */
+export type FetchLike = (
+  input: string,
+  init?: { readonly signal?: AbortSignal; readonly headers?: Record<string, string> },
+) => Promise<{
+  readonly ok: boolean;
+  readonly status: number;
+  readonly text: () => Promise<string>;
+  readonly headers: { get: (name: string) => string | null };
+}>;
 
 /** What a caller asks for. */
 export interface LinkTitleRequest {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ContributedTheme, ExportDocument, ExportLayout } from '@orgdown/orgdown-export';
+import type { ExportDocument, ExportLayout } from '@orgdown/orgdown-export';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import Modal from '@/shared/components/Modal';
 import SheetHeader from '@/shared/components/SheetHeader';
@@ -17,8 +17,6 @@ interface ExportPreviewDialogProps {
   readonly doc: ExportDocument | null;
   /** Theme and page settings, exactly as the export would use them. */
   readonly layout: ExportLayout;
-  /** Themes a plugin contributed, so a preview cannot miss one (`ADR-0160`). */
-  readonly themes?: readonly ContributedTheme[] | undefined;
   /** Puts the dialog away. */
   readonly onClose: () => void;
 }
@@ -45,7 +43,6 @@ const ExportPreviewDialog = ({
   open,
   doc,
   layout,
-  themes = [],
   onClose,
 }: ExportPreviewDialogProps) => {
   const { storage } = useWorkspace();
@@ -93,8 +90,8 @@ const ExportPreviewDialog = ({
     () =>
       !open || resolved === null
         ? ''
-        : previewExportText(resolved, format, layout, themes),
-    [format, layout, open, resolved, themes],
+        : previewExportText(resolved, format, layout),
+    [format, layout, open, resolved],
   );
 
   return (

@@ -4,7 +4,6 @@ export {
   applySlashCommand,
   detectSlashFragment,
   filterSlashCommands,
-  pluginSlashCommand,
   slashInsertion,
   type SlashApplication,
   type SlashCommand,

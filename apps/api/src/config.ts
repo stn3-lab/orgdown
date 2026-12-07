@@ -50,26 +50,6 @@ export interface ApiConfig {
    * unset: Vite serves the app and proxies `/agents` here instead.
    */
   readonly webRoot: string | null;
-  /**
-   * Token that makes a published calendar address unguessable, or `null`.
-   *
-   * `null` means publishing is **off**, which is where it starts: a feed is an
-   * address anyone who has it can read, and handing one out is something the
-   * user decides (`ADR-0037` §4). Setting it turns the feeds on; the token is
-   * part of every address, and rotating it is how a leaked address is revoked.
-   */
-  readonly calendarToken: string | null;
-  /**
-   * Whether the feeds may be reached over the network, or `null` to ask the
-   * workspace.
-   *
-   * `null` is the normal answer: the switch lives in `.orgdown/calendar.json`
-   * beside the workspace, where the application can turn it on, and the
-   * environment is only an override for a service somebody runs by hand. It is
-   * read at startup for the **bind address** and per request for the request
-   * guard, since a socket cannot move while it is listening (`ADR-0037` §4).
-   */
-  readonly calendarLan: boolean | null;
 }
 
 /**
@@ -88,8 +68,6 @@ export const readConfig = (env: NodeJS.ProcessEnv = process.env): ApiConfig => {
   const timeout = Number.parseInt(env.ORGDOWN_AGENT_TIMEOUT_MS ?? '', 10);
   const transcriberTimeout = Number.parseInt(env.ORGDOWN_TRANSCRIBER_TIMEOUT_MS ?? '', 10);
   const webRoot = env.ORGDOWN_WEB_ROOT?.trim();
-  const calendarToken = env.ORGDOWN_CALENDAR_TOKEN?.trim();
-  const calendarLan = env.ORGDOWN_CALENDAR_LAN?.trim();
 
   return {
     port: Number.isNaN(port) ? 3000 : port,
@@ -102,10 +80,5 @@ export const readConfig = (env: NodeJS.ProcessEnv = process.env): ApiConfig => {
       ? DEFAULT_TRANSCRIBER_TIMEOUT_MS
       : transcriberTimeout,
     webRoot: webRoot === undefined || webRoot === '' ? null : webRoot,
-    calendarToken: calendarToken === undefined || calendarToken === '' ? null : calendarToken,
-    calendarLan:
-      calendarLan === undefined || calendarLan === ''
-        ? null
-        : ['1', 'true', 'yes', 'on'].includes(calendarLan.toLowerCase()),
   };
 };

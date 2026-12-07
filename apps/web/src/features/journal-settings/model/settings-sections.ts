@@ -29,5 +29,4 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'settings-intelligence', label: '智能' },
   { id: 'settings-export', label: '数据与导出' },
   { id: 'settings-transcriber', label: '转写' },
-  { id: 'settings-plugins', label: '插件' },
 ];

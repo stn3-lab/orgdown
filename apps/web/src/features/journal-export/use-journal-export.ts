@@ -2,7 +2,6 @@ import {
   buildWorkspaceArchive,
   DEFAULT_EXPORT_LAYOUT,
   exportJournalToEpub,
-  type ContributedTheme,
   type ExportLayout,
 } from '@orgdown/orgdown-export';
 import type { StoragePort } from '@/shared/lib/storage';
@@ -101,16 +100,13 @@ export const useJournalExport = (
   storage: StoragePort,
   layout: ExportLayout = DEFAULT_EXPORT_LAYOUT,
   /**
-   * What the caller can add (`ADR-0086`, `ADR-0160`): a reader for attachments,
-   * and the themes a plugin contributed.
+   * What the caller can add (`ADR-0086`): a reader for attachments.
    */
   extras: {
     readonly attachments?: AttachmentRepository;
-    readonly themes?: readonly ContributedTheme[];
   } = {},
 ): JournalExport => {
   const attachments = extras.attachments;
-  const themes = extras.themes ?? [];
   /*
    * Reading a workspace file for an `#+INCLUDE:` (`ADR-0168`). Kept here rather
    * than in each export: every one of them hands its bundle through the same
@@ -137,7 +133,7 @@ export const useJournalExport = (
     }
     downloadText(
       'orgdown-export.html',
-      exportToHtmlDocument(bundle, title, layout, themes),
+      exportToHtmlDocument(bundle, title, layout),
       'text/html;charset=utf-8',
     );
   },
@@ -170,7 +166,7 @@ export const useJournalExport = (
       return 'empty';
     }
 
-    printHtmlDocument(target, exportToHtmlDocument(bundle, title, layout, themes));
+    printHtmlDocument(target, exportToHtmlDocument(bundle, title, layout));
     return 'printed';
   },
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  pluginSlashCommand,
   DOCUMENT_SLASH_COMMANDS,
   SLASH_COMMANDS,
   applySlashCommand,
@@ -274,48 +273,5 @@ describe('the elements a document is made of', () => {
       throw new Error('Fixture fragment must be detected.');
     }
     expect(applySlashCommand('/图片', fragment, image)).toEqual({ value: '', caret: 0 });
-  });
-});
-
-/*
- * A plugin's row (`F-OE-015`, `ADR-0159`): the same menu, a third kind of row.
- */
-describe('plugin rows', () => {
-  const row = pluginSlashCommand({ id: 'word-count', name: '字数统计' });
-
-  it('carries the id to run and the name to read', () => {
-    expect(row).toEqual({
-      name: 'word-count',
-      label: '字数统计',
-      keywords: ['plugin', '插件', 'word-count', '字数统计'],
-      group: 'plugin',
-      plugin: 'word-count',
-    });
-  });
-
-  it('is found by its name, its id or the word 插件', () => {
-    const commands = [pluginSlashCommand({ id: 'word-count', name: '字数统计' })];
-
-    expect(filterSlashCommands('字数', commands)).toHaveLength(1);
-    expect(filterSlashCommands('word', commands)).toHaveLength(1);
-    expect(filterSlashCommands('插件', commands)).toHaveLength(1);
-    expect(filterSlashCommands('别的', commands)).toEqual([]);
-  });
-
-  it('is offered in a section of its own, after the document ones', () => {
-    const sections = groupedSlashCommands([...DOCUMENT_SLASH_COMMANDS, row]);
-
-    expect(sections.map((section) => section.label).at(-1)).toBe('插件');
-    expect(sections.at(-1)?.commands).toEqual([row]);
-  });
-
-  it('takes its fragment away and leaves the caret where the slash was', () => {
-    // A plugin writes nothing by itself (`ADR-0036`): the row removes the words
-    // the user typed to ask for it, and the entry stays exactly as it was.
-    const value = '今天读完了《人月神话》 /字数';
-    const applied = applySlashCommand(value, { query: '字数', start: 12, end: 15 }, row);
-
-    expect(applied.value).toBe('今天读完了《人月神话》 ');
-    expect(applied.caret).toBe(12);
   });
 });

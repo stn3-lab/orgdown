@@ -15,7 +15,6 @@
 import {
   DEFAULT_EXPORT_LAYOUT,
   documentToHtml,
-  type ContributedTheme,
   type ExportDocument,
   type ExportLayout,
 } from '@orgdown/orgdown-export';
@@ -63,14 +62,9 @@ const SAMPLE: ExportDocument = {
  * Renders the sample with a layout, as a standalone HTML document.
  *
  * @param layout - Theme and page settings.
- * @param themes - Themes a plugin contributed (`ADR-0160`), so a theme the user
- *   just picked is the theme the sample is drawn in.
  * @returns The document to show in the preview frame.
  */
-export const exportPreviewHtml = (
-  layout: ExportLayout,
-  themes: readonly ContributedTheme[] = [],
-): string => documentToHtml(SAMPLE, layout, { themes });
+export const exportPreviewHtml = (layout: ExportLayout): string => documentToHtml(SAMPLE, layout);
 
 /**
  * The paper's own proportions, as a CSS `aspect-ratio` value.
@@ -116,12 +110,10 @@ export const exportPreviewAspect = (layout: ExportLayout): string => {
  * @param doc - The document that would be exported.
  * @param format - Which text format to preview.
  * @param layout - Theme and page settings, as the export would use them.
- * @param themes - Themes a plugin contributed (`ADR-0160`).
  * @returns The file's own text.
  */
 export const previewExportText = (
   doc: ExportDocument,
   format: 'html' | 'markdown',
   layout: ExportLayout = DEFAULT_EXPORT_LAYOUT,
-  themes: readonly ContributedTheme[] = [],
-): string => exportDocumentDownload(doc, format, layout, themes).text;
+): string => exportDocumentDownload(doc, format, layout).text;

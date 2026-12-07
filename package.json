@@ -28,8 +28,6 @@
     "check:adrs": "node scripts/check-adr-references.mjs",
     "check:probes": "node scripts/check-probes.mjs",
     "check:ui": "node scripts/ui-probe.mjs",
-    "plugin:check": "node apps/api/src/plugins/cli.ts check",
-    "plugin:run": "node apps/api/src/plugins/cli.ts run",
     "package:desktop": "pnpm --filter @orgdown/desktop dist",
     "check:desktop": "node scripts/check-desktop-bundle.mjs",
     "verify": "pnpm run check:secrets && pnpm run check:docs && pnpm run check:adrs && pnpm run check:probes && pnpm run lint && pnpm run type-check && pnpm run test && pnpm run build && pnpm run package:desktop && pnpm run check:desktop"

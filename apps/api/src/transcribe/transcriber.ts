@@ -72,36 +72,22 @@ export const readTranscriber = (
 /**
  * Which engine transcribes, and where the answer came from.
  *
- * Three carriers name it now (`ADR-0164`, `ADR-0185`) and they are tried in
- * order of how specific the user's act was:
+ * Two carriers name it (`ADR-0164`) and they are tried in order of how specific
+ * the user's act was:
  *
  * 1. the **workspace setting** — a program they typed in the application;
- * 2. an enabled, compatible **plugin that declared `transcribe`** — an engine
- *    they installed;
- * 3. the **environment**, for a bridge started by hand or from a script.
+ * 2. the **environment**, for a bridge started by hand or from a script.
  *
  * The order is stated rather than sniffed, for the reason `ADR-0164` gives: a
  * workspace that names a program has said what it wants, and something set
  * months ago should not silently override it.
  */
-export type TranscriberEngine =
-  | {
-      readonly kind: 'command';
-      /** Which carrier named the program, for the sentence the app says. */
-      readonly source: 'workspace' | 'environment';
-      readonly definition: TranscriberDefinition;
-    }
-  | {
-      /**
-       * A plugin that can transcribe (`ADR-0185`).
-       *
-       * `unknown` here rather than the plugin type: this file decides *which*
-       * engine, and importing the plugin registry would make the port depend on
-       * the host it is a port for. The caller runs it.
-       */
-      readonly kind: 'plugin';
-      readonly plugin: { readonly id: string; readonly name: string };
-    };
+export type TranscriberEngine = {
+  readonly kind: 'command';
+  /** Which carrier named the program, for the sentence the app says. */
+  readonly source: 'workspace' | 'environment';
+  readonly definition: TranscriberDefinition;
+};
 
 /** What a request should do about transcription. */
 export interface TranscriberChoice {
@@ -113,14 +99,7 @@ export interface TranscriberChoice {
    * the second has none yet.
    */
   readonly engine: TranscriberEngine | null;
-  /**
-   * Why no engine was chosen, when the reason is not "nothing is configured".
-   *
-   * The one case is two plugins claiming the port: the application does not
-   * choose between two engines the user installed, for the reason `ADR-0153`
-   * gives about two notes with one title — silently picking one would make a
-   * whole recording belong to a program nobody named.
-   */
+  /** Why no engine was chosen, when the reason is not "nothing is configured". */
   readonly refusal: string | null;
 }
 
@@ -153,8 +132,7 @@ const readWorkspaceTranscriber = async (workspace: string | null) => {
  * application takes effect on the next recording — no restart, and no "you have
  * to relaunch it" note in a dialog.
  *
- * @param request - The workspace, the installed plugins, and the process-level
- *   answer to fall back to.
+ * @param request - The workspace and the process-level answer to fall back to.
  * @returns The engine and its carrier, or the reason there is none.
  */
 export const resolveTranscriber = async (request: {
@@ -165,19 +143,6 @@ export const resolveTranscriber = async (request: {
    * job (precedence) and a test can hand it either half.
    */
   readonly fromEnvironment: TranscriberDefinition | null;
-  /**
-   * Every installed plugin, in the order the registry lists them (`ADR-0185`).
-   *
-   * Passed in rather than reached for: this function decides **which** engine,
-   * and reading the plugin folder is somebody else's job.
-   */
-  readonly plugins?: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly enabled: boolean;
-    readonly compatible: boolean;
-    readonly triggers: readonly string[];
-  }[];
 }): Promise<TranscriberChoice> => {
   const chosen = await readWorkspaceTranscriber(request.workspace);
   if (chosen !== null) {
@@ -189,27 +154,6 @@ export const resolveTranscriber = async (request: {
         definition: { command: chosen.command, args: args.length === 0 ? ['{file}'] : args },
       },
       refusal: null,
-    };
-  }
-
-  /*
-   * A plugin that can transcribe is an engine the user installed (`ADR-0185`).
-   * Disabled ones are not engines ("enabled is permission to be asked"), and
-   * neither are the ones written for another version of the protocol.
-   */
-  const able = (request.plugins ?? []).filter(
-    (plugin) => plugin.enabled && plugin.compatible && plugin.triggers.includes('transcribe'),
-  );
-  if (able.length === 1) {
-    const only = able[0] as (typeof able)[number];
-    return { engine: { kind: 'plugin', plugin: { id: only.id, name: only.name } }, refusal: null };
-  }
-  if (able.length > 1) {
-    return {
-      engine: null,
-      refusal: `${able.length} 个插件都能转写（${able
-        .map((plugin) => `「${plugin.name}」`)
-        .join('、')}），所以这次没有替你挑一个：在「设置 ▸ 转写」里填一个程序，或者先关掉其中一个插件。`,
     };
   }
 

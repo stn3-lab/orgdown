@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -14,18 +13,12 @@ import {
   applySlashCommand,
   detectSlashFragment,
   filterSlashCommands,
-  pluginSlashCommand,
   SLASH_COMMANDS,
   type SlashCommand,
   type SlashFragment,
 } from '@/features/slash-commands';
-import { useInterval, useMemoizedFn } from 'ahooks';
-import { notePath, readTemplateBlanks, type TemplateBlank } from '@orgdown/orgdown-core';
-import { useOpenDocuments } from '@/features/open-documents';
-import { appPluginStore, usePluginStore } from '@/features/plugins/store/plugin-store';
-import { runPluginNow } from '@/features/plugins/model/run-plugin';
-import { wakesOn } from '@/features/plugins/model/plugin-runs';
-import { usePluginOutcomeTarget } from '@/app/providers/use-workspace-repositories';
+import { useInterval } from 'ahooks';
+import { readTemplateBlanks, type TemplateBlank } from '@orgdown/orgdown-core';
 import SlashMenu from '@/features/slash-commands/components/SlashMenu';
 import LinkMenu from '@/features/link-completion/components/LinkMenu';
 import { useLinkCompletion } from '@/features/link-completion';
@@ -197,27 +190,10 @@ const JournalComposer = ({
     }
   }, [draft]);
 
-  /*
-   * The plugins a writer can reach from here (`ADR-0159`): a plugin that asked
-   * to be run as a command is offered where the writing happens, not only in the
-   * palette. Enabled ones only — the store is the authority on that — and the
-   * rows are built by the menu's own model, so a plugin row filters, groups and
-   * applies like every other row.
-   */
-  const { plugins } = usePluginStore();
-  const documents = useOpenDocuments();
-  const outcomes = usePluginOutcomeTarget();
-  const pluginRows = useMemo(
-    () =>
-      plugins
-        .filter((plugin) => wakesOn(plugin, 'command'))
-        .map((plugin) => pluginSlashCommand(plugin)),
-    [plugins],
-  );
   const menuCommands =
     slashFragment === null
       ? []
-      : filterSlashCommands(slashFragment.query, [...SLASH_COMMANDS, ...pluginRows]);
+      : filterSlashCommands(slashFragment.query, SLASH_COMMANDS);
   /**
    * Whether the menu is on screen, and whether it owns the keys.
    *
@@ -287,38 +263,7 @@ const JournalComposer = ({
       pendingAttach.current = result.caret;
       attachmentInputRef.current?.click();
     }
-
-    /*
-     * A plugin row runs the plugin (`ADR-0159`). The fragment is gone by now, so
-     * the entry the user was writing is untouched — a plugin does not write
-     * (`ADR-0036`), and what it asked for is applied by the application and said
-     * in the corner notice, exactly as it is when the palette runs it.
-     */
-    if (command.plugin !== undefined) {
-      void runPluginRow(command.plugin);
-    }
   };
-
-  /**
-   * Runs one plugin the user chose from the menu.
-   *
-   * The same call the palette makes, with the same input: the note in front, when
-   * the plugin is one that reads a file.
-   *
-   * @param id - The plugin's id, as the menu row carried it.
-   */
-  const runPluginRow = useMemoizedFn(async (id: string) => {
-    const plugin = plugins.find((candidate) => candidate.id === id);
-    if (plugin === undefined) {
-      return;
-    }
-    const active = documents?.active ?? null;
-    const path =
-      plugin.permissions.includes('workspace:read') && active !== null
-        ? notePath(active)
-        : undefined;
-    await runPluginNow(plugin, 'command', { path }, { store: appPluginStore, outcomes });
-  });
 
   /**
    * Where a chosen file's link should land, once the picker comes back.

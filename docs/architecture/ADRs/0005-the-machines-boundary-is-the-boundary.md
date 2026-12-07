@@ -3,9 +3,9 @@
 * **Status**: Accepted
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
-* **Scope**: `apps/api` (`server.ts`, `share/`, `calendar/`, `network.ts`, `plugins/`, `agents/`),
-  `scripts/check-secrets.mjs`, `docs/guides/secrets-management.md`; `F-DP-001`, `F-OI-004`,
-  `F-DP-003`; `ADR-0002`, `ADR-0003`, `ADR-0008`, `ADR-0023`, `ADR-0050`, `ADR-0065`
+* **Scope**: `apps/api` (`server.ts`, `agents/`, `capture/`, `transcribe/`, `links/`, `web/`),
+  `scripts/check-secrets.mjs`, `docs/guides/secrets-management.md`; `F-DP-001`, `F-OI-004`;
+  `ADR-0002`, `ADR-0003`, `ADR-0008`, `ADR-0023`, `ADR-0050`, `ADR-0065`
 
 ## Context
 
@@ -20,10 +20,9 @@ can check a new feature against, and the list of things we deliberately do *not*
 
 The local bridge answers only this machine's own windows (`ADR-0023`): loopback binding and a host
 check, covered by tests that call every route from an address that is not this machine and expect a
-403. One exception exists and it is a **pattern rather than a switch**: published read-only pages —
-a shared note, its assets, a calendar feed — when the workspace says the LAN may read them
-(`ADR-0050`). Every route that can *write*, run a program or hand out a token stays loopback-only,
-including the LAN-exposed ones' own controls.
+403. There is **no LAN exception left**: publishing notes and the calendar feeds that used to be the
+one readable thing on the network were removed (note sharing in Round 1, calendar publishing and
+LAN access in the Wave 1A cleanup), so the socket binds `127.0.0.1` and stays there.
 
 ### 2. No credential reaches the client, and the client needs none
 
@@ -35,26 +34,23 @@ is enforced, not just documented: `scripts/check-secrets.mjs` fails the build wh
 
 ### 3. Files that hold secrets are `0600`
 
-The share registry (`.orgdown/shares.json`) and the published calendar addresses are written with
-mode `0600`, because they hold tokens that are the whole of an address's secret. The workspace's
-own documents are the user's files under the user's permissions; the application does not narrow
-them and does not broaden them.
+The bookmarklet token (`.orgdown/clip-token`) is written with mode `0600`, because it is the whole
+of what a page needs to write into the journal. The workspace's own documents are the user's files
+under the user's permissions; the application does not narrow them and does not broaden them.
 
-### 4. A published page is a token, and it says so to crawlers
+### 4. A route that reaches the network goes through the bridge
 
-Publishing mints an opaque per-note token; the page is served only through it, carries
-`X-Robots-Tag: noindex, nofollow` **unless the publisher asked to be found** (the switch exists now:
-`ADR-0066`) and `Cache-Control: no-store` either way, and can read only that note and the
-attachments under it. A password is optional and never stored: the file keeps a scrypt salt and
-digest, and the session cookie is an HMAC of the token keyed by the password. Revoking deletes the
-token, which is the only copy of the answer.
+The one outbound request the service makes on a reader's behalf is a page title for a link card
+(`ADR-0217`): the reader pressed the affordance in their own note, which is the consent, and the
+answer is one `<title>` with a timeout and a size cap. Nothing is written. Publishing a note or a
+calendar feed to the network is no longer possible — both were removed.
 
-### 5. A plugin is not sandboxed, and we say so
+### 5. Nothing runs a program that the user did not name
 
-`ADR-0003` (and its surface, `ADR-0065`) treats a plugin as the user's own program: permissions are
-a closed vocabulary, only the declared ones are granted, nothing runs without being asked, and the
-bridge never claims to contain a process it started. A host that *could* contain one — a container,
-WASM — would be a new ADR, and the vocabulary has a name ready for it.
+Agents are the programs this service starts (`ADR-0008`), and each one runs only when a request
+names it from the workspace's own configuration. There is no plugin host: the plugin system — its
+manifest, permission vocabulary, child processes and enable switch — was removed in the Wave 1A
+cleanup, and `ADR-0003` is kept as superseded history rather than as a description of the product.
 
 ### 6. We do not encrypt the workspace, and that is a decision
 
@@ -74,10 +70,10 @@ this project does not cross and does not pretend to police (`ADR-0008`).
 ## Consequences
 
 * A reviewer has one paragraph to check a feature against: does it widen the boundary, hand out a
-  token, or run a program without an explicit action? If yes, it needs an ADR.
-* The honest gaps are named: a share token is a plaintext secret in a `0600` file, so any process
-  running as this user can read it; an agent may send a note's text to its own vendor; and a plugin
-  can do anything the user can.
+  token, or run a program without an explicit action? If yes, it needs an ADR. The plugin system
+  and both publishing features were removed under exactly that test.
+* The honest gaps are named: the clip token is a plaintext secret in a `0600` file, so any process
+  running as this user can read it; and an agent may send a note's text to its own vendor.
 * `pnpm verify` starts with the secret scan, so the rule about credentials is enforced by the same
   gate as the tests.
 
@@ -87,23 +83,14 @@ this project does not cross and does not pretend to police (`ADR-0008`).
   privacy policy — a company, not a feature (`ADR-0004` answers the sync question without one).
 * **Encrypting documents with an application-held key.** The file stops being readable by the
   programs the workspace exists for.
-* **Sandboxing plugins by default.** We could not do it honestly for a child process
-  (`ADR-0003`), and a sandbox we cannot enforce is worse than a boundary we state.
-* **A permission prompt per run rather than an enable switch.** The switch is about trust and lives
-  with the workspace; a prompt per run trains people to dismiss prompts (`ADR-0065`).
 * **Blocking agents from the network.** It is their process and their account; what this project
   controls is which agent is asked and what it is shown.
 
 ## Compliance
 
-* `apps/api/src/server.test.ts` — every route called from another machine answers 403, including
-  `/plugins/run`, `/plugins/enable`, `/share/publish` and the state routes; the LAN exception
-  matches the published-page pattern only.
-* `apps/api/src/share/shares.test.ts` — the registry file is written `0600`.
-* `apps/api/src/share/password.test.ts` — scrypt with a per-share salt, and an unlock that survives
-  a restart without storing anything.
+* `apps/api/src/server.test.ts` — every route called from another machine answers 403.
+* `apps/api/src/request-guard.test.ts` — a request addressed to another name, or made by a page
+  on the web, is refused before its body is read.
 * `scripts/check-secrets.mjs` (run first in `pnpm verify`) — no non-template `.env*` file is
   tracked, and no committed file carries a credential-shaped string.
-* `apps/api/src/plugins/handler.test.ts` and `run.test.ts` — a plugin that did not declare a
-  permission is refused before any process exists.
 * `pnpm verify` — the whole gate.

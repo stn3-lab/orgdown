@@ -29,10 +29,9 @@ interface CalendarMonthGridProps {
    * Moves an appointment to another day.
    *
    * Only an item with a stamp can be moved at all (`ADR-0033`): a plan belongs
-   * to a task's planning line, a clock interval is a record of what happened, and
-   * an imported event is not in the file. Those are drawn as text and answer no
-   * drag, which is what makes the ones that do move feel like the one kind of
-   * thing a calendar owns.
+   * to a task's planning line and a clock interval is a record of what happened.
+   * Those are drawn as text and answer no drag, which is what makes the ones
+   * that do move feel like the one kind of thing a calendar owns.
    */
   readonly onMove?: (item: CalendarItem, day: string) => void;
 }
@@ -216,17 +215,7 @@ const MonthCell = ({
 };
 
 /** The list under the grid, for the day that is selected. */
-export const CalendarSelectedDay = ({
-  day,
-  keptUids,
-  onKeep,
-}: {
-  readonly day: CalendarDay;
-  /** Calendar identities this workspace already holds (`ADR-0148`). */
-  readonly keptUids: ReadonlySet<string>;
-  /** Keeps a subscribed event as a record of the user's own. */
-  readonly onKeep: (item: CalendarItem) => void;
-}) => (
+export const CalendarSelectedDay = ({ day }: { readonly day: CalendarDay }) => (
   <section
     aria-label={`${day.day} 的日程`}
     data-calendar-surface="selected-day"
@@ -254,23 +243,6 @@ export const CalendarSelectedDay = ({
           >
             {item.title}
           </CalendarItemLink>
-          {/*
-            The one act a subscription's event can answer (`ADR-0037` §2: those
-            events are not in any file, so they are never dragged or edited). An
-            event already kept says so instead of offering to keep it twice.
-          */}
-          {item.imported !== undefined &&
-            (keptUids.has(item.imported.uid) ? (
-              <span className="shrink-0 text-label text-text-disabled">已经在你的日历里</span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onKeep(item)}
-                className="shrink-0 rounded-full border border-border-default px-2.5 py-0.5 text-label text-text-secondary transition-colors hover:bg-bg-ui-hover hover:text-text-primary"
-              >
-                收到我的日历
-              </button>
-            ))}
         </li>
       ))}
     </ul>

@@ -28,7 +28,6 @@ the two from being different programs.
 | `ORGDOWN_NODE` | Node executable used to start the service. Defaults to `node` on `PATH`. |
 | `ORGDOWN_WORKSPACE` | Overrides the chosen folder, for a checkout. Normally unset: the folder comes from the tray's **选择工作区…** and is remembered in the shell's own config (`ADR-0039`). |
 | `ORGDOWN_USER_DATA` | Where the shell keeps its **own** files (the remembered folder, the tray's state, Chromium's caches). Normally unset: the platform's user-data directory. A probe or a second checkout sets it so it never writes into the configuration the application somebody uses (`ADR-0149`). |
-| `ORGDOWN_VERSION` | What a plugin's `engines` is judged against (`ADR-0143`). The shell passes its own `app.getVersion()`; a bridge started on its own falls back to the version in `apps/api/src/version.ts`. |
 
 ## What works today, and what does not
 
@@ -39,7 +38,7 @@ the two from being different programs.
   **选择工作区…**, or the window's connect button, which the shell answers. The
   folder is remembered beside the shell's own data, handed to the service as
   `ORGDOWN_WORKSPACE`, and read by the window over IPC, so the page, the capture
-  chords, transcription and the published calendar all read **one** folder. A
+  chords, transcription and the calendar all read **one** folder. A
   folder that was moved reads as "nothing chosen" and the window opens with the
   menu item that fixes it.
 * **A folder the application was opened with is the workspace** (`ADR-0149`):

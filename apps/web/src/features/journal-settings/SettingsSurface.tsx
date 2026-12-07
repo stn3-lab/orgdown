@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRequest } from 'ahooks';
 import { FolderTree } from 'lucide-react';
 import {
@@ -19,17 +19,10 @@ import {
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { useWorkspaceRevision } from '@/app/providers/use-workspace-repositories';
 import { createAgentBridge } from '@/shared/api/agent-bridge';
-import { describeRecordedDay, readRecordedActivity } from '@/shared/lib/activity/recorded-activity';
-import { toLocalDay } from '@/shared/lib/date/format-captured-at';
 import {
   exportPreviewAspect,
   exportPreviewHtml,
 } from '@/features/journal-export/model/export-preview';
-import { contributedThemesOf } from '@/features/journal-export/model/contributed-themes';
-import {
-  appPluginStore,
-  usePluginStore,
-} from '@/features/plugins/store/plugin-store';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '@/shared/lib/settings/editor-mode';
 import { DEFAULT_PREVIEW_MODE, type PreviewMode } from '@/shared/lib/settings/preview-mode';
 import {
@@ -54,7 +47,6 @@ import SourceFrameStyleChoice from './components/SourceFrameStyleChoice';
 import WorkspaceSwitcher from './components/WorkspaceSwitcher';
 import TranscriberSection from './components/TranscriberSection';
 import ClipSection from '@/features/quick-capture/components/ClipSection';
-import PluginsSection from '@/features/plugins/components/PluginsSection';
 import TagRulesSection from '@/features/tag-rules/components/TagRulesSection';
 import TemplatesSection from '@/features/templates/components/TemplatesSection';
 import { clientEnv } from '@/shared/config/env';
@@ -600,19 +592,7 @@ const EditingSection = () => {
  */
 const ExportSection = () => {
   const { settings, updateSettings } = useWorkspace();
-  const { plugins } = usePluginStore();
-  const contributedThemes = contributedThemesOf(plugins);
   const layout: ExportLayout = settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT;
-
-  /*
-   * A plugin may contribute a theme, and the row offers it — so opening this
-   * section reads the list again, like opening the plugin section does: a
-   * plugin dropped into the folder while the application runs should be
-   * choosable here without a reload.
-   */
-  useEffect(() => {
-    void appPluginStore.refresh({ force: true });
-  }, []);
 
   return (
     <section id="settings-export" data-settings-surface="export">
@@ -623,15 +603,6 @@ const ExportSection = () => {
             label="导出主题"
             options={[
               ...labelled(EXPORT_THEMES, THEME_LABELS),
-              /*
-               * A theme a plugin contributed, with the plugin's name on it: a
-               * name a user cannot trace back is a name they cannot decide
-               * about (`ADR-0160`).
-               */
-              ...contributedThemes.map((theme) => ({
-                value: theme.id,
-                label: `${theme.name}（${theme.source}）`,
-              })),
             ]}
             value={layout.theme}
             onChange={(theme) => {
@@ -701,7 +672,7 @@ const ExportSection = () => {
         <p className="text-ui font-medium text-text-primary">预览</p>
         <iframe
           title="导出预览"
-          srcDoc={exportPreviewHtml(layout, contributedThemes)}
+          srcDoc={exportPreviewHtml(layout)}
           // No scripts, no forms, no navigation: the export is a document, and
           // the frame says so rather than trusting what it is given.
           sandbox=""
@@ -889,25 +860,8 @@ const IntelligenceSection = () => {
  * @returns The rendered section.
  */
 const CaptureSection = () => {
-  const { storage, settings, updateSettings } = useWorkspace();
+  const { settings, updateSettings } = useWorkspace();
   const shortcuts: CaptureShortcuts = settings.captureShortcuts ?? DEFAULT_CAPTURE_SHORTCUTS;
-  /*
-   * What the machine has recorded today, read from the record itself rather than
-   * promised: this is the one switch whose effect happens while nobody is
-   * looking, and "it is on" says nothing about whether anything landed.
-   */
-  const { data: recordedDay } = useRequest(
-    async () =>
-      readRecordedActivity(storage, {
-        day: toLocalDay(new Date()),
-        now: new Date(),
-      }),
-    { refreshDeps: [storage, settings.activityCapture] },
-  );
-  const activityStatus = describeRecordedDay(recordedDay ?? { recorded: false, segments: [] }, {
-    enabled: settings.activityCapture === true,
-  });
-
   return (
     <section id="settings-capture" data-settings-surface="capture">
       <SectionHead title="采集" />
@@ -945,25 +899,6 @@ const CaptureSection = () => {
             }}
           />
         </SettingRow>
-
-        {/*
-          The machine's own record (`ADR-0152`): whether anything is being
-          recorded right now has to be readable from the switch itself.
-        */}
-        <SettingRow title="记录我在用的应用">
-          <SettingSwitch
-            label="记录我在用的应用"
-            checked={settings.activityCapture === true}
-            onChange={(checked) => {
-              void updateSettings({ activityCapture: checked });
-            }}
-          />
-        </SettingRow>
-        {settings.activityCapture === true && (
-          <p className="text-caption text-text-disabled" role="status" data-activity-status>
-            {activityStatus}
-          </p>
-        )}
       </div>
 
       {/*
@@ -1017,12 +952,6 @@ const SettingsSurface = ({ section, onExport }: SettingsSurfaceProps) => (
       <div id="settings-transcriber">
         <SectionHead title="转写" />
         <TranscriberSection />
-      </div>
-    )}
-    {section === 'settings-plugins' && (
-      <div id="settings-plugins">
-        <SectionHead title="插件" />
-        <PluginsSection />
       </div>
     )}
   </div>

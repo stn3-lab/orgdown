@@ -89,27 +89,6 @@ export interface ImportCandidate {
   readonly media: readonly string[];
 }
 
-/** What a plugin said about one file (`ADR-0163`). */
-export type PluginReadOutcome =
-  | { readonly kind: 'document'; readonly note: ImportedMarkdown }
-  | { readonly kind: 'failed'; readonly message: string }
-  | { readonly kind: 'none' };
-
-/**
- * The plugin readers an import may use (`ADR-0163`).
- *
- * Two facts travel together and cannot drift: which extensions plugins are
- * offering (so the picker can accept them and the dialog knows which files to
- * hand over as bytes), and how to read one. `extensions` is empty when no plugin
- * reads anything, which is a workspace with no plugins.
- */
-export interface ImportReaders {
-  /** Extensions (with the dot) a plugin offers, lowercased. */
-  readonly extensions: readonly string[];
-  /** Reads one file through the plugin that claims it. */
-  readonly read: (source: ImportSource) => Promise<PluginReadOutcome>;
-}
-
 /** What an import will create, and what it will leave alone. */
 export interface ImportPlan {
   readonly candidates: readonly ImportCandidate[];
@@ -120,8 +99,7 @@ export interface ImportPlan {
   /** Media files nothing points at, by path: they are not copied. */
   readonly unused: readonly string[];
   /**
-   * Files a plugin was asked to read and could not, with what it said
-   * (`ADR-0163` §5).
+   * Files a reader was asked to read and could not, with what it said.
    *
    * Separate from {@link ImportPlan.skipped} because they are different facts: an
    * empty file is nothing to say, and a reader that failed is a sentence somebody
@@ -167,17 +145,11 @@ const ZIP_EXTENSIONS = ['.zip'];
 const DOCX_EXTENSIONS = ['.docx'];
 
 /**
- * The formats this application reads itself (`ADR-0163`).
+ * The formats this application reads itself.
  *
  * The list is closed and it is what the dialog's picker accepts, which is why it
  * lives beside the readers rather than in the dialog: it would be the same fact
- * twice, and the second copy is the one that goes stale. `ADR-0125` §4 put the
- * everyday formats here and other people's formats behind plugins; this is the
- * first half of that decision, written where the readers are.
- *
- * A plugin may declare any of these and will never be asked for one: an
- * extension the application reads is read by the application, so enabling a
- * plugin can never take an offline reader away from the user.
+ * twice, and the second copy is the one that goes stale.
  */
 export const BUILT_IN_IMPORT_EXTENSIONS = [
   ...MARKDOWN_EXTENSIONS,
@@ -186,9 +158,7 @@ export const BUILT_IN_IMPORT_EXTENSIONS = [
   ...ENEX_EXTENSIONS,
   ...ZIP_EXTENSIONS,
   ...DOCX_EXTENSIONS,
-  // Plain text is read as itself rather than converted, but it *is* read here: a
-  // plugin that claimed `.txt` would be promising a conversion this format
-  // deliberately does not have (`ADR-0075`).
+  // Plain text is read as itself rather than converted, but it *is* read here.
   '.txt',
 ];
 
@@ -243,11 +213,10 @@ export const stemOf = (name: string): string => name.replace(/\.[^./\\]+$/u, '')
 /**
  * The title an Org document declares, and what is left of it.
  *
- * A plugin answers with a **document** (`ADR-0163` §5), and a document names
- * itself the way every Org file here does: `#+TITLE:`. Lifting it out is the
- * same step the Markdown reader takes with front matter and the HTML reader with
- * `<title>` — a note whose title stayed inside its body would have two titles,
- * and it would be named after the file instead of after what the plugin knew.
+ * A document names itself the way every Org file here does: `#+TITLE:`. Lifting
+ * it out is the same step the Markdown reader takes with front matter and the
+ * HTML reader with `<title>` — a note whose title stayed inside its body would
+ * have two titles, and it would be named after the file instead.
  *
  * @param text - The document.
  * @returns Its title (`''` when it declares none) and the body without it.
@@ -271,9 +240,9 @@ export const liftTitle = (text: string): { readonly title: string; readonly body
 /**
  * A file's extension, lowercased and with the dot, or `''` when it has none.
  *
- * One spelling for the one fact: the picker, the plugin readers and this planner
- * all have to agree about what `.CSV` is, and three `toLowerCase()` calls in
- * three places is how they stop agreeing.
+ * One spelling for the one fact: the picker and this planner have to agree about
+ * what `.CSV` is, and two `toLowerCase()` calls in two places is how they stop
+ * agreeing.
  *
  * @param name - The file's name.
  * @returns The extension, `''` when there is none.
@@ -346,13 +315,11 @@ const hasExtension = (name: string, extensions: readonly string[]): boolean =>
  * the formats we read is carried across as it stands — see the file comment.
  *
  * @param source - The file, as the browser handed it over.
- * @param readers - The plugin readers, when a plugin may read what this is.
  * @returns What to create from it, why it could not be read, or `null` when no
  *   reader here knows the format (the caller falls back to plain text).
  */
 const readAs = async (
   source: ImportSource,
-  readers: ImportReaders | undefined,
 ): Promise<
   | { readonly kind: 'documents'; readonly documents: readonly ImportedMarkdown[] }
   | { readonly kind: 'failed'; readonly message: string }
@@ -381,22 +348,6 @@ const readAs = async (
   if (hasExtension(name, ZIP_EXTENSIONS) && source.bytes !== undefined) {
     return { kind: 'documents', documents: await notionZipToNotes(source.bytes) };
   }
-
-  /*
-   * A format this application does not read may still be one somebody's plugin
-   * does (`ADR-0163`). The extension is offered by the reader, which already
-   * knows which plugins are enabled and that a built-in never loses; here the
-   * only question is what the plugin said.
-   */
-  if (readers !== undefined && readers.extensions.includes(extensionOf(name))) {
-    const outcome = await readers.read(source);
-    if (outcome.kind === 'document') {
-      return { kind: 'documents', documents: [outcome.note] };
-    }
-    if (outcome.kind === 'failed') {
-      return { kind: 'failed', message: outcome.message };
-    }
-  }
   return null;
 };
 
@@ -409,13 +360,11 @@ const readAs = async (
  *
  * @param sources - The files, in the order they were chosen.
  * @param media - The files that are not documents, by folder-relative path.
- * @param readers - The plugin readers, when plugins offer any (`ADR-0163`).
  * @returns The notes to create, the media to copy, and what was left alone.
  */
 export const planImport = async (
   sources: readonly ImportSource[],
   media: readonly ImportMedia[] = [],
-  readers?: ImportReaders,
 ): Promise<ImportPlan> => {
   const candidates: ImportCandidate[] = [];
   const skipped: string[] = [];
@@ -444,15 +393,14 @@ export const planImport = async (
      * notes (`ADR-0105`), and every other reader here answers with one. The loop
      * that follows is the same work either way — the plan lists notes, not files.
      */
-    const read = await readAs(source, readers);
+    const read = await readAs(source);
     if (read !== null && read.kind === 'failed') {
       failed.push({ source: name, message: read.message });
       continue;
     }
     /*
      * No reader at all is still an answer: the file travels as the text it is,
-     * which is what a `.txt` gets and what any unknown format got before plugins
-     * could read one (`ADR-0075`).
+     * which is what a `.txt` gets and what any unknown format gets (`ADR-0075`).
      */
     const converted =
       read === null ? [{ title: '', body: source.text.trim(), kept: [] }] : read.documents;

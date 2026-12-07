@@ -349,7 +349,6 @@ export {
   DEFAULT_CAPTURE_SHORTCUTS,
   SETTINGS_FILE,
   isCaptureShortcut,
-  readActivityCapture,
   readContextCapture,
   readCaptureShortcuts,
   readJournalGranularity,
@@ -362,25 +361,6 @@ export {
 
 export { CLIP_TOKEN_FILE } from './workspace/clip.ts';
 
-export {
-  ACTIVITY_DIRECTORY,
-  ACTIVITY_FILE_SUFFIX,
-  ACTIVITY_HEARTBEAT_MS,
-  ACTIVITY_IDLE_SECONDS,
-  ACTIVITY_KEEP_DAYS,
-  ACTIVITY_MAX_GAP_MINUTES,
-  ACTIVITY_MIN_MINUTES,
-  activityDayOf,
-  activityDaysToPrune,
-  activityFileOf,
-  activitySampleLine,
-  parseActivitySample,
-  recordedSegments,
-  shouldRecordSample,
-  type ActivitySample,
-  type ActivitySegment,
-  type RecordedSegmentOptions,
-} from './workspace/activity.ts';
 
 export {
   TEMPLATE_DIRECTORY,

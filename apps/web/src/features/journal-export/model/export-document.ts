@@ -16,7 +16,6 @@ import {
   DEFAULT_EXPORT_LAYOUT,
   exportToDocx,
   exportToEpub,
-  type ContributedTheme,
   type ExportAssetLoader,
   type ExportLayout,
 } from '@orgdown/orgdown-export';
@@ -54,12 +53,10 @@ const titleOf = (text: string): string => {
   return single.length <= MAX_TITLE_LENGTH ? single : `${single.slice(0, MAX_TITLE_LENGTH - 1)}…`;
 };
 
-/** What a caller can add to a document's export (`ADR-0085`, `ADR-0160`). */
+/** What a caller can add to a document's export (`ADR-0085`). */
 export interface ExportExtras {
   /** Reads an attachment for the two package formats, when the caller can. */
   readonly loadAsset?: ExportAssetLoader;
-  /** Themes a plugin contributed, for an HTML export to render in. */
-  readonly themes?: readonly ContributedTheme[];
 }
 
 /** What a download needs: a name, the text, and its type. */
@@ -166,8 +163,6 @@ export const exportDocumentDownload = (
   doc: ExportDocument,
   format: DocumentFormat,
   layout: ExportLayout = DEFAULT_EXPORT_LAYOUT,
-  /** Themes a plugin contributed (`ADR-0160`); HTML only, like the layout. */
-  themes: readonly ContributedTheme[] = [],
 ): DocumentDownload => {
   const slug = noteSlug(doc.title);
   const name = slug === '' ? 'orgdown-export' : slug;
@@ -175,7 +170,7 @@ export const exportDocumentDownload = (
   return format === 'html'
     ? {
         fileName: `${name}.html`,
-        text: renderHtml(doc, layout, { highlight: codeHtml, themes }),
+        text: renderHtml(doc, layout, { highlight: codeHtml }),
         mimeType: 'text/html;charset=utf-8',
       }
     : {
@@ -216,8 +211,8 @@ export const resolveExportBody = async (
  * @param doc - The document.
  * @param format - Format to write.
  * @param layout - Theme and page settings; HTML only.
- * @param extras - What the caller can add: a reader for attachments (`ADR-0085`)
- *   and the themes a plugin contributed (`ADR-0160`, HTML only, like the layout).
+ * @param extras - What the caller can add: a reader for attachments
+ *   (`ADR-0085`).
  * @returns The name, the type and either the text or the bytes.
  */
 export const exportDocumentFile = async (
@@ -249,12 +244,7 @@ export const exportDocumentFile = async (
   }
 
   {
-    const { fileName, text, mimeType } = exportDocumentDownload(
-      doc,
-      format,
-      layout,
-      extras.themes ?? [],
-    );
+    const { fileName, text, mimeType } = exportDocumentDownload(doc, format, layout);
     return { kind: 'text', fileName, text, mimeType };
   }
 };

@@ -2,7 +2,6 @@ import {
   DEFAULT_CAPTURE_SHORTCUTS,
   DEFAULT_JOURNAL_GRANULARITY,
   isJournalGranularity,
-  readActivityCapture,
   readContextCapture,
   readCaptureShortcuts,
   readTranscriberChoice,
@@ -113,17 +112,6 @@ export interface WorkspaceSettings {
    * came from so the answer is never a surprise.
    */
   readonly clipboardCapture?: boolean;
-  /**
-   * Whether the desktop shell records which application is in front
-   * (`F-TPM-007` US4, `ADR-0152`).
-   *
-   * Off by default, and off in a browser whatever this says: only the shell can
-   * see another application. When it is on, raw samples land in
-   * `.orgdown/activity/` beside the workspace, they keep for a month, and
-   * **nothing of it is written into the user's files** until a stretch is
-   * confirmed in the clock dialog. Off means nothing is sampled at all.
-   */
-  readonly activityCapture?: boolean;
   /**
    * Light, dark, or whatever the system is doing.
    *
@@ -292,15 +280,6 @@ export interface WorkspaceSettings {
    * machine.
    */
   readonly calendarSources?: readonly CalendarSourceKey[];
-  /**
-   * The calendar feed the user subscribed to (`F-OI-006`, `ADR-0037`).
-   *
-   * One address, held as the user typed it: this is the workspace's link to
-   * somebody else's calendar, and the events it carries are never written into
-   * the files. `null` means nothing is subscribed, which is the state the
-   * calendar starts in.
-   */
-  readonly calendarFeedUrl?: string | null;
   /**
    * The speech-to-text program this workspace uses (`F-CI-005`, `ADR-0164`).
    *
@@ -621,20 +600,6 @@ export const STARTUP_PLACEMENTS: readonly StartupPlacement[] = ['resume', 'journ
 export const isStartupPlacement = (value: unknown): value is StartupPlacement =>
   typeof value === 'string' && (STARTUP_PLACEMENTS as readonly string[]).includes(value);
 
-/**
- * Reads the subscribed feed address.
- *
- * The address is kept as the user wrote it. The rules that matter are checked
- * where a fetch happens (`apps/api/src/calendar/feed.ts`), because a settings
- * file that refused to open over a typo in a URL would be a worse failure than a
- * URL that fails to load. An emptied field means nothing is subscribed.
- *
- * @param value - The raw `calendarFeedUrl` field.
- * @returns The address, or `null` when there is none.
- */
-export const parseFeedUrl = (value: unknown): string | null =>
-  typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
-
 /** Settings used until the workspace provides its own. */
 /*
  * `as const` so the shape is also usable as a fallback value: with
@@ -668,10 +633,8 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   exportLayout: DEFAULT_EXPORT_LAYOUT,
   captureShortcuts: DEFAULT_CAPTURE_SHORTCUTS,
   contextCapture: true,
-  activityCapture: false,
   tagRules: [],
   calendarSources: CALENDAR_SOURCE_KEYS,
-  calendarFeedUrl: null,
   transcriber: null,
   currentChatId: null,
   deadlineWarningDays: DEFAULT_DEADLINE_WARNING_DAYS,
@@ -734,7 +697,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly exportLayout?: unknown;
     readonly tagRules?: unknown;
     readonly calendarSources?: unknown;
-    readonly calendarFeedUrl?: unknown;
     readonly currentChatId?: unknown;
     readonly deadlineWarningDays?: unknown;
     readonly previewMode?: unknown;
@@ -815,10 +777,8 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     // One rule for the chords, in the package that also reads it for the shell.
     captureShortcuts: readCaptureShortcuts(text),
     contextCapture: readContextCapture(text),
-    activityCapture: readActivityCapture(text),
     tagRules: parseTagRules(record.tagRules),
     calendarSources: parseCalendarSources(record.calendarSources),
-    calendarFeedUrl: parseFeedUrl(record.calendarFeedUrl),
     // One reader for the transcriber, shared with the bridge that runs it
     // (`ADR-0164`) — a second parser here is how the app and the bridge start
     // disagreeing about what the same file says.

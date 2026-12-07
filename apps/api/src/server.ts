@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { existsSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readConfig, type ApiConfig } from './config.ts';
 import { findExecutable, resolveAgentExecutable, resolveDefaultAgent } from './agents/detect.ts';
@@ -13,52 +13,15 @@ import { handleCapture, type CaptureBody } from './capture/handler.ts';
 import { captureIntoWorkspace } from './capture/journal-capture.ts';
 import { handleClip, type ClipBody } from './capture/clip.ts';
 import { handleTranscribe, type TranscribeBody } from './transcribe/handler.ts';
-import { handleCalendarFeed, type FetchLike } from './calendar/feed.ts';
-import { handleLinkTitle } from './links/title.ts';
-import { CALENDAR_FEEDS, handleCalendarPublish } from './calendar/publish.ts';
-import { preferredLanAddress } from './calendar/lan-address.ts';
-import {
-  generatePublishToken,
-  publishTokenSource,
-  readCalendarPublishFile,
-  resolveCalendarLan,
-  resolvePublishToken,
-  writeCalendarPublishFile,
-} from './calendar/publish-file.ts';
+import { handleLinkTitle, type FetchLike as LinkFetchLike } from './links/title.ts';
 import { expandArgs, transcribeFile } from './transcribe/runner.ts';
 import { resolveTranscriber } from './transcribe/transcriber.ts';
 import type { AgentRunner } from './agents/types.ts';
-import { resolveNetworkLan } from './network.ts';
-import {
-  handlePluginImport,
-  handlePluginList,
-  handlePluginRun,
-  handlePluginSetConfig,
-  handlePluginSetEnabled,
-  handlePluginUninstall,
-  handlePluginTrigger,
-} from './plugins/handler.ts';
-import { PLUGIN_IMPORT_LIMIT_BYTES, runPlugin } from './plugins/run.ts';
-import { listPlugins } from './plugins/registry.ts';
 import { describeUntrustedRequest, isLoopbackAddress } from './request-guard.ts';
 import { readStaticFile } from './web/static.ts';
 
 /** Largest request body we will read, in bytes. */
 const MAX_BODY_BYTES = 1_000_000;
-
-/**
- * Largest body the import route will read, in bytes (`ADR-0163`).
- *
- * A file travels as base64 inside the JSON request, which is four bytes for
- * every three, so the ceiling has to be the file's own limit plus that
- * overhead — and the ceiling stays **on this route** rather than being raised
- * for everything: the other requests here are a few hundred bytes, and a
- * server that will read 36 MB from anybody is a server with a new way to be
- * made tired. The import's own limit is checked again where the file is
- * handed over (`PLUGIN_IMPORT_LIMIT_BYTES`), because that is the rule and this
- * is only the pipe.
- */
-const MAX_IMPORT_BODY_BYTES = Math.ceil((PLUGIN_IMPORT_LIMIT_BYTES * 4) / 3) + 1_000_000;
 
 /** Test seam: swap the PULL of agents and the way processes start. */
 export interface ServerOverrides {
@@ -71,10 +34,10 @@ export interface ServerOverrides {
   /**
    * `fetch`, injected in tests.
    *
-   * The calendar connector is the one place this service reaches the network, so
-   * a test has to be able to answer without one.
+   * The link-card route is the one place this service reaches the network on a
+   * reader's behalf, so a test has to be able to answer without one.
    */
-  readonly fetchImpl?: FetchLike;
+  readonly fetchImpl?: LinkFetchLike;
   /**
    * Address the socket is bound to, decided at startup.
    *
@@ -182,126 +145,6 @@ const sendJson = (response: ServerResponse, status: number, body: unknown): void
 };
 
 /**
- * What the service says about publishing, and the addresses it hands out.
- *
- * Read fresh on every request rather than captured at startup: the switch lives
- * in the workspace (`.orgdown/calendar.json`), and a user who turns publishing
- * on in the application must not have to restart the bridge to be believed.
- *
- * @param config - Server configuration.
- * @param host - The host the request came in under, which the addresses use.
- * @returns The state, in the shape the dialog and the routes both expect.
- */
-const publishState = async (
-  config: ApiConfig,
-  host: string,
-): Promise<{
-  readonly enabled: boolean;
-  readonly source: 'env' | 'workspace' | 'off';
-  /**
-   * Whether the network may reach the feeds, and the address to paste if so.
-   *
-   * Both are here rather than derived by the caller: the switch lives beside the
-   * workspace and the address belongs to the machine, so the service is the only
-   * part that knows either.
-   */
-  readonly lan: { readonly enabled: boolean; readonly address: string | null };
-  readonly feeds: readonly {
-    readonly source: string;
-    readonly name: string;
-    readonly description: string;
-    readonly url: string;
-  }[];
-}> => {
-  const workspace = config.defaultWorkingDirectory;
-  const token = await resolvePublishToken(workspace, config.calendarToken);
-  const source = await publishTokenSource(workspace, config.calendarToken);
-  const lanEnabled = await resolveCalendarLan(workspace, config.calendarLan);
-  const lanAddress = lanEnabled ? preferredLanAddress() : null;
-
-  return {
-    enabled: token !== null,
-    source,
-    lan: { enabled: lanEnabled, address: lanAddress },
-    feeds:
-      token === null
-        ? []
-        : CALENDAR_FEEDS.map((feed) => ({
-            source: feed.source,
-            name: feed.name,
-            description: feed.description,
-            url: `http://${host}/calendar/${token}/${feed.source}.ics`,
-            // What a phone would paste. Absent when the LAN is off or the machine
-            // has no network address, because a URL that cannot work is worse
-            // than one that is not offered.
-            ...(lanAddress === null
-              ? {}
-              : { lanUrl: `http://${lanAddress}:${config.port}/calendar/${token}/${feed.source}.ics` }),
-          })),
-  };
-};
-
-/**
- * A date from an HTTP request header, when it is one.
- *
- * @param value - The header's value, as Node hands it over.
- * @returns The instant, or `null` when there is no date to read.
- */
-const parseHttpDate = (value: string | readonly string[] | undefined): Date | null => {
-  const text = Array.isArray(value) ? value[0] : value;
-  if (typeof text !== 'string' || text === '') {
-    return null;
-  }
-  const at = new Date(text);
-  return Number.isNaN(at.getTime()) ? null : at;
-};
-
-/**
- * Sends a calendar feed.
- *
- * A subscriber polls on its own schedule, so the answer carries a validator and
- * no lifetime: `If-None-Match` makes a five-minute refresh cost one small
- * `304`, and `no-cache` keeps a proxy (or the browser) from handing out a copy
- * that is older than the files. The date it carries is the same fact in the
- * older spelling — when the records were written — so a subscriber holding only
- * that can ask with `If-Modified-Since` instead.
- *
- * @param response - Response to write to.
- * @param answer - The feed, or the `304` that says nothing changed.
- */
-const sendCalendar = (
-  response: ServerResponse,
-  answer: {
-    readonly status: 200 | 304;
-    readonly text: string;
-    readonly etag: string;
-    readonly lastModified: Date | null;
-  },
-): void => {
-  /*
-   * The date the feed claims is when its records were last written, so a
-   * subscriber that kept only the date asks the same question as one that kept
-   * the validator — and both are answered without reading the workspace twice.
-   * A feed with nothing in it has no date to give and sends none.
-   */
-  const lastModified =
-    answer.lastModified === null ? {} : { 'last-modified': answer.lastModified.toUTCString() };
-  if (answer.status === 304) {
-    response.writeHead(304, { ...lastModified, etag: answer.etag, 'cache-control': 'no-cache' });
-    response.end();
-    return;
-  }
-  response.writeHead(200, {
-    'content-type': 'text/calendar; charset=utf-8',
-    'content-length': Buffer.byteLength(answer.text),
-    ...lastModified,
-    etag: answer.etag,
-    'cache-control': 'no-cache',
-  });
-  response.end(answer.text);
-};
-
-/**
  * Builds the request handler.
  *
  * Separate from the listener so routing can be exercised without binding a
@@ -326,10 +169,9 @@ export const createRequestHandler =
     const path = url.split('?')[0] ?? url;
     /*
      * Where the request came from is passed with the headers, because the
-     * headers are the caller's own words (`ADR-0023`): a socket on every
-     * interface — which is what a workspace that opened its calendar to the
-     * network gets — makes "a program that can already reach this port" mean
-     * the whole network, so the peer address has to decide too.
+     * headers are the caller's own words (`ADR-0023`), and the socket's address
+     * decides too: the service listens on loopback only, and a peer that is not
+     * this machine is refused even if it found a way in.
      */
     const peer = request.socket?.remoteAddress;
     const refusal = describeUntrustedRequest({
@@ -337,24 +179,6 @@ export const createRequestHandler =
       ...(peer === undefined ? {} : { peer }),
     });
     if (refusal !== null) {
-      /*
-       * One exception, and it is as narrow as it can be: when a workspace has
-       * asked for its calendar to be reachable over the network (`ADR-0037` §4),
-       * a **read-only feed** may answer a request that arrived over the LAN. The
-       * path has to be a feed, the method has to be `GET`, and the token has to
-       * be the right one — so what the network can reach is one picture of a
-       * calendar, never `/agents/run`, never a capture, never a write.
-       */
-      const feed = /^\/calendar\/([^/]+)\/[^/]+\.ics$/.exec(path);
-      const workspace = config.defaultWorkingDirectory;
-      const lan = await resolveNetworkLan(workspace, config.calendarLan, async () => {
-        return resolveCalendarLan(workspace, null);
-      });
-      const onFeed =
-        feed !== null &&
-        request.method === 'GET' &&
-        lan &&
-        feed[1] === (await resolvePublishToken(workspace, config.calendarToken));
       /*
        * A clip is the one thing a **page** may ask for (`ADR-0249`). A
        * bookmarklet runs in somebody else's page, so its request carries that
@@ -367,7 +191,7 @@ export const createRequestHandler =
         path === '/clip' &&
         request.method === 'POST' &&
         (peer === undefined || isLoopbackAddress(peer));
-      if (!onFeed && !onClip) {
+      if (!onClip) {
         sendJson(response, 403, { error: refusal });
         return;
       }
@@ -409,29 +233,11 @@ export const createRequestHandler =
      * here is the same file the interface writes.
      */
     /*
-     * A subscribed calendar (`F-OI-006`, `ADR-0037`): the page cannot read a feed
-     * from another origin, and this service already exists for the things the
-     * browser cannot do. It reads and answers; nothing is written.
-     */
-    if (request.method === 'POST' && url === '/calendar/feed') {
-      const body = await readJsonBody(request);
-      if (body === null) {
-        sendJson(response, 400, { error: 'Body must be a JSON object.' });
-        return;
-      }
-      const result = await handleCalendarFeed(body, {
-        ...(overrides.fetchImpl === undefined ? {} : { fetchImpl: overrides.fetchImpl }),
-      });
-      sendJson(response, result.status, result.body);
-      return;
-    }
-
-    /*
      * A link card (`F-OE-006` AC3, `ADR-0217`): the page cannot fetch another
      * origin, and the reader asked for this one — pressing the affordance in
      * their own note is the consent (`ADR-0036`). It reads one `<title>` and
-     * writes nothing; like the feed route it is reachable from this machine
-     * only, because the answer is about a request somebody here made.
+     * writes nothing, and it is reachable from this machine only, because the
+     * answer is about a request somebody here made.
      */
     if (request.method === 'POST' && url === '/links/title') {
       const body = await readJsonBody(request);
@@ -443,199 +249,6 @@ export const createRequestHandler =
         ...(overrides.fetchImpl === undefined ? {} : { fetchImpl: overrides.fetchImpl }),
       });
       sendJson(response, result.status, result.body);
-      return;
-    }
-
-    /*
-     * The other direction: this service hands out a calendar somebody else can
-     * subscribe to (`ADR-0037` §3). One address per source, generated from the
-     * files on every request, and none of them exists until the user sets a
-     * token — the address *is* the secret, so a wrong one is answered exactly
-     * like a missing one.
-     */
-    /* A subscriber may append anything it likes; the path is what decides. */
-    /* The guard above already cut the query off; this is the same path. */
-    if (request.method === 'GET' && path === '/calendar/feeds') {
-      sendJson(
-        response,
-        200,
-        await publishState(config, request.headers?.host ?? '127.0.0.1'),
-      );
-      return;
-    }
-
-    /*
-     * The switch itself, so a packaged application can turn publishing on
-     * without anybody setting an environment variable (`ADR-0037` §4). What it
-     * writes is `.orgdown/calendar.json` — the workspace's own copy of the
-     * token, which the service reads on every request — and the answer is the
-     * state that resulted, so the caller never has to guess whether it worked.
-     */
-    if (request.method === 'POST' && path === '/calendar/publish') {
-      const body = await readJsonBody(request);
-      if (body === null || typeof body.enabled !== 'boolean') {
-        sendJson(response, 400, { error: 'enabled must be a boolean.' });
-        return;
-      }
-      const workspace = config.defaultWorkingDirectory;
-      if (workspace === null) {
-        sendJson(response, 409, {
-          error: '这个服务还不知道你的工作区在哪，所以没有地方记这个开关。设置 ORGDOWN_WORKSPACE 指向工作区目录。',
-        });
-        return;
-      }
-
-      const current = await readCalendarPublishFile(workspace);
-      const rotate = body.rotate === true;
-      /*
-       * `lan` is only touched when the request says so: the switch is about who
-       * may reach the feeds and the token is about whether they exist, and
-       * turning publishing off must not quietly close the network too.
-       */
-      await writeCalendarPublishFile(workspace, {
-        token: body.enabled
-          ? rotate || current.token === null
-            ? generatePublishToken()
-            : current.token
-          : null,
-        lan: typeof body.lan === 'boolean' ? body.lan : current.lan,
-      });
-      sendJson(
-        response,
-        200,
-        await publishState(config, request.headers?.host ?? '127.0.0.1'),
-      );
-      return;
-    }
-
-    /*
-     * Plugins (`ADR-0003`). Installed plugins are folders in the workspace; what
-     * is here is the list, and one way to run one. Loopback-only, like
-     * `/agents/run`: what a plugin does with the machine is the user's business,
-     * and no network should be able to start one.
-     */
-    if (request.method === 'GET' && path === '/plugins') {
-      sendJson(response, 200, (await handlePluginList(config.defaultWorkingDirectory)).body);
-      return;
-    }
-
-    if (request.method === 'POST' && path === '/plugins/run') {
-      const body = await readJsonBody(request);
-      if (body === null) {
-        sendJson(response, 400, { error: 'body must be JSON.' });
-        return;
-      }
-      const result = await handlePluginRun(body, config.defaultWorkingDirectory, overrides.spawnImpl);
-      sendJson(response, result.status, result.body);
-      return;
-    }
-
-    /*
-     * An event the application says happened (`ADR-0134`). The application
-     * knows a capture landed because it wrote it; the host knows which plugins
-     * asked to be woken by that. Nothing is written here: what comes back is a
-     * proposal per plugin, and the caller applies it through its own writers
-     * (`ADR-0036`).
-     */
-    if (request.method === 'POST' && path === '/plugins/trigger') {
-      const body = await readJsonBody(request);
-      if (body === null) {
-        sendJson(response, 400, { error: 'body must be JSON.' });
-        return;
-      }
-      const result = await handlePluginTrigger(body, config.defaultWorkingDirectory, overrides.spawnImpl);
-      sendJson(response, result.status, result.body);
-      return;
-    }
-
-    /*
-     * Reading a format the application does not (`ADR-0163`). The file came
-     * from the user's own picker, which is why this route needs no permission:
-     * nothing is read out of the workspace, and what comes back is a document
-     * the application writes after showing the plan (`ADR-0075`).
-     */
-    if (request.method === 'POST' && path === '/plugins/import') {
-      const body = await readJsonBody(request, MAX_IMPORT_BODY_BYTES);
-      if (body === null) {
-        sendJson(response, 400, { error: 'body must be JSON.' });
-        return;
-      }
-      const result = await handlePluginImport(body, config.defaultWorkingDirectory, overrides.spawnImpl);
-      sendJson(response, result.status, result.body);
-      return;
-    }
-
-    /*
-     * Turning one on or off. The list is written beside the workspace, so the
-     * answer travels with the notes — and the same loopback rule applies: a
-     * decision about what may run is not one a network gets to make.
-     */
-    if (request.method === 'POST' && path === '/plugins/enable') {
-      const body = await readJsonBody(request);
-      if (body === null) {
-        sendJson(response, 400, { error: 'body must be JSON.' });
-        return;
-      }
-      const result = await handlePluginSetEnabled(body, config.defaultWorkingDirectory);
-      sendJson(response, result.status, result.body);
-      return;
-    }
-
-    /*
-     * A plugin's own settings (`F-DP-003` US3.4). The host stores the answer and
-     * interprets nothing: what a key means is the plugin's business, and the
-     * file lives beside the plugin so it travels with the workspace and a person
-     * can read it (`ADR-0125` §5.2).
-     */
-    if (request.method === 'POST' && path === '/plugins/config') {
-      const body = await readJsonBody(request);
-      if (body === null) {
-        sendJson(response, 400, { error: 'body must be JSON.' });
-        return;
-      }
-      const result = await handlePluginSetConfig(body, config.defaultWorkingDirectory);
-      sendJson(response, result.status, result.body);
-      return;
-    }
-
-    /*
-     * Taking one off the list (`ADR-0125` §5.5). It forgets the name and says
-     * where the program still is: an application that deletes folders out of a
-     * folder somebody granted it is not one to point at your notes.
-     */
-    if (request.method === 'POST' && path === '/plugins/uninstall') {
-      const body = await readJsonBody(request);
-      if (body === null) {
-        sendJson(response, 400, { error: 'body must be JSON.' });
-        return;
-      }
-      const result = await handlePluginUninstall(body, config.defaultWorkingDirectory);
-      sendJson(response, result.status, result.body);
-      return;
-    }
-
-    const publishMatch = /^\/calendar\/([^/]+)\/([^/]+)\.ics$/.exec(path ?? url);
-    if (request.method === 'GET' && publishMatch !== null) {
-      const workspace = config.defaultWorkingDirectory;
-      const result = await handleCalendarPublish(
-        {
-          token: publishMatch[1] as string,
-          source: publishMatch[2] as string,
-          ifNoneMatch: request.headers?.['if-none-match'] ?? null,
-          /*
-           * An unparsable date is not a reason to refuse: it is a subscriber
-           * asking a question we cannot answer, and the answer to that is the
-           * whole feed.
-           */
-          ifModifiedSince: parseHttpDate(request.headers?.['if-modified-since']),
-        },
-        { workspace, token: await resolvePublishToken(workspace, config.calendarToken) },
-      );
-      if (result.kind === 'calendar') {
-        sendCalendar(response, result);
-      } else {
-        sendJson(response, result.status, result.body);
-      }
       return;
     }
 
@@ -699,9 +312,6 @@ export const createRequestHandler =
       const resolved = await resolveTranscriber({
         workspace,
         fromEnvironment: config.transcriber,
-        // Read per request, like the setting: enabling a plugin that can
-        // transcribe takes effect on the next recording (`ADR-0185`).
-        plugins: await listPlugins(workspace),
       });
       const result = await handleTranscribe(body as TranscribeBody, {
         workspace,
@@ -716,29 +326,9 @@ export const createRequestHandler =
           if (!existsSync(file)) {
             return null;
           }
-          if (engine.kind === 'plugin') {
-            /*
-             * The plugin is handed the path and answers with the text
-             * (`ADR-0185`): the engine is a program on this machine either way,
-             * and the application does not care which one — only that a
-             * recording became words (`ADR-0028`'s stance about the file).
-             */
-            const run = await runPlugin({
-              workspace,
-              id: engine.plugin.id,
-              trigger: 'transcribe',
-              audio: { path, name: basename(path), absolute: file },
-              timeoutMs: config.transcriberTimeoutMs,
-            });
-            if ('error' in run) {
-              throw new Error(run.error);
-            }
-            return run.text;
-          }
-          const definition = engine.definition;
           return transcribeFile({
-            command: findExecutable(definition.command) ?? definition.command,
-            args: expandArgs(definition.args, file),
+            command: findExecutable(engine.definition.command) ?? engine.definition.command,
+            args: expandArgs(engine.definition.args, file),
             // A transcriber gets its own, longer budget: it is not an agent
             // answering a prompt.
             timeoutMs: config.transcriberTimeoutMs,
@@ -784,28 +374,17 @@ export const createApiServer = (config: ApiConfig, overrides: ServerOverrides = 
 const start = async (): Promise<void> => {
   const config = readConfig();
   /*
-   * The bind address is decided once, here, because a socket cannot move while
-   * it is listening: a workspace that has asked for its calendar to be reachable
-   * over the network gets every interface, and everything else gets loopback
-   * (`ADR-0037` §4). Which *routes* the network may then reach is decided per
-   * request, and is one read-only feed.
+   * Loopback only. The service runs the user's agents and writes into their
+   * journal, so it is a thing this machine talks to, not a thing the network
+   * does (`ADR-0023`).
    */
-  const lan = await resolveCalendarLan(config.defaultWorkingDirectory, config.calendarLan);
-  const bindHost = lan ? '0.0.0.0' : '127.0.0.1';
+  const bindHost = '127.0.0.1';
   const server = createApiServer(config, { bindHost });
 
   server.listen(config.port, bindHost, () => {
     const available = describeAgents(config.agents).filter((agent) => agent.available);
     // Names, never credentials — there are none to leak, which is the point.
     console.log(`OrgDown agent bridge listening on ${config.port}`);
-    if (lan) {
-      const address = preferredLanAddress();
-      console.log(
-        address === null
-          ? 'Calendar feeds are open to the network, but this machine has no network address.'
-          : `Calendar feeds are open to the network at http://${address}:${config.port}/calendar/<token>/…`,
-      );
-    }
     if (config.webRoot !== null) {
       console.log(`Serving the web app from ${config.webRoot} at http://127.0.0.1:${config.port}`);
     }
