@@ -1,5 +1,10 @@
 # Org Markup Rendering — Why Logseq Looks Better Than Us
 
+> **Wave 1B note**: the export renderer (`packages/orgdown-export`) and the import
+> migrators (`packages/orgdown-import`) were removed with the import/export
+> pipeline. References to them below are historical; the reading surface in
+> `apps/web` is now the only renderer of Org markup.
+
 > Status: Proposed · **S1 landed** (`ADR-0043`, and `ADR-0057` for the reading surface's headings and property drawers) · **S2 started** (`ADR-0046`: grouping in core, the reading surface draws from it) · **S3 landed** (`ADR-0044`, `ADR-0047`, `ADR-0048`, `ADR-0053`: live preview, drawn blocks, bullets — the remaining work is `S2`'s convergence and `S4`'s typography budget) · Date: 2026-09-15
 > Question: 同样是 Org 文件，为什么 Logseq 渲染得比我们高级？别的可编辑笔记软件用的是什么技术方案？
 > Research: `docs/research/references.md` — R25 (`org-hide-emphasis-markers`), R26 (CM6 decorations),

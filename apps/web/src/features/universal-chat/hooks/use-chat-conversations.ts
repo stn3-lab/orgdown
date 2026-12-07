@@ -7,9 +7,6 @@
  * open one is remembered as a habit of the interface, and starting a second
  * conversation is an addition rather than a replacement.
  *
- * The old single file is read once, when there are no conversations yet, and
- * never written: the first exchange after upgrading writes `chats/chat.json`, and
- * the old file stays where it is rather than being deleted on the user's behalf.
  */
 
 import { useMemo, useState } from 'react';
@@ -18,12 +15,10 @@ import { useWorkspace } from '@/app/providers/workspace-context';
 import type { WorkspaceAnswer } from '@/features/ai-search/hooks/use-workspace-answer';
 import {
   CHAT_DIRECTORY,
-  LEGACY_CHAT_TRANSCRIPT_PATH,
   chatFilePath,
   chatIdOfPath,
   nameForConversation,
   parseChatConversation,
-  parseChatTranscript,
   serializeChatConversation,
   type ChatConversation,
 } from '../model/chat-transcript';
@@ -61,16 +56,13 @@ export interface ChatConversations {
   readonly save: (turns: readonly WorkspaceAnswer[]) => Promise<void>;
 }
 
-/** The id the old single-file conversation is adopted under. */
-const LEGACY_ID = 'chat';
-
 /** A fresh id, or one borrowed from the clock when the platform has no UUIDs. */
 const newChatId = (): string =>
   typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID()
     : `chat-${Date.now().toString(36)}`;
 
-/** Reads every stored conversation, newest first, adopting the legacy file. */
+/** Reads every stored conversation, newest first. */
 const loadConversations = async (
   readText: (path: string) => Promise<string | null>,
   list: (directory?: string) => Promise<readonly string[]>,
@@ -92,20 +84,7 @@ const loadConversations = async (
     }
   }
 
-  if (conversations.length > 0) {
-    return sortByRecency(conversations);
-  }
-
-  /*
-   * Nothing under `chats/` yet: the conversation this workspace had before is
-   * the one to open, under the id it will be written back as.
-   */
-  const legacy = parseChatTranscript(
-    await readText(LEGACY_CHAT_TRANSCRIPT_PATH).catch(() => null),
-  );
-  return legacy.length === 0
-    ? []
-    : [{ id: LEGACY_ID, name: nameForConversation(legacy), updatedAt: '', turns: legacy }];
+  return sortByRecency(conversations);
 };
 
 /** Newest first; a conversation with no date sorts last, by name. */

@@ -1,23 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findFolded, foldForMatch } from './fold.ts';
-
-describe('the form text is compared in', () => {
-  it('folds case, width and whitespace', () => {
-    // Case, because a query is typed rather than copied.
-    expect(foldForMatch('Reading Notes')).toBe('readingnotes');
-    // Whitespace, because an IME inserts it and a wrapped line adds more.
-    expect(foldForMatch('间隔 重复\n一天')).toBe('间隔重复一天');
-    // Full-width forms, which NFKC maps onto their ordinary ones.
-    expect(foldForMatch('尺度：一天')).toBe('尺度:一天');
-    expect(foldForMatch('ＧＰＴ')).toBe('gpt');
-    expect(foldForMatch('１２３')).toBe('123');
-  });
-
-  it('leaves text that is already the same alone', () => {
-    expect(foldForMatch('间隔重复')).toBe('间隔重复');
-    expect(foldForMatch('')).toBe('');
-  });
-});
+import { foldForMatch } from '@orgdown/orgdown-core';
+import { findFolded } from './fold.ts';
 
 describe('where a folded match is in the original text', () => {
   it('answers in the haystack’s own coordinates', () => {

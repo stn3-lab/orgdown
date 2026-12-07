@@ -8,8 +8,6 @@
   "dependencies": {
     "@orgdown/orgdown-code": "workspace:*",
     "@orgdown/orgdown-core": "workspace:*",
-    "@orgdown/orgdown-export": "workspace:*",
-    "@orgdown/orgdown-import": "workspace:*",
     "@orgdown/orgdown-index": "workspace:*"
   },
   "devDependencies": {

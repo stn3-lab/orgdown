@@ -7,8 +7,10 @@
 * **Scope**: `packages/orgdown-core/src/notes/adoption.ts`,
   `apps/web/src/shared/lib/workspace/adopted-notes.ts`,
   `apps/web/src/entities/note/api/note-repository.ts`,
-  `apps/web/src/features/workspace-export/model/workspace-files.ts`,
   `apps/web/src/features/journal-settings/model/workspace-inventory.ts`
+* **Note (Wave 1B)**: `features/workspace-export/model/workspace-files.ts` was
+  removed with the export pipeline; the catalog rule it shared still applies to
+  the notes surfaces.
 
 ## Context
 

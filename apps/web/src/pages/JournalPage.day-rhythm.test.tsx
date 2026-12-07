@@ -173,7 +173,7 @@ describe('JournalPage day rhythm', () => {
     expect(await rulerTimes()).toEqual(['09:15', '09:18', '10:30']);
   });
 
-  it('keeps the reading position and export on the toolbar', async () => {
+  it('keeps the reading position on the toolbar', async () => {
     useWorkspaceWith(
       bucketOf('2026-01-05', [
         { time: '09:15', content: '第一条' },
@@ -194,12 +194,7 @@ describe('JournalPage day rhythm', () => {
     expect(within(toolbar!).queryByText('全部')).not.toBeInTheDocument();
     expect(within(toolbar!).queryByText('下一步')).not.toBeInTheDocument();
     expect(within(toolbar!).queryByText('读到这里')).not.toBeInTheDocument();
-
-    const actions = toolbar!.querySelector<HTMLElement>('[data-topbar-actions]');
-    expect(actions).not.toBeNull();
-    expect(within(actions!).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual([
-      '导出',
-    ]);
+    expect(toolbar!.querySelector('[data-topbar-actions]')).toBeNull();
   });
 
   it('keeps every clock in the native editor gutter and a reading position on the toolbar', async () => {

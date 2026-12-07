@@ -1,5 +1,10 @@
 # 未落地清单与执行计划（Backlog）
 
+> **Wave 1B 状态变更（2026-12）**：导入/导出能力已整套删除——`packages/orgdown-import`、`packages/orgdown-export`、
+> `features/note-import`、`features/journal-export`、`features/workspace-export`、设置里的「数据与导出」一节，以及
+> 笔记/时间线/列表的导入导出菜单与命令都不在了。下文里与导出有关的 ✅ 记录是**当时的证据**，不再描述现在的产品；
+> 当前产品只读写 Org（`ADR-0349`）。
+
 > **这份文件是什么**：整场会话里**讨论过、有了结论或有了疑问、但还没有落地**的东西，加上散落在各份 ADR 的
 > "Named, not hidden" 与模块图 §未做 里的项目，汇成一张可以逐条评估、逐条排期、逐条验收的清单。
 >

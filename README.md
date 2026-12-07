@@ -1,13 +1,13 @@
 # OrgDown
 
 OrgDown is a local-first "second brain": it captures what you read, hear and
-see, organises it intelligently, and lets you export the result as plain text —
-with first-class Org Mode compatibility. See `docs/product/zh-cn/PRD.md` for the
+see, organises it, and keeps everything as plain Org text — with first-class
+Org Mode compatibility. See `docs/product/zh-cn/PRD.md` for the
 product definition and `docs/architecture/system-overview.md` for the system
 design.
 
-What works today — capture, editing, search, tasks, export and the opt-in
-assistant — is described in `docs/product/zh-cn/product-model.md`.
+What works today — capture, editing, search, tasks, the local calendar and the
+opt-in assistant — is described in `docs/product/zh-cn/product-model.md`.
 
 This repository is a **pnpm monorepo**.
 

@@ -4,13 +4,10 @@ import {
   clockIn,
   clockOut,
   createUndoStack,
-  documentId,
   parseNoteFile,
   taskClockIntervals,
 } from '@orgdown/orgdown-core';
 import { createMemoryStorage } from '@/shared/lib/storage';
-import { createChangeSignal } from '@/shared/lib/workspace/change-signal';
-import { createNoteRepository } from '@/entities/note/api/note-repository';
 import { createJournalRepository, SEARCH_LIMIT, taskClockKey } from './journal-repository';
 
 /** Local-time constructor so assertions do not depend on the machine timezone. */
@@ -371,66 +368,6 @@ describe('backlinks', () => {
     return match.entry.id;
   };
 
-  it('reports nothing when no entry references another', async () => {
-    const { repository } = harness();
-    await repository.capture('standalone');
-
-    await expect(repository.backlinkCounts()).resolves.toEqual(new Map());
-  });
-
-  it('counts the entries that reference a target', async () => {
-    const { repository } = harness();
-    const targetId = await captureAndIdentify(repository, 'the original thought');
-    await repository.capture(`as noted in orgdown://journal/${targetId}`);
-    await repository.capture(`see [[orgdown://journal/${targetId}][that note]]`);
-
-    const counts = await repository.backlinkCounts();
-
-    expect(counts.get(documentId('journal', targetId))).toBe(2);
-  });
-
-  it('counts a reference written from a note', async () => {
-    const { repository, storage } = harness();
-    const targetId = await captureAndIdentify(repository, 'the original thought');
-    // This is exactly what "promote to note" writes, and what the promote flow
-    // promises will show up as a backlink on the entry.
-    await storage.writeText(
-      'notes/interval-repetition.org',
-      `#+TITLE: Interval repetition\n\nsee orgdown://journal/${targetId}\n`,
-    );
-
-    const counts = await repository.backlinkCounts();
-
-    expect(counts.get(documentId('journal', targetId))).toBe(1);
-
-    // And the note is addressable as a document itself: an entry pointing at it
-    // counts in the note's own namespace.
-    await repository.capture('see orgdown://note/interval-repetition');
-    const withNoteTarget = await repository.backlinkCounts();
-    expect(withNoteTarget.get(documentId('note', 'interval-repetition'))).toBe(1);
-  });
-
-  it('does not count an entry referencing itself', async () => {
-    const { repository } = harness();
-    await repository.capture('self');
-    const [own] = await repository.readEntries(await repository.listBuckets());
-    await repository.update(own, `referring to orgdown://journal/${own.entry.id}`);
-
-    await expect(repository.backlinkCounts()).resolves.toEqual(new Map());
-  });
-
-  it('rebuilds the graph after a write', async () => {
-    const { repository } = harness();
-    const targetId = await captureAndIdentify(repository, 'target');
-    await expect(repository.backlinkCounts()).resolves.toEqual(new Map());
-
-    await repository.capture(`now referencing orgdown://journal/${targetId}`);
-
-    // A stale cache here would make a new reference invisible until reload.
-    const counts = await repository.backlinkCounts();
-    expect(counts.get(documentId('journal', targetId))).toBe(1);
-  });
-
   it('names the documents that reference a note, so a list can show them', async () => {
     const { repository, storage } = harness();
     await storage.writeText('notes/reading.org', '#+TITLE: Reading notes\n\nbody\n');
@@ -678,157 +615,6 @@ describe('reading one document', () => {
     const { repository } = harness();
     await expect(repository.documentById('note', 'deleted')).resolves.toBeNull();
     await expect(repository.documentById('journal', 'no-such-entry')).resolves.toBeNull();
-  });
-});
-
-describe('the workspace index', () => {
-  it('hands the notes their other names, for the link resolver', async () => {
-    /*
-     * `ADR-0196`: the resolver asks the snapshot which notes answer to a name,
-     * and an alias is one of those answers. It arrives with the title rather than
-     * from a second read — a link is resolved on every render.
-     */
-    const { repository, storage } = harness();
-    await storage.writeText(
-      'notes/间隔重复.org',
-      '#+TITLE: 间隔重复\n#+ALIASES: SR, spaced repetition\n\n正文\n',
-    );
-
-    await expect(repository.noteIdentities()).resolves.toEqual([
-      {
-        slug: '间隔重复',
-        title: '间隔重复',
-        subtitle: null,
-        aliases: ['SR', 'spaced repetition'],
-      },
-    ]);
-  });
-
-  it('describes each document by what it is called and how it opens', async () => {
-    const { repository, storage } = harness();
-    await storage.writeText(
-      'notes/reading.org',
-      '#+TITLE: Reading notes\n\nthe body, which is what a snippet shows\n',
-    );
-    const captured = await repository.capture('买燕麦奶');
-
-    const index = await repository.indexDocuments();
-
-    const note = index.find((entry) => entry.kind === 'note');
-    expect(note).toEqual({
-      kind: 'note',
-      id: 'reading',
-      title: 'Reading notes',
-      // A note's text is its body: the title would say nothing the title does
-      // not already say (`ADR-0061`).
-      snippet: 'the body, which is what a snippet shows',
-    });
-    expect(index.some((entry) => entry.id === captured?.id && entry.kind === 'journal')).toBe(true);
-  });
-
-  it('collapses whitespace and cuts a long opening', async () => {
-    const { repository, storage } = harness();
-    await storage.writeText(
-      'notes/reading.org',
-      `#+TITLE: Reading notes\n\n${'字'.repeat(400)}\n\nmore\n`,
-    );
-
-    const [note] = await repository.indexDocuments();
-
-    expect(note?.snippet.endsWith('…')).toBe(true);
-    expect(note?.snippet.length).toBeLessThanOrEqual(201);
-    expect(note?.snippet.includes('\n')).toBe(false);
-  });
-
-  it('reads the part of a large workspace that fits in a prompt', async () => {
-    const { repository, storage } = harness();
-    for (let index = 0; index < 5; index += 1) {
-      await storage.writeText(
-        `notes/note-${index}.org`,
-        `#+TITLE: Note ${index}\n\nbody ${index}\n`,
-      );
-    }
-
-    /*
-     * A workspace larger than the limit is answered from the part that fits —
-     * and the caller says how much it read, rather than letting the user believe
-     * the whole thing was considered (`F-IA-003`).
-     */
-    await expect(repository.indexDocuments({ limit: 3 })).resolves.toHaveLength(3);
-  });
-
-  /**
-   * A workspace bigger than the prompt budget, with the notes deliberately
-   * written first so they are the *oldest* thing in it.
-   *
-   * @returns The repository, and the ids of one old entry and one note.
-   */
-  const largeWorkspace = async (): Promise<{
-    readonly repository: Harness['repository'];
-    readonly oldEntryId: string;
-    readonly noteKey: string;
-  }> => {
-    const { repository, storage } = harness();
-    await storage.writeText(
-      'notes/reading.org',
-      '#+TITLE: Reading notes\n\n书里那句话的出处，还有别的一堆想法\n',
-    );
-    const first = await repository.capture('最早写下的一条');
-    for (let index = 1; index < 210; index += 1) {
-      await repository.capture(`第 ${index} 条日常记录`);
-    }
-    return {
-      repository,
-      oldEntryId: first?.id ?? '',
-      noteKey: documentId('note', 'reading'),
-    };
-  };
-
-  it('keeps the notes even when the entries alone fill the budget', async () => {
-    /*
-     * `ADR-0176`, and the defect it was written for: the index was the entries
-     * first and the notes after them, and the cap took the front of that list —
-     * so a workspace with more than the limit in entries sent **no note at all**
-     * to the agent. The curated layer disappeared from the question exactly when
-     * the workspace got big enough to need it.
-     */
-    const { repository, noteKey } = await largeWorkspace();
-
-    const index = await repository.indexDocuments({ limit: 10 });
-
-    expect(index.map((entry) => documentId(entry.kind, entry.id))).toContain(noteKey);
-  });
-
-  it('leads with the documents the question mentions', async () => {
-    const { repository } = harness();
-    await repository.capture('买菜');
-    await repository.capture('间隔重复的安排');
-
-    const index = await repository.indexDocuments({ about: '间隔重复' });
-
-    // Relevance first, recency only as the tiebreak: the entry that names the
-    // subject is what the agent should read.
-    expect(index[0]?.title).toContain('间隔重复');
-  });
-
-  it('fetches a named document however far past the budget it is', async () => {
-    /*
-     * The sibling question (`ADR-0170`'s re-resolution): a remembered answer
-     * names documents, and resolving those names through a capped index dropped
-     * a row for a reason that had nothing to do with the question.
-     */
-    const { repository, oldEntryId, noteKey } = await largeWorkspace();
-
-    const found = await repository.documentsByKeys([
-      noteKey,
-      documentId('journal', oldEntryId),
-      documentId('note', '没有这一篇'),
-    ]);
-
-    expect(found.map((entry) => documentId(entry.kind, entry.id))).toEqual([
-      noteKey,
-      documentId('journal', oldEntryId),
-    ]);
   });
 });
 
@@ -1560,48 +1346,6 @@ describe('renaming a tag', () => {
     // nothing when it is stepped back to.
     expect(history.depth).toBe(steps);
   });
-
-  it('moves several tags under one namespace as a single action', async () => {
-    /*
-     * Accepting a suggested hierarchy is one decision by the user (`ADR-0087`),
-     * so it is one write to step back — however many tags moved.
-     */
-    const { repository, storage, history } = workspaceWith({
-      'notes/projects.org': '#+TITLE: Projects\n\n#技术 和 #方法 都在这\n',
-    });
-    await repository.capture('今天在推 #技术');
-    const before = await storage.readText('notes/projects.org');
-
-    const changed = await repository.renameTags([
-      { from: '技术', to: '读书/技术' },
-      { from: '方法', to: '读书/方法' },
-    ]);
-
-    expect(changed).toHaveLength(2);
-    await expect(storage.readText('notes/projects.org')).resolves.toContain('#读书/技术');
-    await expect(storage.readText('notes/projects.org')).resolves.toContain('#读书/方法');
-
-    const step = history.undo();
-    if (step === null) {
-      throw new Error('A group rename must be undoable.');
-    }
-    // One step, both files, both renames.
-    expect(step.edits).toHaveLength(2);
-    await applyStep(storage, step, 'before');
-    await expect(storage.readText('notes/projects.org')).resolves.toBe(before);
-  });
-
-  it('skips a pair that would change nothing', async () => {
-    const { repository, history } = withTag();
-    await repository.capture('今天在推 #工作/项目A');
-    const steps = history.depth;
-
-    await expect(
-      repository.renameTags([{ from: '工作', to: '工作' }, { from: '', to: '读书' }]),
-    ).resolves.toEqual([]);
-
-    expect(history.depth).toBe(steps);
-  });
 });
 
 describe('activity', () => {
@@ -1901,47 +1645,8 @@ describe('tags', () => {
     expect(tags.map((tag) => tag.name)).toEqual(['购物', '阅读']);
     // And the vocabulary still leads back to what it counted.
     const [reading] = tags.filter((tag) => tag.name === '阅读');
-    await expect(repository.searchNotes(reading.token)).resolves.toHaveLength(1);
-  });
-});
-
-describe('related', () => {
-  it('suggests entries sharing a tag, and says why', async () => {
-    const { repository, setNow } = harness();
-    setNow(at(2026, 9, 7));
-    await repository.capture('项目复盘 #项目');
-    setNow(at(2026, 9, 9));
-    await repository.capture('项目排期 #项目');
-
-    const related = await repository.related();
-    const entries = await repository.readEntries(await repository.listBuckets());
-    const schedule = entries.find((ref) => ref.entry.content === '项目排期 #项目');
-
-    const suggestions = related.get(schedule?.entry.id ?? '');
-    expect(suggestions?.[0].headline).toBe('项目复盘 #项目');
-    expect(suggestions?.[0].reason).toContain('共同标签 #项目');
-  });
-
-  it('leaves an unrelated entry out', async () => {
-    const { repository } = harness();
-    await repository.capture('只有这条 #独有');
-
-    // No suggestion is better than a bad one.
-    await expect(repository.related()).resolves.toEqual(new Map());
-  });
-
-  it('makes a suggestion reachable by searching its id', async () => {
-    const { repository } = harness();
-    await repository.capture('第一条 #分享');
-    await repository.capture('第二条 #分享');
-
-    const related = await repository.related();
-    const [entryId, suggestions] = [...related.entries()][0];
-    expect(suggestions.length).toBeGreaterThan(0);
-
-    // The suggestion points at one entry, and search can find exactly it.
-    const hits = await repository.search(entryId);
-    expect(hits.map((ref) => ref.entry.id)).toEqual([entryId]);
+    const found = await repository.queryWorkspace(`tag:${reading.name}`);
+    expect(found.notes.map((note) => note.id)).toEqual(['reading']);
   });
 });
 
@@ -2020,289 +1725,191 @@ describe('stats', () => {
   });
 });
 
-describe('searchNotes', () => {
-  it('finds a note by title and by body, telling the reader which', async () => {
+describe('queryWorkspace', () => {
+  /**
+   * A workspace with one tagged entry (carrying an open task due tomorrow), a
+   * note about another tag, and an archived note.
+   */
+  const seeded = () => {
+    const harnessed = harness();
+    return {
+      ...harnessed,
+      seed: async () => {
+        await harnessed.repository.capture('周报重点 #work\n- [ ] 写总结');
+        await harnessed.storage.writeText(
+          'notes/reading.org',
+          '#+TITLE: Reading notes\n\n间隔重复 #reading\n',
+        );
+        await harnessed.storage.writeText(
+          'notes/old.org',
+          '#+TITLE: Archive\n\n旧东西 #archive\n',
+        );
+      },
+    };
+  };
+
+  it('filters both kinds of document by tag', async () => {
+    const { repository, seed } = seeded();
+    await seed();
+
+    const work = await repository.queryWorkspace('tag:work');
+    expect(work.entries).toHaveLength(1);
+    expect(work.notes).toEqual([]);
+
+    const reading = await repository.queryWorkspace('tag:reading');
+    expect(reading.entries).toEqual([]);
+    expect(reading.notes.map((note) => note.id)).toEqual(['reading']);
+  });
+
+  it('narrows by family and by exclusion', async () => {
+    const { repository, seed } = seeded();
+    await seed();
+
+    const notes = await repository.queryWorkspace('in:note -tag:archive');
+    expect(notes.notes.map((note) => note.id)).toEqual(['reading']);
+  });
+
+  it('finds what is unfinished, and what is due soon', async () => {
+    const { repository, seed, setNow } = seeded();
+    await seed();
+
+    // The harness clock is the 7th; the capture is due the same week.
+    setNow(at(2026, 9, 7, 12, 0));
+    const open = await repository.queryWorkspace('todo:open');
+    expect(open.entries).toHaveLength(1);
+
+    const none = await repository.queryWorkspace('todo:none');
+    expect(none.entries).toEqual([]);
+    expect(none.notes.map((note) => note.id).sort()).toEqual(['old', 'reading']);
+  });
+
+  it('narrows by day, which a note cannot answer', async () => {
+    const { repository, seed } = seeded();
+    await seed();
+
+    const recent = await repository.queryWorkspace('after:2026-09-01');
+
+    // Entries have a day; notes do not, so a date filter leaves them out.
+    expect(recent.entries).toHaveLength(1);
+    expect(recent.notes).toEqual([]);
+  });
+
+  it('counts what a query matches, uncapped and without building results', async () => {
+    const { repository, seed } = seeded();
+    await seed();
+
+    // The rail shows this number beside a view, so it has to be the number
+    // opening the view would list — both kinds, and nothing dropped by the
+    // search limit.
+    await expect(repository.countMatches('tag:reading')).resolves.toBe(1);
+    await expect(repository.countMatches('in:note')).resolves.toBe(2);
+    await expect(repository.countMatches('-tag:work')).resolves.toBe(2);
+    await expect(repository.countMatches('tag:nothing')).resolves.toBe(0);
+    // A plain query counts both kinds too, which is the path the box takes.
+    await expect(repository.countMatches('间隔重复')).resolves.toBe(1);
+  });
+
+  it('answers title: and path: from the workspace itself', async () => {
+    const { repository, seed } = seeded();
+    await seed();
+
+    const titled = await repository.queryWorkspace('title:archive');
+    expect(titled.notes.map((note) => note.id)).toEqual(['old']);
+
+    // A note is its own file; a journal entry answers with the bucket holding
+    // it, which is what someone means by the path of a thought (`ADR-0049`).
+    const inNotes = await repository.queryWorkspace('path:notes/');
+    expect(inNotes.notes.map((note) => note.id).sort()).toEqual(['old', 'reading']);
+    const inJournal = await repository.queryWorkspace('path:journal/');
+    expect(inJournal.entries).toHaveLength(1);
+  });
+
+  it('answers plain words the way it always did', async () => {
+    const { repository, seed } = seeded();
+    await seed();
+
+    // No filters: the two scans, unchanged.
+    const found = await repository.queryWorkspace('间隔重复');
+    expect(found.entries).toEqual([]);
+    expect(found.notes.map((note) => note.id)).toEqual(['reading']);
+  });
+
+  it('finds the ends of the graph, and the links that go nowhere', async () => {
+    const { repository, storage, seed } = seeded();
+    await seed();
+    await storage.writeText(
+      'notes/linking.org',
+      [
+        '#+TITLE: Linking notes',
+        '',
+        '见 [[orgdown://note/reading]]，还提到 [[orgdown://note/deleted]]',
+        '',
+      ].join('\n'),
+    );
+
+    // What points at the reading note.
+    const pointing = await repository.queryWorkspace('link:reading');
+    expect(pointing.notes.map((note) => note.id)).toEqual(['linking']);
+
+    // US14.3's gap: a note that mentions something the workspace no longer has.
+    const broken = await repository.queryWorkspace('has:dangling');
+    expect(broken.notes.map((note) => note.id)).toEqual(['linking']);
+
+    // And the same question the other way round.
+    const referenced = await repository.queryWorkspace('has:inlink in:note');
+    expect(referenced.notes.map((note) => note.id)).toEqual(['reading']);
+  });
+
+  it('combines filters with `or`, and groups them', async () => {
+    const { repository, storage, seed } = seeded();
+    await seed();
+
+    const either = await repository.queryWorkspace('tag:work or tag:reading');
+    expect(either.entries).toHaveLength(1);
+    expect(either.notes.map((note) => note.id)).toEqual(['reading']);
+
+    // The parentheses decide which conditions have to hold together.
+    const grouped = await repository.queryWorkspace('(tag:work or tag:reading) todo:none');
+    expect(grouped.entries).toEqual([]);
+    expect(grouped.notes.map((note) => note.id)).toEqual(['reading']);
+
+    await storage.writeText('notes/idle.org', '#+TITLE: Idle\n\n没有被链接的旧东西\n');
+    const without = await repository.queryWorkspace('-旧东西 in:note');
+    expect(without.notes.map((note) => note.id)).toEqual(['reading']);
+  });
+
+  it('finds what a property says, from the file it was written in', async () => {
     const { repository, storage } = harness();
     await storage.writeText(
-      'notes/reading.org',
-      '#+TITLE: Reading notes\n\nspaced repetition works better than cramming\n',
+      'journal/2026/2026-09-07.org',
+      [
+        '#+TITLE: 2026-09-07',
+        '',
+        '* 2026-09-07 Monday',
+        '** 09:15 读到一个关于间隔重复的观点',
+        '  :PROPERTIES:',
+        '  :ID: from-safari',
+        '  :CREATED: 2026-09-07T01:15:00.000Z',
+        '  :UPDATED: 2026-09-07T01:15:00.000Z',
+        '  :CAPTURED_APP: com.apple.Safari',
+        '  :CAPTURED_WINDOW: 间隔重复 - 维基百科',
+        '  :END:',
+        '  正文',
+      ].join('\n'),
     );
-    await storage.writeText('notes/other.org', '#+TITLE: Something else\n\nnothing here\n');
+    await storage.writeText('notes/reading.org', '#+TITLE: 间隔重复\n\n正文\n');
 
-    await expect(repository.searchNotes('reading')).resolves.toEqual([
-      { id: 'reading', title: 'Reading notes', snippet: '' },
-    ]);
-    await expect(repository.searchNotes('cramming')).resolves.toEqual([
-      {
-        id: 'reading',
-        title: 'Reading notes',
-        snippet: 'spaced repetition works better than cramming',
-      },
-    ]);
-  });
+    // The drawer is above the content, so this is the only way to ask about
+    // it — and it is what makes the capture context searchable.
+    const fromSafari = await repository.queryWorkspace('prop:CAPTURED_APP=com.apple.Safari');
+    expect(fromSafari.entries.map((ref) => ref.entry.id)).toEqual(['from-safari']);
+    expect(fromSafari.notes).toEqual([]);
 
-  it('does not offer a note for a query that lives in its metadata', async () => {
-    const { repository, storage } = harness();
-    await storage.writeText('notes/reading.org', '#+TITLE: Reading notes\n\nbody\n');
+    const window = await repository.queryWorkspace('prop:CAPTURED_WINDOW=维基');
+    expect(window.entries).toHaveLength(1);
 
-    // `#+TITLE:` is metadata, and a snippet made of it would explain nothing.
-    await expect(repository.searchNotes('#+TITLE')).resolves.toEqual([]);
-  });
-
-  it('sees a note written by the other repository', async () => {
-    const storage = createMemoryStorage({
-      'notes/reading.org': '#+TITLE: Reading notes\n\nalpha\n',
-    });
-    const signals = createChangeSignal();
-    const journal = createJournalRepository(storage, 'weekly', { signals });
-    const notes = createNoteRepository(storage, { signals });
-    await expect(journal.searchNotes('alpha')).resolves.toHaveLength(1);
-
-    await notes.save('reading', 'beta');
-
-    // A note and the journal are one workspace: a cache that never hears about
-    // the other writer keeps answering from the file as it was.
-    await expect(journal.searchNotes('beta')).resolves.toHaveLength(1);
-    await expect(journal.searchNotes('alpha')).resolves.toHaveLength(0);
-  });
-
-  it('answers nothing for an empty query, like the entry search', async () => {
-    const { repository, storage } = harness();
-    await storage.writeText('notes/reading.org', '#+TITLE: Reading notes\n\nbody\n');
-
-    await expect(repository.searchNotes('  ')).resolves.toEqual([]);
-  });
-
-  describe('queryWorkspace', () => {
-    /**
-     * A workspace with one tagged entry (carrying an open task due tomorrow), a
-     * note about another tag, and an archived note.
-     */
-    const seeded = () => {
-      const harnessed = harness();
-      return {
-        ...harnessed,
-        seed: async () => {
-          await harnessed.repository.capture('周报重点 #work\n- [ ] 写总结');
-          await harnessed.storage.writeText(
-            'notes/reading.org',
-            '#+TITLE: Reading notes\n\n间隔重复 #reading\n',
-          );
-          await harnessed.storage.writeText(
-            'notes/old.org',
-            '#+TITLE: Archive\n\n旧东西 #archive\n',
-          );
-        },
-      };
-    };
-
-    it('filters both kinds of document by tag', async () => {
-      const { repository, seed } = seeded();
-      await seed();
-
-      const work = await repository.queryWorkspace('tag:work');
-      expect(work.entries).toHaveLength(1);
-      expect(work.notes).toEqual([]);
-
-      const reading = await repository.queryWorkspace('tag:reading');
-      expect(reading.entries).toEqual([]);
-      expect(reading.notes.map((note) => note.id)).toEqual(['reading']);
-    });
-
-    it('narrows by family and by exclusion', async () => {
-      const { repository, seed } = seeded();
-      await seed();
-
-      const notes = await repository.queryWorkspace('in:note -tag:archive');
-      expect(notes.notes.map((note) => note.id)).toEqual(['reading']);
-    });
-
-    it('finds what is unfinished, and what is due soon', async () => {
-      const { repository, seed, setNow } = seeded();
-      await seed();
-
-      // The harness clock is the 7th; the capture is due the same week.
-      setNow(at(2026, 9, 7, 12, 0));
-      const open = await repository.queryWorkspace('todo:open');
-      expect(open.entries).toHaveLength(1);
-
-      const none = await repository.queryWorkspace('todo:none');
-      expect(none.entries).toEqual([]);
-      expect(none.notes.map((note) => note.id).sort()).toEqual(['old', 'reading']);
-    });
-
-    it('narrows by day, which a note cannot answer', async () => {
-      const { repository, seed } = seeded();
-      await seed();
-
-      const recent = await repository.queryWorkspace('after:2026-09-01');
-
-      // Entries have a day; notes do not, so a date filter leaves them out.
-      expect(recent.entries).toHaveLength(1);
-      expect(recent.notes).toEqual([]);
-    });
-
-    it('counts what a query matches, uncapped and without building results', async () => {
-      const { repository, seed } = seeded();
-      await seed();
-
-      // The rail shows this number beside a view, so it has to be the number
-      // opening the view would list — both kinds, and nothing dropped by the
-      // search limit.
-      await expect(repository.countMatches('tag:reading')).resolves.toBe(1);
-      await expect(repository.countMatches('in:note')).resolves.toBe(2);
-      await expect(repository.countMatches('-tag:work')).resolves.toBe(2);
-      await expect(repository.countMatches('tag:nothing')).resolves.toBe(0);
-      // A plain query counts both kinds too, which is the path the box takes.
-      await expect(repository.countMatches('间隔重复')).resolves.toBe(1);
-    });
-
-    it('answers title: and path: from the workspace itself', async () => {
-      const { repository, seed } = seeded();
-      await seed();
-
-      const titled = await repository.queryWorkspace('title:archive');
-      expect(titled.notes.map((note) => note.id)).toEqual(['old']);
-
-      // A note is its own file; a journal entry answers with the bucket holding
-      // it, which is what someone means by the path of a thought (`ADR-0049`).
-      const inNotes = await repository.queryWorkspace('path:notes/');
-      expect(inNotes.notes.map((note) => note.id).sort()).toEqual(['old', 'reading']);
-      const inJournal = await repository.queryWorkspace('path:journal/');
-      expect(inJournal.entries).toHaveLength(1);
-    });
-
-    it('answers plain words the way it always did', async () => {
-      const { repository, seed } = seeded();
-      await seed();
-
-      // No filters: the two scans, unchanged.
-      const found = await repository.queryWorkspace('间隔重复');
-      expect(found.entries).toEqual([]);
-      expect(found.notes.map((note) => note.id)).toEqual(['reading']);
-    });
-
-    it('finds the ends of the graph, and the links that go nowhere', async () => {
-      const { repository, storage, seed } = seeded();
-      await seed();
-      await storage.writeText(
-        'notes/linking.org',
-        [
-          '#+TITLE: Linking notes',
-          '',
-          '见 [[orgdown://note/reading]]，还提到 [[orgdown://note/deleted]]',
-          '',
-        ].join('\n'),
-      );
-
-      // What points at the reading note.
-      const pointing = await repository.queryWorkspace('link:reading');
-      expect(pointing.notes.map((note) => note.id)).toEqual(['linking']);
-
-      // US14.3's gap: a note that mentions something the workspace no longer has.
-      const broken = await repository.queryWorkspace('has:dangling');
-      expect(broken.notes.map((note) => note.id)).toEqual(['linking']);
-
-      // And the same question the other way round.
-      const referenced = await repository.queryWorkspace('has:inlink in:note');
-      expect(referenced.notes.map((note) => note.id)).toEqual(['reading']);
-    });
-
-    it('reaches documents through the edges the user drew', async () => {
-      const { repository, storage } = harness();
-      await storage.writeText(
-        'notes/hit.org',
-        '#+TITLE: 燕麦奶\n\n买了燕麦奶 #购物\n',
-      );
-      await storage.writeText(
-        'notes/near.org',
-        '#+TITLE: 那家店\n\n顺便记一下：周末排队很长 #购物\n',
-      );
-      await storage.writeText('notes/far.org', '#+TITLE: 无关\n\n别的事情\n');
-
-      const found = await repository.neighbourhood([{ kind: 'note', id: 'hit' }]);
-
-      // A shared tag is an edge the user drew, and the note at the other end
-      // never spells the query (`F-IA-003`).
-      expect(found.notes.map((note) => note.id)).toEqual(['near']);
-      expect(found.notes[0]?.title).toBe('那家店');
-      expect(found.entries).toEqual([]);
-    });
-
-    it('reaches a reference in either direction', async () => {
-      const { repository, storage } = harness();
-      await storage.writeText('notes/target.org', '#+TITLE: 目标\n\n正文\n');
-      await storage.writeText(
-        'notes/pointing.org',
-        '#+TITLE: 指向它\n\n见 [[orgdown://note/target]]\n',
-      );
-
-      const found = await repository.neighbourhood([{ kind: 'note', id: 'target' }]);
-
-      expect(found.notes.map((note) => note.id)).toEqual(['pointing']);
-    });
-
-    it('offers nothing when the seeds have no edges', async () => {
-      const { repository, storage } = harness();
-      await storage.writeText('notes/alone.org', '#+TITLE: 独处\n\n没有标签也没有链接\n');
-      await storage.writeText('notes/other.org', '#+TITLE: 别的\n\n别的\n');
-
-      const found = await repository.neighbourhood([{ kind: 'note', id: 'alone' }]);
-
-      expect(found).toEqual({ entries: [], notes: [] });
-    });
-
-    it('combines filters with `or`, and groups them', async () => {
-      const { repository, storage, seed } = seeded();
-      await seed();
-
-      const either = await repository.queryWorkspace('tag:work or tag:reading');
-      expect(either.entries).toHaveLength(1);
-      expect(either.notes.map((note) => note.id)).toEqual(['reading']);
-
-      // The parentheses decide which conditions have to hold together.
-      const grouped = await repository.queryWorkspace('(tag:work or tag:reading) todo:none');
-      expect(grouped.entries).toEqual([]);
-      expect(grouped.notes.map((note) => note.id)).toEqual(['reading']);
-
-      await storage.writeText('notes/idle.org', '#+TITLE: Idle\n\n没有被链接的旧东西\n');
-      const without = await repository.queryWorkspace('-旧东西 in:note');
-      expect(without.notes.map((note) => note.id)).toEqual(['reading']);
-    });
-
-    it('finds what a property says, from the file it was written in', async () => {
-      const { repository, storage } = harness();
-      await storage.writeText(
-        'journal/2026/2026-09-07.org',
-        [
-          '#+TITLE: 2026-09-07',
-          '',
-          '* 2026-09-07 Monday',
-          '** 09:15 读到一个关于间隔重复的观点',
-          '  :PROPERTIES:',
-          '  :ID: from-safari',
-          '  :CREATED: 2026-09-07T01:15:00.000Z',
-          '  :UPDATED: 2026-09-07T01:15:00.000Z',
-          '  :CAPTURED_APP: com.apple.Safari',
-          '  :CAPTURED_WINDOW: 间隔重复 - 维基百科',
-          '  :END:',
-          '  正文',
-        ].join('\n'),
-      );
-      await storage.writeText('notes/reading.org', '#+TITLE: 间隔重复\n\n正文\n');
-
-      // The drawer is above the content, so this is the only way to ask about
-      // it — and it is what makes the capture context searchable.
-      const fromSafari = await repository.queryWorkspace('prop:CAPTURED_APP=com.apple.Safari');
-      expect(fromSafari.entries.map((ref) => ref.entry.id)).toEqual(['from-safari']);
-      expect(fromSafari.notes).toEqual([]);
-
-      const window = await repository.queryWorkspace('prop:CAPTURED_WINDOW=维基');
-      expect(window.entries).toHaveLength(1);
-
-      // A note's keywords are properties too.
-      const titled = await repository.queryWorkspace('prop:TITLE=间隔');
-      expect(titled.notes.map((note) => note.id)).toEqual(['reading']);
-    });
+    // A note's keywords are properties too.
+    const titled = await repository.queryWorkspace('prop:TITLE=间隔');
+    expect(titled.notes.map((note) => note.id)).toEqual(['reading']);
   });
 });

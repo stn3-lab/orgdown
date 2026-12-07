@@ -489,7 +489,7 @@ describe('ChatPanel', () => {
     // Beside the workspace, not in it (`ADR-0009`): reopening the window
     // reopens the conversation, sources and all.
     useWorkspaceWith({
-      '.orgdown/ai/chat.json': JSON.stringify({
+      '.orgdown/ai/chats/c1.json': JSON.stringify({
         version: 1,
         turns: [
           {
@@ -578,48 +578,6 @@ describe('ChatPanel', () => {
       expect(await storage.readText(written[0] as string)).toContain('"name": "每周复盘"');
     });
     expect(screen.getByRole('button', { name: '会话：每周复盘' })).toBeInTheDocument();
-  });
-
-  it('adopts the conversation this workspace had before', async () => {
-    /*
-     * The single file's contents are the user's words as much as anything else,
-     * so upgrading must not look like they were never there: the old file is read
-     * once, and the next exchange writes it under `chats/`.
-     */
-    const user = userEvent.setup();
-    stubBridge('新的回答 [1]');
-    const storage = useWorkspaceWith({
-      'notes/plan.org': '#+TITLE: Plan\n\n复盘要跟日程表一起做\n',
-      '.orgdown/ai/chat.json': JSON.stringify({
-        version: 1,
-        turns: [
-          {
-            title: '问：以前问过的',
-            noteTitle: '以前问过的',
-            question: '以前问过的',
-            text: '以前的回答 [1]',
-            sources: [],
-          },
-        ],
-      }),
-    });
-    renderPanel('/');
-
-    expect(await screen.findByText(/以前的回答/)).toBeInTheDocument();
-    // The list says where the conversation came from, without the file having
-    // been rewritten to say so.
-    expect(screen.getByRole('button', { name: '会话：以前问过的' })).toBeInTheDocument();
-
-    await user.type(screen.getByLabelText('对工作区说话'), '接着问{Enter}');
-    await screen.findByText(/新的回答/);
-
-    await waitFor(async () => {
-      const written = await storage.list('.orgdown/ai/chats');
-      expect(written).toHaveLength(1);
-      const text = await storage.readText(written[0] as string);
-      expect(text).toContain('以前的回答');
-      expect(text).toContain('接着问');
-    });
   });
 
   it('writes the exchange down after asking', async () => {

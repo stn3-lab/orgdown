@@ -20,8 +20,6 @@
     "@orgdown/design-tokens": "workspace:*",
     "@orgdown/orgdown-code": "workspace:*",
     "@orgdown/orgdown-core": "workspace:*",
-    "@orgdown/orgdown-export": "workspace:*",
-    "@orgdown/orgdown-import": "workspace:*",
     "@orgdown/orgdown-index": "workspace:*",
     "ahooks": "^3.8.5",
     "lucide-react": "^0.514.0",

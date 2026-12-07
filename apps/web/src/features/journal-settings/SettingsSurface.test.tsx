@@ -31,15 +31,11 @@ const stubCatalogue = (body: unknown) => {
   return fetchMock;
 };
 
-const renderSettings = (
-  section: string,
-  onExport: () => Promise<{ readonly files: number; readonly unreadable: readonly string[] }> =
-    async () => ({ files: 0, unreadable: [] }),
-) =>
+const renderSettings = (section: string) =>
   render(
     <WorkspaceProvider>
       <StorageProbe />
-      <SettingsSurface section={section} onExport={onExport} />
+      <SettingsSurface section={section} />
     </WorkspaceProvider>,
   );
 
@@ -166,34 +162,6 @@ describe('taking the workspace with you', () => {
     expect(within(inventory).getByText('附件')).toBeInTheDocument();
   });
 
-  it('says how many files went into the archive', async () => {
-    /*
-     * The button promises "everything", so it says what everything was
-     * (`ADR-0180`) — and it is the only export that is not a rendering.
-     */
-    const user = userEvent.setup();
-    renderSettings('settings-workspace', async () => ({ files: 7, unreadable: [] }));
-
-    await user.click(screen.getByRole('button', { name: '导出全部' }));
-
-    // Scoped to this section: other sections report their own status too.
-    const section = screen.getByRole('heading', { name: '工作区' }).closest('section');
-    expect(await within(section as HTMLElement).findByRole('status')).toHaveTextContent(
-      '已导出 7 个文件（一个压缩包：notes/ 与 journal/ 的原文件）。',
-    );
-  });
-
-  it('names the files it could not read rather than dropping them quietly', async () => {
-    const user = userEvent.setup();
-    renderSettings('settings-workspace', async () => ({ files: 3, unreadable: ['notes/走后门.org'] }));
-
-    await user.click(screen.getByRole('button', { name: '导出全部' }));
-
-    const section = screen.getByRole('heading', { name: '工作区' }).closest('section');
-    expect(await within(section as HTMLElement).findByRole('status')).toHaveTextContent(
-      '有 1 个文件读不到，没有放进压缩包：notes/走后门.org。',
-    );
-  });
 });
 
 describe('where the window opens', () => {
@@ -502,35 +470,6 @@ describe('agent settings', () => {
     );
   });
 
-  it('lets the workspace choose how an export looks and prints', async () => {
-    const user = userEvent.setup();
-    stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings('settings-export');
-
-    /*
-     * The layout is a workspace setting, like the appearance above it: it is
-     * written through the same call, so the pressed state is the file's state.
-     */
-    const theme = await screen.findByRole('group', { name: '导出主题' });
-    expect(within(theme).getByRole('button', { name: '跟随系统' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-
-    await user.click(within(theme).getByRole('button', { name: '书卷' }));
-
-    await waitFor(() => {
-      expect(within(theme).getByRole('button', { name: '书卷' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-    });
-    // Changing the theme leaves the paper alone: each row is one decision.
-    expect(
-      within(screen.getByRole('group', { name: '纸张' })).getByRole('button', { name: 'A4' }),
-    ).toHaveAttribute('aria-pressed', 'true');
-  });
-
   it('records a capture chord instead of asking for its spelling', async () => {
     /*
      * `F-CI-004`: the chords used to live in a JSON file, which is a settings
@@ -573,25 +512,6 @@ describe('agent settings', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows the page the export will be, and follows the choices', async () => {
-    /*
-     * US-OI-002.5: adjustable-but-invisible made these settings a guess. The
-     * frame holds the export itself — the same renderer, the same layout — so it
-     * cannot disagree with the file, and the paper rule is the file's own.
-     */
-    const user = userEvent.setup();
-    stubCatalogue({ agents: [], defaultAgent: '' });
-    renderSettings('settings-export');
-
-    const preview = await screen.findByTitle('导出预览');
-    expect(preview.getAttribute('srcdoc')).toContain('@page { size: A4');
-
-    await user.click(within(screen.getByRole('group', { name: '纸张' })).getByRole('button', { name: 'Letter' }));
-
-    await waitFor(() => {
-      expect(preview.getAttribute('srcdoc')).toContain('@page { size: Letter');
-    });
-  });
   it('offers the agents this machine has, and marks the missing ones', async () => {
     stubCatalogue({
       agents: [

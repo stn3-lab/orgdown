@@ -1,15 +1,13 @@
 /**
- * The folding rule, and the scan that uses it.
+ * The folded scan, and the rule it reads through.
  *
  * `foldForMatch` itself lives in `@orgdown/orgdown-core` (`ADR-0196`): a name
  * written in a link is resolved with the same folding, and the resolver cannot
- * depend on this package. What stays here is `findFolded`, which needs the
- * original positions a search result is shown with — the reason this module
- * exists at all.
+ * depend on this package. Callers that only need the rule import it from core;
+ * what stays here is `findFolded`, which needs the original positions a search
+ * result is shown with — the reason this module exists at all.
  */
 import { foldForMatch } from '@orgdown/orgdown-core';
-
-export { foldForMatch };
 
 /** Where a folded needle was found, in the **original** text. */
 export interface FoldedHit {

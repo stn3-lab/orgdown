@@ -1,14 +1,6 @@
 import { useState } from 'react';
 import { useRequest } from 'ahooks';
-import {
-  Routes,
-  Route,
-  Outlet,
-  Navigate,
-  useLocation,
-  useNavigate,
-  useParams,
-} from 'react-router-dom';
+import { Routes, Route, Outlet, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Layout from '@/shared/components/layouts/Layout';
 import JournalPage from '@/pages/JournalPage';
 import SettingsPage from '@/pages/SettingsPage';
@@ -352,42 +344,6 @@ function AppLayout() {
 }
 
 /**
- * Keeps old cluster links working while the note owns those views.
- *
- * The query is preserved so an old citation or canvas address still opens the
- * reading it named.
- */
-const LegacyClusterNoteRedirect = () => {
-  const { slug = '' } = useParams();
-  const location = useLocation();
-
-  return (
-    <Navigate
-      to={`/notes/${encodeURIComponent(slug)}${location.search}${location.hash}`}
-      replace
-    />
-  );
-};
-
-/**
- * The addresses of the old three readings, and of the calendar and 洞察 pages
- * before them, all land on 光阴 (`ADR-0288`).
- *
- * The query and the hash travel with the redirect because they *are* the view:
- * a scale and an anchor say which week somebody meant to open, and a hash names
- * the section a link pointed at.
- */
-const InsightRedirect = () => {
-  const location = useLocation();
-  return (
-    <Navigate
-      to={{ pathname: '/insight', search: location.search, hash: location.hash }}
-      replace
-    />
-  );
-};
-
-/**
  * Defines the main application routes.
  * It uses a shared AppLayout for routes that require it.
  * @returns {JSX.Element} The configured application routes.
@@ -406,7 +362,6 @@ const AppRoutes = () => (
       <Route index element={<HomePage />} />
       {/* Collection and item routes follow the RESTful convention in AGENTS.md. */}
       <Route path={systemRoutePath(SYSTEM_DESTINATIONS.journal)} element={<JournalPage />} />
-      <Route path="journal" element={<Navigate to="/timeline" replace />} />
       <Route path={systemRoutePath(SYSTEM_DESTINATIONS.tasks)} element={<TasksPage />} />
       {/*
         One page for the week (`ADR-0288`): what the time went on, and what is
@@ -414,24 +369,12 @@ const AppRoutes = () => (
         (`ADR-0028`), so they share one scroll rather than two tabs.
       */}
       <Route path={systemRoutePath(SYSTEM_DESTINATIONS.insight)} element={<InsightPage />} />
-      <Route path="calendar" element={<InsightRedirect />} />
-      <Route path="insights" element={<InsightRedirect />} />
-      {/* The three readings that used to share this place keep their addresses. */}
-      <Route path="review" element={<InsightRedirect />} />
-      <Route path="review/*" element={<InsightRedirect />} />
       <Route path={systemRoutePath(SYSTEM_DESTINATIONS.notes)} element={<NotesPage />} />
       <Route
         path={`${systemRoutePath(SYSTEM_DESTINATIONS.notes)}/:slug`}
         element={<NoteSurfacePage />}
       />
       <Route path={systemRoutePath(SYSTEM_DESTINATIONS.settings)} element={<SettingsPage />} />
-      {/*
-        References and the canvas are readings of one note (`ADR-0262`), not a
-        second destination. The old cluster addresses remain redirects so links
-        written before the model was clarified still arrive.
-      */}
-      <Route path="clusters" element={<Navigate to="/notes" replace />} />
-      <Route path="clusters/:slug" element={<LegacyClusterNoteRedirect />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
   </Routes>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatClockDuration, type OrgClockInterval } from '@orgdown/orgdown-core';
-import { foldForMatch } from '@orgdown/orgdown-index';
+import { foldForMatch } from '@orgdown/orgdown-core';
 import type { WorkspaceTask } from '@/entities/journal-entry/api/journal-repository';
 import Modal from '@/shared/components/Modal';
 import {

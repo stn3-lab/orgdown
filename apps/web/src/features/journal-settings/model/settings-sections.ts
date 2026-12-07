@@ -27,6 +27,5 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'settings-journal', label: '时间线' },
   { id: 'settings-capture', label: '采集' },
   { id: 'settings-intelligence', label: '智能' },
-  { id: 'settings-export', label: '数据与导出' },
   { id: 'settings-transcriber', label: '转写' },
 ];

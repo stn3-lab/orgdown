@@ -7,22 +7,9 @@ import {
   type CaptureShortcuts,
   type JournalGranularity,
 } from '@orgdown/orgdown-core';
-import {
-  DEFAULT_EXPORT_LAYOUT,
-  EXPORT_THEMES,
-  EXPORT_TEXT_SIZES,
-  PAGE_MARGINS,
-  PAGE_ORIENTATIONS,
-  PAGE_SIZES,
-  type ExportLayout,
-} from '@orgdown/orgdown-export';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { useWorkspaceRevision } from '@/app/providers/use-workspace-repositories';
 import { createAgentBridge } from '@/shared/api/agent-bridge';
-import {
-  exportPreviewAspect,
-  exportPreviewHtml,
-} from '@/features/journal-export/model/export-preview';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '@/shared/lib/settings/editor-mode';
 import { DEFAULT_PREVIEW_MODE, type PreviewMode } from '@/shared/lib/settings/preview-mode';
 import {
@@ -173,72 +160,19 @@ const PREVIEW_MODE_OPTIONS: readonly {
   { value: 'inline', label: '常驻' },
 ];
 
-/*
- * The export choices, in the words the user reads. The values come from the
- * export package, so a theme cannot exist in the settings file and be missing
- * from this list.
- */
-const THEME_LABELS: Readonly<Record<(typeof EXPORT_THEMES)[number], string>> = {
-  auto: '跟随系统',
-  paper: '纸感',
-  night: '深色',
-  serif: '书卷',
-};
-
-const PAGE_LABELS: Readonly<Record<(typeof PAGE_SIZES)[number], string>> = {
-  a4: 'A4',
-  a5: 'A5',
-  letter: 'Letter',
-  legal: 'Legal',
-};
-
-const ORIENTATION_LABELS: Readonly<Record<(typeof PAGE_ORIENTATIONS)[number], string>> = {
-  portrait: '纵向',
-  landscape: '横向',
-};
-
-const MARGIN_LABELS: Readonly<Record<(typeof PAGE_MARGINS)[number], string>> = {
-  narrow: '窄',
-  normal: '常规',
-  wide: '宽',
-};
-
-const TEXT_SIZE_LABELS: Readonly<Record<(typeof EXPORT_TEXT_SIZES)[number], string>> = {
-  small: '小',
-  medium: '中',
-  large: '大',
-};
-
-/** Pairs the values the package knows with the words this dialog shows. */
-const labelled = <T extends string>(
-  values: readonly T[],
-  labels: Readonly<Record<T, string>>,
-): readonly { readonly value: T; readonly label: string }[] =>
-  values.map((value) => ({ value, label: labels[value] }));
-
 /**
  * Where the workspace lives (`ADR-0007`, `ADR-0180`).
  *
- * The section says the folder, the directory inside it, and the one act that
- * takes the whole workspace out as its own files. It does not offer to open a
- * folder it cannot open from the renderer, or to rebuild an index this build
- * does not keep.
+ * The section says the folder and the directory inside it. It does not offer to
+ * open a folder it cannot open from the renderer, or to rebuild an index this
+ * build does not keep.
  *
- * @param props - The workspace export, which downloads the archive.
  * @returns The rendered section.
  */
-const WorkspaceSection = ({
-  onExport,
-}: {
-  readonly onExport: SettingsSurfaceProps['onExport'];
-}) => {
+const WorkspaceSection = () => {
   const { storage, isSovereign, canConnectDirectory, connectDirectory } = useWorkspace();
   const revision = useWorkspaceRevision();
   const [isConnecting, setIsConnecting] = useState(false);
-  const [exported, setExported] = useState<{
-    readonly files: number;
-    readonly unreadable: readonly string[];
-  } | null>(null);
   const inventory = useRequest(async () => readWorkspaceInventory(storage), {
     refreshDeps: [storage, revision],
   });
@@ -318,18 +252,6 @@ const WorkspaceSection = ({
           <SettingRow title="随记目录">
             <ValueCode>{JOURNAL_DIRECTORY}/</ValueCode>
           </SettingRow>
-          <SettingRow title="导出">
-            <button
-              type="button"
-              onClick={() => {
-                void onExport().then(setExported);
-              }}
-              className={VALUE_BUTTON_CLASS}
-            >
-              导出全部
-            </button>
-          </SettingRow>
-
           {/*
             The other folders this installation has worked in (`ADR-0252`). Only
             the shell can have more than one, and a single folder is not a list.
@@ -337,23 +259,6 @@ const WorkspaceSection = ({
           <WorkspaceSwitcher />
         </div>
       </div>
-
-      {/*
-        The button promises everything, so it has to say what "everything" was —
-        and a file that could not be read is exactly what an export must not lose
-        quietly (`ADR-0180`).
-      */}
-      {exported !== null && (
-        <p role="status" className="mt-3 text-caption text-text-disabled">
-          {exported.files === 0
-            ? '这个工作区还没有可导出的文件。'
-            : `已导出 ${exported.files} 个文件（一个压缩包：notes/ 与 journal/ 的原文件）。`}
-          {exported.unreadable.length > 0 &&
-            ` 有 ${exported.unreadable.length} 个文件读不到，没有放进压缩包：${exported.unreadable
-              .slice(0, 3)
-              .join('、')}${exported.unreadable.length > 3 ? ' 等' : ''}。`}
-        </p>
-      )}
     </section>
   );
 };
@@ -576,110 +481,6 @@ const EditingSection = () => {
             }}
           />
         </SettingRow>
-      </div>
-    </section>
-  );
-};
-
-/**
- * How a document leaves the application (`F-OI-002`).
- *
- * The choices are rows like every other setting, and the preview below them is
- * the export itself — the same renderer, the same layout object — so a choice
- * cannot be adjustable and invisible at once.
- *
- * @returns The rendered section.
- */
-const ExportSection = () => {
-  const { settings, updateSettings } = useWorkspace();
-  const layout: ExportLayout = settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT;
-
-  return (
-    <section id="settings-export" data-settings-surface="export">
-      <SectionHead title="数据与导出" />
-      <div>
-        <SettingRow title="导出主题">
-          <ChoiceGroup
-            label="导出主题"
-            options={[
-              ...labelled(EXPORT_THEMES, THEME_LABELS),
-            ]}
-            value={layout.theme}
-            onChange={(theme) => {
-              void updateSettings({ exportLayout: { ...layout, theme } });
-            }}
-          />
-        </SettingRow>
-        <SettingRow title="纸张">
-          <ChoiceGroup
-            label="纸张"
-            options={labelled(PAGE_SIZES, PAGE_LABELS)}
-            value={layout.page}
-            onChange={(page) => {
-              void updateSettings({
-                exportLayout: { ...layout, page: page as ExportLayout['page'] },
-              });
-            }}
-          />
-        </SettingRow>
-        <SettingRow title="方向">
-          <ChoiceGroup
-            label="方向"
-            options={labelled(PAGE_ORIENTATIONS, ORIENTATION_LABELS)}
-            value={layout.orientation}
-            onChange={(orientation) => {
-              void updateSettings({
-                exportLayout: {
-                  ...layout,
-                  orientation: orientation as ExportLayout['orientation'],
-                },
-              });
-            }}
-          />
-        </SettingRow>
-        <SettingRow title="页边距">
-          <ChoiceGroup
-            label="页边距"
-            options={labelled(PAGE_MARGINS, MARGIN_LABELS)}
-            value={layout.margin}
-            onChange={(margin) => {
-              void updateSettings({
-                exportLayout: { ...layout, margin: margin as ExportLayout['margin'] },
-              });
-            }}
-          />
-        </SettingRow>
-        <SettingRow title="字号">
-          <ChoiceGroup
-            label="字号"
-            options={labelled(EXPORT_TEXT_SIZES, TEXT_SIZE_LABELS)}
-            value={layout.textSize}
-            onChange={(textSize) => {
-              void updateSettings({
-                exportLayout: { ...layout, textSize: textSize as ExportLayout['textSize'] },
-              });
-            }}
-          />
-        </SettingRow>
-      </div>
-
-      {/*
-        The preview is the export (`F-OI-002` US-OI-002.5): the same renderer,
-        the same layout object, a sample holding one of each thing the choices
-        affect.
-      */}
-      <div className="mt-5">
-        <p className="text-ui font-medium text-text-primary">预览</p>
-        <iframe
-          title="导出预览"
-          srcDoc={exportPreviewHtml(layout)}
-          // No scripts, no forms, no navigation: the export is a document, and
-          // the frame says so rather than trusting what it is given.
-          sandbox=""
-          // The paper's own proportions, centred: a page is a shape.
-          style={{ aspectRatio: exportPreviewAspect(layout) }}
-          className="mt-2 max-h-[26rem] w-full max-w-[19rem] rounded-[8px] border border-border-default bg-bg-content"
-        />
       </div>
     </section>
   );
@@ -913,15 +714,6 @@ const CaptureSection = () => {
 interface SettingsSurfaceProps {
   /** The section the page is showing (`ADR-0279`). */
   readonly section: string;
-  /**
-   * Downloads the workspace as a zip of its own files (`ADR-0180`).
-   *
-   * @returns How many files went in, and which could not be read.
-   */
-  readonly onExport: () => Promise<{
-    readonly files: number;
-    readonly unreadable: readonly string[];
-  }>;
 }
 
 /**
@@ -935,19 +727,18 @@ interface SettingsSurfaceProps {
  * which, and the address carries the choice. A settings page is a short list of
  * subjects, and reading one should not mean scrolling past the other seven.
  *
- * @param props - The section to draw and the workspace export.
+ * @param props - The section to draw.
  * @returns The rendered settings content.
  */
-const SettingsSurface = ({ section, onExport }: SettingsSurfaceProps) => (
+const SettingsSurface = ({ section }: SettingsSurfaceProps) => (
   <div data-settings-page>
-    {section === 'settings-workspace' && <WorkspaceSection onExport={onExport} />}
+    {section === 'settings-workspace' && <WorkspaceSection />}
     {section === 'settings-appearance' && <AppearanceSection />}
     {section === 'settings-editing' && <EditingSection />}
     {section === 'settings-startup' && <StartupSection />}
     {section === 'settings-journal' && <JournalSection />}
     {section === 'settings-capture' && <CaptureSection />}
     {section === 'settings-intelligence' && <IntelligenceSection />}
-    {section === 'settings-export' && <ExportSection />}
     {section === 'settings-transcriber' && (
       <div id="settings-transcriber">
         <SectionHead title="转写" />

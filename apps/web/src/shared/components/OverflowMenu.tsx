@@ -225,7 +225,7 @@ const OverflowMenu = ({ label, items, icon, triggerClassName }: OverflowMenuProp
             tabIndex={-1}
             onKeyDown={handleMenuKeyDown}
             style={position === null ? undefined : { top: position.top, left: position.left }}
-            /* Wide enough for a label that names two things ("所有文稿（压缩包 · md）"),
+            /* Wide enough for a label that names two things ("视图与排序"),
                  because a menu that truncates its own items is a menu that cannot be read. */
             className="fixed z-40 w-52 overflow-hidden rounded-card border border-border-default bg-bg-subtle py-1 shadow-overlay"
           >

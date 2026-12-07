@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useRequest } from 'ahooks';
-import { foldForMatch } from '@orgdown/orgdown-index';
+import { foldForMatch } from '@orgdown/orgdown-core';
 import { useNoteRepository } from '@/app/providers/use-workspace-repositories';
 import Modal from '@/shared/components/Modal';
 

@@ -13,7 +13,7 @@
  */
 
 import { extractTags, type Note } from '@orgdown/orgdown-core';
-import { foldForMatch } from '@orgdown/orgdown-index';
+import { foldForMatch } from '@orgdown/orgdown-core';
 import {
   NOTE_STATUS_BUCKETS,
   statusBucketOf,

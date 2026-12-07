@@ -40,7 +40,7 @@ export {
   type SearchableDocument,
 } from './search.ts';
 
-export { findFolded, foldForMatch, type FoldedHit } from './fold.ts';
+export { findFolded, type FoldedHit } from './fold.ts';
 
 export {
   agentView,
@@ -49,11 +49,8 @@ export {
 } from './agent-view.ts';
 
 export {
-  clusterBelonging,
-  clusterNoteName,
   parseQuery,
   queryDocuments,
-  type ClusterBelonging,
   type ParsedQuery,
   type QueryDocument,
   type QueryField,
@@ -66,10 +63,3 @@ export {
   FIELD_VALUES,
   QUERY_FIELDS,
 } from './query.ts';
-
-export {
-  queryTokenAt,
-  suggestQuery,
-  type QuerySuggestion,
-  type SuggestionContext,
-} from './suggest.ts';

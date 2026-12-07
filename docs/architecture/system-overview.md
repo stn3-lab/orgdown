@@ -14,7 +14,7 @@ It complements scenario-specific documents such as `system-overview-workflow.md`
 
 1. **Second Brain First** — Every capability should reinforce capture → organize → output loops with minimal cognitive load.
 2. **Silent Intelligence** — AI works in the background; user-initiated interactions remain deterministic and reversible.
-3. **WYTIWYG Editing** — Core editing experience decouples freeform thinking from final structure; export pipelines handle formatting.
+3. **WYTIWYG Editing** — Core editing experience decouples freeform thinking from final structure; local-first files handle formatting.
 4. **Local-first Sovereignty** — Plain-text data (Org Mode) is the source of truth; cloud sync augments but never replaces local control.
 5. **Composable Platform** — Features are delivered as plugins/workflows atop a shared content graph, task engine, and automation fabric.
 6. **Secure by Default** — Encryption, permissions, and auditability are baseline concerns, not afterthoughts.
@@ -84,7 +84,7 @@ Each domain exposes APIs/events to the others via shared platform services descr
 - Orchestrator executes workflows using queue-backed jobs, allowing parallelism, retries, and human approval gates.
 - Plugin registry (signed manifests) exposes APIs for:
   - UI contributions (slash commands, panels, templates).
-  - Backend hooks (workflow nodes, import/export handlers).
+  - Backend hooks (workflow nodes, local capture and agent handlers).
   - Data processors (auto-tagging, sync adapters).
 - Capability sandboxing enforces least privilege; plugins request scoped permissions (content read/write, external HTTP, AI usage, etc.).
 
@@ -108,7 +108,7 @@ Each domain exposes APIs/events to the others via shared platform services descr
 - Security baseline:
   - Envelope encryption for at-rest data; keys stored locally or via secure enclave.
   - Workspace-level RBAC with optional per-block access controls and share link capabilities.
-  - Audit logs capturing sensitive operations (export, share, AI invocation).
+  - Audit logs capturing sensitive operations (workspace writes, AI invocation).
 
 ### Observability & Operations
 

@@ -54,12 +54,12 @@ describe('createCommandRegistry', () => {
   it('finds by id, title and keyword', () => {
     const registry = createCommandRegistry();
     registry.register('a', () =>
-      command({ id: 'journal.exportMarkdown', title: '导出为 Markdown', keywords: ['md'] }),
+      command({ id: 'journal.capture', title: '快速捕捉', keywords: ['capture'] }),
     );
 
-    expect(registry.find('export')).toHaveLength(1);
-    expect(registry.find('导出')).toHaveLength(1);
-    expect(registry.find('md')).toHaveLength(1);
+    expect(registry.find('capture')).toHaveLength(1);
+    expect(registry.find('捕捉')).toHaveLength(1);
+    expect(registry.find('quick')).toEqual([]);
     expect(registry.find('SETTINGS')).toEqual([]);
   });
 

@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { isImeComposing } from '@/shared/lib/dom/ime';
-import { SOURCE_CHIP_CLASS } from './source-chip';
+import { SOURCE_CHIP_CLASS } from '@/shared/components/source-chip';
 
 interface SourceRangeHeaderProps {
   /** Full source identity shown in the pill. */

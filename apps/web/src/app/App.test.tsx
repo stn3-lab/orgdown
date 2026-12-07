@@ -89,22 +89,6 @@ describe('App Component', () => {
     expect(main).not.toHaveClass('rounded-content-card', 'shadow-content');
   });
 
-  it('lands the old reading addresses on 光阴', async () => {
-    /*
-     * `/review/time`, `/review/organise`, `/review/discover`, `/calendar` and
-     * `/insights` were five addresses for one door (`ADR-0288`). The query and
-     * the hash travel with the redirect because they name the week and the
-     * section somebody meant to open.
-     */
-    window.history.replaceState({}, '', '/review/discover?scale=week&anchor=2026-09-14#时间花在哪');
-    render(<App />);
-
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('光阴');
-    await waitFor(() => expect(window.location.pathname).toBe('/insight'));
-    expect(window.location.search).toBe('?scale=week&anchor=2026-09-14');
-    expect(decodeURIComponent(window.location.hash)).toBe('#时间花在哪');
-  });
-
   it('opens on the welcome the first time this window starts', async () => {
     globalThis.localStorage.removeItem(WELCOME_SEEN_KEY);
     render(<App />);
@@ -314,21 +298,6 @@ describe('App Component', () => {
     expect(row).toHaveAttribute('data-sidebar-state', 'expanded');
     expect(slot).toHaveClass('w-[var(--app-rail-width)]', 'opacity-100');
     expect(slot).not.toHaveAttribute('inert');
-  });
-
-  it('redirects a legacy cluster address into the withdrawn document reading', async () => {
-    window.history.replaceState(
-      {},
-      '',
-      `/clusters/${encodeURIComponent('技术调研')}?view=canvas&entry=card-1#inspector`,
-    );
-    render(<App />);
-
-    await waitFor(() => {
-      expect(window.location.pathname).toBe(`/notes/${encodeURIComponent('技术调研')}`);
-    });
-    expect(window.location.search).toBe('?entry=card-1');
-    expect(window.location.hash).toBe('#inspector');
   });
 
   it('keeps open documents in the window chrome and the system destinations in the rail', async () => {

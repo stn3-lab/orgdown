@@ -94,11 +94,11 @@ describe('SettingsPage', () => {
 
   it('opens the section named by the address', async () => {
     stubCatalogue();
-    renderPage('/settings?section=settings-export');
+    renderPage('/settings?section=settings-transcriber');
 
-    expect(await screen.findByRole('heading', { level: 2, name: '数据与导出' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: '转写' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: '设置分节' });
-    expect(nav.querySelector('[aria-current="true"]')).toHaveTextContent('数据与导出');
+    expect(nav.querySelector('[aria-current="true"]')).toHaveTextContent('转写');
   });
 
   it('falls back to the first section when the address names nothing it has', async () => {

@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { isImeComposing } from '@/shared/lib/dom/ime';
 import SourceRangeHeader from './SourceRangeHeader';
-import { SOURCE_CHIP_CLASS } from './source-chip';
+import { SOURCE_CHIP_CLASS } from '@/shared/components/source-chip';
 
 /** The source shapes an inline document information block can take. */
 export type InlineDocumentSourceShape = 'preamble' | 'keyword' | 'drawer' | 'block';

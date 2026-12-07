@@ -9,17 +9,17 @@ describe('OverflowMenu', () => {
     const onSelect = vi.fn();
     render(
       <OverflowMenu
-        label="视图与文件"
+        label="视图与排序"
         items={[
           { id: 'list', label: '列表布局', checked: true, onSelect },
           { id: 'grid', label: '卡片布局', checked: false, onSelect },
-          { id: 'import', label: '导入文稿', onSelect },
+          { id: 'sort', label: '按标题排序', onSelect },
         ]}
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: '视图与文件' }));
-    const menu = screen.getByRole('menu', { name: '视图与文件' });
+    await user.click(screen.getByRole('button', { name: '视图与排序' }));
+    const menu = screen.getByRole('menu', { name: '视图与排序' });
     const list = within(menu).getByRole('menuitemradio', { name: '列表布局' });
     expect(list).toHaveAttribute(
       'aria-checked',
@@ -29,7 +29,7 @@ describe('OverflowMenu', () => {
       'aria-checked',
       'false',
     );
-    expect(within(menu).getByRole('menuitem', { name: '导入文稿' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: '按标题排序' })).toBeInTheDocument();
 
     await user.keyboard('{ArrowDown}');
     expect(list).toHaveFocus();

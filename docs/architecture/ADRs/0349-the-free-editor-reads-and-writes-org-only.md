@@ -3,10 +3,12 @@
 * **Status**: Accepted
 * **Date**: 2026-11-18
 * **Deciders**: OrgDown product owner and maintainers
-* **Scope**: `packages/orgdown-import/src/markdown.ts`,
-  `packages/orgdown-export/src/markdown.ts`,
-  `apps/web/src/features/org-editor/`,
-  the planned standalone editor entry under `apps/web/src/editions/editor/`
+* **Scope**: `apps/web/src/features/org-editor/`, the planned standalone editor
+  entry under `apps/web/src/editions/editor/`
+* **Note (Wave 1B)**: the one-way Markdown migrator (`packages/orgdown-import`)
+  and the Markdown exporter (`packages/orgdown-export`) named in the original
+  scope were deleted with the rest of the import/export pipeline. The decision
+  itself is unchanged: the editor reads and writes Org only.
 
 ## Context
 
@@ -19,9 +21,9 @@ boundary.
 Markdown and Org share a document vocabulary — headings, lists, tables, links,
 code and pictures — but not their syntax or their semantics. The editor's value
 sits in Org-specific parsing and presentation: `tokenizeOrgLine`, `live-preview`,
-`org-structure`, folding, table alignment and the widget set. The existing
-Markdown code is a one-way migrator (`orgdown-import`) and an exporter
-(`orgdown-export`), not an editing dialect.
+`org-structure`, folding, table alignment and the widget set. The Markdown code that
+existed here was a one-way migrator and an exporter, not an editing dialect;
+both were removed in Wave 1B.
 
 Adding Markdown as a native format would duplicate the tokenizer, folding rules,
 link resolution, editing commands and metadata handling. It would also create a

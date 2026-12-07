@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDebounceFn, useInterval, useMemoizedFn, useRequest } from 'ahooks';
 import { ArrowDown } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { DEFAULT_EDITOR_MODE } from '@/shared/lib/settings/editor-mode';
 import {
@@ -14,9 +13,6 @@ import type {
   CaptureContext,
   JournalEntryRef,
 } from '@/entities/journal-entry/api/journal-repository';
-import { useJournalExport } from '@/features/journal-export/use-journal-export';
-import ExportMenu from '@/features/journal-export/components/ExportMenu';
-import type { ExportBundle } from '@/features/journal-export/model/export-bundle';
 import { useAiAssist } from '@/features/ai-assist/use-ai-assist';
 import { suggestTagsPrompt } from '@/ai/prompts/suggest-tags-prompt';
 import {
@@ -71,10 +67,7 @@ import JournalStreamSignals, {
   type JournalStreamSignal,
 } from '@/widgets/journal-stream/JournalStreamSignals';
 import { journalEntriesInTimelineOrder } from '@/widgets/journal-stream/model/journal-virtual-document';
-import {
-  PAGE_ICON_ACTION_CLASS as TOPBAR_ICON_ACTION_CLASS,
-  PAGE_NOTICE_CLASS,
-} from '@/shared/components/layouts/PageFrame';
+import { PAGE_NOTICE_CLASS } from '@/shared/components/layouts/PageFrame';
 import {
   SystemPageBody,
   SystemPageFrame,
@@ -175,9 +168,9 @@ const PageNotice = ({
  * The journal page.
  *
  * This file is composition only. Each responsibility lives in its own slice:
- * capture in `features/quick-capture` and `widgets/journal-stream`, output in
- * `features/journal-export`, configuration in `features/journal-settings`, and
- * storage in the workspace provider. See `docs/architecture/module-map.md` for
+ * capture in `features/quick-capture` and `widgets/journal-stream`,
+ * configuration in `features/journal-settings`, and storage in the workspace
+ * provider. See `docs/architecture/module-map.md` for
  * how the rest of the product is laid out.
  *
  * @returns The rendered page.
@@ -282,10 +275,6 @@ const JournalPage = () => {
       ? null
       : { slug: continuedNote.slug, title: continuedNote.title };
 
-  const exporter = useJournalExport(
-    storage,
-    settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT,
-  );
   const ai = useAiAssist();
 
   /**
@@ -1415,49 +1404,6 @@ const JournalPage = () => {
     },
   );
 
-  const exportTitle = 'OrgDown 随记';
-
-  /** Gathers every journal bucket into one export document. */
-  const collectExportBundle = useMemoizedFn(async (): Promise<ExportBundle> => {
-    return {
-      entries: await repository.readEntries(await repository.listBuckets()),
-      notes: [],
-    };
-  });
-
-  const handleExportMarkdown = useMemoizedFn(async () => {
-    await exporter.exportMarkdown(collectExportBundle, exportTitle);
-  });
-
-  /** The readable sibling of the Markdown export. */
-  const handleExportHtml = useMemoizedFn(async () => {
-    await exporter.exportHtml(collectExportBundle, exportTitle);
-  });
-
-  /**
-   * The journal as one book (`F-OI-001` US-OI-001.2, `ADR-0154`).
-   *
-   * The same scope as the other items in that menu, in the shape a diary is read
-   * in: one chapter per day, oldest first.
-   */
-  const handleExportBook = useMemoizedFn(async () => {
-    await exporter.exportBook(collectExportBundle);
-  });
-
-  /**
-   * Produces a PDF through the browser's print dialog (`F-OI-001` AC5).
-   *
-   * The content is loaded by the exporter rather than in advance: the print
-   * window has to be opened while the click is fresh, and reading every bucket
-   * takes longer than that lasts.
-   */
-  const handleExportPdf = useMemoizedFn(async () => {
-    const outcome = await exporter.exportPdf(collectExportBundle, exportTitle);
-    if (outcome === 'blocked') {
-      setNotice('浏览器拦截了打印窗口。允许本站弹出窗口后再试一次。');
-    }
-  });
-
   /*
    * Every trigger this page offers is declared once, here. Shortcuts are
    * properties of the command rather than listeners scattered across features,
@@ -1488,47 +1434,6 @@ const JournalPage = () => {
     keywords: ['capture', 'selection', 'context', '捕捉', '选中', '来源'],
     shortcut: 'Mod+Shift+S',
     run: captureSelection,
-  });
-
-  useCommand({
-    id: 'journal.exportMarkdown',
-    title: '导出为 Markdown',
-    keywords: ['export', 'markdown', '导出'],
-    run: () => handleExportMarkdown(),
-  });
-
-  useCommand({
-    id: 'journal.exportHtml',
-    title: '导出为 HTML',
-    keywords: ['export', 'html', '导出', '网页'],
-    run: () => handleExportHtml(),
-  });
-
-  useCommand({
-    id: 'journal.exportBook',
-    title: '导出成一本书（EPUB）',
-    keywords: ['export', 'epub', 'book', '导出', '书', '日记'],
-    run: () => handleExportBook(),
-  });
-
-  useCommand({
-    id: 'journal.exportPdf',
-    title: '导出为 PDF',
-    keywords: ['export', 'pdf', 'print', '导出', '打印'],
-    run: () => handleExportPdf(),
-  });
-
-  useCommand({
-    id: 'workspace.exportArchive',
-    title: '导出整个工作区（压缩包）',
-    /*
-     * The only export that is not a rendering: every file the user wrote, at its
-     * own path, so unpacking it gives a workspace back (`ADR-0180`).
-     */
-    keywords: ['export', 'archive', 'zip', 'org', '导出', '工作区', '压缩包', '备份'],
-    run: () => {
-      void exporter.exportWorkspace();
-    },
   });
 
   useCommand({
@@ -1584,18 +1489,6 @@ const JournalPage = () => {
             </time>
           )}
 
-          <div
-            data-topbar-actions
-            className="ml-auto flex shrink-0 items-center gap-[2px] sm:gap-[7px]"
-          >
-            <ExportMenu
-              onMarkdown={() => void handleExportMarkdown()}
-              onHtml={() => void handleExportHtml()}
-              onBook={() => void handleExportBook()}
-              onPdf={() => void handleExportPdf()}
-              triggerClassName={TOPBAR_ICON_ACTION_CLASS}
-            />
-          </div>
         </SystemPageToolbar>
 
         <SystemPageBody

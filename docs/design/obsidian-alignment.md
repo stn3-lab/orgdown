@@ -1,5 +1,10 @@
 # Living With Obsidian — the Editing and Reading Surfaces
 
+> **Wave 1B note**: the export renderer (`packages/orgdown-export`) and the import
+> migrators (`packages/orgdown-import`) were removed with the import/export
+> pipeline. References to them below are historical; the reading surface in
+> `apps/web` is now the only renderer of Org markup.
+
 > Status: **Program** — L1 and L2 are complete (`ADR-0044`, `ADR-0045`, `ADR-0047`, `ADR-0048`),
 > L3 landed on 2026-09-15 (`ADR-0052`), and an optional whole-line reveal landed on
 > 2026-11-01 (`ADR-0295`); §6 is what the rest of the work is, in the order we intend to do it

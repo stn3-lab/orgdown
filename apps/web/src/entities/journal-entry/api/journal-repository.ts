@@ -54,29 +54,23 @@ import {
   type UndoableEdit,
 } from '@orgdown/orgdown-core';
 import {
-  agentView,
   buildBacklinkIndex,
   buildTagIndex,
   buildTaskList,
   findFolded,
-  findNeighbourhood,
-  findRelated,
-  foldForMatch,
   parseQuery,
   queryDocuments,
   searchDocuments,
   type BacklinkIndex,
   type DocumentMatch,
   type QueryDocument,
-  type RelatedEntry,
   type TagSummary,
   type TaskListEntry,
 } from '@orgdown/orgdown-index';
-import type { OrgTask } from '@orgdown/orgdown-core';
+import { foldForMatch, type OrgTask } from '@orgdown/orgdown-core';
 import type { StoragePort } from '@/shared/lib/storage';
 import { createChangeSignal, type ChangeSignal } from '@/shared/lib/workspace/change-signal';
 import { toLocalDay } from '@/shared/lib/date/format-captured-at';
-import { searchTermsOf } from '@/shared/lib/text/search-terms';
 import { timeByTag, type DocumentTime, type TaggedTime } from '../model/time-by-tag';
 import {
   findMentions,
@@ -346,13 +340,6 @@ export interface CaptureContext {
   readonly calendarUid?: string | null;
 }
 
-/** A document the expansion starts from (`F-IA-003`). */
-export interface ExpansionSeed {
-  readonly kind: ReferenceKind;
-  /** Entry identifier or note slug. */
-  readonly id: string;
-}
-
 /** How much is in the workspace, for the sidebar's summary (`F-DP-004`). */
 export interface WorkspaceStats {
   /** Journal entries. */
@@ -578,26 +565,13 @@ export interface JournalRepository {
    * Finds entries whose content or day matches a query.
    *
    * A linear scan of every bucket: correct and dependency-free, but it reads
-   * the whole journal. A rebuildable index replaces it when `F-IA-003` lands,
-   * which is what ADR-0002 allows for a derived view.
+   * the whole journal. The snapshot cache makes a second question about the
+   * same revision cheap, which is what ADR-0002 allows for a derived view.
    *
    * @param query - Case-insensitive substring, matched against content and day.
    * @param limit - Maximum number of results; defaults to {@link SEARCH_LIMIT}.
    */
   search(query: string, limit?: number): Promise<readonly JournalEntryRef[]>;
-  /**
-   * Finds notes whose title or body matches (`F-IA-003`).
-   *
-   * Separate from {@link JournalRepository.search} because a note is not a
-   * journal entry: it has no day, no bucket and no place in the waterfall, so it
-   * cannot be rendered as one. What the two share is the workspace they are read
-   * from and the snapshot that makes reading it once enough.
-   *
-   * @param query - Free text; matched case-insensitively.
-   * @param limit - Maximum matches.
-   * @returns Matches, each with the line that matched.
-   */
-  searchNotes(query: string, limit?: number): Promise<readonly DocumentMatch[]>;
   /**
    * One document, by what a reference calls it (`F-OE-009`, `ADR-0056`).
    *
@@ -612,37 +586,13 @@ export interface JournalRepository {
    */
   documentById(kind: ReferenceKind, id: string): Promise<PreviewDocument | null>;
   /**
-   * Every document, as an index (`F-IA-003`).
-   *
-   * The question this answers is the one a substring cannot: "which of my notes
-   * is *about* this, even though it never uses the word". Answering it needs a
-   * reader rather than an index, so the index is what gets *shown* to one — the
-   * user's own agent — and the shape here is exactly what a prompt can carry:
-   * what it is called, where it is, and how it opens.
-   *
-   * Which part of a large workspace that is, is `agentView`'s answer
-   * (`ADR-0176`): **the notes first**, then what the question mentions, then the
-   * rest newest-first. It used to be the front of the index, which meant the
-   * notes — the curated layer — were the first thing a big workspace pushed out
-   * of the prompt.
-   *
-   * @param options - How many documents may be sent, and what the question is
-   *   about (`about`), so the part that mentions it can lead.
-   * @returns The index, ordered for the question, at most `limit` of them.
-   */
-  indexDocuments(options?: {
-    readonly limit?: number;
-    readonly about?: string;
-  }): Promise<readonly DocumentIndexEntry[]>;
-  /**
    * Reads the documents a stored answer named, whatever their age.
    *
-   * The sibling of {@link indexDocuments} for the other question: that one
-   * offers the part of a large workspace that fits in a prompt, this one fetches
-   * **named** documents. A remembered answer resolves its ids through here
-   * because it was *about those documents* — asking the capped index instead
-   * meant an answer at the edge of a big workspace quietly lost a row
-   * (`ADR-0170`'s re-resolution rule, `ADR-0176`).
+   * Fetches **named** documents rather than a slice of the workspace: a
+   * remembered answer resolves its ids through here because it was *about those
+   * documents*, and reading a capped slice instead meant an answer at the edge
+   * of a big workspace quietly lost a row (`ADR-0170`'s re-resolution rule,
+   * `ADR-0176`).
    *
    * @param keys - Namespaced ids, `note:<slug>` or `journal:<id>`.
    * @returns The documents that exist, in the order asked for; unknown keys are
@@ -762,16 +712,6 @@ export interface JournalRepository {
    */
   redo(): Promise<boolean>;
   /**
-   * How many documents reference each document (`F-OE-009`).
-   *
-   * Keyed by {@link documentId}, because the graph now spans the whole
-   * workspace: a note that quotes an entry counts, and an entry that points at
-   * a note counts, with the two families kept apart.
-   *
-   * Targets with no backlinks are absent rather than mapped to zero.
-   */
-  backlinkCounts(): Promise<ReadonlyMap<string, number>>;
-  /**
    * The documents that reference one document, with labels for a list.
    *
    * @param kind - Family the target belongs to.
@@ -833,23 +773,6 @@ export interface JournalRepository {
    * @returns Paths that changed, empty when nothing carried the tag.
    */
   renameTag(from: string, to: string): Promise<readonly string[]>;
-  /**
-   * Renames several tags at once, as one action (`ADR-0016`).
-   *
-   * What accepting a suggested hierarchy does (`F-IA-002` US5, `ADR-0087`): a group
-   * is one decision by the user, so it is one write to undo, however many tags it
-   * moves. Each file is read and rewritten **once** with every pair applied to it,
-   * which is also the only way the parts nobody asked about come back byte-identical.
-   *
-   * A pair that renames a tag to itself, or that names an empty tag, is skipped
-   * rather than failing the batch.
-   *
-   * @param renames - The tags to move, in the order they should be applied.
-   * @returns Paths that changed.
-   */
-  renameTags(
-    renames: readonly { readonly from: string; readonly to: string }[],
-  ): Promise<readonly string[]>;
   /**
    * Writes one tag onto several documents at once (`F-IA-005` US2, AC13).
    *
@@ -1056,11 +979,10 @@ export interface JournalRepository {
   /**
    * Every document, with the facts a rule about it may read (`F-IA-005`).
    *
-   * A separate method from {@link JournalRepository.indexDocuments} because the
-   * two answer different questions: an index says *what* a document is, for an
-   * agent to read; this says how the workspace already stands around each one —
-   * how old it is, what it is marked with, what points at it — so a rule can be
-   * stated in the interface rather than in a prompt.
+   * Its own method because it answers a different question from the search
+   * engines: not *what* a document is, but how the workspace already stands
+   * around each one — how old it is, what it is marked with, what points at it —
+   * so a rule can be stated in the interface rather than in a prompt.
    *
    * @returns The material, in document order. Nothing is capped: the oldest
    *   documents are the ones the rules are looking for, so a limit over "newest
@@ -1078,32 +1000,6 @@ export interface JournalRepository {
    * @returns The notes in the workspace.
    */
   noteIdentities(): Promise<readonly NoteIdentity[]>;
-  /**
-   * What each entry is related to, and why (`F-IA-005`).
-   *
-   * Entries with no suggestions are absent rather than mapped to an empty list.
-   */
-  related(): Promise<ReadonlyMap<string, readonly RelatedEntry[]>>;
-  /**
-   * Documents next to these ones, reached through the user's own edges
-   * (`F-IA-003` concept expansion).
-   *
-   * A substring scan cannot find the note that says the same thing in different
-   * words. The tags and links the user made can: they are the connections they
-   * meant, and the documents at the other end of them are candidates for
-   * "about this" even though they never spell it.
-   *
-   * @param seeds - Documents the search already found.
-   * @param limit - How many to offer; a short list is read carefully.
-   * @returns Entries and notes, strongest connection first.
-   */
-  neighbourhood(
-    seeds: readonly ExpansionSeed[],
-    limit?: number,
-  ): Promise<{
-    readonly entries: readonly JournalEntryRef[];
-    readonly notes: readonly DocumentMatch[];
-  }>;
 }
 
 /** Options accepted by {@link createJournalRepository}. */
@@ -1206,16 +1102,6 @@ const contextOf = (
  * @returns The repository.
  */
 /**
- * How many documents an index shown to an agent carries.
- *
- * A workspace of a few hundred documents fits in one prompt; one of a few
- * thousand does not, and a prompt that would cost a fortune to answer is worse
- * than an honest partial answer (`F-IA-003`). The caller says which part it
- * read.
- */
-const INDEX_LIMIT = 200;
-
-/**
  * How many tags the time report shows.
  *
  * A sidebar list, not a spreadsheet: past a dozen rows the answer to "where did
@@ -1245,10 +1131,10 @@ const snippetOfText = (text: string): string => {
 /**
  * The namespaced ids a document points at.
  *
- * Four callers need this — the link graph, the query engine, the neighbourhood
- * walk and the revisit material — and each of them needs it to mean the same
- * thing, so it is written once here rather than four times with four chances to
- * differ (`ADR-0002`: one format, one implementation).
+ * The link graph, the query engine and the revisit material all need this, and
+ * each needs it to mean the same thing, so it is written once here rather than
+ * three times with three chances to differ (`ADR-0002`: one format, one
+ * implementation).
  *
  * @param text - The document's own text.
  * @param noteIdentities - Every note in the workspace, so a link written as a
@@ -1872,8 +1758,6 @@ export const createJournalRepository = (
 
     search: (query, limit = SEARCH_LIMIT) => searchEntries(query, limit),
 
-    searchNotes: (query, limit = SEARCH_LIMIT) => searchNotes(query, limit),
-
     countMatches: async (query) => {
       const parsed = parseQuery(query);
       if (parsed.plain) {
@@ -2133,46 +2017,6 @@ export const createJournalRepository = (
       return true;
     },
 
-    backlinkCounts: async () => {
-      const { documents, links } = await readSnapshot();
-      const counts = new Map<string, number>();
-      for (const document of documents) {
-        const count = links.countFor(documentId(document.kind, document.id));
-        if (count > 0) {
-          counts.set(documentId(document.kind, document.id), count);
-        }
-      }
-      return counts;
-    },
-
-    indexDocuments: async (options = {}) => {
-      const { documents } = await readSnapshot();
-      const about = options.about?.trim() ?? '';
-      /*
-       * `about` is reduced the same way a question is everywhere else
-       * (`shared/lib/text/search-terms.ts`): one rule for "what is this asking
-       * about", so the chat and the index cannot disagree.
-       */
-      const view = agentView(
-        /*
-         * `agentView` speaks of a document's `title` and the index holds a
-         * `label` (an entry's first line is not a title); this is the adapter,
-         * not a second opinion about what either means.
-         */
-        documents.map((document) => ({ ...document, title: document.label })),
-        {
-          terms: about === '' ? [] : searchTermsOf(about),
-          limit: options.limit ?? INDEX_LIMIT,
-        },
-      );
-      return view.map((document) => ({
-        kind: document.kind,
-        id: document.id,
-        title: document.label,
-        snippet: snippetOfText(document.text),
-      }));
-    },
-
     documentsByKeys: async (keys) => {
       const { documents } = await readSnapshot();
       const byKey = new Map(
@@ -2393,53 +2237,6 @@ export const createJournalRepository = (
         await storage.writeText(edit.path, edit.after ?? '');
       }
       // One action, one step: see ADR-0016.
-      history.recordAll(edits);
-      signals.touched();
-      return edits.map((edit) => edit.path);
-    },
-
-    renameTags: async (renames) => {
-      const applicable = renames.filter(
-        (rename) => rename.from !== '' && rename.to !== '' && rename.from !== rename.to,
-      );
-      if (applicable.length === 0) {
-        return [];
-      }
-
-      const { entries } = await readSnapshot();
-      const paths = [
-        ...new Set(entries.map((ref) => ref.bucket.path)),
-        ...(await storage.list(NOTE_DIRECTORY)),
-      ];
-      const edits: UndoableEdit[] = [];
-
-      /*
-       * Each file is read and rewritten once, with every pair applied in order:
-       * a bucket holds several entries, and rewriting it per rename would both
-       * cost more and risk the file coming back different outside the tags.
-       */
-      for (const path of paths) {
-        const text = await storage.readText(path);
-        if (text === null) {
-          continue;
-        }
-        let next = text;
-        for (const rename of applicable) {
-          next = renameTagsIn(next, rename.from, rename.to);
-        }
-        if (next !== text) {
-          edits.push({ path, before: text, after: next });
-        }
-      }
-
-      if (edits.length === 0) {
-        return [];
-      }
-
-      for (const edit of edits) {
-        await storage.writeText(edit.path, edit.after ?? '');
-      }
-      // One action, one step: accepting a group is one decision (`ADR-0087`).
       history.recordAll(edits);
       signals.touched();
       return edits.map((edit) => edit.path);
@@ -2827,76 +2624,6 @@ export const createJournalRepository = (
       );
     },
 
-    neighbourhood: async (seeds, limit) => {
-      const { entries, documents, links, noteIdentities } = await readSnapshot();
-      const seedIds = seeds.map((seed) => documentId(seed.kind, seed.id));
-      const indexed = documents.map((document) => {
-        const id = documentId(document.kind, document.id);
-        return {
-          id,
-          title: document.label,
-          day: document.day,
-          tags: tagsOfDocument(document),
-          targets: targetsOf(document.text, noteIdentities),
-          backlinks: links.backlinksFor(id),
-        };
-      });
-
-      const found = findNeighbourhood(seedIds, indexed, limit === undefined ? {} : { limit });
-      const byId = new Map(
-        [...entries].map(
-          (ref): [string, JournalEntryRef] => [documentId('journal', ref.entry.id), ref],
-        ),
-      );
-      const notes = new Map(
-        documents.flatMap((document): [string, DocumentMatch][] =>
-          document.kind === 'note'
-            ? [
-                [
-                  documentId('note', document.id),
-                  { id: document.id, title: document.label, snippet: firstLineOf(document.text) },
-                ],
-              ]
-            : [],
-        ),
-      );
-
-      return {
-        entries: found.flatMap((neighbour) => {
-          const ref = byId.get(neighbour.id);
-          return ref === undefined ? [] : [ref];
-        }),
-        notes: found.flatMap((neighbour) => notes.get(neighbour.id) ?? []),
-      };
-    },
-
     noteIdentities: async () => (await readSnapshot()).noteIdentities,
-
-    related: async () => {
-      const { entries, noteIdentities } = await readSnapshot();
-      const candidates = entries.map((ref) => ({
-        entryId: ref.entry.id,
-        day: ref.entry.day === '' ? ref.bucket.id : ref.entry.day,
-        tags: extractTags(ref.entry.content, { firstLineIsHeadlineFragment: true }),
-        references: referencesInText(ref.entry.content, noteIdentities).map(
-          (occurrence) => occurrence.reference,
-        ),
-        headline: ref.entry.content.split('\n')[0] ?? '',
-      }));
-
-      /*
-       * Compared pairwise. That is quadratic, which is fine for a journal of a
-       * few thousand entries and would not be for one of a hundred thousand —
-       * the fix then is an inverted index per tag, not a different algorithm.
-       */
-      const result = new Map<string, readonly RelatedEntry[]>();
-      for (const candidate of candidates) {
-        const suggestions = findRelated(candidate, candidates);
-        if (suggestions.length > 0) {
-          result.set(candidate.entryId, suggestions);
-        }
-      }
-      return result;
-    },
   };
 };

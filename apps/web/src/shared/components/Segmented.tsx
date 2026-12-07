@@ -4,7 +4,7 @@ import { useId } from 'react';
  * One row of choices, where the choice is visible at a glance.
  *
  * A group with a name rather than a heading above some buttons: a screen reader
- * should hear "导出主题, 纸感" instead of an option floating free, which matters as
+ * should hear "字号, 大" instead of an option floating free, which matters as
  * soon as two rows offer the same words. Worth sharing for the same reason: two
  * rows that look different for no reason is how a product stops looking like one
  * product.

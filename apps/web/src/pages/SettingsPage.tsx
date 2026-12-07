@@ -1,7 +1,4 @@
 import { useSearchParams } from 'react-router-dom';
-import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
-import { useWorkspace } from '@/app/providers/workspace-context';
-import { useJournalExport } from '@/features/journal-export/use-journal-export';
 import SettingsSurface from '@/features/journal-settings/SettingsSurface';
 import { SETTINGS_SECTIONS } from '@/features/journal-settings/model/settings-sections';
 import {
@@ -27,14 +24,9 @@ const DEFAULT_SECTION = SETTINGS_SECTIONS[0].id;
  * and carried in the address (`?section=workspace`): a settings page is a short
  * list of subjects, and reading one should not mean scrolling past seven others.
  *
- * The export escape hatch (`ADR-0180`) lives here because this is where the
- * export layout is chosen; there is no reason for the workspace provider to
- * build it on every page.
- *
  * @returns The rendered settings page.
  */
 const SettingsPage = () => {
-  const { storage, settings } = useWorkspace();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const requested = searchParams.get('section');
@@ -54,12 +46,6 @@ const SettingsPage = () => {
     }
     setSearchParams(params, { replace: true });
   };
-
-  /*
-   * The workspace's own files, at their own paths, without anything
-   * regenerating them (`ADR-0007`, `ADR-0180`).
-   */
-  const exporter = useJournalExport(storage, settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT);
 
   return (
     <SystemPageFrame archetype="settings" title="设置">
@@ -88,7 +74,7 @@ const SettingsPage = () => {
           </PageContextNav>
 
           <div data-settings-panel className="min-w-0 max-w-[820px]">
-            <SettingsSurface section={section} onExport={exporter.exportWorkspace} />
+            <SettingsSurface section={section} />
           </div>
         </div>
       </SystemPageBody>

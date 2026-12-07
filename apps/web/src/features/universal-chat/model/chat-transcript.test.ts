@@ -7,7 +7,6 @@ import {
   chatIdOfPath,
   nameForConversation,
   parseChatConversation,
-  parseChatTranscript,
   serializeChatConversation,
 } from './chat-transcript';
 
@@ -43,12 +42,12 @@ describe('the chat transcript file', () => {
   });
 
   it('answers with nothing for a file that is absent, corrupt or the wrong shape', () => {
-    expect(parseChatTranscript(null)).toEqual([]);
-    expect(parseChatTranscript('')).toEqual([]);
-    expect(parseChatTranscript('{ this is not json')).toEqual([]);
-    expect(parseChatTranscript('"a string"')).toEqual([]);
-    expect(parseChatTranscript('{"turns":"what"}')).toEqual([]);
-    expect(parseChatTranscript('{"version":1}')).toEqual([]);
+    expect(parseChatConversation(null, 'c1')).toBeNull();
+    expect(parseChatConversation('', 'c1')).toBeNull();
+    expect(parseChatConversation('{ this is not json', 'c1')).toBeNull();
+    expect(parseChatConversation('"a string"', 'c1')).toBeNull();
+    expect(parseChatConversation('{"turns":"what"}', 'c1')).toBeNull();
+    expect(parseChatConversation('{"version":1}', 'c1')).toBeNull();
   });
 
   it('drops a turn it cannot read rather than the whole conversation', () => {
@@ -57,7 +56,7 @@ describe('the chat transcript file', () => {
       turns: [turn, { question: 'no answer here' }, null],
     });
 
-    expect(parseChatTranscript(text)).toEqual([turn]);
+    expect(parseChatConversation(text, 'c1')?.turns).toEqual([turn]);
   });
 
   it('drops a source it cannot read rather than the answer', () => {
@@ -66,7 +65,7 @@ describe('the chat transcript file', () => {
       turns: [{ ...turn, sources: [turn.sources[0], { label: 'no text' }, 7] }],
     });
 
-    expect(parseChatTranscript(text)[0]?.sources).toEqual([turn.sources[0]]);
+    expect(parseChatConversation(text, 'c1')?.turns[0]?.sources).toEqual([turn.sources[0]]);
   });
 
   it('keeps an answer whose sources were never addressable', () => {
@@ -75,7 +74,7 @@ describe('the chat transcript file', () => {
       turns: [{ ...turn, sources: [{ label: '一段摘录', day: '', text: '正文' }] }],
     });
 
-    expect(parseChatTranscript(text)[0]?.sources).toEqual([
+    expect(parseChatConversation(text, 'c1')?.turns[0]?.sources).toEqual([
       { label: '一段摘录', day: '', text: '正文' },
     ]);
   });

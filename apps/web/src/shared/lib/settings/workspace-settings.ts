@@ -11,11 +11,6 @@ import {
   type JournalGranularity,
   type TranscriberChoice,
 } from '@orgdown/orgdown-core';
-import {
-  DEFAULT_EXPORT_LAYOUT,
-  parseExportLayout,
-  type ExportLayout,
-} from '@orgdown/orgdown-export';
 import type { StoragePort } from '@/shared/lib/storage';
 import { isAppearancePreference, type AppearancePreference } from './appearance';
 import {
@@ -39,11 +34,6 @@ import {
   isHeadingIndent,
   type HeadingIndent,
 } from './heading-indent';
-import {
-  DEFAULT_METADATA_DISPLAY,
-  isMetadataDisplay,
-  type MetadataDisplay,
-} from './metadata-display';
 import { DEFAULT_PREVIEW_MODE, isPreviewMode, type PreviewMode } from './preview-mode';
 import { isNotesSort, type NotesSort } from './notes-sort';
 import { DEFAULT_READING_WIDTH, isReadingWidth, type ReadingWidth } from './reading-width';
@@ -122,9 +112,8 @@ export interface WorkspaceSettings {
   /**
    * The interface's visual language, independent of light or dark.
    *
-   * This is separate from `appearance` and from `exportLayout.theme`: one
-   * decides the material and geometry, one decides light/dark, and the last
-   * decides how exported documents look.
+   * This is separate from `appearance`: one decides the material and geometry,
+   * the other decides light/dark.
    */
   readonly interfaceTheme?: InterfaceThemeId;
   /**
@@ -227,14 +216,6 @@ export interface WorkspaceSettings {
    * timeline while another, used for reading, resumes.
    */
   readonly startup?: StartupPlacement;
-  /**
-   * How exported documents look and print (`F-OI-002`).
-   *
-   * Beside the notes rather than in the browser, because an export is the
-   * user's material leaving the workspace: the theme they chose for it should
-   * travel with the workspace the way the granularity does.
-   */
-  readonly exportLayout?: ExportLayout;
   /**
    * Global capture chords the desktop shell registers (`F-CI-004`, `ADR-0012`).
    *
@@ -369,13 +350,6 @@ export interface WorkspaceSettings {
    * editor inside them.
    */
   readonly renderValues?: boolean;
-  /**
-   * A retired document-information display preference.
-   *
-   * @deprecated Document information is always inline Org source (`ADR-0330`).
-   * The field remains so settings files written by older versions still load.
-   */
-  readonly metadataDisplay?: MetadataDisplay;
   /**
    * How wide a document is allowed to be (`ADR-0059`).
    *
@@ -630,7 +604,6 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   tasksLayout: 'list',
   chatPlacement: 'dock',
   startup: 'resume',
-  exportLayout: DEFAULT_EXPORT_LAYOUT,
   captureShortcuts: DEFAULT_CAPTURE_SHORTCUTS,
   contextCapture: true,
   tagRules: [],
@@ -645,7 +618,6 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   headingIndent: DEFAULT_HEADING_INDENT,
   sourceFrameStyle: DEFAULT_SOURCE_FRAME_STYLE,
   renderValues: DEFAULT_RENDER_VALUES,
-  metadataDisplay: DEFAULT_METADATA_DISPLAY,
   readingWidth: DEFAULT_READING_WIDTH,
   textSize: DEFAULT_TEXT_SIZE,
 } as const satisfies WorkspaceSettings;
@@ -694,7 +666,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly tasksLayout?: unknown;
     readonly chatPlacement?: unknown;
     readonly startup?: unknown;
-    readonly exportLayout?: unknown;
     readonly tagRules?: unknown;
     readonly calendarSources?: unknown;
     readonly currentChatId?: unknown;
@@ -706,7 +677,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly headingIndent?: unknown;
     readonly sourceFrameStyle?: unknown;
     readonly renderValues?: unknown;
-    readonly metadataDisplay?: unknown;
     readonly readingWidth?: unknown;
     readonly textSize?: unknown;
   };
@@ -773,7 +743,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     startup: isStartupPlacement(record.startup)
       ? record.startup
       : DEFAULT_WORKSPACE_SETTINGS.startup,
-    exportLayout: parseExportLayout(record.exportLayout),
     // One rule for the chords, in the package that also reads it for the shell.
     captureShortcuts: readCaptureShortcuts(text),
     contextCapture: readContextCapture(text),
@@ -811,9 +780,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     renderValues: isRenderValues(record.renderValues)
       ? record.renderValues
       : DEFAULT_WORKSPACE_SETTINGS.renderValues,
-    metadataDisplay: isMetadataDisplay(record.metadataDisplay)
-      ? record.metadataDisplay
-      : DEFAULT_WORKSPACE_SETTINGS.metadataDisplay,
     readingWidth: isReadingWidth(record.readingWidth)
       ? record.readingWidth
       : DEFAULT_WORKSPACE_SETTINGS.readingWidth,

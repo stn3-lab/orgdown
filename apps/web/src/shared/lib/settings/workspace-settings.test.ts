@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CAPTURE_SHORTCUTS } from '@orgdown/orgdown-core';
 import { CALENDAR_SOURCE_KEYS } from './calendar-sources';
 import { DEFAULT_PREVIEW_MODE } from './preview-mode';
-import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import {
   DEFAULT_WORKSPACE_SETTINGS,
@@ -32,7 +31,6 @@ describe('parseWorkspaceSettings', () => {
       tasksLayout: 'list',
       chatPlacement: 'dock',
       startup: 'resume',
-      exportLayout: DEFAULT_EXPORT_LAYOUT,
       captureShortcuts: DEFAULT_CAPTURE_SHORTCUTS,
       contextCapture: true,
       tagRules: [],
@@ -52,7 +50,6 @@ describe('parseWorkspaceSettings', () => {
       headingIndent: 'by-level',
       sourceFrameStyle: 'dashed',
       renderValues: false,
-      metadataDisplay: 'structured',
       readingWidth: 'comfortable',
       textSize: 'default',
     });
@@ -85,7 +82,6 @@ describe('parseWorkspaceSettings', () => {
       tasksLayout: 'list',
       chatPlacement: 'dock',
       startup: 'resume',
-      exportLayout: DEFAULT_EXPORT_LAYOUT,
       captureShortcuts: DEFAULT_CAPTURE_SHORTCUTS,
       contextCapture: true,
       tagRules: [],
@@ -105,7 +101,6 @@ describe('parseWorkspaceSettings', () => {
       headingIndent: 'by-level',
       sourceFrameStyle: 'dashed',
       renderValues: false,
-      metadataDisplay: 'structured',
       readingWidth: 'comfortable',
       textSize: 'default',
     });
@@ -376,25 +371,6 @@ describe('parseWorkspaceSettings', () => {
     expect(parseWorkspaceSettings('{"preferredAgent":""}').preferredAgent).toBeNull();
   });
 
-  it('reads the export layout, field by field', () => {
-    expect(parseWorkspaceSettings('{"exportLayout":{"theme":"night"}}').exportLayout).toEqual({
-      ...DEFAULT_EXPORT_LAYOUT,
-      theme: 'night',
-    });
-
-    /*
-     * A file written by an older version, or edited by hand, keeps the choices
-     * it still understands: one unknown word must not reset the rest.
-     */
-    expect(
-      parseWorkspaceSettings('{"exportLayout":{"page":"A3","margin":"wide"}}').exportLayout,
-    ).toEqual({ ...DEFAULT_EXPORT_LAYOUT, margin: 'wide' });
-
-    expect(parseWorkspaceSettings('{"exportLayout":"A4"}').exportLayout).toEqual(
-      DEFAULT_EXPORT_LAYOUT,
-    );
-  });
-
   it('falls back to defaults for corrupt or unknown input', () => {
     expect(parseWorkspaceSettings('not json')).toEqual(DEFAULT_WORKSPACE_SETTINGS);
     expect(parseWorkspaceSettings('[]')).toEqual(DEFAULT_WORKSPACE_SETTINGS);
@@ -422,13 +398,6 @@ describe('read/writeWorkspaceSettings', () => {
       tasksLayout: 'board',
       chatPlacement: 'off',
       startup: 'resume',
-      exportLayout: {
-        theme: 'serif',
-        page: 'letter',
-        orientation: 'landscape',
-        margin: 'wide',
-        textSize: 'large',
-      },
       captureShortcuts: { blank: 'Alt+C', context: 'Alt+V' },
       contextCapture: false,
       tagRules: [{ name: '会议跟进', query: 'tag:会议', add: ['待跟进'], enabled: false }],
@@ -448,7 +417,6 @@ describe('read/writeWorkspaceSettings', () => {
       headingIndent: 'by-level',
       sourceFrameStyle: 'dashed',
       renderValues: false,
-      metadataDisplay: 'structured',
       readingWidth: 'comfortable',
       textSize: 'default',
     });
@@ -468,13 +436,6 @@ describe('read/writeWorkspaceSettings', () => {
       tasksLayout: 'board',
       chatPlacement: 'off',
       startup: 'resume',
-      exportLayout: {
-        theme: 'serif',
-        page: 'letter',
-        orientation: 'landscape',
-        margin: 'wide',
-        textSize: 'large',
-      },
       captureShortcuts: { blank: 'Alt+C', context: 'Alt+V' },
       contextCapture: false,
       tagRules: [{ name: '会议跟进', query: 'tag:会议', add: ['待跟进'], enabled: false }],
@@ -494,7 +455,6 @@ describe('read/writeWorkspaceSettings', () => {
       headingIndent: 'by-level',
       sourceFrameStyle: 'dashed',
       renderValues: false,
-      metadataDisplay: 'structured',
       readingWidth: 'comfortable',
       textSize: 'default',
     });

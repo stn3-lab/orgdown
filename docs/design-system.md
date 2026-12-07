@@ -32,7 +32,7 @@ drift; if something needs to be seen, it gets a story.
 
 An **exported document** is not part of this interface. It has to stand on its
 own years later, on a machine that never ran OrgDown, so its palette lives with
-the exporter (`packages/orgdown-export/src/layout.ts`) and is deliberately not
+the removed exporter (`packages/orgdown-export/src/layout.ts`, Wave 1B) and is deliberately not
 imported from the app's tokens: a change to the app's colours must not silently
 restyle files a user already sent to someone. Print is the one place the two
 agree — both are ink on white paper.
@@ -530,15 +530,15 @@ an empty grid column beside the panel (`ADR-0313`). When the rail folds, the
 page's own margin returns as one wrapped row above the panel. The margin **chooses** a section rather than
 listing all of them — the page renders exactly one at a time, the chosen name on
 the shared selected-choice variant with `aria-current="true"`. The choice is
-the address, `/settings?section=settings-export`, written with `replace` so the
+the address, `/settings?section=settings-appearance`, written with `replace` so the
 back button does not collect sections; bare `/settings` is 工作区, and an unknown
 id falls back to it. The fallback row and the window do not scroll sideways.
 
 A margin is read by the name of the subject, not of the setting: the journal's
 granularity is filed under **时间线**, the word somebody looking for it uses, and
 记录周期 survives as the wording of a value inside the section. The names are
-工作区 / 外观 / 编辑 / 启动 / 时间线 / 采集 / 智能 / 数据与导出 / 转写 / 插件 — the
-rehearsal's, plus the two subjects this product has that it does not.
+工作区 / 外观 / 编辑 / 启动 / 时间线 / 采集 / 智能 / 转写 — the rehearsal's, plus the
+subjects this product has that it does not.
 The editor's own grammar — editing mode, persistent fold gutter, source-frame
 border and value shapes — has its own **编辑** section rather than sharing
 **外观** with the window and reading page.

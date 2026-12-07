@@ -72,7 +72,7 @@ permission model exists to prevent.
 | Capability | From | To | Because |
 | :--- | :--- | :--- | :--- |
 | Calendar subscription / ICS (`ADR-0037`) | L1 built-in | **L4 connector**, over an L1 fetch port | It needs the network and somebody else's format; it is a connector (`F-OI-003`) |
-| Importers (`packages/orgdown-import`) | L1 library | **Split**: markdown/html/opml stay L1; `.docx`, Notion, Zotero tier move **L4** | The three everyday formats are the loop; other people's formats are plugins (`F-DP-003` US5) |
+| Importers | L1 library | **Removed in Wave 1B**: the import and export packages were deleted with the pipeline | The free editor reads and writes Org only (`ADR-0349`) |
 | Voice transcription's engine | L1 service | **Stays L1**, and becomes the first named **engine port** so a plugin can replace it | The dependency is heavy and local; the surface (record, transcribe) is the loop |
 | Exporters | L0/L1 | **Stay core**; extra formats are L4 renderers | The five shipped formats are the output gate: deterministic, dependency-free, permission-free |
 | SRS, flashcards, derivatives, audio, video | "plugin tier" (unbuilt) | **L4**, with their state in the text or a workspace carrier | Named tier becomes a rule: no knowledge lives in a plugin's private store (`ADR-0002`) |

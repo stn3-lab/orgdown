@@ -32,12 +32,8 @@ import NotesPage from './NotesPage';
 
 const workspaceRef = vi.hoisted(() => ({ current: null as Workspace | null }));
 /** Captures what an export hands to the download helper. */
-const downloadText = vi.hoisted(() => vi.fn());
 /** Captures what a binary export hands over, e.g. Word. */
-const downloadBytes = vi.hoisted(() => vi.fn());
 
-vi.mock('@/shared/lib/dom/download-text', () => ({ downloadText }));
-vi.mock('@/shared/lib/dom/download-bytes', () => ({ downloadBytes }));
 
 /** Reads the one projection CodeMirror currently has in the document. */
 const visibleText = (node: Node): string => node.textContent ?? '';
@@ -865,127 +861,6 @@ describe('mentions that nobody linked yet', () => {
 });
 
 describe('a note and the graph around it', () => {
-  it('exports the whole note under its own name', async () => {
-    seed();
-    downloadText.mockClear();
-    const user = userEvent.setup();
-    renderApp();
-    await screen.findByRole('heading', { name: 'Reading notes' });
-
-    await user.click(screen.getByRole('button', { name: '导出文稿' }));
-    await user.click(screen.getByRole('menuitem', { name: '整篇（Markdown）' }));
-
-    /*
-     * Named after the note rather than after the action: someone who exports
-     * three things should not get "orgdown-export.md" three times.
-     */
-    expect(downloadText).toHaveBeenCalledWith(
-      'reading-notes.md',
-      '# Reading notes\n\nwhat I kept\n',
-      'text/markdown;charset=utf-8',
-    );
-  });
-
-  it('shows the export before writing it', async () => {
-    /*
-     * `F-OI-001` (`ADR-0156`): choosing a format or a theme used to mean writing
-     * a file to find out what came out. The preview is the export's own output —
-     * the same renderer, the same document, the same layout — so what the user
-     * looks at is what they would download.
-     */
-    seed(['* Summary', '  it works', ''].join('\n'));
-    const user = userEvent.setup();
-    renderApp();
-    await screen.findByRole('heading', { name: 'Reading notes' });
-
-    await user.click(screen.getByRole('button', { name: '导出文稿' }));
-    await user.click(screen.getByRole('menuitem', { name: '预览…' }));
-
-    const frame = await screen.findByTitle('导出预览');
-    const html = frame.getAttribute('srcdoc') ?? '';
-    expect(html).toContain('<h1>Reading notes</h1>');
-    expect(html).toContain('it works');
-    // The workspace's layout is the one previewed, not the default.
-    expect(html).toContain('@page');
-
-    // The other text shape is the file's own source, shown as it would be written.
-    await user.click(screen.getByRole('button', { name: 'Markdown' }));
-    expect(screen.getByText(/# Reading notes/u)).toBeInTheDocument();
-  });
-
-  it('exports the note as a Word file, package and all', async () => {
-    seed(['* Summary', '  it works', '', '- 一', ''].join('\n'));
-    downloadBytes.mockClear();
-    const user = userEvent.setup();
-    renderApp();
-    await screen.findByRole('heading', { name: 'Reading notes' });
-
-    await user.click(screen.getByRole('button', { name: '导出文稿' }));
-    await user.click(screen.getByRole('menuitem', { name: '整篇（Word）' }));
-
-    /*
-     * Word is a package rather than text (`F-DP-006` US-DP-006.3): the bytes go
-     * to the binary download, and the file it makes is a zip — `PK` is the
-     * signature every reader looks for first.
-     */
-    await waitFor(() => expect(downloadBytes).toHaveBeenCalled());
-    const [fileName, bytes, mimeType] = downloadBytes.mock.calls[0] as [
-      string,
-      Uint8Array,
-      string,
-    ];
-    expect(fileName).toBe('reading-notes.docx');
-    expect(mimeType).toContain('wordprocessingml.document');
-    expect(String.fromCharCode(...bytes.slice(0, 2))).toBe('PK');
-    expect(bytes.length).toBeGreaterThan(1000);
-  });
-
-  it('exports the note as a book, with the mimetype where a reader looks', async () => {
-    seed(['* Summary', '  it works', '', '- 一', ''].join('\n'));
-    downloadBytes.mockClear();
-    const user = userEvent.setup();
-    renderApp();
-    await screen.findByRole('heading', { name: 'Reading notes' });
-
-    await user.click(screen.getByRole('button', { name: '导出文稿' }));
-    await user.click(screen.getByRole('menuitem', { name: '整篇（EPUB）' }));
-
-    /*
-     * An EPUB is told apart from any other zip by its first entry, which the
-     * official validator checks and so does this (`ADR-0086`).
-     */
-    await waitFor(() => expect(downloadBytes).toHaveBeenCalled());
-    const [fileName, bytes, mimeType] = downloadBytes.mock.calls[0] as [
-      string,
-      Uint8Array,
-      string,
-    ];
-    expect(fileName).toBe('reading-notes.epub');
-    expect(mimeType).toBe('application/epub+zip');
-    expect(new TextDecoder().decode(bytes.slice(38, 58))).toBe('application/epub+zip');
-  });
-
-  it('exports one section on its own, leaving the rest of the note out', async () => {
-    seed(['* Summary', '  it works', '* Follow ups', '  ask about the numbers'].join('\n'));
-    downloadText.mockClear();
-    const user = userEvent.setup();
-    renderApp();
-    await screen.findByRole('heading', { name: 'Reading notes' });
-
-    await user.click(screen.getByRole('button', { name: '导出文稿' }));
-    await user.click(screen.getByRole('menuitem', { name: '只导出某一节…' }));
-
-    // The dialog asks "which one?" with the note's own headings.
-    const dialog = await screen.findByRole('dialog', { name: '导出某一节' });
-    await user.click(within(dialog).getByRole('button', { name: 'Summary' }));
-
-    const [fileName, text] = downloadText.mock.calls[0] as [string, string];
-    expect(fileName).toBe('summary.md');
-    // The section's own headline became the document's title, once.
-    expect(text).toBe('# Summary\n\n  it works\n');
-    expect(text).not.toContain('Follow ups');
-  });
-
   it('shows what in the workspace points at it', async () => {
     seed();
     renderApp();
@@ -1224,35 +1099,6 @@ describe('a note and the graph around it', () => {
 });
 
 describe('linking to another note while writing', () => {
-  it('offers to export the selection, but only once something is selected', async () => {
-    seed('一段要导出的文字');
-    downloadText.mockClear();
-    const user = userEvent.setup();
-    renderApp();
-
-    // Nothing selected: the rows are there, and inert.
-    await user.click(await screen.findByRole('button', { name: '导出文稿' }));
-    expect(screen.getByRole('menuitem', { name: '选中的内容（Markdown）' })).toBeDisabled();
-    await user.keyboard('{Escape}');
-
-    const editor = await screen.findByLabelText('文稿正文');
-    await user.click(editor);
-    await user.keyboard('{Control>}a{/Control}');
-
-    await user.click(screen.getByRole('button', { name: '导出文稿' }));
-    const row = screen.getByRole('menuitem', { name: '选中的内容（Markdown）' });
-    expect(row).toBeEnabled();
-    await user.click(row);
-
-    /*
-     * What leaves is the selection, named after its own first line — the third
-     * scope the specification names, next to the whole note and one section.
-     */
-    const [fileName, text] = downloadText.mock.calls[0] as [string, string];
-    expect(fileName).toBe('一段要导出的文字.md');
-    expect(text).toContain('一段要导出的文字');
-  });
-
   /*
    * The same picker the composer has (`F-OE-009`), on the surface where notes
    * are actually written: a note that can point at its neighbours is a note in a

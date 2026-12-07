@@ -461,48 +461,6 @@ const mentionsTag = (document: QueryDocument, tag: string): boolean =>
   (document.tags ?? []).some((candidate) => matchesTagPath(candidate.toLowerCase(), tag));
 
 /**
- * The note a cluster is named after (`ADR-0126`).
- *
- * A note's name cannot contain a slash: `noteSlug` turns one into a dash and
- * `parseNotePath` refuses a path with a directory in it
- * (`packages/orgdown-core/src/notes/paths.ts`). So the note a cluster points at
- * is the one named by the **last segment** — `项目A` for `工作/项目A`.
- *
- * @param name - The cluster's name.
- * @returns The name of its note.
- */
-export const clusterNoteName = (name: string): string =>
-  name.split('/').filter((segment) => segment !== '').pop() ?? name;
-
-/** How a document belongs to a cluster: by the tag, by a link, or both. */
-export interface ClusterBelonging {
-  /** It carries the tag, or one written under it. */
-  readonly byTag: boolean;
-  /** It points at the note with that name. */
-  readonly byLink: boolean;
-}
-
-/**
- * Whether one document belongs to one cluster, and how.
- *
- * The rule lives here — beside the tag matcher and the link filter it is made of
- * — because two callers ask it: the `cluster:` filter wants a yes or no, and the
- * cluster's page wants the *why* for each row (`ADR-0126`). One rule, two
- * questions; a second copy would eventually disagree with the first.
- *
- * @param document - Document to test.
- * @param name - The cluster's name.
- * @returns Which of the two memberships hold.
- */
-export const clusterBelonging = (document: QueryDocument, name: string): ClusterBelonging => ({
-  byTag: mentionsTag(document, name.toLowerCase()),
-  byLink: (document.targets ?? []).some((target) => {
-    const wanted = `note:${clusterNoteName(name)}`.toLowerCase();
-    return target.toLowerCase() === wanted;
-  }),
-});
-
-/**
  * Reports whether one filter matches.
  * @param document - Document to test.
  * @param filter - Filter to apply.
@@ -623,8 +581,18 @@ const matchesFilter = (
        * learning a second syntax. Either half is enough — a document belongs by
        * carrying the name or by pointing at it.
        */
-      const belonging = clusterBelonging(document, filter.value);
-      return belonging.byTag || belonging.byLink;
+      const name = filter.value;
+      /*
+       * A note's name cannot contain a slash (`packages/orgdown-core/src/notes/
+       * paths.ts`), so the note a cluster points at is named by the last
+       * segment — `项目A` for `工作/项目A`.
+       */
+      const noteName = name.split('/').filter((segment) => segment !== '').pop() ?? name;
+      const byTag = mentionsTag(document, name.toLowerCase());
+      const byLink = (document.targets ?? []).some(
+        (target) => target.toLowerCase() === `note:${noteName}`.toLowerCase(),
+      );
+      return byTag || byLink;
     }
 
     case 'prop': {
@@ -717,7 +685,7 @@ const evidenceLine = (document: QueryDocument, filters: readonly QueryFilter[]):
     if (named !== undefined) {
       return named.trim();
     }
-    const segment = clusterNoteName(name).toLowerCase();
+    const segment = (name.split('/').filter((part) => part !== '').pop() ?? name).toLowerCase();
     const reference = lines.find(
       (candidate) =>
         candidate.toLowerCase().includes(`orgdown://note/${segment}`) ||

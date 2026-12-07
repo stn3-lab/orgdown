@@ -12,15 +12,12 @@ import { useLatest, useMemoizedFn, useRequest } from 'ahooks';
 import {
   ArrowUpRight,
   CornerDownRight,
-  Download,
   Link2,
   Unlink,
 } from 'lucide-react';
 import { PanelRightClose } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
 import {
-  useAttachmentRepository,
   useEditHistory,
   useJournalRepository,
   useNoteRepository,
@@ -28,7 +25,6 @@ import {
 } from '@/app/providers/use-workspace-repositories';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { DEFAULT_EDITOR_MODE } from '@/shared/lib/settings/editor-mode';
-import { blobBytes } from '@/shared/lib/storage/blob-bytes';
 import {
   externalChangeState,
   subscribeToExternalChanges,
@@ -53,8 +49,6 @@ import { blockRangeAround, cutRange } from '@orgdown/orgdown-core';
 import { useAttachmentStore } from '@/features/attachment-paste/hooks/use-attachment-store';
 import { refusalSentence } from '@/features/attachment-paste/model/storable-attachment';
 import { spacedSnippet } from '@/shared/lib/text/insert-at-caret';
-import ExportPreviewDialog from '@/features/journal-export/components/ExportPreviewDialog';
-import ExportSectionDialog from '@/features/journal-export/components/ExportSectionDialog';
 import LinkMenu from '@/features/link-completion/components/LinkMenu';
 import { useLinkCompletion } from '@/features/link-completion';
 import {
@@ -65,18 +59,7 @@ import {
   type SlashFragment,
 } from '@/features/slash-commands';
 import SlashMenu from '@/features/slash-commands/components/SlashMenu';
-import {
-  exportDocumentFile,
-  noteDocument,
-  resolveExportBody,
-  sectionDocument,
-  selectionDocument,
-  type DocumentFormat,
-  type ExportDocument,
-} from '@/features/journal-export/model/export-document';
-import { downloadBytes } from '@/shared/lib/dom/download-bytes';
 import { formatJournalDay } from '@/shared/lib/date/format-captured-at';
-import { downloadText } from '@/shared/lib/dom/download-text';
 import { useOpenLink } from '@/shared/lib/org/use-open-link';
 import { useNoteNames } from '@/shared/lib/org/note-names';
 import { classifyLink } from '@/shared/lib/org/classify-link';
@@ -285,7 +268,7 @@ const ReferenceList = ({
 const NotePage = () => {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
-  const { status, settings, storage } = useWorkspace();
+  const { status, settings } = useWorkspace();
   const [searchParams, setSearchParams] = useSearchParams();
   const repository = useNoteRepository();
   const journalRepository = useJournalRepository();
@@ -326,10 +309,6 @@ const NotePage = () => {
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
-  /** Whether the section picker is open (`F-OI-001` US-OI-001.6). */
-  const [isPickingSection, setIsPickingSection] = useState(false);
-  /** Whether the export is being looked at before it is written (`ADR-0156`). */
-  const [isPreviewingExport, setIsPreviewingExport] = useState(false);
   /**
    * The editor's selection, when there is one (`F-OI-001` US-OI-001.6).
    *
@@ -999,15 +978,6 @@ const NotePage = () => {
     [currentSnapshot, currentSource],
   );
   /*
-   * The export dialog receives this object on every page render. Keeping its
-   * identity stable prevents a closed preview from treating unrelated state as
-   * a new document and re-rendering the whole export in the background.
-   */
-  const exportDoc = useMemo(
-    () => noteDocument({ title: currentTitle, body: current }),
-    [current, currentTitle],
-  );
-  /*
    * Whether the text on screen is ahead of the file the reference index read.
    * Its line numbers describe the saved version until the next save lands.
    */
@@ -1028,9 +998,9 @@ const NotePage = () => {
 
   /*
    * What the chat may read while this page is open (`F-IA-009`, `ADR-0026`):
-   * the text the user has selected. It comes from the same report the export
-   * menu uses — the editor is the only thing that knows where a selection starts
-   * and ends — and it is offered as a chip rather than assumed.
+   * the text the user has selected. It comes from the editor's own report — the
+   * only thing that knows where a selection starts and ends — and it is offered
+   * as a chip rather than assumed.
    */
   const chatContext = useMemo<readonly ChatContextItem[]>(() => {
     const text =
@@ -1189,7 +1159,6 @@ const NotePage = () => {
   });
   const { store } = useAttachmentStore({ noteId: slug });
   /** For the export that embeds a picture rather than linking it (`F-DP-006`). */
-  const attachments = useAttachmentRepository();
 
   /** The picker `/图片` opens; the command cannot carry a file it has not got. */
   const attachmentInputRef = useRef<HTMLInputElement>(null);
@@ -1448,59 +1417,6 @@ const NotePage = () => {
       cancelAnimationFrame(frame);
     };
   }, [section, data?.body]);
-
-  /**
-   * Writes one document out of the app (`F-OI-001`).
-   *
-   * What leaves is what is on screen, including edits the editor has not saved
-   * yet: an export is the user saying "this, as it stands". Nothing is written
-   * back to the workspace, so exporting cannot change the note.
-   */
-  const exportDocument = useMemoizedFn((doc: ExportDocument, format: DocumentFormat) => {
-    void (async () => {
-      /*
-       * `#+INCLUDE:` lines are expanded before the document leaves (`F-OE-006`
-       * US5): what is on screen is what is exported, and the passage another
-       * file holds is part of what is on screen. An include that cannot be
-       * expanded stays in the file **as written** — an export that silently
-       * dropped it would be a document that lies about what it is made of.
-       */
-      const resolved = await resolveExportBody(doc, (path) =>
-        storage.readText(path).then(
-          (text) => text ?? null,
-          () => null,
-        ),
-      );
-      const file = await exportDocumentFile(
-        resolved,
-        format,
-        settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT,
-        {
-          /*
-           * Word carries a picture rather than its link (`F-DP-006`
-           * US-DP-006.3), and the bytes are the workspace's business: the export
-           * model renders text, and the repository is what can read a file.
-           */
-          loadAsset: async (path) => {
-            const blob = await attachments.read(path);
-            if (blob === null) {
-              return null;
-            }
-            return {
-              bytes: await blobBytes(blob),
-              contentType: blob.type === '' ? 'application/octet-stream' : blob.type,
-            };
-          },
-        },
-      );
-
-      if (file.kind === 'text') {
-        downloadText(file.fileName, file.text, file.mimeType);
-      } else {
-        downloadBytes(file.fileName, file.bytes, file.mimeType);
-      }
-    })();
-  });
 
   /**
    * Turns one mention into a link (`F-OE-009`).
@@ -1902,10 +1818,9 @@ const NotePage = () => {
       actions={
         <>
           {/*
-            One action, one menu, and the way back (`ADR-0285`): reading is what
-            this page is for, export is what leaves it, and the rest are one
-            deliberate step away. Thirteen equally weighted glyphs made the
-            header a row nobody read.
+            One action and the way back (`ADR-0285`): reading is what this page
+            is for, and the rest are one deliberate step away. Thirteen equally
+            weighted glyphs made the header a row nobody read.
           */}
             {isConfirmingDelete ? (
               <>
@@ -1945,108 +1860,7 @@ const NotePage = () => {
                     材料
                   </button>
                 )}
-                <OverflowMenu
-                  label="导出文稿"
-                  triggerClassName={PAGE_ICON_ACTION_CLASS}
-                  icon={<Download size={16} />}
-                  items={[
-                    {
-                      id: 'note-markdown',
-                      label: '整篇（Markdown）',
-                      onSelect: () => {
-                        exportDocument(exportDoc, 'markdown');
-                      },
-                    },
-                    {
-                      id: 'note-html',
-                      label: '整篇（HTML）',
-                      onSelect: () => {
-                        exportDocument(exportDoc, 'html');
-                      },
-                    },
-                    {
-                      /*
-                       * The format people ask for when the note has to become a
-                       * document somebody else edits (`US-DP-006.3`): headings,
-                       * lists and tables arrive as Word's own, and a picture in
-                       * the note arrives as the picture.
-                       */
-                      id: 'note-docx',
-                      label: '整篇（Word）',
-                      onSelect: () => {
-                        exportDocument(exportDoc, 'docx');
-                      },
-                    },
-                    {
-                      /*
-                       * A book, for reading somewhere that is not a desk
-                       * (`F-DP-006` US2): the same document, packaged with its
-                       * pictures, a stylesheet and a navigation document.
-                       */
-                      id: 'note-epub',
-                      label: '整篇（EPUB）',
-                      onSelect: () => {
-                        exportDocument(exportDoc, 'epub');
-                      },
-                    },
-                    {
-                      /*
-                       * The question the menu could not answer before: "what will
-                       * this look like when it leaves?" Choosing between Markdown
-                       * and HTML, or between themes, used to mean writing a file
-                       * to find out (`ADR-0156`).
-                       */
-                      id: 'note-preview',
-                      label: '预览…',
-                      onSelect: () => setIsPreviewingExport(true),
-                    },
-                    {
-                      id: 'note-section',
-                      label: '只导出某一节…',
-                      onSelect: () => setIsPickingSection(true),
-                    },
-                    {
-                      /*
-                       * Always visible, inert until something is selected: a row
-                       * that appears out of nowhere teaches nobody that
-                       * selecting text is a way to choose a scope.
-                       */
-                      id: 'selection-markdown',
-                      label: '选中的内容（Markdown）',
-                      disabled: selection === null,
-                      onSelect: () => {
-                        if (selection === null) {
-                          return;
-                        }
-                        exportDocument(
-                          selectionDocument(
-                            current.slice(selection.from, selection.to),
-                            currentTitle,
-                          ),
-                          'markdown',
-                        );
-                      },
-                    },
-                    {
-                      id: 'selection-html',
-                      label: '选中的内容（HTML）',
-                      disabled: selection === null,
-                      onSelect: () => {
-                        if (selection === null) {
-                          return;
-                        }
-                        exportDocument(
-                          selectionDocument(
-                            current.slice(selection.from, selection.to),
-                            currentTitle,
-                          ),
-                          'html',
-                        );
-                      },
-                    },
-                  ]}
-                />
-                {/* Deleting is the only document action left outside export. */}
+                {/* Deleting is the one document action that leaves the page. */}
                 <OverflowMenu
                   label="更多文稿操作"
                   triggerClassName={PAGE_ICON_ACTION_CLASS}
@@ -2492,22 +2306,6 @@ const NotePage = () => {
           void moveBlockTo(target.slug, null);
         }}
         onClose={() => setPicker(null)}
-      />
-
-      <ExportPreviewDialog
-        open={isPreviewingExport}
-        doc={exportDoc}
-        layout={settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT}
-        onClose={() => setIsPreviewingExport(false)}
-      />
-
-      <ExportSectionDialog
-        open={isPickingSection}
-        onClose={() => setIsPickingSection(false)}
-        body={current}
-        onExport={(subtree, format) => {
-          exportDocument(sectionDocument(subtree), format);
-        }}
       />
 
     </DocumentSurface>

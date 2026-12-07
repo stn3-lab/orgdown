@@ -8,7 +8,6 @@ import {
   Check,
   ChevronRight,
   Clock,
-  Download,
   FolderOpen,
   LayoutGrid,
   List,
@@ -17,11 +16,9 @@ import {
   Plus,
   SlidersHorizontal,
   Sparkles,
-  Upload,
 } from 'lucide-react';
 import { expandTemplate, readTemplateBlanks, type TemplateBlank } from '@orgdown/orgdown-core';
 import {
-  useAttachmentRepository,
   useEditHistory,
   useNoteRepository,
   useWorkspaceRevision,
@@ -46,18 +43,6 @@ import { formatRelativeTime } from '@/shared/lib/date/format-relative-time';
 import { readableText } from '@/shared/lib/text/preview';
 import { sortNotes } from '@/features/notes-grid/model/sort-notes';
 import OverflowMenu, { type OverflowMenuItem } from '@/shared/components/OverflowMenu';
-import { DEFAULT_EXPORT_LAYOUT } from '@orgdown/orgdown-export';
-import ImportNotesDialog, {
-  type ImportOutcome,
-  type ImportProgress,
-} from '@/features/note-import/components/ImportNotesDialog';
-import { rewriteMediaLinks, type ImportPlan } from '@/features/note-import/model/import-notes';
-import { exportToHtmlDocument } from '@/features/journal-export/model/export-to-html';
-import { exportToMarkdown } from '@/features/journal-export/model/export-to-markdown';
-import { downloadText } from '@/shared/lib/dom/download-text';
-import { downloadBytes } from '@/shared/lib/dom/download-bytes';
-import { exportBookToEpub, exportNoteArchive } from '@orgdown/orgdown-export';
-import { attachmentLoader } from '@/features/journal-export/model/attachment-loader';
 import { useTemplates } from '@/features/templates/hooks/use-templates';
 import TemplateBlanksDialog from '@/features/templates/components/TemplateBlanksDialog';
 import type { TemplateSummary } from '@/features/templates/model/templates';
@@ -164,7 +149,6 @@ const NoteLedgerRow = ({ card, modifiedAt, pinned = false, onTogglePin }: NoteLe
  */
 const NotesPage = () => {
   const repository = useNoteRepository();
-  const attachments = useAttachmentRepository();
   const { status, settings, updateSettings } = useWorkspace();
   const documents = useOpenDocuments();
   const navigate = useNavigate();
@@ -261,82 +245,6 @@ const NotesPage = () => {
     next.delete('new');
     setSearchParams(next, { replace: true });
   }, [requestedNew, searchParams, setSearchParams]);
-
-  /** Whether the import dialog is open (`F-DP-006` US1). */
-  const [isImporting, setIsImporting] = useState(false);
-
-  /**
-   * Writes what an import planned (`F-DP-006` US1, `ADR-0077`).
-   *
-   * Two phases and one history step at the end: the media is copied first, so
-   * every note can point at the attachment that actually exists, and then the
-   * notes are written as one batch (`ADR-0016`). A file that fails is reported
-   * by name and does not stop the rest — importing somebody's vault is exactly
-   * where "one bad file aborts everything" wastes an hour.
-   *
-   * @param plan - What to create, and which media to copy.
-   * @param blobs - Source path → the file's bytes.
-   * @param onProgress - Called as the work moves.
-   * @returns What happened, including what did not.
-   */
-  const importNotes = useMemoizedFn(
-    async (
-      plan: ImportPlan,
-      blobs: ReadonlyMap<string, Blob>,
-      onProgress: (progress: ImportProgress) => void,
-    ): Promise<ImportOutcome> => {
-      const failures: string[] = [];
-      const wanted = plan.candidates;
-      const totalMedia = wanted.reduce((total, candidate) => total + candidate.media.length, 0);
-      let mediaDone = 0;
-      let copiedMedia = 0;
-      onProgress({ phase: 'media', done: 0, total: totalMedia });
-      onProgress({ phase: 'notes', done: 0, total: wanted.length });
-      const created = await repository.createMany(
-        wanted.map((candidate) => ({
-          title: candidate.title,
-          body: candidate.body,
-        })),
-        {
-          prepare: async (note, index) => {
-            const candidate = wanted[index];
-            if (candidate === undefined) {
-              return undefined;
-            }
-            const copied = new Map<string, string>();
-            for (const source of new Set(candidate.media)) {
-              const blob = blobs.get(source);
-              if (blob === undefined) {
-                failures.push(source);
-                mediaDone += 1;
-                onProgress({ phase: 'media', done: mediaDone, total: totalMedia });
-                continue;
-              }
-              const name = source.slice(source.lastIndexOf('/') + 1);
-              const extension = name.includes('.')
-                ? name.slice(name.lastIndexOf('.') + 1)
-                : 'bin';
-              try {
-                copied.set(
-                  source,
-                  await attachments.save(blob, extension, { noteId: note.slug }),
-                );
-                copiedMedia += 1;
-              } catch {
-                failures.push(source);
-              }
-              mediaDone += 1;
-              onProgress({ phase: 'media', done: mediaDone, total: totalMedia });
-            }
-            return rewriteMediaLinks(candidate.body, candidate.source, copied);
-          },
-        },
-      );
-      onProgress({ phase: 'notes', done: created.length, total: wanted.length });
-      refresh();
-      return { notes: created.length, media: copiedMedia, failures };
-    },
-  );
 
   /*
    * Two layouts, one list of notes. The choice is a workspace setting because it
@@ -489,95 +397,6 @@ const NotesPage = () => {
     run: () => redo(),
   });
 
-  /**
-   * Writes every note the list is showing as one document (`F-OI-001` AC6).
-   *
-   * What leaves is what the list holds — the filter included, so the same
-   * gesture exports one subject or the whole workspace. A zip of separate
-   * files is a different feature (it needs a zip writer); this is the readable
-   * document people actually send.
-   */
-  const exportAllNotes = useMemoizedFn((format: 'markdown' | 'html') => {
-    // The order is part of what the list shows, so the document keeps it.
-    const bundle = { entries: [], notes: ordered };
-    if (bundle.notes.length === 0) {
-      return;
-    }
-
-    if (format === 'html') {
-      downloadText(
-        'orgdown-notes.html',
-        exportToHtmlDocument(bundle, '文稿', settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT),
-        'text/html;charset=utf-8',
-      );
-      return;
-    }
-    downloadText(
-      'orgdown-notes.md',
-      exportToMarkdown(bundle, '文稿'),
-      'text/markdown;charset=utf-8',
-    );
-  });
-
-  /**
-   * Writes every note the list is showing as its own file, in a zip
-   * (`F-OI-001` AC6).
-   *
-   * The same scope as the one-document export — the filter included — because
-   * the two items sit in one menu, and a menu whose items export different
-   * things is a menu nobody can predict. Each note is rendered by the same
-   * exporter the single-document version uses, so a note is the same text
-   * whichever shape it leaves in.
-   */
-  /**
-   * Writes every note the list is showing as one book (`F-OI-001` US-OI-001.2).
-   *
-   * The same scope as the other items, and the same per-note rendering the other
-   * shapes use: a chapter is a note, and a reader gets a table of contents rather
-   * than a folder.
-   */
-  const exportNotesAsBook = useMemoizedFn(() => {
-    if (ordered.length === 0) {
-      return;
-    }
-    void exportBookToEpub(
-      {
-        /*
-         * The title page says what the reader is holding. The count comes from
-         * the chapters themselves, like the diary book's date range comes from
-         * its entries — never from the clock, because the same notes exported
-         * twice have to be the same bytes (`ADR-0085`).
-         */
-        title: `文稿 · 共 ${ordered.length} 篇`,
-        chapters: ordered.map((note) => ({ title: note.title, body: note.body })),
-      },
-      /*
-       * Pictures travel with the book (`ADR-0191`): the diary book has carried
-       * its photographs since `ADR-0154` and the Word export since `ADR-0085`,
-       * so a note book that turned them into file names was the same document
-       * answering the same question two ways. One that cannot be read keeps its
-       * label, exactly as it does there.
-       */
-      { loadAsset: attachmentLoader(attachments) },
-    ).then((bytes) => {
-      downloadBytes('orgdown-notes.epub', bytes, 'application/epub+zip');
-    });
-  });
-
-  const exportNotesArchive = useMemoizedFn((format: 'markdown' | 'html') => {
-    const bundle = { entries: [], notes: ordered };
-    if (bundle.notes.length === 0) {
-      return;
-    }
-
-    void exportNoteArchive(bundle, {
-      format,
-      layout: settings.exportLayout ?? DEFAULT_EXPORT_LAYOUT,
-    }).then((bytes) => {
-      downloadBytes('orgdown-notes.zip', bytes, 'application/zip');
-    });
-  });
-
   const viewMenuItems: readonly OverflowMenuItem[] = [
     {
       id: 'layout-list',
@@ -606,47 +425,6 @@ const NotesPage = () => {
       checked: order === 'recent',
       icon: order === 'recent' ? <Check size={14} /> : <ArrowDownWideNarrow size={14} />,
       onSelect: () => switchOrder('recent'),
-    },
-    {
-      id: 'notes-import',
-      label: '导入文稿',
-      icon: <Upload size={14} />,
-      onSelect: () => setIsImporting(true),
-    },
-    {
-      id: 'notes-markdown',
-      label: '所有文稿（Markdown）',
-      icon: <Download size={14} />,
-      disabled: visible.length === 0,
-      onSelect: () => exportAllNotes('markdown'),
-    },
-    {
-      id: 'notes-html',
-      label: '所有文稿（HTML）',
-      icon: <Download size={14} />,
-      disabled: visible.length === 0,
-      onSelect: () => exportAllNotes('html'),
-    },
-    {
-      id: 'notes-book',
-      label: '所有文稿（一本 EPUB）',
-      icon: <Download size={14} />,
-      disabled: visible.length === 0,
-      onSelect: () => exportNotesAsBook(),
-    },
-    {
-      id: 'notes-zip-markdown',
-      label: '所有文稿（压缩包 · md）',
-      icon: <Download size={14} />,
-      disabled: visible.length === 0,
-      onSelect: () => exportNotesArchive('markdown'),
-    },
-    {
-      id: 'notes-zip-html',
-      label: '所有文稿（压缩包 · html）',
-      icon: <Download size={14} />,
-      disabled: visible.length === 0,
-      onSelect: () => exportNotesArchive('html'),
     },
   ];
 
@@ -709,7 +487,7 @@ const NotesPage = () => {
               {order === 'recent' ? '最近编辑' : '按标题'}
             </span>
             <OverflowMenu
-              label="视图与文件"
+              label="视图与排序"
               icon={<SlidersHorizontal size={16} />}
               triggerClassName={PAGE_ICON_ACTION_CLASS}
               items={viewMenuItems}
@@ -1091,11 +869,6 @@ const NotesPage = () => {
           )}
         </aside>
       </div>
-      <ImportNotesDialog
-        open={isImporting}
-        onClose={() => setIsImporting(false)}
-        onImport={importNotes}
-      />
       {/*
         The template's questions (`ADR-0195`). The note is created on 「创建」,
         with the answers already in its body; cancelling leaves the title where

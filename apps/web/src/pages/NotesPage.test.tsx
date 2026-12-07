@@ -14,13 +14,7 @@ import NotesPage from './NotesPage';
 import NotePage from './NotePage';
 
 const workspaceRef = vi.hoisted(() => ({ current: null as Workspace | null }));
-/** Captures what an export hands to the download helper. */
-const downloadText = vi.hoisted(() => vi.fn());
-/** Captures what an archive export hands to the binary download helper. */
-const downloadBytes = vi.hoisted(() => vi.fn());
 
-vi.mock('@/shared/lib/dom/download-text', () => ({ downloadText }));
-vi.mock('@/shared/lib/dom/download-bytes', () => ({ downloadBytes }));
 
 vi.mock('@/app/providers/workspace-context', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/app/providers/workspace-context')>();
@@ -154,8 +148,8 @@ const readCreatedNotes = async (
 
 /** Opens the one menu that now owns view and file commands. */
 const openViewMenu = async (): Promise<void> => {
-  fireEvent.click(await screen.findByRole('button', { name: '视图与文件' }));
-  await screen.findByRole('menu', { name: '视图与文件' });
+  fireEvent.click(await screen.findByRole('button', { name: '视图与排序' }));
+  await screen.findByRole('menu', { name: '视图与排序' });
 };
 
 describe('NotesPage', () => {
@@ -256,132 +250,6 @@ describe('NotesPage', () => {
     // The choice belongs to the folder, like the layout: the same notes on
     // another machine open the way they were left (`F-OE-005`).
     expect(workspaceRef.current?.updateSettings).toHaveBeenCalledWith({ notesSort: 'recent' });
-  });
-
-  it('exports every note as one document, with what the list is showing', async () => {
-    useWorkspaceWith({
-      'notes/reading.org': noteFile('Reading notes', '间隔重复比死记硬背省时间 #reading'),
-      'notes/plan.org': noteFile('Plan', 'this week: ship the thing'),
-    });
-    downloadText.mockClear();
-    const user = userEvent.setup();
-    renderNotes();
-    await screen.findByRole('link', { name: 'Reading notes' });
-
-    // Narrowing the list narrows the export: what is on screen is what leaves.
-    const tags = await screen.findByRole('group', { name: '按标签筛选' });
-    await user.click(within(tags).getByRole('button', { name: /#reading/u }));
-    await openViewMenu();
-    await user.click(screen.getByRole('menuitem', { name: '所有文稿（Markdown）' }));
-
-    const [fileName, content] = downloadText.mock.calls[0] as [string, string];
-    expect(fileName).toBe('orgdown-notes.md');
-    expect(content).toContain('## Reading notes');
-    expect(content).toContain('间隔重复比死记硬背省时间');
-    expect(content).not.toContain('ship the thing');
-  });
-
-  it('exports HTML in the layout the workspace asked for', async () => {
-    useWorkspaceWith(
-      { 'notes/reading.org': noteFile('Reading notes', 'body') },
-      {
-        exportLayout: {
-          theme: 'serif',
-          page: 'a5',
-          orientation: 'portrait',
-          margin: 'wide',
-          textSize: 'large',
-        },
-      },
-    );
-    downloadText.mockClear();
-    const user = userEvent.setup();
-    renderNotes();
-    await screen.findByRole('link', { name: 'Reading notes' });
-
-    await openViewMenu();
-    await user.click(screen.getByRole('menuitem', { name: '所有文稿（HTML）' }));
-
-    const [fileName, content] = downloadText.mock.calls[0] as [string, string];
-    expect(fileName).toBe('orgdown-notes.html');
-    // One document, one layout: export settings apply to a bundle of notes
-    // exactly as they do to a single one.
-    expect(content).toContain('@page { size: A5; margin: 25mm; }');
-    expect(content).toContain('Georgia');
-  });
-
-  it('exports every note as its own file, in one archive', async () => {
-    useWorkspaceWith({
-      'notes/reading.org': noteFile('Reading notes', '间隔重复比死记硬背省时间'),
-      'notes/plan.org': noteFile('Plan', 'this week: ship the thing'),
-    });
-    downloadBytes.mockClear();
-    const user = userEvent.setup();
-    renderNotes();
-    await screen.findByRole('link', { name: 'Reading notes' });
-
-    await openViewMenu();
-    await user.click(
-      screen.getByRole('menuitem', { name: '所有文稿（压缩包 · md）' }),
-    );
-
-    /*
-     * The archive is written asynchronously (the platform's deflater), so the
-     * assertion is about what eventually reaches the download helper: a zip, and
-     * one entry per note — the archive's own index is where the names live, and
-     * the writer sets the UTF-8 flag, so a Chinese title is readable in the bytes.
-     */
-    await waitFor(() => expect(downloadBytes).toHaveBeenCalled());
-    const [fileName, bytes, mimeType] = downloadBytes.mock.calls[0] as [
-      string,
-      Uint8Array,
-      string,
-    ];
-    const archive = new TextDecoder().decode(bytes);
-
-    expect(fileName).toBe('orgdown-notes.zip');
-    expect(mimeType).toBe('application/zip');
-    expect(bytes[0]).toBe(0x50);
-    expect(archive).toContain('Reading notes.md');
-    expect(archive).toContain('Plan.md');
-    /*
-     * The bodies are deflated, so they are not readable here — that they arrive
-     * intact is what the exporter's own test proves by inflating them with the
-     * platform's decoder. What this test is about is the *shape*: two notes, two
-     * files, one archive.
-     */
-    expect(archive.match(/\.md/g)).toHaveLength(4);
-  });
-
-  it('carries a note\'s pictures in the book', async () => {
-    /*
-     * The diary book has packed its photographs since `ADR-0154` and the Word
-     * export since `ADR-0085`; the **note** book turned them into file names —
-     * the same document answering the same question two ways (`ADR-0191`).
-     * Nothing but `loadAsset` puts a `media/` part in the package, so finding
-     * one is finding the picture.
-     */
-    useWorkspaceWith({
-      'notes/reading.org': noteFile('Reading notes', '![[file:journal/attachments/a.png]]'),
-      'journal/attachments/a.png': new Blob([new Uint8Array([137, 80, 78, 71])], {
-        type: 'image/png',
-      }),
-    });
-    downloadBytes.mockClear();
-    const user = userEvent.setup();
-    renderNotes();
-    await screen.findByRole('link', { name: 'Reading notes' });
-
-    await openViewMenu();
-    await user.click(screen.getByRole('menuitem', { name: '所有文稿（一本 EPUB）' }));
-
-    await waitFor(() => expect(downloadBytes).toHaveBeenCalled());
-    const [fileName, bytes] = downloadBytes.mock.calls[0] as [string, Uint8Array];
-    const archive = new TextDecoder().decode(bytes);
-
-    expect(fileName).toBe('orgdown-notes.epub');
-    // The part's own path, which only a packaged picture can put there.
-    expect(archive).toContain('OEBPS/media/journal/attachments/a.png');
   });
 
   it('does not add a second search inside the work card', async () => {
@@ -785,7 +653,7 @@ describe('NotesPage', () => {
     expect(document.querySelector('[data-page-toolbar-content]')).toHaveClass(
       'flex-wrap',
     );
-    expect(screen.getByRole('button', { name: '视图与文件' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '视图与排序' })).toBeInTheDocument();
   });
 
   it('asks a template for its blanks when a note starts from one', async () => {
@@ -1155,197 +1023,6 @@ describe('NotePage', () => {
       await expect(storage.readText('notes/draft.org')).resolves.toBe('#+TITLE: Draft\n\nbody\n');
     });
     expect(await screen.findByRole('link', { name: 'Draft' })).toBeInTheDocument();
-  });
-});
-
-describe('importing notes from somewhere else', () => {
-  it('shows what a file will become before writing anything', async () => {
-    const user = userEvent.setup();
-    const storage = useWorkspaceWith();
-    render(
-      <CommandProvider>
-        <MemoryRouter>
-          <NotesPage />
-        </MemoryRouter>
-      </CommandProvider>,
-    );
-
-    await openViewMenu();
-    await user.click(screen.getByRole('menuitem', { name: '导入文稿' }));
-    const file = new File(['# 间隔重复\n\n**忘记**不是失败。\n'], '间隔重复.md', {
-      type: 'text/markdown',
-    });
-    await user.upload(screen.getByLabelText('选择要导入的文件'), file);
-
-    /*
-     * The plan first, because a conversion the user cannot see before it happens
-     * is a conversion they cannot refuse (`ADR-0075`).
-     */
-    const plan = await screen.findByText(/会新建 1 篇文稿/);
-    expect(plan).toBeInTheDocument();
-    expect(screen.getByText('间隔重复')).toBeInTheDocument();
-    expect(await createdNotePaths(storage)).toHaveLength(0);
-
-    await user.click(screen.getByRole('button', { name: '导入' }));
-
-    await waitFor(async () => {
-      const notes = [...(await readCreatedNotes(storage)).values()];
-      expect(notes).toHaveLength(1);
-      expect(notes[0]).toBe('#+TITLE: 间隔重复\n#+STATUS: draft\n\n*忘记*不是失败。\n');
-    });
-    expect(await screen.findByText(/已导入 1 篇/)).toBeInTheDocument();
-  });
-
-  it('says what it could not read rather than dropping it', async () => {
-    const user = userEvent.setup();
-    useWorkspaceWith();
-    render(
-      <CommandProvider>
-        <MemoryRouter>
-          <NotesPage />
-        </MemoryRouter>
-      </CommandProvider>,
-    );
-
-    await openViewMenu();
-    await user.click(screen.getByRole('menuitem', { name: '导入文稿' }));
-    await user.upload(
-      screen.getByLabelText('选择要导入的文件'),
-      new File(['<div>一段话</div>\n\n![图](./a.png)\n'], '混着.html.md', { type: 'text/markdown' }),
-    );
-
-    expect(await screen.findByText(/1 处 HTML 原样保留/)).toBeInTheDocument();
-    expect(screen.getByText(/1 张图片只留了链接/)).toBeInTheDocument();
-  });
-
-  it('imports an exported page, and an outline, as notes', async () => {
-    /*
-     * The two formats that are not Markdown (`ADR-0079`) travel the same road as
-     * Markdown does: the plan is shown first, and the note only exists after the
-     * user says so.
-     */
-    const user = userEvent.setup();
-    const storage = useWorkspaceWith();
-    render(
-      <CommandProvider>
-        <MemoryRouter>
-          <NotesPage />
-        </MemoryRouter>
-      </CommandProvider>,
-    );
-
-    await openViewMenu();
-    await user.click(screen.getByRole('menuitem', { name: '导入文稿' }));
-    await user.upload(screen.getByLabelText('选择要导入的文件'), [
-      new File(
-        ['<html><body><h1>间隔重复</h1><p>忘记不是失败。</p></body></html>'],
-        '间隔重复.html',
-        { type: 'text/html' },
-      ),
-      new File(['<opml><body><outline text="读书"><outline text="方法"/></outline></body></opml>'], '订阅.opml', {
-        type: 'text/x-opml',
-      }),
-    ]);
-
-    expect(await screen.findByText(/会新建 2 篇文稿/)).toBeInTheDocument();
-    expect(screen.getByText('间隔重复')).toBeInTheDocument();
-    expect(screen.getByText('订阅')).toBeInTheDocument();
-    expect(await createdNotePaths(storage)).toHaveLength(0);
-
-    await user.click(screen.getByRole('button', { name: '导入' }));
-
-    await waitFor(async () => {
-      const notes = [...(await readCreatedNotes(storage)).values()];
-      expect(notes).toHaveLength(2);
-      expect(notes).toContain('#+TITLE: 间隔重复\n#+STATUS: draft\n\n忘记不是失败。\n');
-      expect(notes).toContain('#+TITLE: 订阅\n#+STATUS: draft\n\n* 读书\n** 方法\n');
-    });
-    expect(await screen.findByText(/已导入 2 篇/)).toBeInTheDocument();
-  });
-
-  it('skips an empty file, and names it', async () => {
-    const user = userEvent.setup();
-    useWorkspaceWith();
-    render(
-      <CommandProvider>
-        <MemoryRouter>
-          <NotesPage />
-        </MemoryRouter>
-      </CommandProvider>,
-    );
-
-    await openViewMenu();
-    await user.click(screen.getByRole('menuitem', { name: '导入文稿' }));
-    await user.upload(screen.getByLabelText('选择要导入的文件'), [
-      new File(['   \n'], '空的.md', { type: 'text/markdown' }),
-      new File(['正文\n'], '有内容的.md', { type: 'text/markdown' }),
-    ]);
-
-    expect(await screen.findByText(/跳过 1 个空文件/)).toBeInTheDocument();
-    expect(screen.getByText(/跳过的是：空的.md/)).toBeInTheDocument();
-  });
-});
-
-describe('importing a folder, pictures and all', () => {
-  /** A file that knows where it sits, the way a folder picker hands one over. */
-  const inFolder = (file: File, path: string): File => {
-    Object.defineProperty(file, 'webkitRelativePath', { value: path });
-    return file;
-  };
-
-  it('copies the pictures a note points at, and points the note at them', async () => {
-    const user = userEvent.setup();
-    const storage = useWorkspaceWith();
-    render(
-      <CommandProvider>
-        <MemoryRouter>
-          <NotesPage />
-        </MemoryRouter>
-      </CommandProvider>,
-    );
-
-    await openViewMenu();
-    await user.click(screen.getByRole('menuitem', { name: '导入文稿' }));
-    const note = new File(['# 一篇带图的文稿\n\n![图](img/a.png)\n'], 'one.md', {
-      type: 'text/markdown',
-    });
-    const picture = new File([new Uint8Array([1, 2, 3])], 'a.png', { type: 'image/png' });
-    const unused = new File([new Uint8Array([9])], 'unused.png', { type: 'image/png' });
-    await user.upload(screen.getByLabelText('选择一个文件夹'), [
-      inFolder(note, 'vault/one.md'),
-      inFolder(picture, 'vault/img/a.png'),
-      inFolder(unused, 'vault/img/unused.png'),
-    ]);
-
-    /*
-     * The plan says what comes with what, and that an asset nobody references
-     * is not a backup (`ADR-0077`).
-     */
-    expect(await screen.findByText(/复制 1 个媒体文件/)).toBeInTheDocument();
-    expect(screen.getByText(/1 个没有被引用的文件不复制/)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: '导入' }));
-
-    // The attachment is in the workspace, and the note points at the copy
-    // rather than at a folder that was never imported.
-    const attachments = (await storage.list('notes')).filter((path) =>
-      /^notes\/.+\/assets\/.+\.png$/u.test(path),
-    );
-    expect(attachments).toHaveLength(1);
-    const attachment = attachments[0] as string;
-    expect(attachment.endsWith('.png')).toBe(true);
-
-    const created = await createdNotePaths(storage);
-    expect(created).toHaveLength(1);
-    const written = (await storage.readText(created[0] as string)) ?? '';
-    expect(written).toContain(`[[file:${attachment}][图]]`);
-    expect(written).not.toContain('img/a.png');
-    expect(await screen.findByText(/已导入 1 篇、1 个媒体文件/)).toBeInTheDocument();
-    // And it says which half of that is undoable: attachments are not in the
-    // history, and have never been.
-    expect(
-      screen.getByText(/复制进来的媒体文件不在撤销历史里/),
-    ).toBeInTheDocument();
   });
 });
 

@@ -27,15 +27,6 @@ import type { WorkspaceAnswerSource } from '@/ai/prompts/workspace-answer-prompt
  */
 export const CHAT_DIRECTORY = '.orgdown/ai/chats';
 
-/**
- * The single file conversations used to live in.
- *
- * Read once, when there are no conversations yet, and never written again: the
- * old file stays where it is rather than being deleted on the user's behalf, and
- * once anything has been saved under `chats/` it is not read again either.
- */
-export const LEGACY_CHAT_TRANSCRIPT_PATH = '.orgdown/ai/chat.json';
-
 /** What an unnamed conversation is called until something names it. */
 export const NEW_CONVERSATION_NAME = '新对话';
 
@@ -128,24 +119,6 @@ const turnOf = (raw: unknown): WorkspaceAnswer | null => {
       .map(sourceOf)
       .filter((source): source is WorkspaceAnswerSource => source !== null),
   };
-};
-
-/**
- * Reads a stored conversation.
- *
- * A corrupt or hand-edited file loses the conversation, not the workspace — the
- * same rule the settings file follows. A turn that cannot be read is dropped
- * rather than taking the rest of the file with it.
- *
- * @param text - File contents, or `null` when the file is absent.
- * @returns The exchanges that could be read, oldest first.
- */
-export const parseChatTranscript = (text: string | null): readonly WorkspaceAnswer[] => {
-  if (text === null) {
-    return [];
-  }
-
-  return turnsOf(text);
 };
 
 /** The exchanges inside a parsed document, with anything unreadable dropped. */

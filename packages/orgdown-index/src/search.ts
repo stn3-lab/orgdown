@@ -15,7 +15,8 @@
  * are mapped back before the snippet is cut.
  */
 
-import { findFolded, foldForMatch } from './fold.ts';
+import { foldForMatch } from '@orgdown/orgdown-core';
+import { findFolded } from './fold.ts';
 
 /** A document a search can look inside. */
 export interface SearchableDocument {

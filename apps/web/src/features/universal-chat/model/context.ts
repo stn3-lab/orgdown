@@ -34,7 +34,6 @@ const PAGE_LABELS: readonly { readonly match: RegExp; readonly label: string }[]
   { match: /^\/notes\/[^/]+$/u, label: '一篇文稿' },
   { match: /^\/notes$/u, label: '文稿列表' },
   { match: /^\/tasks$/u, label: '待办' },
-  { match: /^\/insights$/u, label: '洞察' },
   { match: /^\/$/u, label: '随记' },
 ];
 

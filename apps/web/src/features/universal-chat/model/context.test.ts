@@ -9,7 +9,6 @@ describe('pageLabelOf', () => {
     expect(pageLabelOf('/notes')).toBe('文稿列表');
     expect(pageLabelOf('/notes/reading')).toBe('一篇文稿');
     expect(pageLabelOf('/tasks')).toBe('待办');
-    expect(pageLabelOf('/insights')).toBe('洞察');
     expect(pageLabelOf('/somewhere-else')).toBe('工作区');
   });
 });

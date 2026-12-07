@@ -30,7 +30,7 @@
  * the workspace — only from one question's prompt.
  */
 
-import { foldForMatch } from './fold.ts';
+import { foldForMatch } from '@orgdown/orgdown-core';
 
 /** A document, as much of it as this rule needs. */
 export interface AgentCandidateDocument {

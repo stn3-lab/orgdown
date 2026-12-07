@@ -22,7 +22,7 @@
  * the picker, the switcher and the search box agree about what a name is.
  */
 
-import { foldForMatch } from '@orgdown/orgdown-index';
+import { foldForMatch } from '@orgdown/orgdown-core';
 
 /** Something with a title and a slug, which is what both surfaces rank. */
 export interface TitledTarget {

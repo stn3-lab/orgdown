@@ -36,8 +36,8 @@ and the selected-record margin.
 ### Notes and tools
 
 The note creation field remains directly below the header. The header owns one
-`视图与文件` menu containing list/grid layout, title/recent order, import and
-all existing export formats. Current layout and order are `menuitemradio`
+`视图与排序` menu containing list/grid layout and title/recent order; import and
+export were removed in Wave 1B. Current layout and order are `menuitemradio`
 choices with `aria-checked`; ordinary commands remain `menuitem`. Creation and
 filtering stay above the fold and outside the menu.
 

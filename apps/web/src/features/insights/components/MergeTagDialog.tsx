@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { foldForMatch } from '@orgdown/orgdown-index';
+import { foldForMatch } from '@orgdown/orgdown-core';
 import Modal from '@/shared/components/Modal';
 
 interface MergeTagDialogProps {
