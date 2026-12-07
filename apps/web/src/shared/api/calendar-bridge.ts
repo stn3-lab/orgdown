@@ -6,6 +6,8 @@
 // gets events back; nothing is cached, because a calendar is a view (`ADR-0028`)
 // and a cache would be a second answer to "what is on Thursday".
 
+import type { FetchLike } from './bridge-fetch';
+
 /** One occurrence of one imported event. */
 export interface FeedEvent {
   /** The feed's own identity for it. */
@@ -117,11 +119,7 @@ export interface CalendarBridge {
   ) => Promise<{ readonly feeds: PublishedFeeds } | { readonly error: string }>;
 }
 
-/** The shape `fetch` has to have, so tests can answer without a network. */
-export type FetchLike = (
-  input: string,
-  init?: { readonly method?: string; readonly headers?: Record<string, string>; readonly body?: string },
-) => Promise<{ readonly ok: boolean; readonly status: number; readonly text: () => Promise<string> }>;
+export type { FetchLike } from './bridge-fetch';
 
 /**
  * Builds the calendar client.

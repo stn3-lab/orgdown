@@ -28,20 +28,7 @@ import {
 import { expandArgs, transcribeFile } from './transcribe/runner.ts';
 import { resolveTranscriber } from './transcribe/transcriber.ts';
 import type { AgentRunner } from './agents/types.ts';
-import { resolveNetworkLan, writeNetworkLan } from './network.ts';
-import {
-  readSharedAsset,
-  renderSharedNote,
-  unlockSharedNote,
-  type SharedPage,
-} from './share/page.ts';
-import { hashPassword } from './share/password.ts';
-import {
-  publishNoteShare,
-  readShares,
-  revokeNoteShare,
-  updateNoteShare,
-} from './share/shares.ts';
+import { resolveNetworkLan } from './network.ts';
 import {
   handlePluginImport,
   handlePluginList,
@@ -180,47 +167,6 @@ const readJsonBody = async (
 };
 
 /**
- * Reads a form body.
- *
- * The password form posts one field, and it posts a form rather than JSON
- * because it is a form: the page has to work in whatever browser the address was
- * sent to, without a script.
- *
- * @param request - Request to read.
- * @returns The fields, or `null` when the body could not be read.
- */
-const readFormBody = async (request: IncomingMessage): Promise<Record<string, string> | null> => {
-  const chunks: Buffer[] = [];
-  let size = 0;
-
-  for await (const chunk of request) {
-    const buffer = chunk as Buffer;
-    size += buffer.length;
-    if (size > MAX_BODY_BYTES) {
-      return null;
-    }
-    chunks.push(buffer);
-  }
-
-  const fields: Record<string, string> = {};
-  for (const pair of Buffer.concat(chunks).toString('utf8').split('&')) {
-    if (pair === '') {
-      continue;
-    }
-    const [key, ...rest] = pair.split('=');
-    if (key === undefined) {
-      continue;
-    }
-    try {
-      fields[decodeURIComponent(key)] = decodeURIComponent(rest.join('=').replace(/\+/gu, ' '));
-    } catch {
-      return null;
-    }
-  }
-  return fields;
-};
-
-/**
  * Sends a JSON response.
  * @param response - Response to write to.
  * @param status - HTTP status.
@@ -293,85 +239,6 @@ const publishState = async (
               : { lanUrl: `http://${lanAddress}:${config.port}/calendar/${token}/${feed.source}.ics` }),
           })),
   };
-};
-
-/**
- * The notes this workspace has published, and where they are reachable.
- *
- * The same shape the calendar's state has, for the same reason: the caller asked
- * to change something and the answer is the state that resulted, so nobody has
- * to guess whether it worked (`F-OI-004` AC7).
- *
- * @param config - Service configuration.
- * @param host - Host the request arrived on, for the loopback address.
- * @returns The links, and whether the network may reach them.
- */
-const shareState = async (
-  config: ApiConfig,
-  host: string,
-): Promise<{
-  readonly links: readonly {
-    readonly slug: string;
-    readonly createdAt: string;
-    /** When it stops working, ISO, or `null` for "until taken back". */
-    readonly expiresAt: string | null;
-    /** Whether the page asked to be found (`ADR-0066`). */
-    readonly indexable: boolean;
-    /**
-     * Whether the page asks for a password before it shows anything.
-     *
-     * The hash itself never leaves the service; this is all a caller needs to
-     * draw the state, and naming it after the door rather than after the key
-     * keeps a secret scanner from reading it as one.
-     */
-    readonly locked: boolean;
-    readonly url: string;
-    readonly lanUrl?: string;
-  }[];
-  readonly lan: { readonly enabled: boolean; readonly address: string | null };
-}> => {
-  const workspace = config.defaultWorkingDirectory;
-  const shares = await readShares(workspace);
-  const lan = await resolveNetworkLan(workspace, config.calendarLan, () =>
-    resolveCalendarLan(workspace, null),
-  );
-  const address = lan ? preferredLanAddress() : null;
-  /*
-   * The token is part of the address the user copies, so it is in the answer.
-   * This route is loopback-only: the secret is being handed to the person at the
-   * machine, not published by being mentioned.
-   */
-  const urlFor = (token: string, slug: string, at: string): string =>
-    `http://${at}/share/${token}/${slug}`;
-
-  return {
-    links: shares.map((share) => ({
-      slug: share.slug,
-      createdAt: share.createdAt,
-      expiresAt: share.expiresAt,
-      indexable: share.indexable,
-      locked: share.passwordHash !== null,
-      url: urlFor(share.token, share.slug, host),
-      ...(address === null
-        ? {}
-        : { lanUrl: urlFor(share.token, share.slug, `${address}:${config.port}`) }),
-    })),
-    lan: { enabled: lan, address },
-  };
-};
-
-/**
- * Sends a published page or one of its attachments.
- *
- * @param response - Response to write.
- * @param page - What the share module decided.
- */
-const sendShared = (response: ServerResponse, page: SharedPage): void => {
-  response.writeHead(page.status, {
-    'Content-Type': page.contentType,
-    ...page.headers,
-  });
-  response.end(page.body);
 };
 
 /**
@@ -479,16 +346,6 @@ export const createRequestHandler =
        * calendar, never `/agents/run`, never a capture, never a write.
        */
       const feed = /^\/calendar\/([^/]+)\/[^/]+\.ics$/.exec(path);
-      /*
-       * A published note is the same kind of thing: a read-only page, reached by
-       * an unguessable address, and only when the workspace said the network may
-       * read what it publishes (`ADR-0050`). Anything else — a capture, an
-       * agent, a write — stays loopback-only, which is the whole point of the
-       * exception being a pattern rather than a flag.
-       */
-      const shared =
-        /^\/share\/[0-9a-f]+\/(?:asset\/.+|[^/]+)$/.exec(path) ??
-        /^\/share\/[0-9a-f]+\/[^/]+\/unlock$/.exec(path);
       const workspace = config.defaultWorkingDirectory;
       const lan = await resolveNetworkLan(workspace, config.calendarLan, async () => {
         return resolveCalendarLan(workspace, null);
@@ -498,14 +355,6 @@ export const createRequestHandler =
         request.method === 'GET' &&
         lan &&
         feed[1] === (await resolvePublishToken(workspace, config.calendarToken));
-      /*
-       * The unlock is a `POST` because a form submits one, and it is allowed for
-       * the same reason a feed is: it is read-only in effect — it writes nothing
-       * to the workspace and answers with a cookie — and a note the workspace
-       * chose to publish is exactly what the switch is about.
-       */
-      const sharedMethod = request.method === 'GET' || path.endsWith('/unlock');
-      const onShared = shared !== null && sharedMethod && lan;
       /*
        * A clip is the one thing a **page** may ask for (`ADR-0249`). A
        * bookmarklet runs in somebody else's page, so its request carries that
@@ -518,7 +367,7 @@ export const createRequestHandler =
         path === '/clip' &&
         request.method === 'POST' &&
         (peer === undefined || isLoopbackAddress(peer));
-      if (!onFeed && !onShared && !onClip) {
+      if (!onFeed && !onClip) {
         sendJson(response, 403, { error: refusal });
         return;
       }
@@ -660,12 +509,6 @@ export const createRequestHandler =
     }
 
     /*
-     * Publishing a note (`F-OI-004`). The switch lives in the workspace, the
-     * tokens live beside it, and the routes that serve a published page are the
-     * only ones the network may reach — the same discipline a calendar feed
-     * follows (`ADR-0037`, `ADR-0050`).
-     */
-    /*
      * Plugins (`ADR-0003`). Installed plugins are folders in the workspace; what
      * is here is the list, and one way to run one. Loopback-only, like
      * `/agents/run`: what a plugin does with the machine is the user's business,
@@ -768,123 +611,6 @@ export const createRequestHandler =
       }
       const result = await handlePluginUninstall(body, config.defaultWorkingDirectory);
       sendJson(response, result.status, result.body);
-      return;
-    }
-
-    if (request.method === 'GET' && path === '/share/links') {
-      sendJson(response, 200, await shareState(config, request.headers?.host ?? '127.0.0.1'));
-      return;
-    }
-
-    if (request.method === 'POST' && (path === '/share/publish' || path === '/share/revoke')) {
-      const body = await readJsonBody(request);
-      const slug = typeof body?.slug === 'string' ? body.slug.trim() : '';
-      if (slug === '' || slug.includes('/') || slug.includes('..')) {
-        sendJson(response, 400, { error: 'slug must be a note slug.' });
-        return;
-      }
-      const workspace = config.defaultWorkingDirectory;
-      if (workspace === null) {
-        sendJson(response, 409, {
-          error: '这个服务还不知道你的工作区在哪，所以没有地方记这个分享。设置 ORGDOWN_WORKSPACE 指向工作区目录。',
-        });
-        return;
-      }
-
-      if (path === '/share/publish') {
-        // The address is kept; the promise attached to it is what may change
-        // (`AC4`, `AC7`) — so the deadline is applied after the share exists.
-        await publishNoteShare(workspace, slug);
-        const days = body?.expiresInDays;
-        const password = body?.password;
-        await updateNoteShare(workspace, slug, {
-          /*
-           * Whether search engines may list it (`ADR-0066`). Off unless asked —
-           * the address is the secret — and the request has to say `true` in so
-           * many words.
-           */
-          ...(typeof body?.indexable === 'boolean' ? { indexable: body.indexable } : {}),
-          ...(days === null || typeof days === 'number'
-            ? {
-                /*
-                 * Days from now, read as arithmetic: `null` is 永久, `7` is a
-                 * week, and `0` or a negative number is a deadline that has
-                 * already come — which is what the number says, and what a test
-                 * standing on either side of the date needs.
-                 */
-                expiresAt:
-                  days === null || !Number.isFinite(days)
-                    ? null
-                    : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString(),
-              }
-            : {}),
-          /*
-           * A password turns the address into half of the secret (`AC3`). An
-           * empty one removes it, which is what the field being cleared means.
-           */
-          ...(typeof password === 'string' || password === null
-            ? { passwordHash: password === null || password === '' ? null : hashPassword(password) }
-            : {}),
-        });
-      } else {
-        await revokeNoteShare(workspace, slug);
-      }
-      if (typeof body?.lan === 'boolean') {
-        // The switch is one fact about the workspace (`ADR-0050`), so turning it
-        // here changes what the calendar may reach too.
-        await writeNetworkLan(workspace, body.lan);
-      }
-      sendJson(response, 200, await shareState(config, request.headers?.host ?? '127.0.0.1'));
-      return;
-    }
-
-    const sharedAsset = /^\/share\/([^/]+)\/asset\/(.+)$/.exec(path ?? url);
-    if (request.method === 'GET' && sharedAsset !== null) {
-      sendShared(
-        response,
-        await readSharedAsset({
-          workspace: config.defaultWorkingDirectory,
-          token: sharedAsset[1] as string,
-          path: decodeURIComponent(sharedAsset[2] as string),
-          cookie: request.headers?.cookie,
-        }),
-      );
-      return;
-    }
-
-    const sharedUnlock = /^\/share\/([^/]+)\/([^/]+)\/unlock$/.exec(path ?? url);
-    if (request.method === 'POST' && sharedUnlock !== null) {
-      /*
-       * Two ways in, because there are two callers: the form posts a form (that
-       * is what a browser does without a script), and anything scripted posts
-       * JSON. Reading the content type is what keeps them from being one body
-       * parsed wrongly.
-       */
-      const isJson = (request.headers?.['content-type'] ?? '').includes('application/json');
-      const fields = isJson ? await readJsonBody(request) : await readFormBody(request);
-      sendShared(
-        response,
-        await unlockSharedNote({
-          workspace: config.defaultWorkingDirectory,
-          token: sharedUnlock[1] as string,
-          slug: decodeURIComponent(sharedUnlock[2] as string),
-          password: typeof fields?.password === 'string' ? fields.password : '',
-        }),
-      );
-      return;
-    }
-
-    const sharedPage = /^\/share\/([^/]+)\/([^/]+)$/.exec(path ?? url);
-    if (request.method === 'GET' && sharedPage !== null) {
-      sendShared(
-        response,
-        await renderSharedNote({
-          workspace: config.defaultWorkingDirectory,
-          token: sharedPage[1] as string,
-          slug: decodeURIComponent(sharedPage[2] as string),
-          cookie: request.headers?.cookie,
-        }),
-      );
       return;
     }
 

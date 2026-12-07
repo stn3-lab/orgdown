@@ -144,8 +144,6 @@ OrgDown 将采用高度模块化和可扩展的插件式架构。工具本体将
 
 ##### B. 编辑体验增强与辅助 (Enhancements & Support)
 
-* **F-OE-008**: [Canvas/白板视图 (Canvas/Whiteboard View)](./features/F-OE-008.md) 提供一个可视化的自由画布空间，用户可以在其中随意摆放、连接和组织内容块，形成思维导图、流程图或概念图。
-
 * **F-OE-009**: [双向链接与关系图谱 (Bi-directional Linking & Knowledge Graph)](./features/F-OE-009.md) 支持在笔记之间建立双向链接，并能可视化展示笔记间的关系网络。
 
 * **F-OE-010**: [标签与层级化标签 (Tags & Hierarchical Tags)](./features/F-OE-010.md) 允许用户为内容添加标签，并支持创建层级化标签（例如：`项目/项目A/任务1`）以实现更精细的分类。

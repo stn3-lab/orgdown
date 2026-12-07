@@ -44,7 +44,6 @@
   "calendarFeedUrl": null,
   "transcriber": null,
   "currentChatId": null,
-  "remindDueItems": true,
   "deadlineWarningDays": 14,
   "insights": {
     "revisits": 5,

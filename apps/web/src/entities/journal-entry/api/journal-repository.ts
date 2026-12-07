@@ -2789,10 +2789,10 @@ export const createJournalRepository = (
     },
 
     /*
-     * The rules that decide what is worth going back to live in the interface
-     * (`features/insights/model/revisit.ts`), not here: this answers *what the
-     * workspace knows*, and a rule that reads like a sentence belongs where a
-     * reader can check it against the sentence the user sees.
+     * The rules that decide what is worth going back to live in the interface,
+     * not here: this answers *what the workspace knows*, and a rule that reads
+     * like a sentence belongs where a reader can check it against the sentence
+     * the user sees.
      */
     documentMaterial: async () => {
       const { documents, links, noteIdentities } = await readSnapshot();

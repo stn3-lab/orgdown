@@ -1,10 +1,4 @@
-# OrgDown Legacy (archived)
-
-> **This repository is archived.** The free, standalone Org editor now lives at
-> [`orgdown`](../orgdown); it was extracted from this tree and this tree is no
-> longer developed. The history below is kept for provenance. The packaged app
-> here is installed as **OrgDown Legacy** (`com.stn3.orgdown-legacy`), so it can
-> run beside the new editor.
+# OrgDown
 
 OrgDown is a local-first "second brain": it captures what you read, hear and
 see, organises it intelligently, and lets you export the result as plain text —
@@ -13,7 +7,7 @@ product definition and `docs/architecture/system-overview.md` for the system
 design.
 
 What works today — capture, editing, search, tasks, export and the opt-in
-assistant — is described in `docs/product/mvp-inbox-loop.md`.
+assistant — is described in `docs/product/zh-cn/product-model.md`.
 
 This repository is a **pnpm monorepo**.
 

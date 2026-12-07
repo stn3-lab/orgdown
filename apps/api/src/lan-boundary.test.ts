@@ -21,8 +21,8 @@ import type { ApiConfig } from './config.ts';
  *
  * The list of routes is checked against the literals in `server.ts`, so a route
  * added to the service and not added here fails the suite rather than quietly
- * becoming reachable. (Two routes are patterns rather than literals — a feed and
- * a published page — and they are the exception this test asserts.)
+ * becoming reachable. (A feed is a pattern rather than a literal, and it is the
+ * exception this test asserts.)
  */
 
 /** A peer that is not this machine. */
@@ -44,9 +44,6 @@ const ROUTES: ReadonlyArray<readonly [string, string, unknown]> = [
   ['POST', '/plugins/enable', { id: 'x', enabled: false }],
   ['POST', '/plugins/config', { id: 'x', values: {} }],
   ['POST', '/plugins/uninstall', { id: 'x' }],
-  ['GET', '/share/links', undefined],
-  ['POST', '/share/publish', { slug: 'reading' }],
-  ['POST', '/share/revoke', { slug: 'reading' }],
   ['POST', '/capture', { content: 'hi' }],
   /*
    * A clip is the one route a **page** may knock on (`ADR-0249`), and the

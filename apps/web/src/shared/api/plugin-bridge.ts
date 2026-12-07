@@ -1,4 +1,4 @@
-import type { FetchLike } from './share-bridge';
+import type { FetchLike } from './bridge-fetch';
 import type {
   PluginPermission,
   PluginSchedule,

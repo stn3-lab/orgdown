@@ -256,5 +256,5 @@ Org agenda 是我们承认的对手：它把"接下来要做什么"变成可以�
 
 ### 8.2 仓库内与兄弟项目的依据
 
-* **本仓库**：`docs/product/zh-cn/PRD.md` §4.2.1（`F-CI-001` 定义为"按时间顺序记录、可回顾可编辑的日志流"，条目是创建随记条目/任务的**起点**而不被消耗）、§4.2.3（`F-IA-001` 要求"统一的、上下文感知的 AI 助手"）；`docs/product/inbox.md`（零配置、丢给我就好、不做焦虑式徽章）；`docs/product/mvp-inbox-loop.md`（采集循环现状）。
+* **本仓库**：`docs/product/zh-cn/PRD.md` §4.2.1（`F-CI-001` 定义为"按时间顺序记录、可回顾可编辑的日志流"，条目是创建随记条目/任务的**起点**而不被消耗）、§4.2.3（`F-IA-001` 要求"统一的、上下文感知的 AI 助手"）；`docs/product/inbox.md`（零配置、丢给我就好、不做焦虑式徽章）。
 * **兄弟项目**：`/Users/san/Project/stn3/orgdown/orgdown-vscode` 的 `docs/reference/feature-roadmap.org` DOM-09（Agenda）与 FEA-09xx 系列，是"org agenda 能力清单"的现成来源（agenda files、周/日视图、自定义命令、agenda 内操作、逾期/临近/stuck 提示、过滤、时间网格）。

@@ -20,7 +20,7 @@ export const NOTE_STATUS_BUCKETS: readonly NoteStatusBucket[] = [
 ];
 
 /** What each bucket is called in the interface. */
-export const NOTE_STATUS_LABELS: Readonly<Record<NoteStatusBucket, string>> = {
+const BUCKET_LABELS: Readonly<Record<NoteStatusBucket, string>> = {
   draft: '草稿',
   shaping: '成形中',
   published: '已发布',
@@ -37,8 +37,4 @@ export const statusBucketOf = (note: { readonly status: NoteStatus | null }): No
  * @returns The label to show.
  */
 export const statusLabelOf = (status: NoteStatus | null): string =>
-  NOTE_STATUS_LABELS[status ?? 'unstated'];
-
-/** Whether a value names a bucket. */
-export const isNoteStatusBucket = (value: string): value is NoteStatusBucket =>
-  (NOTE_STATUS_BUCKETS as readonly string[]).includes(value);
+  BUCKET_LABELS[status ?? 'unstated'];

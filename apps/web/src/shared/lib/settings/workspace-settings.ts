@@ -323,15 +323,6 @@ export interface WorkspaceSettings {
    */
   readonly currentChatId?: string | null;
   /**
-   * Whether a deadline that has come round is said out loud (`F-TPM-001`,
-   * `ADR-0042`).
-   *
-   * On by default: knowing that today is the day is what a task list is for. It
-   * can be turned off, because a product that cannot be told to stop reminding
-   * is one people stop keeping promises in.
-   */
-  readonly remindDueItems?: boolean;
-  /**
    * How many days ahead a deadline is counted down on the list (`F-TPM-001`).
    *
    * Org's `org-deadline-warning-days`, and Org's default: fourteen. `0` means
@@ -683,7 +674,6 @@ export const DEFAULT_WORKSPACE_SETTINGS = {
   calendarFeedUrl: null,
   transcriber: null,
   currentChatId: null,
-  remindDueItems: true,
   deadlineWarningDays: DEFAULT_DEADLINE_WARNING_DAYS,
   previewMode: DEFAULT_PREVIEW_MODE,
   editorMode: DEFAULT_EDITOR_MODE,
@@ -746,7 +736,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
     readonly calendarSources?: unknown;
     readonly calendarFeedUrl?: unknown;
     readonly currentChatId?: unknown;
-    readonly remindDueItems?: unknown;
     readonly deadlineWarningDays?: unknown;
     readonly previewMode?: unknown;
     readonly editorMode?: unknown;
@@ -838,10 +827,6 @@ export const parseWorkspaceSettings = (text: string | null): WorkspaceSettings =
       typeof record.currentChatId === 'string' && record.currentChatId.trim() !== ''
         ? record.currentChatId.trim()
         : null,
-    remindDueItems:
-      typeof record.remindDueItems === 'boolean'
-        ? record.remindDueItems
-        : DEFAULT_WORKSPACE_SETTINGS.remindDueItems,
     deadlineWarningDays: parseDeadlineWarningDays(record.deadlineWarningDays),
     previewMode: isPreviewMode(record.previewMode)
       ? record.previewMode

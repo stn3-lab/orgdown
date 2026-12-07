@@ -4,7 +4,7 @@ OrgDown can record which application was in front while the desktop application 
 open, so that a day you forgot to clock has something to offer you afterwards.
 This guide is the whole of it: what is written, where, for how long, and what the
 application does with it. The decision record is
-[`ADR-0152`](../architecture/ADRs/0152-the-day-can-record-itself.md).
+`ADR-0152` (historical, preserved in git history).
 
 ## Turning it on
 

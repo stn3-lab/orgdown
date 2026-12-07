@@ -45,14 +45,14 @@ describe('the application menu', () => {
      */
     for (const item of allItems(applicationMenuTemplate())) {
       const label = item.label ?? '';
-      const isOurs = label === '' || label === 'OrgDown Legacy' || /[\u4e00-\u9fff]/u.test(label);
+      const isOurs = label === '' || label === 'OrgDown' || /[\u4e00-\u9fff]/u.test(label);
       expect(isOurs, label).toBe(true);
     }
   });
 
   it('names the product, not the package', () => {
     const shown = JSON.stringify(applicationMenuTemplate());
-    expect(shown).toContain('OrgDown Legacy');
+    expect(shown).toContain('OrgDown');
     expect(shown).not.toContain('@orgdown/desktop');
   });
 });

@@ -32,6 +32,8 @@ dist
 dist-ssr
 # The desktop shell compiles itself (and its bundled service) into `out/`
 apps/desktop/out
+# TypeScript incremental build state — regenerate with `tsc -b`
+*.tsbuildinfo
 
 # Dependencies
 node_modules

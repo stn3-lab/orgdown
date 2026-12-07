@@ -52,16 +52,6 @@ export default defineConfig({
         changeOrigin: true,
       },
       /*
-       * Published notes, same shape and same reason: `/share/…` is the service's
-       * route (`F-OI-004`), and the application has no page under that prefix.
-       * The addresses themselves are opened by whoever the link was sent to —
-       * they point at the service, not at this dev server.
-       */
-      '^/share/': {
-        target: process.env.ORGDOWN_BRIDGE_URL ?? 'http://127.0.0.1:3000',
-        changeOrigin: true,
-      },
-      /*
        * Reading a link's title (`F-OE-006` AC3, `ADR-0217`). A page of this
        * application cannot fetch another origin, so the address the reader
        * pressed on goes to the service; the packaged application reaches it

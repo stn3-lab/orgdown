@@ -7,7 +7,7 @@ Welcome to the documentation for your project! This directory is intended to hou
 This `docs/` directory serves as a central hub for:
 
 * **Product Requirements**: What the project aims to achieve, user stories, and feature specifications.
-* **Design Specifications**: `UI/UX` prototypes, mockups, user flow diagrams, and visual design guidelines.
+* **Design Specifications**: visual intent, typography and interface rules.
 * **Architecture Decisions**: High-level system design and Architecture Decision Records (`ADRs`).
 * **Development Guides**: Practical how-to guides for developers, setup instructions, and troubleshooting.
 * **Contribution Guidelines**: Information on how to contribute to the project.
@@ -27,10 +27,9 @@ This documentation is typically organized into several key sections. Below is a 
     `product/zh-cn/backlog.md`: one row per idea, with the decision it rests on,
     what done looks like, and the order it is worth doing in. It is a register,
     not a second source of truth — every row points at the document that decides.
-* `design/`: Houses the design record: research and decisions, the interactive
-  rehearsal under `design/prototype/`, and the brand kit under `design/logo/`.
-  Screenshots and reports these tools generate go to a `.generated/` directory
-  and are never committed.
+* `design/`: Houses the design record: visual intent, research and decisions,
+  typography, and the brand kit under `design/logo/`. Screenshots and reports
+  these tools generate go to a `.generated/` directory and are never committed.
   * See `design/README.md` for the directory rules.
 * `design-system.md`: The rules the interface follows — materials, colour, type,
   spacing, interaction and accessibility — with the values themselves living in
@@ -51,18 +50,17 @@ generated. When adding something, place it by role rather than by convenience:
 
 * `apps/` and `packages/` — code the product loads and ships.
 * `docs/` — durable knowledge: product, design, architecture, guides, research.
-  A design artifact that has to be clicked lives in `docs/design/prototype/`;
-  the brand kit lives in `docs/design/logo/`.
+  Visual intent and typography live in `docs/design/`; the brand kit lives in
+  `docs/design/logo/`.
 * `scripts/` — tools that act on the product: probes, generators, checks. A tool
-  that only serves a rehearsal lives beside that rehearsal, so it stays out of
-  the product probe register.
+  that only serves a one-off investigation stays out of the product probe
+  register.
 * `**/.generated/` — anything a command can rebuild: screenshots, reports, PNG
   matrices. It is gitignored, safe to delete, and never a review artifact;
   attach a screenshot to the pull request instead.
 
 A binary is committed only when a build or tool requires it (the AppIcon PNGs)
-or when it cannot be regenerated. The rehearsal in `docs/design/prototype/` is a
-reference, not shipped code: it has no build step and never claims file I/O.
+or when it cannot be regenerated.
 
 ## Getting Started with the Project
 

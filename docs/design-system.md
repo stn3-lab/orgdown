@@ -3,10 +3,10 @@
 This is the contract for how the interface looks and moves. It is short on
 purpose.
 
-The visual baseline is the Mist prototype in `docs/design/prototype/`. Craft is
-an interaction reference only: OrgDown borrows the idea that the rail changes
-its subject with the current function, not Craft's material, geometry, type or
-window composition.
+The visual baseline is the Mist direction stated in
+`docs/design/visual-thesis.md`. Craft is an interaction reference only: OrgDown
+borrows the idea that the rail changes its subject with the current function,
+not Craft's material, geometry, type or window composition.
 
 The executable half of the design system is
 `packages/design-tokens/src/tokens.css`: every colour, type step, radius and
@@ -168,7 +168,7 @@ probe names that failure), and then checks that every piece of text the seven
 routes draw is one of those pairs. Measured: **twelve pairs effective** and
 **892 texts inside the scale, none outside**.
 
-The prototype and future interface work also follow
+Future interface work also follows
 [`docs/design/typography.md`](design/typography.md): readable sizes, a `12px`
 floor for meaningful text, relative reading measures, checked contrast, bounded
 display type and no viewport-proportional body copy.
@@ -522,7 +522,7 @@ The page's body is one `[data-settings-surface]` panel at a time.
 **The page is a panel with a margin** (`ADR-0279`). The body takes the card's
 full width, so the margin's first name and the page title share a left edge; the
 title and 完成 stay in the 46px toolbar and `本地工作区 · 没有账户` is the body's
-first line under it, because the shell's toolbar is one line and the prototype's
+first line under it, because the shell's toolbar is one line and the rehearsal's
 head is two. The panel is capped at 820px: a control spanning a 1440px window is
 a line nobody can follow from label to value. While the rail is visible its
 contextual map is the margin, so the page does not draw a second list or reserve
@@ -538,7 +538,7 @@ A margin is read by the name of the subject, not of the setting: the journal's
 granularity is filed under **时间线**, the word somebody looking for it uses, and
 记录周期 survives as the wording of a value inside the section. The names are
 工作区 / 外观 / 编辑 / 启动 / 时间线 / 采集 / 智能 / 数据与导出 / 转写 / 插件 — the
-prototype's, plus the two subjects this product has that it does not.
+rehearsal's, plus the two subjects this product has that it does not.
 The editor's own grammar — editing mode, persistent fold gutter, source-frame
 border and value shapes — has its own **编辑** section rather than sharing
 **外观** with the window and reading page.
@@ -1349,8 +1349,9 @@ describe it as something else.
   abstraction, avoid repeated `不是 A，而是 B` constructions, and do not stack
   abstract nouns into a slogan. Titles are short labels rather than manifestos,
   and Chinese headings never use a hard `<br>` to force a desktop composition.
-  The full rules and examples live in
-  [`design/prototype/notes/design-system.md`](design/prototype/notes/design-system.md#chinese-copy).
+  Machine copy is always attributed (`机器建议 · 不会写入`,
+  `提案 · 不会直接写入`), and no sentence claims file I/O the application does
+  not perform.
 
 ## 10. Logo
 
@@ -1385,15 +1386,16 @@ the generator and holds the committed PNGs against what it draws.
 * **Prose that a story can show better.** Layouts, states and spacing are
   demonstrated beside the components they belong to.
 
-## 12. Where the product deliberately differs from the prototype
+## 12. Where the product deliberately differs from the Mist rehearsal
 
-The prototype in `docs/design/prototype/` is a rehearsal; this document is the
-rule. Where they disagree, the agreement is recorded here and in the ADR beside
-it, so a difference is a decision rather than a gap somebody forgot.
+The static Mist rehearsal was retired; its screens remain in git history. This
+document is the rule. Where the product and the rehearsal disagree, the
+agreement is recorded here and in the ADR beside it, so a difference is a
+decision rather than a gap somebody forgot.
 
-| Prototype draws | The product does, and why |
+| Rehearsal draws | The product does, and why |
 | :--- | :--- |
-| A year report with three figures on the rail's 光阴 card | The prototype's smaller 回看 card: one week count and seven activity bars. The rail reports enough to invite a visit; 光阴 owns the full report. |
+| A year report with three figures on the rail's 光阴 card | The rehearsal's smaller 回看 card: one week count and seven activity bars. The rail reports enough to invite a visit; 光阴 owns the full report. |
 | Four task lists | Five, including 重要 (`ADR-0146`). The fifth is the priority the files already carry. |
 | A journal whose direction can be switched | It reads forward only (`ADR-0272`). A record is appended; reading it backwards is a second order to maintain. |
 | 光阴 with a 可用时间窗 | Not drawn: there is no model of free time in the files, and a box that guessed one would be inventing a fact about somebody's week. |

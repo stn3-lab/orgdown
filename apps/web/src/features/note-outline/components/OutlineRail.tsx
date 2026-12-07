@@ -39,9 +39,9 @@ const END_INSET = MARK_LANE / 2;
  * How tall the ruler is assumed to be before the browser has measured it.
  *
  * A rail is a column of the window, so its height is a fact about the window and
- * is read from it (`TimelineRuler` reads its own the same way). The floor is for
- * the moment before that measurement — and for tests, which have no layout —
- * where drawing the marks is better than drawing none of them.
+ * is read from it. The floor is for the moment before that measurement — and
+ * for tests, which have no layout — where drawing the marks is better than
+ * drawing none of them.
  */
 const ASSUMED_BAND = 320;
 

@@ -13,7 +13,8 @@ contains the account's own documents.
 * Navigation: macOS Accessibility API for the window identity and geometry
 * OrgDown baseline: the same note and working pages at 1440 x 900 and
   1180 x 820 in the light appearance
-* OrgDown visual authority: `docs/design/prototype/`
+* OrgDown visual authority: `docs/design/visual-thesis.md` and
+  `docs/design-system.md`
 
 The Craft window content measured 2902 x 2068 pixels at 2x:
 
@@ -58,7 +59,7 @@ Craft keeps the document name, secondary context and tools in one compact row.
 The document's own headings lead the content hierarchy. This avoids spending
 the first screen on a title the reader already chose.
 
-OrgDown keeps a stronger document title because the approved Mist prototype
+OrgDown keeps a stronger document title because the approved Mist direction
 uses the content serif at 34px on desktop. The identity still sits on the
 document's reading rail and the editor keeps OrgDown's line-level model.
 
@@ -67,7 +68,7 @@ document's reading rail and the editor keeps OrgDown's line-level model.
 Craft uses a tinted window, translucent side panes and a paper-like writing
 surface. Its hierarchy comes from material and depth.
 
-OrgDown deliberately keeps the prototype's geometry and surface hierarchy:
+OrgDown deliberately keeps the Mist geometry and surface hierarchy:
 
 * one translucent stage with two quiet environmental radials and a shallow
   neutral gradient;
@@ -170,7 +171,7 @@ The interaction model, not the visual material:
 
 ## Current Result
 
-OrgDown now has one visual frame from the Mist prototype and a navigation
+OrgDown now has one visual frame from the Mist direction and a navigation
 grammar from Craft:
 
 * `/tasks` adds the five task lists under 待办;
@@ -195,7 +196,7 @@ grammar from Craft:
 
 This is the intended boundary: **borrow how Craft changes the subject and
 organises work, not what Craft looks like**. The visual authority remains
-`docs/design/prototype/`.
+`docs/design/visual-thesis.md` and `docs/design-system.md`.
 
 ## Verification
 
@@ -214,22 +215,12 @@ pnpm --filter @orgdown/web exec vitest run \
   src/shared/components/layouts/CompactBar.test.tsx
 ```
 
-The prototype frame and the rail's changing subject are measured in a running
-browser by:
+The frame and the rail's changing subject are measured in a running browser by:
 
 ```bash
-node scripts/ui-probe.mjs scripts/shell-geometry-probe.mjs --seed demo
-node scripts/ui-probe.mjs scripts/document-tabs-probe.mjs --seed demo
+node scripts/ui-probe.mjs scripts/visual-rhythm-probe.mjs --seed demo
 node scripts/ui-probe.mjs scripts/document-margins-probe.mjs --seed demo
-node scripts/ui-probe.mjs scripts/theme-toggle-probe.mjs --seed demo
 ```
 
-Visual acceptance compares the running application with:
-
-* `docs/design/prototype/.generated/screens/desktop/tasks-today.png`
-* `docs/design/prototype/.generated/screens/desktop/docs.png`
-* `docs/design/prototype/.generated/screens/desktop/doc-body.png`
-* `docs/design/prototype/.generated/screens/desktop/settings-appearance.png`
-
-The comparison is made at 1440x900, 1180x820, 1024x768 and 390x844, in light
-and dark appearance.
+Visual acceptance compares the running application with this document at
+1440x900, 1180x820, 1024x768 and 390x844, in light and dark appearance.

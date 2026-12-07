@@ -1002,174 +1002,6 @@ test('keeps the network switch as it found it when publishing is turned off', as
   }
 });
 
-/** A workspace holding one note. */
-const workspaceWithNote = (t: { after: (fn: () => void) => void }): string => {
-  const root = mkdtempSync(join(tmpdir(), 'orgdown-share-route-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  mkdirSync(join(root, 'notes'), { recursive: true });
-  writeFileSync(join(root, 'notes/reading.org'), '#+TITLE: Reading notes\n\n间隔重复\n');
-  return root;
-};
-
-test('publishes a note, serves the page, and takes it back', async (t) => {
-  const workspace = workspaceWithNote(t);
-  const config = configWith({ defaultWorkingDirectory: workspace });
-
-  // Publishing answers with the state that resulted, so the caller never has to
-  // guess whether it worked.
-  const published = await call(config, {}, 'POST', '/share/publish', { slug: 'reading' });
-  assert.equal(published.captured.status, 200);
-  const links = published.json().links as readonly { slug: string; url: string }[];
-  assert.equal(links.length, 1);
-  assert.equal(links[0]?.slug, 'reading');
-
-  const path = new URL(links[0]?.url as string).pathname;
-  const page = await call(config, {}, 'GET', path);
-  assert.equal(page.captured.status, 200);
-  assert.match(String(page.captured.headers['Content-Type']), /text\/html/u);
-  assert.match(page.captured.body, /间隔重复/u);
-  assert.equal(page.captured.headers['X-Robots-Tag'], 'noindex, nofollow');
-
-  // A different address is a missing page, not a hint that something is there.
-  const wrong = await call(config, {}, 'GET', path.replace(/\/[0-9a-f]+\//u, '/0000/'));
-  assert.equal(wrong.captured.status, 404);
-
-  const revoked = await call(config, {}, 'POST', '/share/revoke', { slug: 'reading' });
-  assert.equal(revoked.captured.status, 200);
-  assert.deepEqual(revoked.json().links, []);
-  assert.equal((await call(config, {}, 'GET', path)).captured.status, 404);
-});
-
-test('the network reaches published pages only when the workspace said so', async (t) => {
-  const workspace = workspaceWithNote(t);
-  const config = configWith({ defaultWorkingDirectory: workspace });
-  const published = await call(config, {}, 'POST', '/share/publish', { slug: 'reading' });
-  const path = new URL((published.json().links as readonly { url: string }[])[0]?.url as string).pathname;
-
-  // A request from off the machine is refused while the switch is off — and so
-  // is everything else the service can do.
-  const offMachine = { host: '192.168.1.9:5174' };
-  assert.equal((await call(config, {}, 'GET', path, undefined, offMachine)).captured.status, 403);
-  assert.equal(
-    (await call(config, {}, 'POST', '/agents/run', { prompt: 'hi' }, offMachine)).captured.status,
-    403,
-  );
-
-  await call(config, {}, 'POST', '/share/publish', { slug: 'reading', lan: true });
-
-  // With it on, the page is reachable and a write still is not (`ADR-0050`).
-  assert.equal((await call(config, {}, 'GET', path, undefined, offMachine)).captured.status, 200);
-  assert.equal(
-    (await call(config, {}, 'POST', '/agents/run', { prompt: 'hi' }, offMachine)).captured.status,
-    403,
-  );
-});
-
-test('serves an attachment to a published page, and not to anyone else', async (t) => {
-  const workspace = workspaceWithNote(t);
-  mkdirSync(join(workspace, 'journal/attachments'), { recursive: true });
-  writeFileSync(join(workspace, 'journal/attachments/a.png'), new Uint8Array([1, 2, 3]));
-  const config = configWith({ defaultWorkingDirectory: workspace });
-  const published = await call(config, {}, 'POST', '/share/publish', { slug: 'reading' });
-  const base = new URL((published.json().links as readonly { url: string }[])[0]?.url as string).pathname;
-
-  const file = await call(config, {}, 'GET', `${base.replace('/reading', '')}/asset/journal/attachments/a.png`);
-  assert.equal(file.captured.status, 200);
-  assert.equal(file.captured.headers['Content-Type'], 'image/png');
-
-  // The token is what reaches the workspace, so a wrong one reaches nothing.
-  const stranger = await call(config, {}, 'GET', `/share/0000/asset/journal/attachments/a.png`);
-  assert.equal(stranger.captured.status, 404);
-});
-
-test('a published address cannot walk out of the workspace', async (t) => {
-  /*
-   * A workspace inside a directory of its own, with a file **beside** it: a
-   * traversal that is refused and a traversal that is impossible look the same
-   * on disk, so the file next door has to exist for this test to mean anything
-   * (the first version of it did not, and passed with the guard removed).
-   */
-  const parent = mkdtempSync(join(tmpdir(), 'orgdown-share-outside-'));
-  t.after(() => rmSync(parent, { recursive: true, force: true }));
-  const workspace = join(parent, 'workspace');
-  mkdirSync(join(workspace, 'notes'), { recursive: true });
-  writeFileSync(join(workspace, 'notes/reading.org'), '#+TITLE: Reading notes\n\n间隔重复\n');
-  writeFileSync(join(parent, 'outside.org'), 'not this workspace');
-
-  mkdirSync(join(workspace, 'journal/attachments'), { recursive: true });
-  writeFileSync(join(workspace, 'journal/attachments/a.png'), new Uint8Array([1, 2, 3]));
-  const config = configWith({ defaultWorkingDirectory: workspace });
-  const published = await call(config, {}, 'POST', '/share/publish', { slug: 'reading' });
-  const base = new URL((published.json().links as readonly { url: string }[])[0]?.url as string)
-    .pathname;
-  const root = base.replace('/reading', '');
-
-  // The control: the shape the page itself uses still works.
-  const asset = await call(config, {}, 'GET', `${root}/asset/journal/attachments/a.png`);
-  assert.equal(asset.captured.status, 200);
-
-  /*
-   * And the shapes a caller writes when they want a file the note does not have.
-   * The route's pattern is `asset/.+`, so what refuses them is the handler — and
-   * this is the layer the measurement ran on (against the real service, with
-   * `--path-as-is` so the client does not tidy the path first).
-   */
-  for (const path of [
-    `${root}/asset/../outside.org`,
-    `${root}/asset/%2e%2e/outside.org`,
-    `${root}/asset/../../etc/hosts`,
-    `${root}/asset//etc/hosts`,
-    `${root}/asset/journal/../../outside.org`,
-  ]) {
-    const refused = await call(config, {}, 'GET', path);
-    assert.equal(refused.captured.status, 404, path);
-  }
-});
-
-test('a deadline closes a published page, and a password opens it again', async (t) => {
-  const workspace = workspaceWithNote(t);
-  const config = configWith({ defaultWorkingDirectory: workspace });
-
-  const published = await call(config, {}, 'POST', '/share/publish', {
-    slug: 'reading',
-    expiresInDays: 7,
-    password: 'let me in',
-  });
-  const link = (published.json().links as readonly { url: string; expiresAt: string; locked: boolean }[])[0];
-  // The dialog is told what it may show, and never the password itself.
-  assert.equal(link?.locked, true);
-  assert.ok(link?.expiresAt !== null && link?.expiresAt !== undefined);
-  const path = new URL(link?.url as string).pathname;
-
-  // Without the password the page is a form, not the note.
-  const locked = await call(config, {}, 'GET', path);
-  assert.equal(locked.captured.status, 200);
-  assert.match(locked.captured.body, /需要密码/u);
-  assert.doesNotMatch(locked.captured.body, /间隔重复/u);
-
-  const wrong = await call(config, {}, 'POST', `${path}/unlock`, undefined, {
-    'content-type': 'application/x-www-form-urlencoded',
-  });
-  assert.equal(wrong.captured.status, 401);
-
-  const opened = await call(config, {}, 'POST', `${path}/unlock`, { password: 'let me in' }, {
-    // Node lower-cases header names, and the route reads them as it gets them.
-    'content-type': 'application/json',
-  });
-  assert.equal(opened.captured.status, 303);
-  const cookie = String(opened.captured.headers['Set-Cookie']).split(';')[0] as string;
-  assert.match(cookie, /^orgdown_share=/u);
-
-  const page = await call(config, {}, 'GET', path, undefined, { cookie });
-  assert.equal(page.captured.status, 200);
-  assert.match(page.captured.body, /间隔重复/u);
-
-  // And the deadline is a date, not a promise: a share that expired yesterday is
-  // gone even to someone who has the password.
-  await call(config, {}, 'POST', '/share/publish', { slug: 'reading', expiresInDays: -1 });
-  assert.equal((await call(config, {}, 'GET', path, undefined, { cookie })).captured.status, 404);
-});
-
 test('lists what is installed, and refuses a run the manifest did not allow', async (t) => {
   const workspace = mkdtempSync(join(tmpdir(), 'orgdown-plugin-route-'));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
@@ -1329,34 +1161,14 @@ test('lists what is installed, and refuses a run the manifest did not allow', as
   assert.equal(nested.captured.status, 400);
 });
 
-test('publishing can ask to be found, and the list says which it is', async (t) => {
-  const workspace = mkdtempSync(join(tmpdir(), 'orgdown-share-index-'));
-  t.after(() => rmSync(workspace, { recursive: true, force: true }));
-  mkdirSync(join(workspace, 'notes'), { recursive: true });
-  writeFileSync(join(workspace, 'notes/reading.org'), '#+TITLE: Reading notes\n\nbody\n');
-  const config = configWith({ defaultWorkingDirectory: workspace });
-
-  const kept = await call(config, {}, 'POST', '/share/publish', { slug: 'reading' });
-  const keptLink = (kept.json() as { links: readonly { indexable: boolean }[] }).links[0];
-  // Default off (`F-OI-004` AC11, `ADR-0066`).
-  assert.equal(keptLink?.indexable, false);
-
-  const offered = await call(config, {}, 'POST', '/share/publish', {
-    slug: 'reading',
-    indexable: true,
-  });
-  const offeredLink = (offered.json() as { links: readonly { indexable: boolean }[] }).links[0];
-  assert.equal(offeredLink?.indexable, true);
-});
-
 test('the network cannot start a plugin', async (t) => {
   const workspace = mkdtempSync(join(tmpdir(), 'orgdown-plugin-net-'));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
   const config = configWith({ defaultWorkingDirectory: workspace });
 
-  // Even with published content opened to the LAN, a plugin run is refused: the
-  // exception is a pattern (`ADR-0037`, `ADR-0050`), not a switch.
-  await call(config, {}, 'POST', '/share/publish', { slug: 'reading', lan: true });
+  // Even with the calendar opened to the LAN, a plugin run is refused: the
+  // exception is a pattern (`ADR-0037`), not a switch.
+  await call(config, {}, 'POST', '/calendar/publish', { enabled: true, lan: true });
 
   const offMachine = { host: '192.168.1.9:5174' };
   assert.equal(

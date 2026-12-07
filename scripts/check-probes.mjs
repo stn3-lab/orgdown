@@ -7,11 +7,11 @@
  * table is a promise in both directions: every probe in `scripts/` is a row
  * somebody can run, and every row names a file that exists.
  *
- * That is the same shape as the register `ADR-0218` guards for the decisions —
- * and this corpus has grown past fifty, through a run of rounds where a probe
- * per promise became the habit. A probe nobody listed is a measurement nobody
- * will run again; a row whose file is gone sends the next person to an empty
- * command. Neither is visible while reading either file alone.
+ * That is the same shape as the decision register `scripts/check-adr-references.mjs`
+ * guards. The probe corpus was pruned to ten core regression probes; a probe
+ * nobody listed is a measurement nobody will run again, and a row whose file is
+ * gone sends the next person to an empty command. Neither is visible while
+ * reading either file alone.
  *
  * `scripts/ui-probe.mjs` is not a probe: it is the runner every browser probe
  * goes through, and it is documented in the prose above the table.
@@ -55,7 +55,7 @@ for (const row of listed) {
 }
 
 if (problems.length > 0) {
-  console.error('探针与清单对不上（`ADR-0235`）：');
+  console.error('探针与清单对不上：');
   for (const problem of problems) {
     console.error(`  ${problem}`);
   }

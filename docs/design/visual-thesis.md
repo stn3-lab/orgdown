@@ -1,9 +1,8 @@
 # OrgDown Visual Thesis
 
 This is the shortest answer to "what should OrgDown look like, and why?" It is
-not another component catalogue. The visual source is the Mist prototype in
-`docs/design/prototype/`; Tokens, component states and interaction rules remain
-in `docs/design-system.md` and the relevant ADRs.
+not another component catalogue. Tokens, component states and interaction rules
+remain in `docs/design-system.md` and the relevant ADRs.
 
 ## One Product
 
@@ -13,6 +12,10 @@ is the centre of the work, and the evidence supporting it stays beside it.**
 
 Quiet does not mean anonymous. Hierarchy, materials and spacing must be
 deliberate. It does mean the chrome yields to the work.
+
+The loop is not a funnel. Capture needs no destination, an untouched record is
+a valid state, and the machine proposes while the person accepts; nothing is
+written on the strength of a suggestion alone.
 
 ## One Face
 
@@ -28,8 +31,8 @@ the work card. It is not copied from Craft's window inspector.
 
 ## One Frame
 
-The shell is the prototype's Mist frame, lifted enough for native material to
-remain visible:
+The shell is the Mist frame, lifted enough for native material to remain
+visible:
 
 * a translucent stage with two quiet environmental radials and a shallow
   neutral gradient;
@@ -88,12 +91,12 @@ the travel.
 ## Acceptance
 
 A screen is accepted from rendered evidence, not source code alone. Compare it
-with the prototype at `1440x900`, `1180x820`, `1024x768` and `390x844`, in light
+with this contract at `1440x900`, `1180x820`, `1024x768` and `390x844`, in light
 and dark appearance.
 
 The review asks, in order:
 
-1. Does the frame match the prototype: 46px chrome, collapsible 176px
+1. Does the frame match the contract: 46px chrome, collapsible 176px
    transparent rail, a translucent stage and one work card?
 2. Does the active function extend the rail without creating a second panel?
 3. Does the rail name every system destination while the window row contains
@@ -111,7 +114,7 @@ judgement.
 
 ## Authority Order
 
-1. The approved Mist prototype and this product intent.
+1. This product intent and the accepted Mist direction.
 2. Canonical tokens and accepted screenshots.
 3. Component states and Storybook stories.
 4. Design-system rules and interaction ADRs.

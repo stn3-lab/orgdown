@@ -1,6 +1,6 @@
 # Typography Rules
 
-> Status: Normative for the application and the prototype (`ADR-0266`).
+> Status: Normative for the application (`ADR-0266`).
 >
 > Companion to `docs/design-system.md`. The application's runtime values remain
 > in `packages/design-tokens/src/tokens.css`; this document explains how to use
@@ -92,7 +92,7 @@ Normal text must reach at least `4.5:1` against its effective surface. Large
 text may use `3:1`, but that exception must not be used for metadata, controls or
 anything a user needs to read carefully.
 
-The prototype's declared token pairs are checked against:
+The declared token pairs are checked against:
 
 * light work card `#fcfdff` and the neutral wash a panel adds over it;
 * dark work card `#191d25` and the same wash over it.
@@ -177,9 +177,8 @@ Before merging an interface change:
 7. The browser can enlarge text without horizontal page overflow or hidden
    actions.
 
-For the standalone prototype, `node docs/design/prototype/scripts/render.mjs`
-performs these checks and writes the measurements to
-`docs/design/prototype/.generated/reports/layout-report.json` (not committed).
+The declared pairs are the contract; when a step changes, review the checklist
+above against `packages/design-tokens/src/tokens.css` and a rendered screen.
 
 ## 8. Sources
 

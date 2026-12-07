@@ -1,3 +1,8 @@
+> **Historical ideation.** This note records early thinking about first-run
+> motivation and capture. It is kept for reference links, not as a current
+> specification; the product definition is `zh-cn/PRD.md` and the feature
+> documents beside it.
+
 # 如何解决 “懒得用”，“拖延，先下载下来等以后再用”，“今天懒得看了，明天再说”
 
 ## “零配置”的首次启动 (The "Zero-Config" Start)
@@ -219,7 +224,7 @@ App图标上那个红色数字是焦虑的来源。
 
 提供明确的“思维模式”切换: OrgDown 可以提供两种明确的工作模式。
 
-* “发散模式”: 例如，在 Canvas 视图 (F-OE-008) 中，UI 元素简化，鼓励用户随意拖拽、连接，甚至可以加入一个“创意倒计时”（如15分钟内尽可能多地产生想法）的功能。AI 在此模式下只负责捕捉，不作评判。
+* “发散模式”: 例如，在已移除的画布视图中，UI 元素简化，鼓励用户随意拖拽、连接，甚至可以加入一个“创意倒计时”（如15分钟内尽可能多地产生想法）的功能。AI 在此模式下只负责捕捉，不作评判。
 * “收敛模式”: 在此模式下，UI 提供强大的组织工具，如投票、评级、分组、打标签等。AI 可以辅助将相似的想法聚类，或根据用户预设的标准（如“可行性”、“创新性”）对想法进行初步评估和排序。
 
 ## 生成效应 (Generation Effect)

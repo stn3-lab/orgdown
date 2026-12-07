@@ -165,8 +165,10 @@ accepted, and the one it put first (an orchestrator runtime, "Node + BullMQ") wa
 **never written up as a record at all**: the orchestrator is not what this product
 turned out to need. The live indexes are:
 
-* **decisions**: [`ADRs/README.md`](./ADRs/README.md) — every accepted record, in
-  order, with what supersedes what;
+* **decisions**: [`ADRs/README.md`](./ADRs/README.md) — the 30 core records, in
+  order, with what supersedes what. The 318 historical records numbered
+  `0002`–`0349` were consolidated and pruned; they remain in git history, and
+  new records continue from `0350`;
 * **work not yet done**: [`../product/zh-cn/backlog.md`](../product/zh-cn/backlog.md)
   — one row per idea, with its state, the record it rests on, and what done looks
   like. That is the register the product goal is planned from.

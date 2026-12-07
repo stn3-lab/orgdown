@@ -8,8 +8,7 @@
   `apps/web/src/shared/lib/settings/workspace-settings.ts`,
   `apps/web/src/app/providers/workspace-provider.tsx`,
   `apps/web/index.html`, `packages/design-tokens/src/tokens.css`,
-  `scripts/theme-toggle-probe.mjs`, `docs/design-system.md`,
-  `docs/design/prototype/notes/design-system.md`
+  `docs/design-system.md`, `docs/design/visual-thesis.md`
 
 ## Context
 
