@@ -3,20 +3,19 @@ import type { DocumentMaterial } from '@/entities/journal-entry/api/journal-repo
 import { timeReport, timeReportCsv } from './time-report';
 
 /** One document's text, with everything else about it left out. */
-const doc = (key: string, text: string): DocumentMaterial =>
-  ({
-    kind: key.startsWith('note:') ? 'note' : 'entry',
-    id: key,
-    key,
-    title: key,
-    snippet: '',
-    day: '',
-    tags: [],
-    text,
-    references: [],
-    backlinks: 0,
-    characters: 0,
-  }) as unknown as DocumentMaterial;
+const doc = (key: string, text: string): DocumentMaterial => ({
+  kind: key.startsWith('note:') ? 'note' : 'journal',
+  id: key,
+  key,
+  title: key,
+  snippet: '',
+  day: '',
+  tags: [],
+  text,
+  references: [],
+  backlinks: 0,
+  openTasks: 0,
+});
 
 const clocked = (title: string, from: string, to: string): string =>
   [`* TODO ${title}`, `  CLOCK: [${from}]--[${to}]`].join('\n');

@@ -8,7 +8,7 @@ import {
 import { useMemoizedFn } from 'ahooks';
 import { EditorView } from '@codemirror/view';
 import type { Extension } from '@codemirror/state';
-import type { EditorMode } from '@/shared/lib/settings/editor-mode';
+import type { EditorMode } from '@/shared/lib/settings/preferences';
 import type { ResolveNoteName } from '@/shared/lib/org/note-names';
 import type { LinkAction } from '@/shared/lib/org/classify-link';
 import {

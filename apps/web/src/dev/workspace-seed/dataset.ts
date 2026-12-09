@@ -2,7 +2,7 @@
  * The demo workspace that ships with the app (`docs/guides/dev-datasets.md`).
  *
  * Its files are **real Org files**, committed under
- * `packages/orgdown-fixtures/workspaces/demo/`, and
+ * `apps/web/src/test-fixtures/workspaces/demo/`, and
  * they are loaded here as text rather than written as a fixture object: a
  * dataset that is not a workspace on disk drifts away from the one the app
  * actually reads. Being ordinary files also means the dataset can be opened in
@@ -25,19 +25,17 @@ export interface WorkspaceDataset {
  * and `eager` because a dataset is small and a lazy loader would only add a
  * state the caller has to wait for.
  *
- * The workspace lives in `packages/orgdown-fixtures` rather than beside this
- * file because it is not only this application's: the same folder is what the
- * VS Code extension opens to be looked at in a realistic workspace, and one copy
- * that both shapes read is the point (`docs/architecture/ADRs/0031-*`).
+ * The workspace lives in `src/test-fixtures` so tests and the development server
+ * read one copy of the same ordinary files (`docs/architecture/ADRs/0031-*`).
  */
-const FILES = import.meta.glob('../../../../../packages/orgdown-fixtures/workspaces/demo/**/*', {
+const FILES = import.meta.glob('../../test-fixtures/workspaces/demo/**/*', {
   query: '?raw',
   import: 'default',
   eager: true,
 }) as Record<string, string>;
 
 /** What the glob prefixes every key with; the workspace sees the rest. */
-const DATASET_ROOT = '../../../../../packages/orgdown-fixtures/workspaces/demo/';
+const DATASET_ROOT = '../../test-fixtures/workspaces/demo/';
 
 /**
  * The dataset a development server can be started with.
@@ -71,12 +69,12 @@ export const DEMO_DATASET: WorkspaceDataset = {
  * plus one journal entry saying what this workspace is and how to walk it.
  */
 const CORPUS_FILES = import.meta.glob(
-  '../../../../../packages/orgdown-fixtures/corpus/**/*.org',
+  '../../test-fixtures/corpus/**/*.org',
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
 
 /** What the corpus glob prefixes every key with. */
-const CORPUS_ROOT = '../../../../../packages/orgdown-fixtures/corpus/';
+const CORPUS_ROOT = '../../test-fixtures/corpus/';
 
 /** Every case, sorted the way the port wrote them. */
 const corpusPaths = Object.keys(CORPUS_FILES)

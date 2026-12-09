@@ -24,7 +24,7 @@ import {
   useWorkspaceRevision,
 } from '@/app/providers/use-workspace-repositories';
 import { useWorkspace } from '@/app/providers/workspace-context';
-import { DEFAULT_EDITOR_MODE } from '@/shared/lib/settings/editor-mode';
+import { DEFAULT_EDITOR_MODE } from '@/shared/lib/settings/preferences';
 import {
   externalChangeState,
   subscribeToExternalChanges,
@@ -111,7 +111,6 @@ import DocumentOpeningSkeleton, {
 } from '@/shared/components/layouts/DocumentOpeningSkeleton';
 import { useDelayedFlag } from '@/shared/hooks/use-delayed-flag';
 import { isImeComposing } from '@/shared/lib/dom/ime';
-import DocumentMarginPanel from '@/widgets/document-margin-panel/DocumentMarginPanel';
 import InlineDocumentSource from '@/features/document-metadata/components/InlineDocumentSource';
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
@@ -1656,7 +1655,27 @@ const NotePage = () => {
     sideSlug !== null ? (
       sidePane
     ) : hasReferences ? (
-      <DocumentMarginPanel key={slug} evidence={evidenceMargin} />
+      /*
+       * The document's evidence margin: references share one continuous stream,
+       * and document information stays in the writing surface as editable Org
+       * source (`ADR-0330`). The anchor colour on each card, not a section
+       * header, says what kind of evidence the reader is looking at.
+       */
+      <aside
+        key={slug}
+        aria-label="文稿侧栏"
+        data-document-sidebar
+        data-document-sidebar-mode="evidence"
+        className="flex h-full min-h-0 w-full flex-col"
+      >
+        <div
+          data-document-sidebar-content
+          data-evidence-stream
+          className="flex min-h-0 flex-1 flex-col overflow-visible"
+        >
+          {evidenceMargin}
+        </div>
+      </aside>
     ) : undefined;
 
   return (

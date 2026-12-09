@@ -1,5 +1,4 @@
 import type { Parser } from '@lezer/common';
-import { blockPanelOf, documentBlocks } from '@orgdown/orgdown-core';
 import { highlightTree, tagHighlighter, tags } from '@lezer/highlight';
 import { languageNameOf, orgLanguage } from './languages.ts';
 
@@ -235,63 +234,4 @@ export const ensureHighlights = async (argument: string, code: string): Promise<
   }
   highlightsOf(argument, code, parser);
   return cachedHighlights(argument, code) !== null;
-};
-
-/**
- * The spans for a block, computing them if its grammar is already here.
- *
- * The synchronous answer a host needs when it cannot wait — an exporter walking
- * a document — and the reason `LanguageDescription.support` exists: once a
- * grammar has been loaded, its parser is reachable without a promise.
- *
- * @param argument - Everything after `#+BEGIN_SRC`.
- * @param code - The block's contents.
- * @returns The spans, or `null` when the grammar is not loaded.
- */
-export const codeHighlights = (
-  argument: string,
-  code: string,
-): readonly CodeHighlightSpan[] | null => {
-  const known = cachedHighlights(argument, code);
-  if (known !== null) {
-    return known;
-  }
-  const parser = orgLanguage(argument)?.support?.language.parser;
-  return parser === undefined ? null : highlightsOf(argument, code, parser);
-};
-
-/**
- * Loads every grammar a document's source blocks name (`ADR-0064`).
- *
- * A host that computes spans synchronously — an exporter that walks a document
- * once — cannot wait for an import in the middle of its walk. It can wait
- * *before* it starts: this reads the document, finds the languages it uses and
- * loads them, after which {@link cachedHighlights} answers for every block in
- * it.
- *
- * Which blocks those are comes from core (`documentBlocks` and
- * `blockPanelOf`), the same answer the editor and the reading surface get, so a
- * host cannot prepare one set of languages and draw another.
- *
- * Loading is idempotent: a grammar that is already here resolves immediately,
- * which is what makes this cheap to call per export.
- *
- * @param content - The whole document.
- * @returns Nothing; the grammars are cached when it resolves.
- */
-export const prepareCodeLanguages = async (content: string): Promise<void> => {
-  const lines = content.split('\n');
-  for (const block of documentBlocks(content)) {
-    if (block.kind !== 'block' || blockPanelOf(block.name) !== 'code') {
-      continue;
-    }
-    const parser = await loadCodeParser(block.argument);
-    if (parser === null) {
-      continue;
-    }
-    // Compute the spans too: a caller that prepared asked to be able to draw
-    // this document, and the code it is about to draw is right here.
-    const last = block.closed ? block.end - 1 : block.end;
-    highlightsOf(block.argument, lines.slice(block.start + 1, last + 1).join('\n'), parser);
-  }
 };

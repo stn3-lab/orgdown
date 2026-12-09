@@ -10,16 +10,16 @@ import {
 import { useWorkspace } from '@/app/providers/workspace-context';
 import { useWorkspaceRevision } from '@/app/providers/use-workspace-repositories';
 import { createAgentBridge } from '@/shared/api/agent-bridge';
-import { DEFAULT_EDITOR_MODE, type EditorMode } from '@/shared/lib/settings/editor-mode';
-import { DEFAULT_PREVIEW_MODE, type PreviewMode } from '@/shared/lib/settings/preview-mode';
+import { DEFAULT_EDITOR_MODE, type EditorMode } from '@/shared/lib/settings/preferences';
+import { DEFAULT_PREVIEW_MODE, type PreviewMode } from '@/shared/lib/settings/preferences';
 import {
   DEFAULT_SOURCE_FRAME_STYLE,
   type SourceFrameStyle,
-} from '@/shared/lib/settings/source-frame-style';
+} from '@/shared/lib/settings/presentation';
 import {
   DEFAULT_HEADING_INDENT,
   type HeadingIndent,
-} from '@/shared/lib/settings/heading-indent';
+} from '@/shared/lib/settings/presentation';
 import {
   ChoiceGroup,
   SectionHead,
@@ -39,12 +39,12 @@ import TemplatesSection from '@/features/templates/components/TemplatesSection';
 import { clientEnv } from '@/shared/config/env';
 import type { AppearancePreference } from '@/shared/lib/settings/appearance';
 import { DEFAULT_INTERFACE_THEME, INTERFACE_THEMES } from '@/shared/theme/interface-theme';
-import { DEFAULT_READING_WIDTH, type ReadingWidth } from '@/shared/lib/settings/reading-width';
-import { DEFAULT_TEXT_SIZE, type TextSize } from '@/shared/lib/settings/text-size';
+import { DEFAULT_READING_WIDTH, type ReadingWidth } from '@/shared/lib/settings/presentation';
+import { DEFAULT_TEXT_SIZE, type TextSize } from '@/shared/lib/settings/presentation';
 import {
   DEFAULT_JOURNAL_MOMENT_WINDOW_MINUTES,
   JOURNAL_MOMENT_WINDOW_OPTIONS,
-} from '@/shared/lib/settings/journal-moment-window';
+} from '@/shared/lib/settings/preferences';
 import {
   DEFAULT_WORKSPACE_SETTINGS,
   type ChatPlacement,

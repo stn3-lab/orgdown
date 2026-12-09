@@ -61,6 +61,12 @@ export const useChatAsk = (): ChatAskState => {
    */
   const answer = useWorkspaceAnswer(ai.run, { retrieve });
   const transcript = useChatConversations();
+  /*
+   * The two facts the save effect needs, read once: it must not depend on the
+   * conversations object, which also changes when the list does.
+   */
+  const conversationId = transcript.currentId;
+  const saveConversation = transcript.save;
   /** Which conversation has been put back on screen, so a switch restores once. */
   const [restoredId, setRestoredId] = useState<string | null>(null);
 
@@ -92,11 +98,11 @@ export const useChatAsk = (): ChatAskState => {
    * land after the rename and put the old name back.
    */
   useEffect(() => {
-    if (restoredId === null || restoredId !== transcript.currentId) {
+    if (restoredId === null || restoredId !== conversationId) {
       return;
     }
-    void transcript.save(answer.turns);
-  }, [restoredId, answer.turns, transcript.currentId, transcript.save]);
+    void saveConversation(answer.turns);
+  }, [restoredId, answer.turns, conversationId, saveConversation]);
 
   const ask = useMemoizedFn(
     async (question: string, attached: readonly WorkspaceAnswerSource[]) => {

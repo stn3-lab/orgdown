@@ -6,7 +6,7 @@ import {
 } from 'react';
 import { useMemoizedFn } from 'ahooks';
 import type { JournalEntryRef } from '@/entities/journal-entry/api/journal-repository';
-import type { EditorMode } from '@/shared/lib/settings/editor-mode';
+import type { EditorMode } from '@/shared/lib/settings/preferences';
 import type { ResolveNoteName } from '@/shared/lib/org/note-names';
 import type { LinkAction } from '@/shared/lib/org/classify-link';
 import type { OrgCaretContext } from '@/features/org-editor';

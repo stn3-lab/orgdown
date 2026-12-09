@@ -10,7 +10,7 @@
   `apps/web/src/widgets/journal-stream/EntrySurface.tsx`,
   `apps/web/src/widgets/journal-stream/JournalDayHeader.tsx`,
   `apps/web/src/features/journal-outline/model/group-entries-by-day.ts`,
-  `apps/web/src/shared/lib/settings/journal-moment-window.ts`,
+  `apps/web/src/shared/lib/settings/preferences.ts`,
   `apps/web/src/features/journal-settings/SettingsSurface.tsx`,
   `packages/orgdown-core/src/org/tags.ts`,
   `docs/design-system.md`

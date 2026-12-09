@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import ChoiceButton from '@/shared/components/ui/ChoiceButton';
-import type { HeadingIndent } from '@/shared/lib/settings/heading-indent';
+import type { HeadingIndent } from '@/shared/lib/settings/presentation';
 
 /** The two layouts, in the order the settings offer them. */
 const HEADING_INDENT_OPTIONS: readonly {

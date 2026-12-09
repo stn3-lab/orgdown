@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PREVIEW_MODE, isPreviewMode, PREVIEW_MODES } from './preview-mode';
+import { DEFAULT_PREVIEW_MODE, isPreviewMode, PREVIEW_MODES } from './preferences';
 
 /*
  * How a video is drawn before anybody asks for it (`F-OE-006` AC9). The default

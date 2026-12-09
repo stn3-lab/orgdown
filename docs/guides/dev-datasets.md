@@ -49,9 +49,9 @@ checked for the things a test cannot see: `docs/guides/ui-probes.md`.
 
 ## What a dataset is
 
-The shipped dataset lives at `packages/orgdown-fixtures/workspaces/demo/` — in the
-shared fixture package, because the same workspace is what the VS Code extension
-opens (`ADR-0031`) — and is nothing but a workspace:
+The shipped dataset lives at `apps/web/src/test-fixtures/workspaces/demo/` — under
+the app's test fixtures, because `apps/web` is its only reader (`ADR-0031`) — and
+is nothing but a workspace:
 
 ```
 journal/2026/2026-05-04.org … 2026-09-14.org   twenty weekly buckets, May to September
@@ -104,11 +104,11 @@ as an object would drift away from the thing the app actually parses.
   only path that discards anything.
 * **Never the user's workspace.** The dataset path is checked before the folder
   and before the real database. In a production build that path is unreachable —
-  the dataset is behind a dynamic import that only the seeded branch reaches, and
-  the branch itself folds away because `import.meta.env.DEV` is `false` — so a
-  shipped bundle cannot open somebody's workspace as a demo. The dataset is still
-  emitted as a separate chunk (~2 KB gzipped) because a build cannot always prove
-  a branch is dead; a production run never requests it.
+  both the seeding branch and 重置 test `import.meta.env.DEV` first, which Vite
+  replaces with `false` at build time, so Rollup removes the dynamic import of
+  `@/dev/workspace-seed/dataset` and everything it globs (`corpus/`,
+  `workspaces/`) from the graph. A shipped bundle therefore contains no fixture
+  chunk at all, which is what keeps the test-only `node:fs` reader out of it.
 * **The dataset must parse.** `dataset.test.ts` reads every file with the same
   parsers the app uses, and asserts that every `orgdown://` reference in the
   dataset points at a document the dataset contains. A fixture that parses to
@@ -117,7 +117,7 @@ as an object would drift away from the thing the app actually parses.
 
 ## Adding a dataset
 
-1. Put the files under `packages/orgdown-fixtures/workspaces/<name>/`, as ordinary
+1. Put the files under `apps/web/src/test-fixtures/workspaces/<name>/`, as ordinary
    workspace files
    (`journal/…`, `notes/…`).
 2. Start with `VITE_WORKSPACE_SEED=<name> pnpm dev`.
@@ -141,7 +141,7 @@ single source:
 pnpm dev:corpus        # the same as VITE_WORKSPACE_SEED=corpus pnpm dev
 ```
 
-Every case in `packages/orgdown-fixtures/corpus/` becomes a note. The file names
+Every case in `apps/web/src/test-fixtures/corpus/` becomes a note. The file names
 are flattened (`F01-headlines/01-headlines.org` →
 `notes/F01-headlines-01-headlines.org`) because a note is a file in `notes/` and
 not a tree, and the dataset carries one journal entry saying what the workspace

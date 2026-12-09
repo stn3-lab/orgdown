@@ -208,7 +208,7 @@ pnpm --filter @orgdown/web exec vitest run \
   src/app/App.test.tsx \
   src/shared/components/layouts/AppChrome.test.tsx \
   src/features/open-documents/components/DocumentTabs.test.tsx \
-  src/widgets/document-margin-panel/DocumentMarginPanel.test.tsx \
+  src/pages/NotePage.test.tsx \
   src/features/document-metadata/components/DocumentMetadataPanel.test.tsx \
   src/entities/note/api/note-repository.test.ts \
   src/features/universal-chat/components/ChatPanel.test.tsx \

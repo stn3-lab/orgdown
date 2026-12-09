@@ -60,5 +60,33 @@ export default tseslint.config(
       'orgdown/no-raw-interaction-style': 'error',
     },
   },
+  {
+    /*
+     * `apps/web/src/test-fixtures` reads the corpus from disk with `node:fs`, so
+     * importing it from application source would break every browser build. It
+     * is a test-only reader; the development dataset reaches the same files
+     * through Vite's `import.meta.glob`, not through this module.
+     */
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: [
+      'apps/web/src/**/*.test.{ts,tsx}',
+      'apps/web/src/test-fixtures/**',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/test-fixtures', '@/test-fixtures/*'],
+              message:
+                'test-fixtures reads from disk with node:fs and is test-only. ' +
+                'Import it from a .test.ts/.test.tsx file, or use import.meta.glob for browser data.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   ...storybook.configs['flat/recommended'],
 );

@@ -12,7 +12,7 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
-import { cachedHighlights, ensureHighlights } from '@orgdown/orgdown-code';
+import { cachedHighlights, ensureHighlights } from '@/shared/lib/code-highlight';
 import type { PreviewBlock } from './live-preview';
 import { changeTouchesRanges } from './change-ranges';
 import {

@@ -12,8 +12,8 @@ import {
   TOP_TAG_LIMIT,
   type HeatCell,
 } from '@/features/insights/model/insights';
-import TimeReportSection from '@/features/time-report/components/TimeReportSection';
-import { timeReport } from '@/features/time-report/model/time-report';
+import TimeReportSection from '@/features/time-tracking/components/TimeReportSection';
+import { timeReport } from '@/features/time-tracking/model/time-report';
 import RenameTagDialog from '@/features/insights/components/RenameTagDialog';
 import MergeTagDialog from '@/features/insights/components/MergeTagDialog';
 import TagVocabulary from '@/features/insights/components/TagVocabulary';

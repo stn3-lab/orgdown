@@ -21,33 +21,33 @@ import {
 import {
   DEFAULT_DEADLINE_WARNING_DAYS,
   parseDeadlineWarningDays,
-} from './deadline-warning';
-import { DEFAULT_EDITOR_MODE, isEditorMode, type EditorMode } from './editor-mode';
-import { DEFAULT_RENDER_VALUES, isRenderValues } from './render-values';
+} from './preferences';
+import { DEFAULT_EDITOR_MODE, isEditorMode, type EditorMode } from './preferences';
+import { DEFAULT_RENDER_VALUES, isRenderValues } from './preferences';
 import {
   DEFAULT_SOURCE_FRAME_STYLE,
   isSourceFrameStyle,
   type SourceFrameStyle,
-} from './source-frame-style';
+} from './presentation';
 import {
   DEFAULT_HEADING_INDENT,
   isHeadingIndent,
   type HeadingIndent,
-} from './heading-indent';
-import { DEFAULT_PREVIEW_MODE, isPreviewMode, type PreviewMode } from './preview-mode';
-import { isNotesSort, type NotesSort } from './notes-sort';
-import { DEFAULT_READING_WIDTH, isReadingWidth, type ReadingWidth } from './reading-width';
-import { DEFAULT_TEXT_SIZE, isTextSize, type TextSize } from './text-size';
+} from './presentation';
+import { DEFAULT_PREVIEW_MODE, isPreviewMode, type PreviewMode } from './preferences';
+import { isNotesSort, type NotesSort } from './preferences';
+import { DEFAULT_READING_WIDTH, isReadingWidth, type ReadingWidth } from './presentation';
+import { DEFAULT_TEXT_SIZE, isTextSize, type TextSize } from './presentation';
 import {
   CALENDAR_SOURCE_KEYS,
   parseCalendarSources,
   type CalendarSourceKey,
-} from './calendar-sources';
+} from './preferences';
 import {
   DEFAULT_JOURNAL_MOMENT_WINDOW_MINUTES,
   parseJournalMomentWindowMinutes,
   type JournalMomentWindowMinutes,
-} from './journal-moment-window';
+} from './preferences';
 
 /*
  * The path and the granularity rule belong to the workspace contract, not to

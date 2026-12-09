@@ -14,11 +14,18 @@
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.0",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-python": "^6.2.1",
     "@codemirror/language": "^6.12.4",
+    "@codemirror/legacy-modes": "^6.5.4",
     "@codemirror/state": "^6.7.4",
     "@codemirror/view": "^6.43.11",
+    "@lezer/common": "^1.5.0",
+    "@lezer/highlight": "^1.2.3",
     "@orgdown/design-tokens": "workspace:*",
-    "@orgdown/orgdown-code": "workspace:*",
     "@orgdown/orgdown-core": "workspace:*",
     "@orgdown/orgdown-index": "workspace:*",
     "ahooks": "^3.8.5",
@@ -28,7 +35,6 @@
     "react-router-dom": "^7.6.2"
   },
   "devDependencies": {
-    "@orgdown/orgdown-fixtures": "workspace:*",
     "@storybook/addon-a11y": "^9.0.12",
     "@storybook/addon-docs": "^9.0.12",
     "@storybook/addon-vitest": "^9.0.12",

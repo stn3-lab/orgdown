@@ -1,15 +1,14 @@
 /**
- * The Org files both shapes of OrgDown are measured against (`ADR-0031`).
+ * The Org files the web application is measured against (`ADR-0031`).
  *
- * The application and the VS Code extension are two ways into the same
- * plain-text workspace, so they need the same material to be honest about: the
- * same awkward syntax to survive, and the same realistic workspace to open. Both
- * live here, in two layers, because they answer two different questions.
+ * They live beside the app rather than in a workspace package: only `apps/web`
+ * reads them, so keeping them here means one copy, one owner and no package
+ * boundary to keep in step.
  *
  * | Layer | What it is | Who reads it |
  * | :--- | :--- | :--- |
- * | `corpus/` | **Inputs to parse.** One file per case: a fragment of Org written to pin down one piece of syntax, awkward cases included on purpose. Ported from the extension's fixtures by `scripts/port-fixtures.mjs`, which is the only thing that writes here. | the parser, highlighting and export tests of both projects |
- * | `workspaces/` | **A place to open.** A whole workspace — journal buckets, notes, settings — that an application can point itself at. | `pnpm dev:demo` in this application, and anyone who wants to look at the extension inside a real workspace |
+ * | `corpus/` | **Inputs to parse.** One file per case: a fragment of Org written to pin down one piece of syntax, awkward cases included on purpose. Ported from the extension's fixtures by `scripts/port-fixtures.mjs`, which is the only thing that writes here. | the parser, highlighting and editor tests |
+ * | `workspaces/` | **A place to open.** A whole workspace — journal buckets, notes, settings — that the application can point itself at. | `pnpm dev:demo` |
  *
  * The split is not tidiness. A fragment is read by parsers, one call at a time,
  * and its value is that it is strange: its whole job is to be the case that
@@ -20,9 +19,8 @@
  *
  * `corpus/INDEX.md` records where the corpus came from and which cases are in
  * it, including why the GNU Org manual is not among them. This module reads from
- * disk, so it is for tests, scripts and the development server; the browser
- * bundle never imports it — the demo workspace is inlined by Vite's own
- * `import.meta.glob`.
+ * disk, so it is for tests and scripts; the browser bundle never imports it —
+ * the demo workspace is inlined by Vite's own `import.meta.glob`.
  */
 
 import { readdir, readFile } from 'node:fs/promises';
@@ -56,13 +54,22 @@ const repositoryRoot = (): string => {
 };
 
 /** Where the parseable corpus starts. */
-export const corpusDirectory = join(repositoryRoot(), 'packages', 'orgdown-fixtures', 'corpus');
+export const corpusDirectory = join(
+  repositoryRoot(),
+  'apps',
+  'web',
+  'src',
+  'test-fixtures',
+  'corpus',
+);
 
 /** Where the whole-workspace fixtures start. */
 export const workspacesDirectory = join(
   repositoryRoot(),
-  'packages',
-  'orgdown-fixtures',
+  'apps',
+  'web',
+  'src',
+  'test-fixtures',
   'workspaces',
 );
 

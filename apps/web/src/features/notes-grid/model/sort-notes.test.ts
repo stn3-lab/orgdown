@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Note } from '@orgdown/orgdown-core';
-import { isNotesSort } from '@/shared/lib/settings/notes-sort';
+import { isNotesSort } from '@/shared/lib/settings/preferences';
 import { sortNotes } from './sort-notes';
 
 const note = (slug: string, title: string): Note => ({

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { useWorkspace } from '@/app/providers/workspace-context';
 import OrgEditor from '@/features/org-editor/ui/OrgEditor';
-import { DEFAULT_EDITOR_MODE } from '@/shared/lib/settings/editor-mode';
+import { DEFAULT_EDITOR_MODE } from '@/shared/lib/settings/preferences';
 import {
   PAGE_LEDGER_CLASS,
   PAGE_LEDGER_ROW_CLASS,

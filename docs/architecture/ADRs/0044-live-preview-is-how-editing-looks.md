@@ -3,7 +3,7 @@
 * **Status**: Accepted, revised by `ADR-0331`
 * **Date**: 2026-09-15
 * **Deciders**: OrgDown maintainers
-* **Scope**: `apps/web` (`features/org-editor`, `shared/lib/settings/editor-mode.ts`,
+* **Scope**: `apps/web` (`features/org-editor`, `shared/lib/settings/preferences.ts`,
   `workspace-settings.ts`, `features/journal-settings`, `widgets/journal-stream`,
   `pages/NotePage`); `ADR-0002`, `ADR-0006`, `ADR-0013`, `ADR-0043`;
   proposal: `docs/design/obsidian-alignment.md`

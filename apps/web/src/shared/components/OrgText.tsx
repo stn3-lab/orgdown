@@ -29,7 +29,7 @@ import {
 } from 'react';
 import { classifyLink } from '@/shared/lib/org/classify-link';
 import { WorkspaceContext } from '@/app/providers/workspace-context';
-import { DEFAULT_PREVIEW_MODE } from '@/shared/lib/settings/preview-mode';
+import { DEFAULT_PREVIEW_MODE } from '@/shared/lib/settings/preferences';
 import { useNoteNames, type ResolveNoteName } from '@/shared/lib/org/note-names';
 import { toLocalDay } from '@/shared/lib/date/format-captured-at';
 import { planningValueOf } from '@/shared/lib/org/planning-value';

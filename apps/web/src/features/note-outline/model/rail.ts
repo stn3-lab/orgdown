@@ -43,7 +43,7 @@ const MARK_STEP = 5;
  * The shortest a mark is drawn.
  *
  * A floor rather than a proportional shrink because the failure being avoided is
- * a section that is drawn as *nothing*: `packages/orgdown-fixtures/corpus` writes
+ * a section that is drawn as *nothing*: `apps/web/src/test-fixtures/corpus` writes
  * eight levels down, and a mark that has become invisible is a section that
  * cannot be reached (`ADR-0069` fixed the same failure in the pane).
  */

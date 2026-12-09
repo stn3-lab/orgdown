@@ -12,7 +12,7 @@
  */
 
 import type { Note } from '@orgdown/orgdown-core';
-import type { NotesSort } from '@/shared/lib/settings/notes-sort';
+import type { NotesSort } from '@/shared/lib/settings/preferences';
 
 /**
  * Orders notes.

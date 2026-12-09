@@ -47,7 +47,7 @@ import { useTemplates } from '@/features/templates/hooks/use-templates';
 import TemplateBlanksDialog from '@/features/templates/components/TemplateBlanksDialog';
 import type { TemplateSummary } from '@/features/templates/model/templates';
 import UnreadableFilesNotice from '@/shared/components/UnreadableFilesNotice';
-import type { NotesSort } from '@/shared/lib/settings/notes-sort';
+import type { NotesSort } from '@/shared/lib/settings/preferences';
 import type { NotesLayout } from '@/shared/lib/settings/workspace-settings';
 import {
   PAGE_ICON_ACTION_CLASS,

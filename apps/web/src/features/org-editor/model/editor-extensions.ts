@@ -40,7 +40,7 @@ import { ORG_TOKEN_CLASSES } from '@/shared/components/org-token-classes';
 import { classifyLink, type LinkAction } from '@/shared/lib/org/classify-link';
 import { slugOfName, type ResolveNoteName } from '@/shared/lib/org/note-names';
 import { linkEvidenceKey } from '@/shared/lib/dom/evidence-hover';
-import type { EditorMode } from '@/shared/lib/settings/editor-mode';
+import type { EditorMode } from '@/shared/lib/settings/preferences';
 import { lineRangeOfSelection } from '@/shared/lib/text/selection-line-range';
 import { LinkLabelWidget } from '../ui/link-label-widget';
 import { BulletWidget } from '../ui/bullet-widget';

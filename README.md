@@ -115,12 +115,15 @@ are libraries shared between them.
 │   │   │   ├── widgets/    # Complex, self-contained UI blocks
 │   │   │   ├── features/   # Self-contained business feature modules
 │   │   │   ├── entities/   # Business entities (models, UI, API)
-│   │   │   └── shared/     # Reusable components, hooks, lib, config, types
+│   │   │   ├── shared/     # Reusable components, hooks, lib, config, types
+│   │   │   └── test-fixtures/ # Corpus and demo workspace used by tests and dev seeds
 │   │   └── .storybook/     # Storybook configuration and theme
 │   ├── api/                # @orgdown/api — local agent bridge (holds no credentials)
 │   ├── desktop/            # @orgdown/desktop — Electron shell that loads the app (ADR-0011)
 ├── packages/
-│   └── design-tokens/      # @orgdown/design-tokens — Tailwind v4 @theme tokens
+│   ├── design-tokens/      # @orgdown/design-tokens — Tailwind v4 @theme tokens
+│   ├── orgdown-core/       # @orgdown/orgdown-core — Org parsing, editing and file contracts
+│   └── orgdown-index/      # @orgdown/orgdown-index — rebuildable query, link and task index
 ├── docs/                   # Product, design, UI/UX and architecture documentation
 ├── scripts/                # Repository maintenance scripts
 └── tsconfig.base.json      # Shared strict TypeScript baseline

@@ -44,11 +44,11 @@ there.
 | Obsidian idea | What it means here | Where it lives |
 | :--- | :--- | :--- |
 | Live Preview as the default editing mode | The text draws as writing; the syntax of an element comes back while the caret is inside that element | `features/org-editor/model/live-preview.ts`, `editor-extensions.ts` (`orgDecorations`) |
-| Line preview as a second writing mode | The caret's line is source while every other line stays drawn; a multi-line block reveals as a block | `shared/lib/settings/editor-mode.ts`, `features/org-editor/model/editor-extensions.ts` (`ADR-0295`) |
+| Line preview as a second writing mode | The caret's line is source while every other line stays drawn; a multi-line block reveals as a block | `shared/lib/settings/preferences.ts`, `features/org-editor/model/editor-extensions.ts` (`ADR-0295`) |
 | Source mode for people who want the file | Every character, always; nothing hidden | same plugin, `mode: 'source'` |
 | Reading view | Already ours: the journal card and the note reading surface | `shared/components/OrgText.tsx` |
 | Switching mode without losing your place | The mode is a CodeMirror compartment, not a remount | `features/org-editor/ui/OrgEditor.tsx` |
-| The choice travels with the workspace | `editorMode` in the workspace settings, like the journal's grouping | `shared/lib/settings/editor-mode.ts`, `workspace-settings.ts` |
+| The choice travels with the workspace | `editorMode` in the workspace settings, like the journal's grouping | `shared/lib/settings/preferences.ts`, `workspace-settings.ts` |
 
 ### 2.1 L1 — landed
 
@@ -148,9 +148,9 @@ when a block names a language in it.
 
 Two things about it are deliberately unfinished and named:
 
-* ~~The exporter still writes code plainly.~~ Landed (`ADR-0064`): the engine moved into
-  `@orgdown/orgdown-code`, the exporter takes it as a parameter, and a published page carries the
-  colours it needs.
+* The export surface was retired in Wave 1B, so the engine no longer serves a published page.
+  It lives in `apps/web/src/shared/lib/code-highlight/` and is shared by the editor and the
+  reading surface, which is what `ADR-0052` asked for.
 * Emacs Lisp is drawn with the Lisp mode of the legacy set, which was written for Common Lisp.
   `defun` and the reader syntax come out right; buffer forms are drawn as the symbols they are.
 

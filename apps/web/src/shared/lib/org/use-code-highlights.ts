@@ -3,7 +3,7 @@ import {
   cachedHighlights,
   ensureHighlights,
   type CodeHighlightSpan,
-} from '@orgdown/orgdown-code';
+} from '@/shared/lib/code-highlight';
 
 /**
  * The spans a code block should be drawn with, once its grammar is here.

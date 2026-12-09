@@ -35,7 +35,7 @@ describe('markLength', () => {
   });
 
   it('keeps a deeply nested section visible rather than gone', () => {
-    // `packages/orgdown-fixtures/corpus` writes eight levels down, and a mark
+    // `apps/web/src/test-fixtures/corpus` writes eight levels down, and a mark
     // that has shrunk to nothing is a section that cannot be reached.
     expect(markLength(3)).toBe(8);
     expect(markLength(8)).toBe(8);

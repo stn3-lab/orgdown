@@ -351,6 +351,60 @@ describe('undo and redo', () => {
     await expect(repository.search('findable')).resolves.toHaveLength(0);
     await expect(repository.tags()).resolves.toEqual([]);
   });
+
+  it('keeps one history and one signal across the split entry, clock and task modules', async () => {
+    /*
+     * The repository is composed from one context per repository. A module that
+     * kept its own history would record a step `undo` never pops, and one that
+     * kept its own signal would leave the snapshot cache showing text the files
+     * no longer have — invisible until two modules are read one after the other,
+     * which is what this test does: the clock move is written by the clocks
+     * module, the cached reads are answered by the tasks and documents modules,
+     * and the undo is popped by the entries module.
+     */
+    const { repository, storage } = harness();
+    await storage.writeText(
+      'notes/plan.org',
+      ['#+TITLE: Plan', '', '* TODO 写提案', ''].join('\n'),
+    );
+    const captured = await repository.capture(
+      ['* TODO 读资料', '  :LOGBOOK:', '  CLOCK: [2026-09-14 Mon 09:30]--[2026-09-14 Mon 10:45] => 1:15', '  :END:'].join('\n'),
+    );
+    if (captured === null) {
+      throw new Error('the fixture entry was not captured');
+    }
+
+    // Fill the caches through modules other than the one that writes next.
+    await expect(repository.tasks()).resolves.toMatchObject({ total: 2 });
+    const beforeMove = await repository.documentById('journal', captured.id);
+    expect(beforeMove?.text).toContain('CLOCK: [2026-09-14 Mon 09:30]');
+
+    await expect(
+      repository.moveClock(
+        { kind: 'journal', id: captured.id, taskLine: 0 },
+        { kind: 'note', id: 'plan', taskLine: 0 },
+        2,
+      ),
+    ).resolves.toBe(true);
+
+    const journalKey = taskClockKey('journal', captured.id, 0);
+    const noteKey = taskClockKey('note', 'plan', 0);
+    // The clock write happened elsewhere; these two modules still see it.
+    expect((await repository.clockTotals()).get(noteKey)).toBe(75);
+    expect((await repository.documentById('journal', captured.id))?.text).not.toContain('CLOCK:');
+
+    // One process-wide history, so this pops the step the clocks module wrote.
+    await expect(repository.undo()).resolves.toBe(true);
+
+    const totals = await repository.clockTotals();
+    expect(totals.get(journalKey)).toBe(75);
+    expect(totals.get(noteKey)).toBeUndefined();
+    expect((await repository.documentById('journal', captured.id))?.text).toContain(
+      'CLOCK: [2026-09-14 Mon 09:30]',
+    );
+    // The task list is still answered by the snapshot the undo invalidated.
+    await expect(repository.tasks()).resolves.toMatchObject({ total: 2 });
+  });
 });
 
 describe('backlinks', () => {

@@ -38,6 +38,9 @@ apps/desktop/out
 # Dependencies
 node_modules
 
+# pnpm's local content-addressable store (generated; never committed)
+.pnpm-store/
+
 # Editor directories and files
 .vscode/*
 !.vscode/settings.json

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CAPTURE_SHORTCUTS } from '@orgdown/orgdown-core';
-import { CALENDAR_SOURCE_KEYS } from './calendar-sources';
-import { DEFAULT_PREVIEW_MODE } from './preview-mode';
+import { CALENDAR_SOURCE_KEYS } from './preferences';
+import { DEFAULT_PREVIEW_MODE } from './preferences';
 import { createMemoryStorage } from '@/shared/lib/storage';
 import {
   DEFAULT_WORKSPACE_SETTINGS,

@@ -3,7 +3,7 @@ import { useDebounceFn, useInterval, useMemoizedFn, useRequest } from 'ahooks';
 import { ArrowDown } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useWorkspace } from '@/app/providers/workspace-context';
-import { DEFAULT_EDITOR_MODE } from '@/shared/lib/settings/editor-mode';
+import { DEFAULT_EDITOR_MODE } from '@/shared/lib/settings/preferences';
 import {
   useJournalRepository,
   useNoteRepository,

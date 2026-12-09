@@ -69,6 +69,23 @@ Each domain exposes APIs/events to the others via shared platform services descr
 └───────────────────────────────────────────────────────────────────────────┘
 ```
 
+### Workspace package boundaries
+
+The monorepo keeps three shared libraries beside the runnable applications:
+
+* `packages/orgdown-core` — the Org contract: parsing, line-range editing, tasks,
+  clocks, links and the journal/note file formats. It has no UI and no storage.
+* `packages/orgdown-index` — the rebuildable derived index: search, the query
+  engine, the link graph and the task list. Deleting it loses nothing.
+* `packages/design-tokens` — the Tailwind v4 theme tokens every surface reads.
+
+`apps/web` owns everything that is only true of this application, including its
+code-highlighting engine (`src/shared/lib/code-highlight/`) and the Org corpus
+and demo workspace its tests and development seeds read
+(`src/test-fixtures/`). Those last two used to be workspace packages; they were
+folded into the app once `apps/web` was their only consumer, so there is no
+package boundary to keep in step for a single reader.
+
 ## Platform Capabilities
 
 ### Content Graph & Storage

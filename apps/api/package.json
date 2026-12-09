@@ -6,7 +6,6 @@
   "type": "module",
   "main": "./src/server.ts",
   "dependencies": {
-    "@orgdown/orgdown-code": "workspace:*",
     "@orgdown/orgdown-core": "workspace:*",
     "@orgdown/orgdown-index": "workspace:*"
   },

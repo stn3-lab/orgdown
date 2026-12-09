@@ -57,7 +57,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = resolve(
   process.argv[2] ?? join(REPO_ROOT, '..', 'orgdown-vscode', 'test', 'fixtures'),
 );
-const TARGET = join(REPO_ROOT, 'packages', 'orgdown-fixtures', 'corpus');
+const TARGET = join(REPO_ROOT, 'apps', 'web', 'src', 'test-fixtures', 'corpus');
 
 /** Files that are third-party documentation and must not be copied here. */
 const THIRD_PARTY = /^(0000|0001)-/;

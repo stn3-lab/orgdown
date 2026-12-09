@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readCorpusCases } from '@orgdown/orgdown-fixtures';
+import { readCorpusCases } from '@/test-fixtures';
 import {
   alignTable,
   analyzeHeading,
@@ -17,7 +17,7 @@ import {
 } from '@orgdown/orgdown-core';
 
 /*
- * The corpus is shared with the extension and read through `@orgdown/fixtures`,
+ * The corpus is shared with the extension and read through `apps/web/src/test-fixtures`,
  * so neither package has to know the other's paths (`ADR-0031`). Reading it from
  * the app is deliberate: the app's editor is what the highlighting contract
  * belongs to, and this is the package that can compile a test touching the file

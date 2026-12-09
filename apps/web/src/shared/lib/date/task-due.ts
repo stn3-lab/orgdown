@@ -56,8 +56,8 @@ export const dueDayOf = (task: DatedTask): string | null =>
   task.deadline?.day ?? task.scheduled?.day ?? null;
 
 /* The window's own numbers live in `shared`: settings are read before views are. */
-export { DEFAULT_DEADLINE_WARNING_DAYS, MAX_DEADLINE_WARNING_DAYS, parseDeadlineWarningDays } from '@/shared/lib/settings/deadline-warning';
-import { DEFAULT_DEADLINE_WARNING_DAYS } from '@/shared/lib/settings/deadline-warning';
+export { DEFAULT_DEADLINE_WARNING_DAYS, MAX_DEADLINE_WARNING_DAYS, parseDeadlineWarningDays } from '@/shared/lib/settings/preferences';
+import { DEFAULT_DEADLINE_WARNING_DAYS } from '@/shared/lib/settings/preferences';
 import { daysBetween } from '@/shared/lib/date/day-arithmetic';
 
 /**

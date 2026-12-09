@@ -10,7 +10,7 @@ import { ORG_TOKEN_CLASSES } from '@/shared/components/org-token-classes';
 import { CHECKBOX_BOX_CLASS, CHECKBOX_TARGET_CLASS } from '@/shared/components/checkbox-geometry';
 import InlineDocumentSource from '@/features/document-metadata/components/InlineDocumentSource';
 import { focusedEditor, rememberFocusedEditor } from '../model/focused-editor';
-import type { EditorMode } from '@/shared/lib/settings/editor-mode';
+import type { EditorMode } from '@/shared/lib/settings/preferences';
 import OrgEditor, { type OrgEditorHandle } from './OrgEditor';
 
 const renderEditor = (value: string, mode: EditorMode = 'live') => {

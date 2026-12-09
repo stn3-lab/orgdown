@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import ChoiceButton from '@/shared/components/ui/ChoiceButton';
-import type { SourceFrameStyle } from '@/shared/lib/settings/source-frame-style';
+import type { SourceFrameStyle } from '@/shared/lib/settings/presentation';
 
 /** The two frame treatments, in the order the settings offer them. */
 const FRAME_STYLE_OPTIONS: readonly {

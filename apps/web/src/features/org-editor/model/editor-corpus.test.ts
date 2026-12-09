@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { foldable } from '@codemirror/language';
-import { readCorpusCases } from '@orgdown/orgdown-fixtures';
+import { readCorpusCases } from '@/test-fixtures';
 import { orgDecorations, orgEditorExtensions } from './editor-extensions';
 import { WidgetHost } from './widget-host';
 import { orgFolding } from './folding';

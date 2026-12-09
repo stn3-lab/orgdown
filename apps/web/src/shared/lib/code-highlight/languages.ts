@@ -9,9 +9,8 @@ import {
  * What a `#+BEGIN_SRC` block may name, and how each language is loaded.
  *
  * A block says what it holds, so every surface that draws one can draw it as
- * code — the screen (the editor's live preview and the reading surface), the
- * hover preview, and the exported page — the same treatment a fenced block
- * gets in Obsidian, and by the same mechanism:
+ * code — the editor's live preview and the reading surface — the same
+ * treatment a fenced block gets in Obsidian, and by the same mechanism:
  * CodeMirror's `LanguageDescription` carries the names a block may use and a
  * `load()` that fetches a grammar only when some block actually names it
  * (`ADR-0052`). A workspace that never writes code never pays for a parser.

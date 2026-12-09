@@ -36,10 +36,10 @@ import {
   DEFAULT_INTERFACE_THEME,
 } from '@/shared/theme/interface-theme';
 import { syncNativeAppearance } from '@/shared/theme/native-appearance';
-import { applyReadingWidth } from '@/shared/lib/settings/reading-width';
-import { applyTextSize } from '@/shared/lib/settings/text-size';
-import { applySourceFrameStyle } from '@/shared/lib/settings/source-frame-style';
-import { applyHeadingIndent } from '@/shared/lib/settings/heading-indent';
+import { applyReadingWidth } from '@/shared/lib/settings/presentation';
+import { applyTextSize } from '@/shared/lib/settings/presentation';
+import { applySourceFrameStyle } from '@/shared/lib/settings/presentation';
+import { applyHeadingIndent } from '@/shared/lib/settings/presentation';
 import { clientEnv } from '@/shared/config/env';
 import { seedWorkspace } from '@/dev/workspace-seed/seed';
 import { markWorkspaceChanged } from './use-workspace-repositories';
@@ -240,8 +240,13 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
        * A dataset wins over everything else, including a granted folder: its
        * whole purpose is to be pokeable, and the workspace the user actually has
        * must not be the thing that gets poked.
+       *
+       * `import.meta.env.DEV` is a build-time literal, so in a production build
+       * this whole branch — the dynamic import included — is removed before
+       * Rollup resolves it. That is what keeps `test-fixtures` (and its `node:fs`
+       * reader, which no bundle can run) out of `dist`.
        */
-      if (seedName !== '') {
+      if (import.meta.env.DEV && seedName !== '') {
         const { datasetFor } = await import('@/dev/workspace-seed/dataset');
         const dataset = datasetFor(seedName);
         const bare = isIndexedDbAvailable()
@@ -339,7 +344,13 @@ export const WorkspaceProvider = ({ children }: { readonly children: ReactNode }
    * of poking at the demo.
    */
   const resetSeed = useCallback(async () => {
-    if (seed === null) {
+    /*
+     * The `DEV` test comes first for the same reason it does in `resolve`: the
+     * dynamic import below is the only other reference to the dataset, and a
+     * production build has to drop this branch entirely rather than ship a chunk
+     * nobody can reach (`docs/guides/dev-datasets.md`).
+     */
+    if (!import.meta.env.DEV || seed === null) {
       return;
     }
     const { datasetFor } = await import('@/dev/workspace-seed/dataset');

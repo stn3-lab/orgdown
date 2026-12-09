@@ -26,7 +26,7 @@ import {
 import { tokenizeOrgLine, type LineRange } from '@orgdown/orgdown-core';
 import type { LinkAction } from '@/shared/lib/org/classify-link';
 import { slugOfName, type ResolveNoteName } from '@/shared/lib/org/note-names';
-import type { EditorMode } from '@/shared/lib/settings/editor-mode';
+import type { EditorMode } from '@/shared/lib/settings/preferences';
 import OrgTable from '@/shared/components/OrgTable';
 import OrgText from '@/shared/components/OrgText';
 import IncludedText from '@/shared/components/IncludedText';
